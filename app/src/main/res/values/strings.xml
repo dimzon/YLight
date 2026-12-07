@@ -13,12 +13,11 @@
     <string name="tab_settings">Settings</string>
     <string name="search_hint">Songs, artists, playlists…</string>
     <string name="search_go">Search</string>
-    <string name="play_symbol">▶</string>
-    <string name="pause_symbol">⏸</string>
-    <string name="prev_symbol">⏮</string>
-    <string name="next_symbol">⏭</string>
     <string name="search_failed">Search failed</string>
     <string name="stream_failed">Could not resolve stream</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_play_pause">Play or pause</string>
+    <string name="action_next">Next</string>
     <string name="auth_not_signed_in">Not signed in</string>
     <string name="auth_signed_in">Signed in</string>
     <string name="auth_signed_in_as">Signed in as %1$s</string>

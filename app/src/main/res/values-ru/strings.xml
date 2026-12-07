@@ -13,10 +13,11 @@
     <string name="tab_settings">Настройки</string>
     <string name="search_hint">Песни, исполнители, плейлисты…</string>
     <string name="search_go">Найти</string>
-    <string name="play_symbol">▶</string>
-    <string name="pause_symbol">⏸</string>
     <string name="search_failed">Ошибка поиска</string>
     <string name="stream_failed">Не удалось получить поток</string>
+    <string name="action_previous">Предыдущий</string>
+    <string name="action_play_pause">Играть или пауза</string>
+    <string name="action_next">Следующий</string>
     <string name="auth_not_signed_in">Вы не вошли</string>
     <string name="auth_signed_in">Вы вошли</string>
     <string name="auth_signed_in_as">Вы вошли как %1$s</string>

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -11,6 +12,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -37,7 +39,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
 
     private View miniPlayer;
     private TextView miniTitle;
-    private TextView miniToggle;
+    private ImageView miniToggle;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String pendingVideoId;
@@ -64,10 +66,17 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
                 getString(R.string.tab_library),
                 getString(R.string.tab_settings),
         };
+        int[] tabIcons = {
+                R.drawable.ic_tab_home,
+                R.drawable.ic_tab_search,
+                R.drawable.ic_tab_library,
+                R.drawable.ic_tab_settings,
+        };
 
         for (int i = 0; i < TAB_COUNT; i++) {
             TextView label = (TextView) tabBar.getChildAt(i);
             tabs[i] = label;
+            label.setCompoundDrawablesWithIntrinsicBounds(0, tabIcons[i], 0, 0);
             View tabContent;
             if (i == 0) {
                 homeTab = new com.ylight.app.ui.HomeTab(this);
@@ -201,7 +210,9 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         for (int i = 0; i < TAB_COUNT; i++) {
             boolean active = i == index;
             contents[i].setVisibility(active ? View.VISIBLE : View.GONE);
-            tabs[i].setTextColor(getColor(active ? R.color.tab_active : R.color.tab_inactive));
+            int color = getColor(active ? R.color.tab_active : R.color.tab_inactive);
+            tabs[i].setTextColor(color);
+            tabs[i].setCompoundDrawableTintList(ColorStateList.valueOf(color));
         }
         if (index == 0 && homeTab != null) {
             homeTab.onSelected();
@@ -219,8 +230,8 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         }
         miniPlayer.setVisibility(View.VISIBLE);
         miniTitle.setText(title);
-        miniToggle.setText(PlaybackService.isPlaying()
-                ? getString(R.string.pause_symbol) : getString(R.string.play_symbol));
+        miniToggle.setImageResource(PlaybackService.isPlaying()
+                ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
     }
 
     @Override

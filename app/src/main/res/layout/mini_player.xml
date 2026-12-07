@@ -21,30 +21,36 @@
         android:marqueeRepeatLimit="marquee_forever"
         android:scrollHorizontally="true" />
 
-    <TextView
+    <ImageView
         android:id="@+id/mini_prev"
         android:layout_width="44dp"
         android:layout_height="match_parent"
-        android:gravity="center"
-        android:textSize="18sp"
-        android:text="@string/prev_symbol"
+        android:padding="10dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_transport_prev"
+        android:tint="?android:attr/textColorPrimary"
+        android:contentDescription="@string/action_previous"
         android:background="?android:attr/selectableItemBackground" />
 
-    <TextView
+    <ImageView
         android:id="@+id/mini_toggle"
         android:layout_width="44dp"
         android:layout_height="match_parent"
-        android:gravity="center"
-        android:textSize="18sp"
-        android:text="@string/play_symbol"
+        android:padding="10dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_transport_play"
+        android:tint="?android:attr/textColorPrimary"
+        android:contentDescription="@string/action_play_pause"
         android:background="?android:attr/selectableItemBackground" />
 
-    <TextView
+    <ImageView
         android:id="@+id/mini_next"
         android:layout_width="44dp"
         android:layout_height="match_parent"
-        android:gravity="center"
-        android:textSize="18sp"
-        android:text="@string/next_symbol"
+        android:padding="10dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_transport_next"
+        android:tint="?android:attr/textColorPrimary"
+        android:contentDescription="@string/action_next"
         android:background="?android:attr/selectableItemBackground" />
 </LinearLayout>

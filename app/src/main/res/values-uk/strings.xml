@@ -13,10 +13,11 @@
     <string name="tab_settings">Налаштування</string>
     <string name="search_hint">Пісні, виконавці, плейлисти…</string>
     <string name="search_go">Знайти</string>
-    <string name="play_symbol">▶</string>
-    <string name="pause_symbol">⏸</string>
     <string name="search_failed">Помилка пошуку</string>
     <string name="stream_failed">Не вдалося отримати потік</string>
+    <string name="action_previous">Попередній</string>
+    <string name="action_play_pause">Грати або пауза</string>
+    <string name="action_next">Наступний</string>
     <string name="auth_not_signed_in">Ви не увійшли</string>
     <string name="auth_signed_in">Ви увійшли</string>
     <string name="auth_signed_in_as">Ви увійшли як %1$s</string>
