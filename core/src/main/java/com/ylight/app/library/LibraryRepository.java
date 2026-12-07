@@ -63,6 +63,13 @@ public interface LibraryRepository {
     /** Adds when absent, removes when present. Returns the new liked state. */
     boolean toggleLiked(Item item);
 
+    List<Item> disliked();
+
+    boolean isDisliked(String videoId);
+
+    /** Like and dislike are mutually exclusive. Returns the new disliked state. */
+    boolean toggleDisliked(Item item);
+
     List<Item> history();
 
     /** Records a play; newest first, deduplicated by videoId, capped. */

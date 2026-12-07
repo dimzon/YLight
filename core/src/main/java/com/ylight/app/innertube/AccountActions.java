@@ -30,16 +30,25 @@ public final class AccountActions {
     }
 
     public static void setLike(String videoId, boolean like) throws IOException {
-        JSONObject body = new JSONObject();
+        call(like ? "like/like" : "like/removelike", videoTarget(videoId));
+        YLog.i(TAG, (like ? "liked " : "unliked ") + videoId);
+    }
+
+    public static void setDislike(String videoId, boolean dislike) throws IOException {
+        call(dislike ? "like/dislike" : "like/removedislike", videoTarget(videoId));
+        YLog.i(TAG, (dislike ? "disliked " : "undisliked ") + videoId);
+    }
+
+    private static JSONObject videoTarget(String videoId) throws IOException {
         try {
+            JSONObject body = new JSONObject();
             JSONObject target = new JSONObject();
             target.put("videoId", videoId);
             body.put("target", target);
+            return body;
         } catch (JSONException e) {
-            throw new IOException("like body", e);
+            throw new IOException("action body", e);
         }
-        call(like ? "like/like" : "like/removelike", body);
-        YLog.i(TAG, (like ? "liked " : "unliked ") + videoId);
     }
 
     private static void call(String endpoint) throws IOException {

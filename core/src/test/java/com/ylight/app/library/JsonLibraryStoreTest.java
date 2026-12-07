@@ -77,6 +77,34 @@ public class JsonLibraryStoreTest {
     }
 
     @Test
+    public void dislikeIsMutuallyExclusiveWithLike() {
+        MapStorage storage = new MapStorage();
+        JsonLibraryStore store = new JsonLibraryStore(storage);
+        store.toggleLiked(item("v1", "One"));
+
+        assertTrue(store.toggleDisliked(item("v1", "One")));
+        assertTrue(store.isDisliked("v1"));
+        assertFalse(store.isLiked("v1"));
+        assertEquals(0, store.liked().size());
+        assertEquals(1, store.disliked().size());
+
+        // Reload keeps the dislike and its mutual exclusion.
+        JsonLibraryStore reloaded = new JsonLibraryStore(storage);
+        assertTrue(reloaded.isDisliked("v1"));
+        assertFalse(reloaded.isLiked("v1"));
+
+        // Liking removes the dislike.
+        assertTrue(store.toggleLiked(item("v1", "One")));
+        assertFalse(store.isDisliked("v1"));
+        assertTrue(store.isLiked("v1"));
+
+        // Toggling the dislike off leaves both lists empty.
+        store.toggleDisliked(item("v2", "Two"));
+        assertFalse(store.toggleDisliked(item("v2", "Two")));
+        assertFalse(store.isDisliked("v2"));
+    }
+
+    @Test
     public void clearHistoryKeepsOtherSections() {
         MapStorage storage = new MapStorage();
         JsonLibraryStore store = new JsonLibraryStore(storage);

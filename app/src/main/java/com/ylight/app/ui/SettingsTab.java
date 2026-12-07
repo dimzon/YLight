@@ -3,8 +3,6 @@ package com.ylight.app.ui;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
@@ -13,15 +11,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.ylight.app.AppWiring;
+import com.ylight.app.HistoryController;
+import com.ylight.app.LoginController;
 import com.ylight.app.R;
-import com.ylight.app.innertube.AccountActions;
-import com.ylight.app.innertube.LoginManager;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
-/** Settings tab: account sign-in via device code (no WebView) and play history. */
-public final class SettingsTab {
+/** Settings view: renders account state and forwards intents to controllers. */
+public final class SettingsTab implements LoginController.Listener {
 
     private final Activity activity;
     private final View view;
@@ -32,10 +27,10 @@ public final class SettingsTab {
     private final Switch historySwitch;
     private final Button clearLocalHistory;
     private final Button clearYoutubeHistory;
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private volatile boolean polling;
+    private final LoginController login = new LoginController();
+    private final HistoryController history = new HistoryController();
     private boolean bindingSwitch;
+    private boolean signingOut;
 
     public SettingsTab(Activity activity) {
         this.activity = activity;
@@ -51,15 +46,14 @@ public final class SettingsTab {
         signIn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startSignIn();
+                login.signIn(SettingsTab.this);
             }
         });
         signOut.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                LoginManager.logout();
-                refreshStatus(null);
-                Toast.makeText(activity, R.string.auth_signed_out, Toast.LENGTH_SHORT).show();
+                signingOut = true;
+                login.signOut(SettingsTab.this);
             }
         });
 
@@ -78,7 +72,7 @@ public final class SettingsTab {
         clearLocalHistory.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                AppWiring.library().clearHistory();
+                history.clearLocalHistory();
                 Toast.makeText(activity, R.string.settings_history_cleared,
                         Toast.LENGTH_SHORT).show();
             }
@@ -89,60 +83,105 @@ public final class SettingsTab {
                 confirmClearYoutubeHistory();
             }
         });
-        refreshStatus(null);
+        login.refresh(this);
     }
 
     public View getView() {
         return view;
     }
 
+    // ------------------------------------------------------ login callbacks
+
+    @Override
+    public void onRequestingCode() {
+        signIn.setEnabled(false);
+        status.setText(R.string.auth_requesting_code);
+    }
+
+    @Override
+    public void onCodeReady(String userCode, String verificationUrl) {
+        codeView.setVisibility(View.VISIBLE);
+        codeView.setText(activity.getString(R.string.auth_enter_code,
+                userCode, verificationUrl));
+        status.setText(R.string.auth_waiting_confirmation);
+    }
+
+    @Override
+    public void onSignInSucceeded(String channelTitle) {
+        signIn.setEnabled(true);
+        applySignedIn(channelTitle);
+        Toast.makeText(activity, R.string.auth_success, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onSignedIn(String channelTitle) {
+        applySignedIn(channelTitle);
+    }
+
+    @Override
+    public void onSignedOut() {
+        signIn.setEnabled(true);
+        signIn.setVisibility(View.VISIBLE);
+        signOut.setVisibility(View.GONE);
+        codeView.setVisibility(View.GONE);
+        status.setText(R.string.auth_not_signed_in);
+        if (signingOut) {
+            signingOut = false;
+            Toast.makeText(activity, R.string.auth_signed_out, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    public void onError(String message) {
+        signIn.setEnabled(true);
+        status.setText(R.string.auth_not_signed_in);
+        Toast.makeText(activity,
+                activity.getString(R.string.auth_failed)
+                        + (message != null ? ": " + message : ""),
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void applySignedIn(String channelTitle) {
+        signIn.setVisibility(View.GONE);
+        signOut.setVisibility(View.VISIBLE);
+        codeView.setVisibility(View.GONE);
+        status.setText(channelTitle != null
+                ? activity.getString(R.string.auth_signed_in_as, channelTitle)
+                : activity.getString(R.string.auth_signed_in));
+    }
+
+    // ----------------------------------------------------- history actions
+
     private void onHistoryToggled(final boolean enabled) {
-        if (enabled && !LoginManager.isLoggedIn()) {
+        if (enabled && !login.isSignedIn()) {
             setSwitchSilently(false);
             Toast.makeText(activity, R.string.settings_sign_in_required,
                     Toast.LENGTH_LONG).show();
             return;
         }
         AppWiring.setYoutubeHistoryEnabled(enabled);
-        io.execute(new Runnable() {
+        history.setYoutubeHistoryEnabled(enabled, new HistoryController.Callback() {
             @Override
-            public void run() {
-                try {
-                    AccountActions.setWatchHistoryEnabled(enabled);
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            Toast.makeText(activity,
-                                    enabled ? R.string.settings_youtube_history_on
-                                            : R.string.settings_youtube_history_off,
-                                    Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                } catch (final Exception e) {
+            public void onDone(boolean success, String error) {
+                if (success) {
+                    Toast.makeText(activity,
+                            enabled ? R.string.settings_youtube_history_on
+                                    : R.string.settings_youtube_history_off,
+                            Toast.LENGTH_SHORT).show();
+                } else {
                     AppWiring.setYoutubeHistoryEnabled(!enabled);
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            setSwitchSilently(!enabled);
-                            Toast.makeText(activity,
-                                    activity.getString(R.string.settings_youtube_history_failed)
-                                            + ": " + e.getMessage(),
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    });
+                    setSwitchSilently(!enabled);
+                    Toast.makeText(activity,
+                            activity.getString(R.string.settings_youtube_history_failed)
+                                    + (error != null ? ": " + error : ""),
+                            Toast.LENGTH_LONG).show();
                 }
             }
         });
     }
 
-    private void setSwitchSilently(boolean checked) {
-        bindingSwitch = true;
-        historySwitch.setChecked(checked);
-        bindingSwitch = false;
-    }
-
     private void confirmClearYoutubeHistory() {
-        if (!LoginManager.isLoggedIn()) {
+        if (!login.isSignedIn()) {
             Toast.makeText(activity, R.string.settings_sign_in_required,
                     Toast.LENGTH_LONG).show();
             return;
@@ -161,119 +200,21 @@ public final class SettingsTab {
     }
 
     private void clearYoutubeHistory() {
-        io.execute(new Runnable() {
+        history.clearYoutubeHistory(new HistoryController.Callback() {
             @Override
-            public void run() {
-                try {
-                    AccountActions.clearWatchHistory();
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            Toast.makeText(activity, R.string.settings_youtube_history_cleared,
-                                    Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                } catch (final Exception e) {
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            Toast.makeText(activity,
-                                    activity.getString(R.string.settings_youtube_history_failed)
-                                            + ": " + e.getMessage(),
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    });
-                }
+            public void onDone(boolean success, String error) {
+                Toast.makeText(activity,
+                        success ? activity.getString(R.string.settings_youtube_history_cleared)
+                                : activity.getString(R.string.settings_youtube_history_failed)
+                                + (error != null ? ": " + error : ""),
+                        Toast.LENGTH_LONG).show();
             }
         });
     }
 
-    private void refreshStatus(final String channelTitle) {
-        final boolean logged = LoginManager.isLoggedIn();
-        status.setText(logged
-                ? (channelTitle != null
-                ? activity.getString(R.string.auth_signed_in_as, channelTitle)
-                : activity.getString(R.string.auth_signed_in))
-                : activity.getString(R.string.auth_not_signed_in));
-        signIn.setVisibility(logged ? View.GONE : View.VISIBLE);
-        signOut.setVisibility(logged ? View.VISIBLE : View.GONE);
-        if (logged) {
-            codeView.setVisibility(View.GONE);
-            if (channelTitle == null) {
-                io.execute(new Runnable() {
-                    @Override
-                    public void run() {
-                        String title;
-                        try {
-                            title = LoginManager.fetchChannelTitle();
-                        } catch (Exception e) {
-                            title = null;
-                        }
-                        if (title != null) {
-                            final String finalTitle = title;
-                            main.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    status.setText(activity.getString(
-                                            R.string.auth_signed_in_as, finalTitle));
-                                }
-                            });
-                        }
-                    }
-                });
-            }
-        }
-    }
-
-    private void startSignIn() {
-        if (polling) {
-            return;
-        }
-        polling = true;
-        signIn.setEnabled(false);
-        status.setText(R.string.auth_requesting_code);
-        io.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    final LoginManager.DeviceCode code = LoginManager.startDeviceFlow();
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            codeView.setVisibility(View.VISIBLE);
-                            codeView.setText(activity.getString(
-                                    R.string.auth_enter_code,
-                                    code.userCode, code.verificationUrl));
-                            status.setText(R.string.auth_waiting_confirmation);
-                        }
-                    });
-                    LoginManager.pollForToken(code);
-                    final String title = LoginManager.fetchChannelTitle();
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            polling = false;
-                            signIn.setEnabled(true);
-                            refreshStatus(title);
-                            Toast.makeText(activity, R.string.auth_success,
-                                    Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                } catch (final Exception e) {
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            polling = false;
-                            signIn.setEnabled(true);
-                            refreshStatus(null);
-                            Toast.makeText(activity,
-                                    activity.getString(R.string.auth_failed)
-                                            + ": " + e.getMessage(),
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    });
-                }
-            }
-        });
+    private void setSwitchSilently(boolean checked) {
+        bindingSwitch = true;
+        historySwitch.setChecked(checked);
+        bindingSwitch = false;
     }
 }

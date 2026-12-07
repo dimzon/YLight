@@ -39,7 +39,7 @@ public final class SearchTab {
         adapter = new TrackAdapter(activity);
         adapter.setOnTrackLongClick(new TrackAdapter.OnTrackLongClick() {
             @Override
-            public void onLongClick(Track track) {
+            public void onLongClick(Track track, int position) {
                 TrackActions.show(activity, track);
             }
         });

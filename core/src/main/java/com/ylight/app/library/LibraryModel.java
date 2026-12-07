@@ -1,0 +1,252 @@
+package com.ylight.app.library;
+
+import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.YtMusic;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Presentation-agnostic model of the Library screen: ordered rows, section
+ * titles, and click resolution (play a run, open a channel, create/delete a
+ * playlist). Views only render rows and execute the returned intent.
+ *
+ * Pure Java: tested on the JVM, no Android imports.
+ */
+public final class LibraryModel {
+
+    public enum Kind { HEADER, TRACK, PLAYLIST, NEW_PLAYLIST, CHANNEL }
+
+    public static final class Row {
+        public final Kind kind;
+        public final String id;
+        public final String title;
+        public final String subtitle;
+        public final String thumbnailUrl;
+        public final String durationText;
+        /** For CHANNEL rows: browse params for the channel feed. */
+        public final String channelParams;
+
+        Row(Kind kind, String id, String title, String subtitle,
+            String thumbnailUrl, String durationText, String channelParams) {
+            this.kind = kind;
+            this.id = id;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.thumbnailUrl = thumbnailUrl;
+            this.durationText = durationText;
+            this.channelParams = channelParams;
+        }
+    }
+
+    public enum IntentType { NONE, PLAY, OPEN_CHANNEL, CREATE_PLAYLIST }
+
+    public static final class Intent {
+        public final IntentType type;
+        /** PLAY: ordered tracks; OPEN_CHANNEL: empty. */
+        public final List<Track> tracks;
+        public final int startIndex;
+        public final String channelId;
+        public final String channelParams;
+        public final String channelTitle;
+
+        private Intent(IntentType type, List<Track> tracks, int startIndex,
+                       String channelId, String channelParams, String channelTitle) {
+            this.type = type;
+            this.tracks = tracks;
+            this.startIndex = startIndex;
+            this.channelId = channelId;
+            this.channelParams = channelParams;
+            this.channelTitle = channelTitle;
+        }
+
+        static Intent none() {
+            return new Intent(IntentType.NONE, null, 0, null, null, null);
+        }
+
+        static Intent play(List<Track> tracks, int startIndex) {
+            return new Intent(IntentType.PLAY, tracks, startIndex, null, null, null);
+        }
+
+        static Intent channel(String id, String params, String title) {
+            return new Intent(IntentType.OPEN_CHANNEL, null, 0, id, params, title);
+        }
+
+        static Intent createPlaylist() {
+            return new Intent(IntentType.CREATE_PLAYLIST, null, 0, null, null, null);
+        }
+    }
+
+    /** Section titles are localized by the caller, the model stays String-only. */
+    public static final class Labels {
+        public final String downloads;
+        public final String liked;
+        public final String history;
+        public final String playlists;
+        public final String newPlaylist;
+        public final String subscriptions;
+
+        public Labels(String downloads, String liked, String history,
+                      String playlists, String newPlaylist, String subscriptions) {
+            this.downloads = downloads;
+            this.liked = liked;
+            this.history = history;
+            this.playlists = playlists;
+            this.newPlaylist = newPlaylist;
+            this.subscriptions = subscriptions;
+        }
+    }
+
+    private final List<Row> rows = new ArrayList<Row>();
+    private final Map<String, List<Track>> playlistTracks = new HashMap<String, List<Track>>();
+    private final YtMusic.SubscriptionFeed feed;
+
+    public LibraryModel(LibraryRepository repository, YtMusic.SubscriptionFeed feed,
+                        Labels labels) {
+        this.feed = feed;
+        if (repository != null) {
+            addGroup(labels.downloads, toTracks(repository.downloaded()));
+            addGroup(labels.liked, toTracks(repository.liked()));
+            addGroup(labels.history, toTracks(repository.history()));
+
+            rows.add(new Row(Kind.HEADER, null, labels.playlists, null, null, null, null));
+            for (LibraryRepository.Playlist playlist : repository.playlists()) {
+                List<Track> tracks = toTracks(playlist.items);
+                playlistTracks.put(playlist.id, tracks);
+                rows.add(new Row(Kind.PLAYLIST, playlist.id,
+                        "▶ " + playlist.name + " (" + tracks.size() + ")",
+                        null, null, null, null));
+                addTracks(tracks);
+            }
+            rows.add(new Row(Kind.NEW_PLAYLIST, null, labels.newPlaylist,
+                    null, null, null, null));
+        }
+        if (feed != null && (!feed.channels.isEmpty() || !feed.videos.isEmpty())) {
+            rows.add(new Row(Kind.HEADER, null, labels.subscriptions,
+                    null, null, null, null));
+            for (YtMusic.ChannelItem channel : feed.channels) {
+                rows.add(new Row(Kind.CHANNEL, channel.channelId,
+                        channel.title != null ? channel.title : channel.channelId,
+                        null, channel.thumbnailUrl, null, channel.params));
+            }
+            addTracks(feed.videos);
+        }
+    }
+
+    public List<Row> rows() {
+        return rows;
+    }
+
+    public boolean isEmpty() {
+        return rows.isEmpty();
+    }
+
+    public Row row(int position) {
+        return position >= 0 && position < rows.size() ? rows.get(position) : null;
+    }
+
+    /** Resolves what a tap on the row should do. */
+    public Intent resolveClick(int position) {
+        Row row = row(position);
+        if (row == null) {
+            return Intent.none();
+        }
+        if (row.kind == Kind.NEW_PLAYLIST) {
+            return Intent.createPlaylist();
+        }
+        if (row.kind == Kind.PLAYLIST) {
+            List<Track> tracks = playlistTracks.get(row.id);
+            return tracks == null || tracks.isEmpty()
+                    ? Intent.none() : Intent.play(new ArrayList<Track>(tracks), 0);
+        }
+        if (row.kind == Kind.CHANNEL) {
+            return Intent.channel(row.id, row.channelParams, row.title);
+        }
+        if (row.kind != Kind.TRACK) {
+            return Intent.none(); // section header
+        }
+        int start = position;
+        while (start > 0 && !isBoundary(rows.get(start - 1))) {
+            start--;
+        }
+        int end = position;
+        while (end + 1 < rows.size() && !isBoundary(rows.get(end + 1))) {
+            end++;
+        }
+        List<Track> group = new ArrayList<Track>();
+        int playIndex = 0;
+        for (int i = start; i <= end; i++) {
+            Row candidate = rows.get(i);
+            if (candidate.kind == Kind.TRACK) {
+                if (i == position) {
+                    playIndex = group.size();
+                }
+                group.add(toTrack(candidate));
+            }
+        }
+        return group.isEmpty() ? Intent.none() : Intent.play(group, playIndex);
+    }
+
+    /** Playlist id when the long-pressed row is a playlist header, else null. */
+    public String playlistIdAt(int position) {
+        Row row = row(position);
+        return row != null && row.kind == Kind.PLAYLIST ? row.id : null;
+    }
+
+    public boolean isActionable(int position) {
+        Row row = row(position);
+        return row != null && row.kind == Kind.TRACK;
+    }
+
+    public int videoCount() {
+        return feed != null ? feed.videos.size() : 0;
+    }
+
+    public int channelCount() {
+        return feed != null ? feed.channels.size() : 0;
+    }
+
+    public boolean hasFeed() {
+        return feed != null;
+    }
+
+    private boolean isBoundary(Row row) {
+        return row.kind == Kind.HEADER || row.kind == Kind.CHANNEL
+                || row.kind == Kind.PLAYLIST || row.kind == Kind.NEW_PLAYLIST;
+    }
+
+    private void addGroup(String title, List<Track> tracks) {
+        if (tracks.isEmpty()) {
+            return;
+        }
+        rows.add(new Row(Kind.HEADER, null, title, null, null, null, null));
+        addTracks(tracks);
+    }
+
+    private void addTracks(List<Track> tracks) {
+        for (Track track : tracks) {
+            rows.add(new Row(Kind.TRACK, track.videoId, track.title, track.author,
+                    track.thumbnailUrl, track.durationText, null));
+        }
+    }
+
+    private static Track toTrack(Row row) {
+        return new Track(row.id, row.title, row.subtitle, row.durationText,
+                row.thumbnailUrl);
+    }
+
+    private static List<Track> toTracks(List<LibraryRepository.Item> items) {
+        List<Track> tracks = new ArrayList<Track>();
+        for (LibraryRepository.Item item : items) {
+            if (item.filePath != null && !new File(item.filePath).exists()) {
+                continue; // stale index entry
+            }
+            tracks.add(new Track(item.videoId, item.title, item.author,
+                    item.durationText, item.thumbnailUrl));
+        }
+        return tracks;
+    }
+}

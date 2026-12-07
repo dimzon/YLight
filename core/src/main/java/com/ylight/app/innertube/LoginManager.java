@@ -103,7 +103,11 @@ public final class LoginManager {
     }
 
     public static boolean isLoggedIn() {
-        String refresh = storage().get(KEY_REFRESH);
+        Storage current = storage;
+        if (current == null) {
+            return false;
+        }
+        String refresh = current.get(KEY_REFRESH);
         return refresh != null && !refresh.isEmpty();
     }
 

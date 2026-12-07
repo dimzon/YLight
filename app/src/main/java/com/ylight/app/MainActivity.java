@@ -14,8 +14,15 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.player.PlaybackService;
 import com.ylight.app.ui.SearchTab;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Single-activity shell with a framework-only bottom tab bar and mini-player. */
 public class MainActivity extends Activity implements PlaybackService.Listener {
@@ -32,6 +39,8 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     private TextView miniTitle;
     private TextView miniToggle;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private String pendingVideoId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -107,6 +116,54 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         } else {
             selectTab(0); // Home with recommendations, like YMusic
         }
+        pendingVideoId = extractVideoId(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        pendingVideoId = extractVideoId(intent);
+        startService(new Intent(this, PlaybackService.class));
+        playPending();
+    }
+
+    private static String extractVideoId(Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            return DeepLinks.videoId(intent.getStringExtra(Intent.EXTRA_TEXT));
+        }
+        return DeepLinks.videoId(intent.getDataString());
+    }
+
+    /** Plays a shared/deeplinked video once the playback service is up. */
+    private void playPending() {
+        final String videoId = pendingVideoId;
+        if (videoId == null) {
+            return;
+        }
+        pendingVideoId = null;
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                Track track;
+                try {
+                    track = YtMusic.trackDetails(videoId);
+                } catch (Exception e) {
+                    track = new Track(videoId, videoId, null, null, null);
+                }
+                final Track resolved = track;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        List<Track> one = Collections.singletonList(resolved);
+                        PlaybackService.playNow(one, 0);
+                    }
+                });
+            }
+        });
     }
 
     @Override
@@ -117,6 +174,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         // 5-second startForeground deadline while playback has not begun yet.
         startService(new Intent(this, PlaybackService.class));
         PlaybackService.addListener(this);
+        playPending();
     }
 
     @Override

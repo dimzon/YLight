@@ -16,19 +16,29 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
   vendored MediaServiceCore DTOs with @JsonPath binding, SABR/UMP port,
   device-code login with pluggable Storage). No Android APIs.
 - `app/` — Classic Views UI, Media3 playback service, DPI-bypass ("KVN")
-  networking glue.
+  networking glue. Tabs use presenters/controllers (`LibraryPresenter`,
+  `LoginController`, `HistoryController`); views only render and show dialogs.
 
 ## Library and offline
 
 - `LibraryRepository` is the swappable index interface; the default
-  `JsonLibraryStore` persists liked tracks, play history, downloads and local
-  playlists as JSON over `Storage`.
+  `JsonLibraryStore` persists liked/disliked tracks, play history, downloads
+  and local playlists as JSON over `Storage`. `LibraryModel` builds the
+  Library rows and resolves taps, `LibraryActions` owns all mutations —
+  both pure Java and covered by JVM tests.
 - Downloads keep the original bytes (M4A/itag 140 preferred), no transcoding.
   Local files play through `FileDataSource`; `StreamResolver` checks the index
   before going to the network.
 - Play history is always recorded locally. Reporting to the YouTube account
   (watch time plus pause/resume/clear history, MSC-style endpoints) is opt-in
-  in Settings; likes are synced to the account when signed in.
+  in Settings; likes and dislikes are synced to the account when signed in.
+
+## Links and languages
+
+- VIEW deeplinks (`youtube.com`, `m.youtube.com`, `music.youtube.com`,
+  `youtu.be`) and `ACTION_SEND` text shares start playback directly
+  (`DeepLinks` parser is JVM-tested).
+- UI localized in English, Russian, Ukrainian and Belarusian.
 
 ## License
 

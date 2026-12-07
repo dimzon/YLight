@@ -21,7 +21,7 @@ public final class TrackAdapter extends BaseAdapter {
     public final List<Track> tracks = new ArrayList<Track>();
 
     public interface OnTrackLongClick {
-        void onLongClick(Track track);
+        void onLongClick(Track track, int position);
     }
 
     private OnTrackLongClick longClick;
@@ -89,7 +89,7 @@ public final class TrackAdapter extends BaseAdapter {
             public boolean onLongClick(View v) {
                 if (longClick != null && clickable.videoId != null
                         && !clickable.videoId.isEmpty()) {
-                    longClick.onLongClick(clickable);
+                    longClick.onLongClick(clickable, itemPosition);
                     return true;
                 }
                 return false;
