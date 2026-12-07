@@ -1,0 +1,348 @@
+package com.ylight.app.sabr;
+
+import com.ylight.app.core.YLog;
+
+import com.ylight.app.innertube.InnerTube;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+
+/**
+ * Buffers a complete audio track from a SABR (UMP) session into a local
+ * file: init segment first, then media segments in order. The resulting file
+ * is a regular fMP4/WebM stream — playable by Media3 extractors and usable
+ * as the offline cache without any transcoding.
+ */
+public final class SabrDownloader {
+
+    private static final String TAG = "SabrDownloader";
+
+    private static final int MAX_REQUESTS = 2_000;
+    private static final int MAX_REQUESTS_WITHOUT_PROGRESS = 5;
+    private static final int MAX_SEGMENT_BYTES = 8 * 1024 * 1024;
+
+    private SabrDownloader() {
+    }
+
+    private static volatile OkHttpClient sabrClient;
+
+    /**
+     * Dedicated client for UMP sessions. Forces HTTP/1.1: the googlevideo
+     * SABR frontends park HTTP/2 requests without a response, while the same
+     * request over HTTP/1.1 answers immediately (verified with a reference
+     * implementation against the same proxy).
+     */
+    static OkHttpClient sharedClient() {
+        if (sabrClient == null) {
+            synchronized (SabrDownloader.class) {
+                if (sabrClient == null) {
+                    sabrClient = InnerTube.plainClient().newBuilder()
+                            .protocols(java.util.Collections.singletonList(
+                                    okhttp3.Protocol.HTTP_1_1))
+                            .build();
+                }
+            }
+        }
+        return sabrClient;
+    }
+
+    /**
+     * Downloads the whole track. {@code target} is replaced atomically.
+     * Blocking; call from a worker thread.
+     */
+    public static File download(SabrBootstrap bootstrap, File target) throws IOException {
+        File part = new File(target.getPath() + ".part");
+        OkHttpClient client = sharedClient();
+
+        String url = bootstrap.serverAbrStreamingUrl;
+        byte[] playbackCookie = null;
+        boolean initialized = false;
+        int lastSequence = -1;
+        int firstSequence = -1;
+        long lastEndMs = 0;
+        int endSegment = -1;
+        boolean endOfTrack = false;
+        int requests = 0;
+        int requestsWithoutProgress = 0;
+        boolean success = false;
+        final java.util.Map<Integer, SabrCodec.Context> contexts =
+                new java.util.LinkedHashMap<Integer, SabrCodec.Context>();
+
+        FileOutputStream out = null;
+        try {
+            out = new FileOutputStream(part);
+            UmpReader ump = new UmpReader();
+
+            while (!endOfTrack && requests < MAX_REQUESTS) {
+                boolean reachedEnd = endSegment >= 0 ? lastSequence >= endSegment
+                        : bootstrap.durationMs > 0 && lastEndMs >= bootstrap.durationMs - 500;
+                if (reachedEnd && lastSequence >= 0) {
+                    break;
+                }
+                if (requestsWithoutProgress >= MAX_REQUESTS_WITHOUT_PROGRESS) {
+                    throw new SabrException("SABR stalled without progress");
+                }
+
+                long requestPlayerTimeMs = initialized ? lastEndMs : 0;
+                byte[] body = SabrCodec.encodeRequest(
+                        bootstrap, requestPlayerTimeMs, initialized, playbackCookie, null,
+                        firstSequence, lastSequence, 0, lastEndMs, contexts.values());
+                String requestUrl = withRequestNumber(url, requests);
+                requests++;
+
+                Request.Builder requestBuilder = new Request.Builder()
+                        .url(requestUrl)
+                        .post(RequestBody.create(
+                                MediaType.parse("application/x-protobuf"), body))
+                        .header("Accept", "application/vnd.yt-ump")
+                        .header("Accept-Encoding", "identity")
+                        .header("Content-Type", "application/x-protobuf");
+                if (bootstrap.userAgent != null) {
+                    requestBuilder.header("User-Agent", bootstrap.userAgent);
+                }
+                if (bootstrap.origin != null) {
+                    requestBuilder.header("Origin", bootstrap.origin);
+                    requestBuilder.header("Referer", bootstrap.origin + "/");
+                }
+                Request request = requestBuilder.build();
+
+                int sequenceBefore = lastSequence;
+                Response response = client.newCall(request).execute();
+                try {
+                    if (!response.isSuccessful()) {
+                        throw new IOException("SABR HTTP " + response.code());
+                    }
+                    String contentType = response.header("Content-Type", "");
+                    if (contentType != null && !contentType.isEmpty()
+                            && !contentType.startsWith("application/vnd.yt-ump")) {
+                        YLog.w(TAG, "unexpected content-type: " + contentType);
+                    }
+
+                    ResponseBody responseBody = response.body();
+                    if (responseBody == null) {
+                        throw new IOException("SABR response has no body");
+                    }
+                    InputStream in = responseBody.byteStream();
+                    byte[] chunk = new byte[32 * 1024];
+                    int read;
+                    List<UmpReader.Part> parts;
+
+                    // Per-response state.
+                    final java.util.Map<Integer, PendingSegment> pending =
+                            new java.util.HashMap<Integer, PendingSegment>();
+                    final java.util.Map<Integer, Integer> partHistogram =
+                            new java.util.TreeMap<Integer, Integer>();
+                    boolean stopReading = false;
+
+                    while (!stopReading && (read = in.read(chunk)) != -1) {
+                        parts = ump.feed(chunk, 0, read);
+                        for (UmpReader.Part umpPart : parts) {
+                            Integer seen = partHistogram.get(umpPart.type);
+                            partHistogram.put(umpPart.type, seen == null ? 1 : seen + 1);
+                            switch (umpPart.type) {
+                                case UmpReader.MEDIA_HEADER: {
+                                    SabrCodec.MediaHeader header =
+                                            SabrCodec.decodeMediaHeader(umpPart.payload);
+                                    PendingSegment segment = new PendingSegment(header);
+                                    segment.selected = header.matches(bootstrap.audioFormat)
+                                            && (header.videoId == null
+                                            || header.videoId.equals(bootstrap.videoId));
+                                    pending.put(header.headerId, segment);
+                                    break;
+                                }
+                                case UmpReader.MEDIA: {
+                                    if (umpPart.payload.length < 1) {
+                                        throw new SabrException("Empty UMP MEDIA part");
+                                    }
+                                    int headerId = umpPart.payload[0] & 0xff;
+                                    PendingSegment segment = pending.get(headerId);
+                                    if (segment == null) {
+                                        throw new SabrException(
+                                                "UMP MEDIA refers to unknown header " + headerId);
+                                    }
+                                    int payloadLen = umpPart.payload.length - 1;
+                                    if (payloadLen > 0) {
+                                        segment.append(umpPart.payload, 1, payloadLen);
+                                    }
+                                    break;
+                                }
+                                case UmpReader.MEDIA_END: {
+                                    if (umpPart.payload.length < 1) {
+                                        throw new SabrException("Empty UMP MEDIA_END part");
+                                    }
+                                    int headerId = umpPart.payload[0] & 0xff;
+                                    PendingSegment segment = pending.remove(headerId);
+                                    if (segment == null) {
+                                        throw new SabrException(
+                                                "UMP MEDIA_END refers to unknown header " + headerId);
+                                    }
+                                    if (segment.selected) {
+                                        SabrCodec.MediaHeader header = segment.header;
+                                        if (header.isInitSegment) {
+                                            // Init segment is written once, before media bytes.
+                                            if (lastSequence < 0) {
+                                                out.write(segment.bytes.toByteArray());
+                                            }
+                                        } else if (header.sequenceNumber > lastSequence) {
+                                            out.write(segment.bytes.toByteArray());
+                                            if (firstSequence < 0) {
+                                                firstSequence = header.sequenceNumber;
+                                            }
+                                            lastSequence = header.sequenceNumber;
+                                            long endMs = header.startMs + header.durationMs;
+                                            if (endMs > lastEndMs) {
+                                                lastEndMs = endMs;
+                                            }
+                                        }
+                                    }
+                                    break;
+                                }
+                                case UmpReader.FORMAT_INITIALIZATION_METADATA: {
+                                    SabrCodec.FormatInitialization init =
+                                            SabrCodec.decodeFormatInitialization(umpPart.payload);
+                                    // Only the selected audio profile matters here.
+                                    boolean audioProfile = init.itag == bootstrap.audioFormat.itag
+                                            && (init.lastModified == 0
+                                            || init.lastModified == bootstrap.audioFormat.lastModified);
+                                    if (audioProfile && init.hasEndSegment) {
+                                        endSegment = init.endSegmentNumber;
+                                    }
+                                    break;
+                                }
+                                case UmpReader.NEXT_REQUEST_POLICY: {
+                                    SabrCodec.NextRequestPolicy policy =
+                                            SabrCodec.decodeNextRequestPolicy(umpPart.payload);
+                                    if (policy.playbackCookie != null) {
+                                        playbackCookie = policy.playbackCookie;
+                                    }
+                                    break;
+                                }
+                                case UmpReader.SABR_REDIRECT: {
+                                    String redirect = SabrCodec.decodeRedirect(umpPart.payload);
+                                    if (redirect != null && !redirect.isEmpty()) {
+                                        url = redirect;
+                                    }
+                                    break;
+                                }
+                                case UmpReader.SABR_ERROR: {
+                                    throw new SabrException("SABR error "
+                                            + SabrCodec.decodeErrorText(umpPart.payload));
+                                }
+                                case UmpReader.STREAM_PROTECTION_STATUS: {
+                                    SabrCodec.StreamProtection protection =
+                                            SabrCodec.decodeStreamProtection(umpPart.payload);
+                                    if (protection.status >= 3) {
+                                        throw new SabrException(
+                                                "SABR attestation required (status "
+                                                        + protection.status + ")");
+                                    }
+                                    break;
+                                }
+                                case UmpReader.SABR_CONTEXT_UPDATE: {
+                                    SabrCodec.Context context =
+                                            SabrCodec.decodeContextUpdate(umpPart.payload);
+                                    if (context != null) {
+                                        contexts.put(context.type, context);
+                                    }
+                                    break;
+                                }
+                                case UmpReader.END_OF_TRACK: {
+                                    endOfTrack = true;
+                                    stopReading = true;
+                                    break;
+                                }
+                                default:
+                                    break; // reload policy, unknown parts
+                            }
+                            if (stopReading) {
+                                break;
+                            }
+                        }
+                        if (stopReading) {
+                            break;
+                        }
+                    }
+
+                    initialized = true;
+                    if (lastSequence > sequenceBefore) {
+                        requestsWithoutProgress = 0;
+                    } else {
+                        requestsWithoutProgress++;
+                    }
+                    YLog.i(TAG, "SABR request " + requests
+                            + " done: lastSeq=" + lastSequence + " endMs=" + lastEndMs
+                            + " endSegment=" + endSegment + " eot=" + endOfTrack
+                            + " parts=" + partHistogram
+                            + " ctx=" + contexts.size());
+                } finally {
+                    response.close();
+                }
+            }
+            if (lastSequence < 0) {
+                throw new SabrException("SABR session produced no media segments");
+            }
+            success = true;
+            return target;
+        } finally {
+            if (out != null) {
+                try {
+                    out.close();
+                } catch (IOException ignored) {
+                    // Handled by the success branch below.
+                }
+            }
+            if (!success) {
+                //noinspection ResultOfMethodCallIgnored
+                part.delete();
+            } else {
+                if (target.exists() && !target.delete()) {
+                    YLog.w(TAG, "cannot replace " + target);
+                }
+                if (!part.renameTo(target)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    part.delete();
+                    throw new SabrException("Cannot finalize " + target);
+                }
+            }
+        }
+    }
+
+    private static final class PendingSegment {
+        final SabrCodec.MediaHeader header;
+        boolean selected;
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+
+        PendingSegment(SabrCodec.MediaHeader header) {
+            this.header = header;
+        }
+
+        void append(byte[] data, int offset, int length) {
+            if (bytes.size() + length > MAX_SEGMENT_BYTES) {
+                throw new SabrException("SABR segment too large");
+            }
+            bytes.write(data, offset, length);
+        }
+    }
+
+    private static String withRequestNumber(String url, int requestNumber) {
+        int fragment = url.indexOf('#');
+        if (fragment < 0) {
+            fragment = url.length();
+        }
+        int query = url.indexOf('?');
+        String separator = query < 0 || query >= fragment ? "?" : "&";
+        return url.substring(0, fragment) + separator + "rn=" + requestNumber
+                + url.substring(fragment);
+    }
+}

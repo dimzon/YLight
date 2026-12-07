@@ -1,0 +1,178 @@
+package com.ylight.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.ylight.app.player.PlaybackService;
+import com.ylight.app.ui.SearchTab;
+
+/** Single-activity shell with a framework-only bottom tab bar and mini-player. */
+public class MainActivity extends Activity implements PlaybackService.Listener {
+
+    private static final int TAB_COUNT = 4;
+
+    private TextView[] tabs;
+    private View[] contents;
+    private SearchTab searchTab;
+    private com.ylight.app.ui.HomeTab homeTab;
+    private com.ylight.app.ui.LibraryTab libraryTab;
+
+    private View miniPlayer;
+    private TextView miniTitle;
+    private TextView miniToggle;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+        com.ylight.app.AppWiring.init(this);
+
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+
+        FrameLayout content = findViewById(R.id.content);
+        LinearLayout tabBar = findViewById(R.id.tab_bar);
+        tabs = new TextView[TAB_COUNT];
+        contents = new View[TAB_COUNT];
+        String[] names = {
+                getString(R.string.tab_home),
+                getString(R.string.tab_search),
+                getString(R.string.tab_library),
+                getString(R.string.tab_settings),
+        };
+
+        for (int i = 0; i < TAB_COUNT; i++) {
+            TextView label = (TextView) tabBar.getChildAt(i);
+            tabs[i] = label;
+            View tabContent;
+            if (i == 0) {
+                homeTab = new com.ylight.app.ui.HomeTab(this);
+                tabContent = homeTab.getView();
+            } else if (i == 1) {
+                searchTab = new SearchTab(this);
+                tabContent = searchTab.getView();
+            } else if (i == 2) {
+                libraryTab = new com.ylight.app.ui.LibraryTab(this);
+                tabContent = libraryTab.getView();
+            } else if (i == 3) {
+                tabContent = new com.ylight.app.ui.SettingsTab(this).getView();
+            } else {
+                TextView placeholder = new TextView(this);
+                placeholder.setText(names[i] + " (phase " + (i + 3) + ")");
+                placeholder.setTextSize(18);
+                placeholder.setGravity(Gravity.CENTER);
+                tabContent = placeholder;
+            }
+            tabContent.setVisibility(View.GONE);
+            content.addView(tabContent);
+            contents[i] = tabContent;
+
+            final int index = i;
+            label.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectTab(index);
+                }
+            });
+        }
+
+        miniPlayer = findViewById(R.id.mini_player);
+        miniTitle = findViewById(R.id.mini_title);
+        miniToggle = findViewById(R.id.mini_toggle);
+        miniToggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                PlaybackService.togglePlayPause();
+                updateMiniPlayer();
+            }
+        });
+
+        if (savedInstanceState != null) {
+            selectTab(savedInstanceState.getInt("tab", 0));
+        } else {
+            selectTab(0); // Home with recommendations, like YMusic
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // Bring the playback service up so playNow() has an instance to talk to.
+        // startService() is fine from a foreground activity and avoids the
+        // 5-second startForeground deadline while playback has not begun yet.
+        startService(new Intent(this, PlaybackService.class));
+        PlaybackService.addListener(this);
+    }
+
+    @Override
+    protected void onStop() {
+        PlaybackService.removeListener(this);
+        super.onStop();
+    }
+
+    private void selectTab(int index) {
+        for (int i = 0; i < TAB_COUNT; i++) {
+            boolean active = i == index;
+            contents[i].setVisibility(active ? View.VISIBLE : View.GONE);
+            tabs[i].setTextColor(getColor(active ? R.color.tab_active : R.color.tab_inactive));
+        }
+        if (index == 0 && homeTab != null) {
+            homeTab.onSelected();
+        }
+        if (index == 2 && libraryTab != null) {
+            libraryTab.onSelected();
+        }
+    }
+
+    private void updateMiniPlayer() {
+        String title = PlaybackService.currentTitle();
+        if (title == null) {
+            miniPlayer.setVisibility(View.GONE);
+            return;
+        }
+        miniPlayer.setVisibility(View.VISIBLE);
+        miniTitle.setText(title);
+        miniToggle.setText(PlaybackService.isPlaying()
+                ? getString(R.string.pause_symbol) : getString(R.string.play_symbol));
+    }
+
+    @Override
+    public void onChanged() {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                updateMiniPlayer();
+            }
+        });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("tab", currentTab());
+    }
+
+    private int currentTab() {
+        for (int i = 0; i < TAB_COUNT; i++) {
+            if (contents[i].getVisibility() == View.VISIBLE) {
+                return i;
+            }
+        }
+        return 0;
+    }
+}

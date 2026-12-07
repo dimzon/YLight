@@ -1,0 +1,18 @@
+plugins {
+    id 'java-library'
+}
+
+// Pure-Java data layer: no Android APIs. org.json is provided by the Android
+// platform at runtime (compileOnly) and by the Maven jar in JVM tests.
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+dependencies {
+    api 'com.squareup.okhttp3:okhttp:3.14.9'
+    compileOnly 'org.json:json:20240303'
+
+    testImplementation 'org.json:json:20240303'
+    testImplementation 'junit:junit:4.13.2'
+}

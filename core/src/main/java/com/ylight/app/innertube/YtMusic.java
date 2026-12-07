@@ -1,0 +1,1208 @@
+package com.ylight.app.innertube;
+
+import com.ylight.app.core.YLog;
+import com.ylight.app.core.jsonpath.PathBinder;
+import com.ylight.app.core.model.GridTab;
+import com.ylight.app.core.model.GridTabList;
+import com.ylight.app.core.model.ItemWrapper;
+import com.ylight.app.core.model.Section;
+import com.ylight.app.core.model.SectionTab;
+import com.ylight.app.core.model.Thumbnail;
+import com.ylight.app.core.model.TileItem;
+import com.ylight.app.core.model.VideoItem;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * High-level YouTube Music operations: search, playback URL resolution,
+ * radio queue. Pure Java over {@link InnerTube} + org.json.
+ */
+public final class YtMusic {
+
+    private static final String TAG = "YtMusic";
+
+    private YtMusic() {
+    }
+
+    // ---------------------------------------------------------------- search
+
+    /** General YTM search; shelf order already groups Songs/Videos/Albums/Artists. */
+    public static List<Track> search(String query) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("query", query);
+            body.put("suggestStats", new JSONObject()); // harmless, matches web client
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.MUSIC, "search", body);
+            List<Track> tracks = parseSearchShelves(response);
+            YLog.i(TAG, "search '" + query + "' -> " + tracks.size() + " tracks");
+            return tracks;
+        } catch (JSONException e) {
+            throw new IOException("Search parse failed", e);
+        }
+    }
+
+    private static List<Track> parseSearchShelves(JSONObject response) {
+        List<Track> tracks = new ArrayList<Track>();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        try {
+            JSONArray sections = response
+                    .getJSONObject("contents")
+                    .getJSONObject("tabbedSearchResultsRenderer")
+                    .getJSONArray("tabs")
+                    .getJSONObject(0)
+                    .getJSONObject("tabRenderer")
+                    .getJSONObject("content")
+                    .getJSONObject("sectionListRenderer")
+                    .getJSONArray("contents");
+            YLog.i(TAG, "search sections: " + sections.length());
+            for (int s = 0; s < sections.length(); s++) {
+                collectTracks(sections.optJSONObject(s), tracks, seen, 0);
+            }
+        } catch (JSONException e) {
+            YLog.w(TAG, "search shelves parse: " + e);
+        }
+        return tracks;
+    }
+
+    /**
+     * YTM search nests results as sectionList > itemSectionRenderer > musicShelfRenderer
+     * (and a musicCardShelfRenderer for the top result). Walk that tree.
+     */
+    private static void collectTracks(JSONObject node, List<Track> tracks,
+                                      java.util.Set<String> seen, int depth) {
+        if (node == null || depth > 4) {
+            return;
+        }
+        JSONObject shelf = node.optJSONObject("musicShelfRenderer");
+        if (shelf != null) {
+            addItems(shelf.optJSONArray("contents"), tracks, seen);
+            return;
+        }
+        JSONObject card = node.optJSONObject("musicCardShelfRenderer");
+        if (card != null) {
+            addItems(card.optJSONArray("contents"), tracks, seen);
+            return;
+        }
+        JSONObject section = node.optJSONObject("itemSectionRenderer");
+        if (section != null) {
+            JSONArray contents = section.optJSONArray("contents");
+            if (contents != null) {
+                for (int i = 0; i < contents.length(); i++) {
+                    collectTracks(contents.optJSONObject(i), tracks, seen, depth + 1);
+                }
+            }
+        }
+    }
+
+    private static void addItems(JSONArray items, List<Track> tracks,
+                                 java.util.Set<String> seen) {
+        if (items == null) {
+            return;
+        }
+        for (int i = 0; i < items.length(); i++) {
+            // Entries arrive wrapped: {"musicResponsiveListItemRenderer": {...}}
+            JSONObject renderer = items.optJSONObject(i);
+            if (renderer == null) {
+                continue;
+            }
+            JSONObject inner = renderer.optJSONObject("musicResponsiveListItemRenderer");
+            if (inner == null) {
+                continue;
+            }
+            Track track = parseResponsiveListItem(inner);
+            if (track != null && seen.add(track.videoId)) {
+                tracks.add(track);
+            }
+        }
+    }
+
+    private static Track parseResponsiveListItem(JSONObject item) {
+        try {
+            String title = null;
+            String author = null;
+            String duration = null;
+            String videoId = null;
+
+            JSONArray columns = item.optJSONArray("flexColumns");
+            if (columns != null) {
+                for (int c = 0; c < columns.length(); c++) {
+                    JSONObject column = columns.getJSONObject(c)
+                            .optJSONObject("musicResponsiveListItemFlexColumnRenderer");
+                    if (column == null || !column.has("text")) {
+                        continue;
+                    }
+                    JSONObject textObject = column.getJSONObject("text");
+                    String text = joinRuns(textObject);
+                    if (title == null) {
+                        title = text;
+                        // Search results carry the watchEndpoint inside the title runs.
+                        videoId = watchIdFromRuns(textObject);
+                    } else if (text != null) {
+                        String parsedDuration = extractDuration(text);
+                        if (parsedDuration != null && duration == null) {
+                            duration = parsedDuration;
+                        } else if (author == null && !isMetaText(text)) {
+                            author = text;
+                        }
+                    }
+                }
+            }
+
+            if (duration == null) {
+                JSONArray fixed = item.optJSONArray("fixedColumns");
+                if (fixed != null) {
+                    for (int c = 0; c < fixed.length(); c++) {
+                        JSONObject column = fixed.optJSONObject(c) != null
+                                ? fixed.optJSONObject(c)
+                                .optJSONObject("musicResponsiveListItemFixedColumnRenderer") : null;
+                        if (column == null || !column.has("text")) {
+                            continue;
+                        }
+                        String text = joinRuns(column.getJSONObject("text"));
+                        String parsed = extractDuration(text);
+                        if (parsed != null) {
+                            duration = parsed;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (videoId == null && item.optJSONObject("navigationEndpoint") != null) {
+                JSONObject watch = item.getJSONObject("navigationEndpoint")
+                        .optJSONObject("watchEndpoint");
+                if (watch != null) {
+                    videoId = watch.optString("videoId", null);
+                }
+            }
+            if (videoId == null && item.optJSONObject("playlistItemData") != null) {
+                videoId = item.getJSONObject("playlistItemData").optString("videoId", null);
+            }
+            if (videoId == null && item.optJSONObject("overlay") != null) {
+                videoId = watchIdFromOverlay(item.getJSONObject("overlay"));
+            }
+            if (videoId == null || videoId.isEmpty()) {
+                return null;
+            }
+
+            String thumbnail = null;
+            JSONObject thumb = item.optJSONObject("thumbnail");
+            JSONObject inner = thumb != null
+                    ? thumb.optJSONObject("musicThumbnailRenderer") : null;
+            if (inner != null) {
+                thumbnail = largestThumb(inner.optJSONObject("thumbnail"));
+            }
+            return new Track(videoId, title, author, duration, thumbnail);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** simpleText or concatenated runs of a YTM text object. */
+    private static String textOf(JSONObject textObject) {
+        if (textObject == null) {
+            return null;
+        }
+        String simple = textObject.optString("simpleText", null);
+        if (simple != null && !simple.isEmpty()) {
+            return simple;
+        }
+        return joinRuns(textObject);
+    }
+
+    /** Concatenates all text runs of a YTM text object ("Song" + " • " + "4:03"). */
+    private static String joinRuns(JSONObject textObject) {
+        JSONArray runs = textObject.optJSONArray("runs");
+        if (runs == null || runs.length() == 0) {
+            return textObject.optString("simpleText", null);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < runs.length(); i++) {
+            sb.append(runs.optJSONObject(i).optString("text", ""));
+        }
+        return sb.toString();
+    }
+
+    /** First watchEndpoint videoId among the text runs (search results). */
+    private static String watchIdFromRuns(JSONObject textObject) {
+        JSONArray runs = textObject.optJSONArray("runs");
+        if (runs == null) {
+            return null;
+        }
+        for (int i = 0; i < runs.length(); i++) {
+            JSONObject nav = runs.optJSONObject(i).optJSONObject("navigationEndpoint");
+            if (nav == null) {
+                continue;
+            }
+            JSONObject watch = nav.optJSONObject("watchEndpoint");
+            if (watch != null) {
+                String id = watch.optString("videoId", null);
+                if (id != null && !id.isEmpty()) {
+                    return id;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** playNavigationEndpoint inside the thumbnail overlay play button. */
+    private static String watchIdFromOverlay(JSONObject overlay) {
+        JSONObject item = overlay.optJSONObject("musicItemThumbnailOverlayRenderer");
+        if (item == null) {
+            return null;
+        }
+        JSONObject content = item.optJSONObject("content");
+        JSONObject play = content != null
+                ? content.optJSONObject("musicPlayButtonRenderer") : null;
+        if (play == null) {
+            return null;
+        }
+        JSONObject nav = play.optJSONObject("playNavigationEndpoint");
+        JSONObject watch = nav != null ? nav.optJSONObject("watchEndpoint") : null;
+        return watch != null ? watch.optString("videoId", null) : null;
+    }
+
+    private static String extractDuration(String text) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d{1,2}(?::\\d{2}){1,2})").matcher(text);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private static boolean isMetaText(String text) {
+        String t = text.trim();
+        if (t.isEmpty()) {
+            return true;
+        }
+        if (t.equals("Song") || t.equals("Video") || t.equals("Album") || t.equals("Artist")
+                || t.equals("Playlist") || t.equals("Single") || t.equals("EP")) {
+            return true;
+        }
+        return t.matches(".*(plays|views).*");
+    }
+
+    private static String keysOf(JSONObject object) {
+        StringBuilder sb = new StringBuilder();
+        java.util.Iterator<String> it = object.keys();
+        while (it.hasNext()) {
+            if (sb.length() > 0) {
+                sb.append(',');
+            }
+            sb.append(it.next());
+        }
+        return sb.toString();
+    }
+
+    private static String firstRun(JSONObject textObject) {
+        JSONArray runs = textObject.optJSONArray("runs");
+        if (runs != null && runs.length() > 0) {
+            return runs.optJSONObject(0).optString("text", null);
+        }
+        return null;
+    }
+
+    private static String largestThumb(JSONObject thumbnail) {
+        if (thumbnail == null) {
+            return null;
+        }
+        JSONArray variants = thumbnail.optJSONArray("thumbnails");
+        if (variants == null || variants.length() == 0) {
+            return null;
+        }
+        return variants.optJSONObject(variants.length() - 1).optString("url", null);
+    }
+
+    // ---------------------------------------------------------------- player
+
+    /**
+     * Resolves a playable audio source: a direct googlevideo URL when the
+     * client still returns one, otherwise a SABR (UMP) session buffered to a
+     * local file. Walks the client fallback order.
+     */
+    public static StreamInfo resolveAudio(String videoId)
+            throws IOException {
+        IOException last = null;
+        for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
+            try {
+                JSONObject response = playerResponse(videoId, client);
+
+                StreamInfo direct = directAudio(response, videoId, client);
+                if (direct != null) {
+                    YLog.i(TAG, "Resolved " + videoId + " via " + client.key
+                            + " (direct) itag " + direct.itag);
+                    return direct;
+                }
+
+                StreamInfo sabr = sabrAudio(response, videoId, client);
+                if (sabr != null) {
+                    YLog.i(TAG, "Resolved " + videoId + " via " + client.key
+                            + " (sabr) itag " + sabr.itag + " -> " + sabr.localPath);
+                    return sabr;
+                }
+                throw new IOException(client.key + " has neither direct URL nor SABR");
+            } catch (IOException | JSONException e) {
+                YLog.w(TAG, client.key + " failed for " + videoId + ": " + e);
+                last = e instanceof IOException ? (IOException) e
+                        : new IOException("parse", e);
+            }
+        }
+        throw last != null ? last : new IOException("No playable stream for " + videoId);
+    }
+
+    private static JSONObject playerResponse(String videoId, InnerTubeClients.Client client)
+            throws IOException, JSONException {
+        JSONObject body = new JSONObject();
+        body.put("videoId", videoId);
+        body.put("contentCheckOk", true);
+        body.put("racyCheckOk", true);
+        JSONObject response = InnerTube.get().call(client, "player", body);
+        String status = response.optJSONObject("playabilityStatus") != null
+                ? response.getJSONObject("playabilityStatus").optString("status") : "";
+        if (!"OK".equals(status)) {
+            throw new IOException(client.key + " status " + status);
+        }
+        YLog.d(TAG, "player " + videoId + " ok via " + client.key);
+        return response;
+    }
+
+    private static StreamInfo directAudio(JSONObject response, String videoId,
+                                          InnerTubeClients.Client client) throws JSONException {
+        JSONObject streamingData = response.optJSONObject("streamingData");
+        if (streamingData == null) {
+            return null;
+        }
+        JSONArray formats = streamingData.optJSONArray("adaptiveFormats");
+        if (formats == null) {
+            return null;
+        }
+        JSONObject best = null;
+        long bestBitrate = -1;
+        for (int i = 0; i < formats.length(); i++) {
+            JSONObject format = formats.getJSONObject(i);
+            if (!format.optString("mimeType", "").startsWith("audio")) {
+                continue;
+            }
+            if (format.optString("url", "").isEmpty()) {
+                continue; // ciphered or SABR item
+            }
+            long bitrate = format.optLong("bitrate", 0);
+            if (bitrate > bestBitrate) {
+                bestBitrate = bitrate;
+                best = format;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        return new StreamInfo(
+                videoId,
+                best.getString("url"),
+                null,
+                null,
+                best.optInt("itag", 0),
+                best.optString("mimeType", ""),
+                best.optLong("bitrate", 0),
+                best.optLong("contentLength", 0),
+                client.key);
+    }
+
+    /** Builds a SABR session from the player response and buffers the track to a file. */
+    private static StreamInfo sabrAudio(JSONObject response,
+                                        String videoId, InnerTubeClients.Client client)
+            throws IOException, JSONException {
+        JSONObject streamingData = response.optJSONObject("streamingData");
+        if (streamingData == null) {
+            return null;
+        }
+        String sabrUrl = streamingData.optString("serverAbrStreamingUrl", "");
+        if (sabrUrl.isEmpty()) {
+            return null;
+        }
+        String configB64 = null;
+        JSONObject playerConfig = response.optJSONObject("playerConfig");
+        if (playerConfig != null) {
+            JSONObject common = playerConfig.optJSONObject("mediaCommonConfig");
+            if (common != null) {
+                JSONObject ustreamer = common.optJSONObject("mediaUstreamerRequestConfig");
+                if (ustreamer != null) {
+                    configB64 = ustreamer.optString("videoPlaybackUstreamerConfig", null);
+                }
+            }
+        }
+        if (configB64 == null || configB64.isEmpty()) {
+            YLog.w(TAG, client.key + ": no videoPlaybackUstreamerConfig");
+            return null;
+        }
+        byte[] ustreamerConfig;
+        try {
+            ustreamerConfig = decodeBase64Url(configB64);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("bad ustreamer config", e);
+        }
+
+        JSONArray formats = streamingData.optJSONArray("adaptiveFormats");
+        if (formats == null) {
+            return null;
+        }
+        JSONObject audio = pickSabrAudio(formats);
+        JSONObject video = pickDiscardVideo(formats);
+        if (audio == null || video == null) {
+            YLog.w(TAG, client.key + ": no SABR audio/video formats");
+            return null;
+        }
+
+        long durationMs = audio.optLong("approxDurationMs", 0);
+        if (durationMs <= 0) {
+            JSONObject details = response.optJSONObject("videoDetails");
+            long seconds = details != null ? details.optLong("lengthSeconds", 0) : 0;
+            durationMs = seconds * 1000L;
+        }
+        String audioTrackId = null;
+        JSONObject audioTrack = audio.optJSONObject("audioTrack");
+        if (audioTrack != null) {
+            audioTrackId = audioTrack.optString("id", null);
+        }
+        String mime = audio.optString("mimeType", "");
+        int semi = mime.indexOf(';');
+        if (semi > 0) {
+            mime = mime.substring(0, semi);
+        }
+
+        com.ylight.app.sabr.SabrBootstrap.FormatId audioFormat =
+                formatId(audio);
+        com.ylight.app.sabr.SabrBootstrap.FormatId videoFormat =
+                formatId(video);
+        if (audioFormat.lastModified == 0) {
+            YLog.w(TAG, client.key + ": SABR audio format has no lastModified");
+            return null;
+        }
+        if (videoFormat.lastModified == 0) {
+            YLog.w(TAG, client.key + ": SABR video format has no lastModified");
+            return null;
+        }
+
+        String origin = "WEB_REMIX".equals(client.clientName)
+                ? "https://music.youtube.com" : null;
+        com.ylight.app.sabr.SabrBootstrap bootstrap =
+                new com.ylight.app.sabr.SabrBootstrap(
+                        videoId,
+                        sabrUrl,
+                        ustreamerConfig,
+                        client.clientId,
+                        client.clientVersion,
+                        client.userAgent,
+                        origin,
+                        audioFormat,
+                        videoFormat,
+                        video.optInt("height", 144),
+                        audioTrackId,
+                        audio.optBoolean("isDrc", false),
+                        durationMs,
+                        mime);
+
+        return new StreamInfo(videoId, null, null, bootstrap,
+                audioFormat.itag, mime, audio.optLong("bitrate", 0),
+                audio.optLong("contentLength", 0), client.key + "+sabr");
+    }
+
+    private static byte[] decodeBase64Url(String value) {
+        String padded = value.replace('-', '+').replace('_', '/');
+        int remainder = padded.length() % 4;
+        if (remainder == 2) {
+            padded += "==";
+        } else if (remainder == 3) {
+            padded += "=";
+        }
+        return java.util.Base64.getDecoder().decode(padded);
+    }
+
+    private static com.ylight.app.sabr.SabrBootstrap.FormatId formatId(JSONObject format) {
+        long lastModified = 0;
+        try {
+            lastModified = Long.parseLong(format.optString("lastModified", "0"));
+        } catch (NumberFormatException ignored) {
+            // keep 0
+        }
+        return new com.ylight.app.sabr.SabrBootstrap.FormatId(
+                format.optInt("itag", 0),
+                lastModified,
+                format.optString("xtags", null));
+    }
+
+    private static final int[] SABR_AUDIO_PREFERENCE = {251, 250, 249, 140, 139};
+
+    private static JSONObject pickSabrAudio(JSONArray formats) throws JSONException {
+        JSONObject byPreference = null;
+        for (int preferred : SABR_AUDIO_PREFERENCE) {
+            for (int i = 0; i < formats.length(); i++) {
+                JSONObject format = formats.getJSONObject(i);
+                if (format.optInt("itag", 0) != preferred) {
+                    continue;
+                }
+                if (!format.optString("mimeType", "").startsWith("audio")) {
+                    continue;
+                }
+                if (!hasSabrIdentity(format)) {
+                    continue;
+                }
+                byPreference = format;
+                break;
+            }
+            if (byPreference != null) {
+                return byPreference;
+            }
+        }
+        JSONObject best = null;
+        long bestBitrate = -1;
+        for (int i = 0; i < formats.length(); i++) {
+            JSONObject format = formats.getJSONObject(i);
+            if (!format.optString("mimeType", "").startsWith("audio")) {
+                continue;
+            }
+            if (!hasSabrIdentity(format)) {
+                continue;
+            }
+            long bitrate = format.optLong("bitrate", 0);
+            if (bitrate > bestBitrate) {
+                bestBitrate = bitrate;
+                best = format;
+            }
+        }
+        return best;
+    }
+
+    private static JSONObject pickDiscardVideo(JSONArray formats) throws JSONException {
+        JSONObject smallest = null;
+        int smallestHeight = Integer.MAX_VALUE;
+        for (int i = 0; i < formats.length(); i++) {
+            JSONObject format = formats.getJSONObject(i);
+            if (!format.optString("mimeType", "").startsWith("video")) {
+                continue;
+            }
+            int height = format.optInt("height", 0);
+            if (height <= 0 || !hasSabrIdentity(format)) {
+                continue;
+            }
+            if (height < smallestHeight) {
+                smallestHeight = height;
+                smallest = format;
+            }
+        }
+        return smallest;
+    }
+
+    private static boolean hasSabrIdentity(JSONObject format) {
+        if (format.optInt("itag", 0) <= 0) {
+            return false;
+        }
+        long lastModified = 0;
+        try {
+            lastModified = Long.parseLong(format.optString("lastModified", "0"));
+        } catch (NumberFormatException ignored) {
+            // keep 0
+        }
+        return lastModified > 0;
+    }
+
+    /** Metadata of the resolved track (used by the player UI). */
+    public static Track trackDetails(String videoId) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("videoId", videoId);
+            body.put("contentCheckOk", true);
+            body.put("racyCheckOk", true);
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.ANDROID, "player", body);
+            JSONObject details = response.optJSONObject("videoDetails");
+            if (details == null) {
+                return new Track(videoId, videoId, "", null, null);
+            }
+            String thumb = null;
+            JSONArray thumbs = details.optJSONObject("thumbnail") != null
+                    ? details.getJSONObject("thumbnail").optJSONArray("thumbnails") : null;
+            if (thumbs != null && thumbs.length() > 0) {
+                thumb = thumbs.getJSONObject(thumbs.length() - 1).optString("url", null);
+            }
+            long seconds = details.optLong("lengthSeconds", 0);
+            return new Track(
+                    videoId,
+                    details.optString("title", videoId),
+                    details.optString("author", ""),
+                    seconds > 0 ? formatDuration(seconds) : null,
+                    thumb);
+        } catch (JSONException e) {
+            return new Track(videoId, videoId, "", null, null);
+        }
+    }
+
+    // ----------------------------------------------------------------- radio
+
+    /** Radio queue for a seed video (RD playlist), excluding the seed itself. */
+    public static List<Track> radio(String videoId) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("videoId", videoId);
+            body.put("playlistId", "RD" + videoId);
+            JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "next", body);
+            List<Track> tracks = parseQueue(response, videoId);
+            YLog.i(TAG, "radio for " + videoId + " -> " + tracks.size() + " tracks");
+            return tracks;
+        } catch (JSONException e) {
+            throw new IOException("Radio parse failed", e);
+        }
+    }
+
+    private static List<Track> parseQueue(JSONObject response, String excludeVideoId) {
+        List<Track> tracks = new ArrayList<Track>();
+        JSONObject panel = findPlaylistPanel(response, 0);
+        if (panel == null) {
+            YLog.w(TAG, "queue: playlistPanelRenderer not found");
+            return tracks;
+        }
+        JSONArray contents = panel.optJSONArray("contents");
+        if (contents == null) {
+            return tracks;
+        }
+        try {
+            for (int i = 0; i < contents.length(); i++) {
+                JSONObject entry = contents.optJSONObject(i);
+                if (entry == null) {
+                    continue;
+                }
+                JSONObject video = entry.optJSONObject("playlistPanelVideoRenderer");
+                if (video == null) {
+                    continue;
+                }
+                String id = null;
+                JSONObject nav = video.optJSONObject("navigationEndpoint");
+                if (nav != null && nav.optJSONObject("watchEndpoint") != null) {
+                    id = nav.getJSONObject("watchEndpoint").optString("videoId", null);
+                }
+                if (id == null || id.equals(excludeVideoId)) {
+                    continue;
+                }
+                String title = video.optJSONObject("title") != null
+                        ? firstRun(video.getJSONObject("title")) : null;
+                String author = video.optJSONObject("longBylineText") != null
+                        ? firstRun(video.getJSONObject("longBylineText")) : null;
+                String duration = video.optJSONObject("lengthText") != null
+                        ? firstRun(video.getJSONObject("lengthText")) : null;
+                String thumb = video.optJSONObject("thumbnail") != null
+                        ? largestThumb(video.getJSONObject("thumbnail")) : null;
+                tracks.add(new Track(id, title, author, duration, thumb));
+            }
+        } catch (JSONException e) {
+            YLog.w(TAG, "queue parse: " + e);
+        }
+        return tracks;
+    }
+
+    // ------------------------------------------------------------ music home
+
+    /** One Home carousel: title plus mix/playlist cards (or songs). */
+    public static final class MusicShelf {
+        public final String title;
+        public final List<MixCard> mixes = new ArrayList<MixCard>();
+
+        MusicShelf(String title) {
+            this.title = title;
+        }
+    }
+
+    /** A YTM mix/playlist card (musicTwoRowItemRenderer with browseEndpoint). */
+    public static final class MixCard {
+        public final String title;
+        public final String subtitle;
+        public final String thumbnailUrl;
+        public final String browseId;
+        public final String params;
+
+        MixCard(String title, String subtitle, String thumbnailUrl,
+                String browseId, String params) {
+            this.title = title;
+            this.subtitle = subtitle;
+            this.thumbnailUrl = thumbnailUrl;
+            this.browseId = browseId;
+            this.params = params;
+        }
+    }
+
+    /** Fetches FEmusic_home and parses its carousels. */
+    public static List<MusicShelf> musicHome() throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("browseId", "FEmusic_home");
+            JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
+            return parseMusicHome(response);
+        } catch (JSONException e) {
+            throw new IOException("Music home parse failed", e);
+        }
+    }
+
+    /**
+     * Pure FEmusic_home parser: singleColumnBrowseResultsRenderer -> tabs[0]
+     * -> sectionListRenderer -> contents[*] -> musicCarouselShelfRenderer
+     * (header title + musicTwoRowItemRenderer cards).
+     */
+    public static List<MusicShelf> parseMusicHome(JSONObject response) {
+        List<MusicShelf> shelves = new ArrayList<MusicShelf>();
+        JSONArray sections = null;
+        try {
+            sections = response
+                    .getJSONObject("contents")
+                    .getJSONObject("singleColumnBrowseResultsRenderer")
+                    .getJSONArray("tabs")
+                    .getJSONObject(0)
+                    .getJSONObject("tabRenderer")
+                    .getJSONObject("content")
+                    .getJSONObject("sectionListRenderer")
+                    .getJSONArray("contents");
+        } catch (JSONException e) {
+            YLog.w(TAG, "music home: no sections: " + e);
+            return shelves;
+        }
+        for (int s = 0; s < sections.length(); s++) {
+            JSONObject section = sections.optJSONObject(s);
+            JSONObject carousel = section != null
+                    ? section.optJSONObject("musicCarouselShelfRenderer") : null;
+            if (carousel == null) {
+                continue;
+            }
+            String title = null;
+            JSONObject header = carousel.optJSONObject("header");
+            JSONObject shelfHeader = header != null
+                    ? header.optJSONObject("musicCarouselShelfBasicHeaderRenderer") : null;
+            if (shelfHeader != null) {
+                title = textOf(shelfHeader.optJSONObject("title"));
+            }
+            MusicShelf shelf = new MusicShelf(title != null ? title : "");
+            JSONArray items = carousel.optJSONArray("contents");
+            if (items != null) {
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject wrapper = items.optJSONObject(i);
+                    JSONObject twoRow = wrapper != null
+                            ? wrapper.optJSONObject("musicTwoRowItemRenderer") : null;
+                    if (twoRow == null) {
+                        continue;
+                    }
+                    MixCard card = parseMixCard(twoRow);
+                    if (card != null) {
+                        shelf.mixes.add(card);
+                    }
+                }
+            }
+            if (!shelf.mixes.isEmpty()) {
+                shelves.add(shelf);
+            }
+        }
+        YLog.i(TAG, "music home -> " + shelves.size() + " shelves");
+        return shelves;
+    }
+
+    private static MixCard parseMixCard(JSONObject twoRow) {
+        JSONObject nav = twoRow.optJSONObject("navigationEndpoint");
+        JSONObject browse = nav != null ? nav.optJSONObject("browseEndpoint") : null;
+        if (browse == null) {
+            return null;
+        }
+        String browseId = browse.optString("browseId", null);
+        if (browseId == null || browseId.isEmpty()) {
+            return null;
+        }
+        String title = textOf(twoRow.optJSONObject("title"));
+        String subtitle = textOf(twoRow.optJSONObject("subtitle"));
+        String thumb = null;
+        JSONObject thumbRenderer = twoRow.optJSONObject("thumbnailRenderer");
+        JSONObject musicThumb = thumbRenderer != null
+                ? thumbRenderer.optJSONObject("musicThumbnailRenderer") : null;
+        if (musicThumb != null) {
+            thumb = largestThumb(musicThumb.optJSONObject("thumbnail"));
+        }
+        return new MixCard(title, subtitle, thumb, browseId,
+                browse.optString("params", null));
+    }
+
+    /** Fetches one mix/playlist page and returns its songs. */
+    public static List<Track> musicPlaylist(String browseId, String params)
+            throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("browseId", browseId);
+            if (params != null && !params.isEmpty()) {
+                body.put("params", params);
+            }
+            JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
+            return parseMusicPlaylist(response);
+        } catch (JSONException e) {
+            throw new IOException("Music playlist parse failed", e);
+        }
+    }
+
+    /**
+     * Pure mix parser: finds musicPlaylistShelfRenderer and turns its
+     * musicResponsiveListItemRenderer entries into tracks.
+     */
+    public static List<Track> parseMusicPlaylist(JSONObject response) {
+        List<Track> tracks = new ArrayList<Track>();
+        JSONObject shelf = findMusicPlaylistShelf(response, 0);
+        if (shelf == null) {
+            YLog.w(TAG, "music playlist: shelf not found");
+            return tracks;
+        }
+        JSONArray items = shelf.optJSONArray("contents");
+        if (items == null) {
+            return tracks;
+        }
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject wrapper = items.optJSONObject(i);
+            JSONObject renderer = wrapper != null
+                    ? wrapper.optJSONObject("musicResponsiveListItemRenderer") : null;
+            if (renderer == null) {
+                continue;
+            }
+            Track track = parseResponsiveListItem(renderer);
+            if (track != null && seen.add(track.videoId)) {
+                tracks.add(track);
+            }
+        }
+        YLog.i(TAG, "music playlist -> " + tracks.size() + " tracks");
+        return tracks;
+    }
+
+    private static JSONObject findMusicPlaylistShelf(Object node, int depth) {
+        if (node == null || depth > 15) {
+            return null;
+        }
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject shelf = object.optJSONObject("musicPlaylistShelfRenderer");
+            if (shelf != null) {
+                return shelf;
+            }
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                JSONObject found = findMusicPlaylistShelf(object.opt(keys.next()), depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+            return null;
+        }
+        if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject found = findMusicPlaylistShelf(array.opt(i), depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    // ----------------------------------------------------------- subscriptions
+
+    /** A subscribed channel as TV renders it (MSC TileItem: open browse endpoint). */
+    public static final class ChannelItem {
+        public final String channelId;
+        public final String params;
+        public final String title;
+        public final String thumbnailUrl;
+
+        ChannelItem(String channelId, String params, String title, String thumbnailUrl) {
+            this.channelId = channelId;
+            this.params = params;
+            this.title = title;
+            this.thumbnailUrl = thumbnailUrl;
+        }
+    }
+
+    /** Subscriptions surface: videos (when present) plus channel tiles. */
+    public static final class SubscriptionFeed {
+        public final List<Track> videos = new ArrayList<Track>();
+        public final List<ChannelItem> channels = new ArrayList<ChannelItem>();
+    }
+
+    /** Fetches and parses FEsubscriptions with the TV client. */
+    public static SubscriptionFeed subscriptionsFeed() throws IOException {
+        try {
+            JSONObject response = browse(InnerTubeClients.TVHTML5, "FEsubscriptions", null);
+            return parseSubscriptions(response);
+        } catch (JSONException e) {
+            throw new IOException("Subscriptions parse failed", e);
+        }
+    }
+
+    /**
+     * Pure parser over one TV browse response, bound through the vendored
+     * MediaServiceCore DTOs: GridTabList (channel tabs) + SectionTab (shelves
+     * with tileRenderer/VideoItem entries).
+     */
+    public static SubscriptionFeed parseSubscriptions(JSONObject response) {
+        SubscriptionFeed feed = new SubscriptionFeed();
+
+        GridTabList tabList = PathBinder.bind(response, GridTabList.class);
+        if (tabList != null && tabList.getTabs() != null) {
+            for (GridTab tab : tabList.getTabs()) {
+                if (tab == null) {
+                    continue;
+                }
+                String params = tab.getParams();
+                if (params == null || params.isEmpty()) {
+                    continue; // the "All" tab has no channel params
+                }
+                String title = tab.getTitle();
+                String thumb = firstThumbUrl(tab.getThumbnails());
+                String browseId = tab.getBrowseId() != null ? tab.getBrowseId() : "FEsubscriptions";
+                feed.channels.add(new ChannelItem(browseId, params, title, thumb));
+            }
+        }
+
+        collectSections(response, feed, new java.util.HashSet<String>());
+        YLog.i(TAG, "subscriptions -> " + feed.videos.size() + " videos, "
+                + feed.channels.size() + " channels");
+        return feed;
+    }
+
+    private static void parseSection(Section section, SubscriptionFeed feed,
+                                     java.util.Set<String> seen) {
+        if (section == null || section.getItemWrappers() == null) {
+            return;
+        }
+        String sectionTitle = section.getTitle();
+        for (ItemWrapper wrapper : section.getItemWrappers()) {
+            if (wrapper == null) {
+                continue;
+            }
+            TileItem tile = wrapper.getTileItem();
+            if (tile != null) {
+                String videoId = tile.getVideoId();
+                if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
+                    continue;
+                }
+                String author = sectionTitle;
+                if (author == null && tile.getMetadata() != null) {
+                    author = tile.getMetadata().getFirstLineItem();
+                }
+                feed.videos.add(new Track(
+                        videoId,
+                        tile.getTitle(),
+                        author,
+                        tile.getBadgeText(),
+                        firstThumbUrl(tile.getThumbnails())));
+                continue;
+            }
+            VideoItem video = wrapper.getVideoItem();
+            if (video != null) {
+                String videoId = video.getVideoId();
+                if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
+                    continue;
+                }
+                CharSequence userName = video.getUserName();
+                feed.videos.add(new Track(
+                        videoId,
+                        video.getTitle(),
+                        userName != null ? userName.toString() : null,
+                        video.getLengthText(),
+                        firstThumbUrl(video.getThumbnails())));
+            }
+        }
+    }
+
+    private static String firstThumbUrl(List<Thumbnail> thumbnails) {
+        return thumbnails != null && !thumbnails.isEmpty()
+                ? thumbnails.get(thumbnails.size() - 1).getUrl() : null;
+    }
+
+    /** Tab renderer marked "selected", or the first tab. */
+    private static JSONObject findSelectedTabRenderer(JSONObject response) {
+        JSONArray tabs = findTabsArray(response);
+        if (tabs == null) {
+            return null;
+        }
+        JSONObject first = null;
+        for (int i = 0; i < tabs.length(); i++) {
+            JSONObject wrapper = tabs.optJSONObject(i);
+            JSONObject tab = wrapper != null ? wrapper.optJSONObject("tabRenderer") : null;
+            if (tab == null) {
+                continue;
+            }
+            if (first == null) {
+                first = tab;
+            }
+            if (tab.optBoolean("selected", false)) {
+                return tab;
+            }
+        }
+        return first;
+    }
+
+    private static JSONArray findTabsArray(JSONObject response) {
+        JSONObject contents = response.optJSONObject("contents");
+        JSONObject tvBrowse = contents != null
+                ? contents.optJSONObject("tvBrowseRenderer") : null;
+        JSONObject content = tvBrowse != null
+                ? tvBrowse.optJSONObject("content") : null;
+        JSONObject secondary = content != null
+                ? content.optJSONObject("tvSecondaryNavRenderer") : null;
+        JSONArray sections = secondary != null
+                ? secondary.optJSONArray("sections") : null;
+        JSONObject section = sections != null && sections.length() > 0
+                && sections.optJSONObject(0) != null
+                ? sections.optJSONObject(0).optJSONObject("tvSecondaryNavSectionRenderer")
+                : null;
+        return section != null ? section.optJSONArray("tabs") : null;
+    }
+
+    /** Videos of one channel tab (browse FEsubscriptions with the tab params). */
+    public static List<Track> channelVideos(String channelId, String params)
+            throws IOException {
+        try {
+            JSONObject response = browse(InnerTubeClients.TVHTML5,
+                    "FEsubscriptions", params);
+            return parseChannelFeed(response);
+        } catch (JSONException e) {
+            throw new IOException("Channel parse failed", e);
+        }
+    }
+
+    /**
+     * Binds SectionTab from either a direct TV surface browse response
+     * (home) or one with a secondary-nav tab set (subscriptions, channel
+     * feeds). MediaServiceCore paths: $.content.tvSurfaceContentRenderer
+     * .content.sectionListRenderer.contents[*].shelfRenderer.
+     */
+    private static void collectSections(JSONObject response, SubscriptionFeed feed,
+                                        java.util.Set<String> seen) {
+        SectionTab sectionTab = bindSections(response);
+        if (sectionTab == null || sectionTab.getSections() == null) {
+            return;
+        }
+        for (Section section : sectionTab.getSections()) {
+            parseSection(section, feed, seen);
+        }
+    }
+
+    private static SectionTab bindSections(JSONObject response) {
+        JSONObject container = surfaceContainer(response);
+        if (container == null) {
+            return null;
+        }
+        try {
+            JSONObject wrapper = new JSONObject();
+            wrapper.put("content", container);
+            return PathBinder.bind(wrapper, SectionTab.class);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** tvBrowseRenderer.content, or the selected tab's content. */
+    private static JSONObject surfaceContainer(JSONObject response) {
+        JSONObject contents = response.optJSONObject("contents");
+        JSONObject tvBrowse = contents != null
+                ? contents.optJSONObject("tvBrowseRenderer") : null;
+        JSONObject content = tvBrowse != null
+                ? tvBrowse.optJSONObject("content") : null;
+        if (content == null) {
+            return null;
+        }
+        if (content.has("tvSurfaceContentRenderer")) {
+            return content;
+        }
+        JSONObject selectedTab = findSelectedTabRenderer(response);
+        return selectedTab != null ? selectedTab.optJSONObject("content") : null;
+    }
+
+    /** Home feed (browseId "default") as a flat video list. */
+    public static List<Track> homeFeed() throws IOException {
+        try {
+            JSONObject response = browse(InnerTubeClients.TVHTML5, "default", null);
+            return parseHome(response);
+        } catch (JSONException e) {
+            throw new IOException("Home parse failed", e);
+        }
+    }
+
+    /** Pure Home parser over one TV browse response. */
+    public static List<Track> parseHome(JSONObject response) {
+        SubscriptionFeed feed = new SubscriptionFeed();
+        collectSections(response, feed, new java.util.HashSet<String>());
+        YLog.i(TAG, "home -> " + feed.videos.size() + " videos");
+        return feed.videos;
+    }
+
+    /** Pure channel-feed parser (browse FEsubscriptions + channel params). */
+    public static List<Track> parseChannelFeed(JSONObject response) {
+        SubscriptionFeed feed = new SubscriptionFeed();
+        collectSections(response, feed, new java.util.HashSet<String>());
+        YLog.i(TAG, "channel feed -> " + feed.videos.size() + " videos");
+        return feed.videos;
+    }
+
+    private static JSONObject browse(InnerTubeClients.Client client, String browseId,
+                                     String params) throws IOException, JSONException {
+        JSONObject body = new JSONObject();
+        body.put("browseId", browseId);
+        if (params != null && !params.isEmpty()) {
+            body.put("params", params);
+        }
+        body.put("racyCheckOk", true);
+        body.put("contentCheckOk", true);
+        JSONObject tvAppInfo = new JSONObject();
+        tvAppInfo.put("appQuality", "TV_APP_QUALITY_LIMITED_ANIMATION");
+        tvAppInfo.put("zylonLeftNav", true);
+        body.put("tvAppInfo", tvAppInfo);
+        body.put("webpSupport", false);
+        body.put("animatedWebpSupport", true);
+        return InnerTube.get().call(client, "browse", body);
+    }
+
+    /** Walks the response tree looking for the playlist panel (watch-next layout varies). */
+    private static JSONObject findPlaylistPanel(Object node, int depth) {
+        if (node == null || depth > 12) {
+            return null;
+        }
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject panel = object.optJSONObject("playlistPanelRenderer");
+            if (panel != null) {
+                return panel;
+            }
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                JSONObject found = findPlaylistPanel(object.opt(keys.next()), depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+            return null;
+        }
+        if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject found = findPlaylistPanel(array.opt(i), depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    public static String formatDuration(long seconds) {
+        long h = seconds / 3600;
+        long m = (seconds % 3600) / 60;
+        long s = seconds % 60;
+        if (h > 0) {
+            return String.format("%d:%02d:%02d", h, m, s);
+        }
+        return String.format("%d:%02d", m, s);
+    }
+}

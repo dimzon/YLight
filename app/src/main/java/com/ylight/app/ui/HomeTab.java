@@ -1,0 +1,188 @@
+package com.ylight.app.ui;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.ylight.app.R;
+import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.YtMusic;
+import com.ylight.app.player.PlaybackService;
+
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Home tab, organized like the original YMusic: a vertical stack of shelves
+ * (carousels) filled with cards. Here the cards are YTM mixes; tapping one
+ * loads the mix tracks and starts playback.
+ */
+public final class HomeTab {
+
+    private final Activity activity;
+    private final View view;
+    private final TextView status;
+    private final LinearLayout sections;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean loaded;
+    private boolean loading;
+
+    public HomeTab(Activity activity) {
+        this.activity = activity;
+        view = LayoutInflater.from(activity).inflate(R.layout.home_tab, null);
+        status = view.findViewById(R.id.home_status);
+        sections = view.findViewById(R.id.home_sections);
+    }
+
+    public View getView() {
+        return view;
+    }
+
+    public void onSelected() {
+        if (loaded || loading) {
+            return;
+        }
+        load();
+    }
+
+    private void load() {
+        loading = true;
+        status.setText(R.string.home_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<YtMusic.MusicShelf> shelves = null;
+                Exception failure = null;
+                try {
+                    shelves = YtMusic.musicHome();
+                } catch (Exception e) {
+                    failure = e;
+                }
+                final List<YtMusic.MusicShelf> finalShelves = shelves;
+                final Exception error = failure;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        loading = false;
+                        if (error != null) {
+                            status.setText(activity.getString(R.string.home_failed)
+                                    + ": " + error.getMessage());
+                            return;
+                        }
+                        loaded = true;
+                        status.setText(activity.getString(R.string.home_recommendations));
+                        renderShelves(finalShelves);
+                    }
+                });
+            }
+        });
+    }
+
+    private void renderShelves(List<YtMusic.MusicShelf> shelves) {
+        sections.removeAllViews();
+        if (shelves == null) {
+            return;
+        }
+        for (YtMusic.MusicShelf shelf : shelves) {
+            TextView header = new TextView(activity);
+            header.setText(shelf.title);
+            header.setTextSize(18);
+            header.setTypeface(Typeface.DEFAULT_BOLD);
+            header.setPadding(8, 16, 8, 8);
+            sections.addView(header);
+
+            HorizontalScrollView scroll = new HorizontalScrollView(activity);
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (YtMusic.MixCard card : shelf.mixes) {
+                row.addView(buildCard(card));
+            }
+            scroll.addView(row);
+            sections.addView(scroll);
+        }
+    }
+
+    private View buildCard(final YtMusic.MixCard card) {
+        LinearLayout layout = new LinearLayout(activity);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(12, 10, 12, 10);
+        layout.setGravity(Gravity.CENTER_VERTICAL);
+        layout.setBackgroundColor(Color.rgb(32, 32, 36));
+
+        TextView title = new TextView(activity);
+        title.setText(card.title != null ? card.title : card.browseId);
+        title.setTextSize(15);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(Color.WHITE);
+        title.setMaxLines(2);
+        layout.addView(title);
+
+        if (card.subtitle != null) {
+            TextView subtitle = new TextView(activity);
+            subtitle.setText(card.subtitle);
+            subtitle.setTextSize(12);
+            subtitle.setTextColor(Color.LTGRAY);
+            subtitle.setMaxLines(1);
+            layout.addView(subtitle);
+        }
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(360,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.setMargins(8, 0, 8, 0);
+        layout.setLayoutParams(params);
+
+        layout.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openMix(card);
+            }
+        });
+        return layout;
+    }
+
+    private void openMix(final YtMusic.MixCard card) {
+        status.setText(activity.getString(R.string.home_loading_mix, card.title));
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Track> tracks = null;
+                Exception failure = null;
+                try {
+                    tracks = YtMusic.musicPlaylist(card.browseId, card.params);
+                } catch (Exception e) {
+                    failure = e;
+                }
+                final List<Track> finalTracks = tracks;
+                final Exception error = failure;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (error != null || finalTracks == null || finalTracks.isEmpty()) {
+                            status.setText(activity.getString(R.string.home_failed)
+                                    + ": " + (error != null ? error.getMessage()
+                                    : activity.getString(R.string.home_empty_mix)));
+                            return;
+                        }
+                        status.setText(activity.getString(R.string.home_recommendations));
+                        PlaybackService.playNow(finalTracks, 0);
+                        Toast.makeText(activity,
+                                activity.getString(R.string.home_playing_mix,
+                                        card.title != null ? card.title : ""),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
+    }
+}

@@ -1,0 +1,23 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Built packages
+YLight-debug.apk
+YLight-release.apk
+*.apk
+*.aab
+
+# Signing (one key for debug+release; see keystore.properties)
+keystore.properties
+keystore/
+*.jks
+
+# Local agent notes
+.zcode/
