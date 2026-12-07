@@ -9,10 +9,12 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
@@ -119,6 +121,14 @@ public final class HomeTab {
         layout.setPadding(12, 10, 12, 10);
         layout.setGravity(Gravity.CENTER_VERTICAL);
         layout.setBackgroundColor(Color.rgb(32, 32, 36));
+
+        if (card.thumbnailUrl != null && !card.thumbnailUrl.isEmpty()) {
+            ImageView cover = new ImageView(activity);
+            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            layout.addView(cover, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 180));
+            ImageLoader.load(card.thumbnailUrl, cover);
+        }
 
         TextView title = new TextView(activity);
         title.setText(card.title != null ? card.title : card.browseId);

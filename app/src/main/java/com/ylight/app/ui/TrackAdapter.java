@@ -6,8 +6,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
+import android.widget.ImageView;
 import android.widget.TextView;
 
+import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
 
@@ -65,12 +67,24 @@ public final class TrackAdapter extends BaseAdapter {
         Track track = tracks.get(position);
         TextView title = row.findViewById(R.id.track_title);
         TextView subtitle = row.findViewById(R.id.track_subtitle);
+        ImageView thumb = row.findViewById(R.id.track_thumb);
         title.setText(track.title != null ? track.title : track.videoId);
         String sub = track.author != null ? track.author : "";
         if (track.durationText != null) {
             sub = sub.isEmpty() ? track.durationText : sub + " · " + track.durationText;
         }
         subtitle.setText(sub);
+        boolean hasThumb = track.thumbnailUrl != null && !track.thumbnailUrl.isEmpty();
+        thumb.setVisibility(hasThumb ? View.VISIBLE : View.GONE);
+        View text = row.findViewById(R.id.track_text);
+        int textStart = hasThumb
+                ? (int) (12 * row.getResources().getDisplayMetrics().density) : 0;
+        text.setPaddingRelative(textStart, 0, 0, 0);
+        if (hasThumb) {
+            ImageLoader.load(track.thumbnailUrl, thumb);
+        } else {
+            ImageLoader.load(null, thumb);
+        }
         final Track clickable = track;
         final int itemPosition = position;
         // A row with a long-click listener is long-clickable and swallows the
