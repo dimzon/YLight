@@ -15,6 +15,7 @@
     <string name="search_go">Search</string>
     <string name="search_failed">Search failed</string>
     <string name="search_recent">Recent searches</string>
+    <string name="search_suggestions">Suggestions</string>
     <string name="stream_failed">Could not resolve stream</string>
     <string name="action_previous">Previous</string>
     <string name="action_play_pause">Play or pause</string>

@@ -218,6 +218,21 @@ public class MusicParseTest {
         }
     }
 
+    @Test
+    public void parsesSuggestions() throws Exception {
+        // Firefox-client payload: [query, [suggestions...], [], {...}].
+        String payload = "[\"rihanna\",[\"rihanna diamonds\",\"rihanna live\","
+                + "\"rihanna karaoke\"],[],{\"google:suggestsubtypes\":[[512],[512]]}]";
+        List<String> items = YtMusic.parseSuggestions(payload);
+        assertEquals(3, items.size());
+        assertEquals("rihanna diamonds", items.get(0));
+
+        assertEquals("caps at 12", 12, YtMusic.parseSuggestions(
+                "[\"q\",[\"s0\",\"s1\",\"s2\",\"s3\",\"s4\",\"s5\",\"s6\",\"s7\","
+                        + "\"s8\",\"s9\",\"s10\",\"s11\",\"s12\",\"s13\"]] ").size());
+        assertTrue(YtMusic.parseSuggestions("[\"q\",[]]").isEmpty());
+    }
+
     private static JSONObject sabrFormat(int itag, String mime, long bitrate)
             throws Exception {
         JSONObject format = format(itag, mime, bitrate);

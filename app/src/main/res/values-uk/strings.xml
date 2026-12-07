@@ -15,6 +15,7 @@
     <string name="search_go">Знайти</string>
     <string name="search_failed">Помилка пошуку</string>
     <string name="search_recent">Недавні запити</string>
+    <string name="search_suggestions">Підказки</string>
     <string name="stream_failed">Не вдалося отримати потік</string>
     <string name="action_previous">Попередній</string>
     <string name="action_play_pause">Грати або пауза</string>

@@ -1634,4 +1634,58 @@ public final class YtMusic {
         }
         return String.format("%d:%02d", m, s);
     }
+
+    private static final int SUGGESTION_LIMIT = 12;
+
+    /**
+     * Server search suggestions from suggestqueries (firefox client returns a
+     * plain UTF-8 JSON array, no auth, works where YTM is geo-blocked). Goes
+     * through {@link InnerTube#execute} so auto stealth covers it too.
+     */
+    public static List<String> suggestions(String query) throws IOException {
+        String trimmed = query == null ? "" : query.trim();
+        if (trimmed.isEmpty()) {
+            return new ArrayList<String>();
+        }
+        try {
+            return parseSuggestions(fetchSuggestions(trimmed));
+        } catch (JSONException e) {
+            throw new IOException("Suggestions parse failed", e);
+        }
+    }
+
+    private static String fetchSuggestions(String query) throws IOException {
+        String url = "https://suggestqueries.google.com/complete/search"
+                + "?client=firefox&ds=yt&hl=en&q=" + urlEncode(query);
+        okhttp3.Request request = new okhttp3.Request.Builder().url(url).build();
+        try (okhttp3.Response response = InnerTube.get().execute(request)) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException("Suggestions HTTP " + response.code());
+            }
+            return response.body().string();
+        }
+    }
+
+    /** Pure parser: [query, [suggestion, ...], ...]. */
+    static List<String> parseSuggestions(String payload) throws JSONException {
+        List<String> out = new ArrayList<String>();
+        JSONArray items = new JSONArray(payload).optJSONArray(1);
+        if (items != null) {
+            for (int i = 0; i < items.length() && out.size() < SUGGESTION_LIMIT; i++) {
+                String item = items.optString(i, null);
+                if (item != null && !item.isEmpty()) {
+                    out.add(item);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String urlEncode(String value) {
+        try {
+            return java.net.URLEncoder.encode(value, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return value; // UTF-8 is always present
+        }
+    }
 }
