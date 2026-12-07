@@ -15,6 +15,8 @@
     <string name="search_go">Search</string>
     <string name="play_symbol">▶</string>
     <string name="pause_symbol">⏸</string>
+    <string name="prev_symbol">⏮</string>
+    <string name="next_symbol">⏭</string>
     <string name="search_failed">Search failed</string>
     <string name="stream_failed">Could not resolve stream</string>
     <string name="auth_not_signed_in">Not signed in</string>

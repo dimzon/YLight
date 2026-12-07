@@ -242,6 +242,34 @@ public final class PlaybackService extends MediaSessionService {
         }
     }
 
+    public static void skipNext() {
+        PlaybackService svc = instance;
+        if (svc == null || svc.player == null) {
+            return;
+        }
+        if (svc.player.hasNextMediaItem()) {
+            svc.player.seekToNextMediaItem();
+            svc.player.prepare();
+            svc.player.play();
+        }
+    }
+
+    /** Restarts the current track when pressed late, previous item when early. */
+    public static void skipPrevious() {
+        PlaybackService svc = instance;
+        if (svc == null || svc.player == null) {
+            return;
+        }
+        if (svc.player.getCurrentPosition() > 3_000
+                || !svc.player.hasPreviousMediaItem()) {
+            svc.player.seekTo(0);
+        } else {
+            svc.player.seekToPreviousMediaItem();
+            svc.player.prepare();
+            svc.player.play();
+        }
+    }
+
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onPlayerError(androidx.media3.common.PlaybackException error) {

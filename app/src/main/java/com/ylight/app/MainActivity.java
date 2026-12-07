@@ -110,6 +110,20 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
                 updateMiniPlayer();
             }
         });
+        findViewById(R.id.mini_prev).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                PlaybackService.skipPrevious();
+                updateMiniPlayer();
+            }
+        });
+        findViewById(R.id.mini_next).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                PlaybackService.skipNext();
+                updateMiniPlayer();
+            }
+        });
 
         if (savedInstanceState != null) {
             selectTab(savedInstanceState.getInt("tab", 0));
