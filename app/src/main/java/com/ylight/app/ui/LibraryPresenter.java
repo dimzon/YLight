@@ -37,9 +37,9 @@ public final class LibraryPresenter {
 
         void showDeletePlaylistDialog(String playlistId, String title);
 
-        void showEmptyPlaylist();
+        void openPlaylist(String playlistId, String title);
 
-        void showChannelLoading(String title);
+        void openChannel(String channelId, String params, String title);
 
         void showTrackActions(Track track);
 
@@ -54,8 +54,6 @@ public final class LibraryPresenter {
     private YtMusic.SubscriptionFeed feed;
     private boolean loading;
     private LibraryModel model;
-    private List<Track> channelTracks;
-    private String channelTitle;
 
     public LibraryPresenter(View view, LibraryRepository repository) {
         this.view = view;
@@ -63,8 +61,6 @@ public final class LibraryPresenter {
     }
 
     public void onSelected() {
-        channelTracks = null;
-        channelTitle = null;
         if (LoginManager.isLoggedIn() && feed == null && !loading) {
             loadSubscriptions();
         } else {
@@ -73,13 +69,15 @@ public final class LibraryPresenter {
     }
 
     public void onClick(int position) {
-        if (channelTracks != null) {
-            if (position >= 0 && position < channelTracks.size()) {
-                view.play(new ArrayList<Track>(channelTracks), position);
-            }
+        if (model == null) {
             return;
         }
-        if (model == null) {
+        LibraryModel.Row row = model.row(position);
+        if (row == null) {
+            return;
+        }
+        if (row.kind == LibraryModel.Kind.PLAYLIST) {
+            view.openPlaylist(row.id, playlistName(row.id));
             return;
         }
         LibraryModel.Intent intent = model.resolveClick(position);
@@ -88,25 +86,18 @@ public final class LibraryPresenter {
                 view.play(intent.tracks, intent.startIndex);
                 break;
             case OPEN_CHANNEL:
-                loadChannel(intent.channelId, intent.channelParams, intent.channelTitle);
+                view.openChannel(intent.channelId, intent.channelParams,
+                        intent.channelTitle);
                 break;
             case CREATE_PLAYLIST:
                 view.showCreatePlaylistDialog();
                 break;
             default:
-                LibraryModel.Row row = model.row(position);
-                if (row != null && row.kind == LibraryModel.Kind.PLAYLIST) {
-                    view.showEmptyPlaylist();
-                }
                 break;
         }
     }
 
     public void onLongClick(Track track, int position) {
-        if (channelTracks != null) {
-            view.showTrackActions(track);
-            return;
-        }
         if (model == null) {
             return;
         }
@@ -117,6 +108,15 @@ public final class LibraryPresenter {
         } else if (model.isActionable(position)) {
             view.showTrackActions(track);
         }
+    }
+
+    private String playlistName(String playlistId) {
+        for (LibraryRepository.Playlist playlist : actions.playlists()) {
+            if (playlist.id.equals(playlistId)) {
+                return playlist.name;
+            }
+        }
+        return playlistId;
     }
 
     public void createPlaylist(String name, Track track) {
@@ -138,12 +138,6 @@ public final class LibraryPresenter {
     }
 
     private void publish() {
-        if (channelTracks != null) {
-            view.showRows(new ArrayList<Track>(channelTracks));
-            view.showStatusResource(com.ylight.app.R.string.library_channel_videos,
-                    channelTitle != null ? channelTitle : "", channelTracks.size());
-            return;
-        }
         int videos = feed != null ? feed.videos.size() : 0;
         int channels = feed != null ? feed.channels.size() : 0;
         model = new LibraryModel(actions.repository(), feed,
@@ -185,40 +179,6 @@ public final class LibraryPresenter {
                         if (error != null) {
                             view.showLoadError(error.getMessage());
                         }
-                    }
-                });
-            }
-        });
-    }
-
-    private void loadChannel(final String channelId, final String params,
-                             final String title) {
-        loading = true;
-        view.showChannelLoading(title != null ? title : channelId);
-        io.execute(new Runnable() {
-            @Override
-            public void run() {
-                List<Track> result = null;
-                Exception failure = null;
-                try {
-                    result = YtMusic.channelVideos(channelId, params);
-                } catch (Exception e) {
-                    failure = e;
-                }
-                final List<Track> finalResult = result;
-                final Exception error = failure;
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        loading = false;
-                        if (error != null || finalResult == null) {
-                            publish();
-                            view.showLoadError(error != null ? error.getMessage() : "");
-                            return;
-                        }
-                        channelTracks = finalResult;
-                        channelTitle = title != null ? title : channelId;
-                        publish();
                     }
                 });
             }

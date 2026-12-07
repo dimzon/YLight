@@ -65,6 +65,11 @@
     <string name="playlist_delete_confirm">Удалить «%1$s»?</string>
     <string name="playlist_deleted">Плейлист удалён</string>
     <string name="playlist_empty">Плейлист пуст</string>
+    <string name="playlist_removed">Убрано из плейлиста</string>
+    <string name="action_remove_from_playlist">Убрать из плейлиста</string>
+    <string name="collection_loading">Загрузка…</string>
+    <string name="collection_count">%1$d треков</string>
+    <string name="collection_empty">Пусто</string>
     <string name="settings_history_title">Сохранять историю в YouTube</string>
     <string name="settings_history_summary">Локальная история всегда хранится на устройстве. Если включено, прослушивания также отправляются в аккаунт YouTube и влияют на рекомендации.</string>
     <string name="settings_clear_history">Очистить локальную историю</string>

@@ -127,13 +127,14 @@ public final class LibraryTab implements LibraryPresenter.View {
     }
 
     @Override
-    public void showEmptyPlaylist() {
-        Toast.makeText(activity, R.string.playlist_empty, Toast.LENGTH_SHORT).show();
+    public void openPlaylist(String playlistId, String title) {
+        activity.startActivity(CollectionActivity.playlistIntent(activity, playlistId, title));
     }
 
     @Override
-    public void showChannelLoading(String title) {
-        status.setText(activity.getString(R.string.library_channel_loading, title));
+    public void openChannel(String channelId, String params, String title) {
+        activity.startActivity(CollectionActivity.channelIntent(
+                activity, channelId, params, title));
     }
 
     @Override

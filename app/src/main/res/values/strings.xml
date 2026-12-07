@@ -65,6 +65,11 @@
     <string name="playlist_delete_confirm">Delete “%1$s”?</string>
     <string name="playlist_deleted">Playlist deleted</string>
     <string name="playlist_empty">Playlist is empty</string>
+    <string name="playlist_removed">Removed from playlist</string>
+    <string name="action_remove_from_playlist">Remove from playlist</string>
+    <string name="collection_loading">Loading…</string>
+    <string name="collection_count">%1$d tracks</string>
+    <string name="collection_empty">Nothing here</string>
     <string name="settings_history_title">Save history to YouTube</string>
     <string name="settings_history_summary">Local play history is always kept on this device. When on, plays are also reported to your YouTube account and feed its recommendations.</string>
     <string name="settings_clear_history">Clear local play history</string>
