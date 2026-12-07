@@ -4,6 +4,7 @@
     <string name="tab_home">Home</string>
     <string name="home_loading">Loading recommendations…</string>
     <string name="home_recommendations">For you</string>
+    <string name="home_fallback">Recommended for you</string>
     <string name="home_failed">Failed to load</string>
     <string name="home_empty_mix">empty mix</string>
     <string name="home_loading_mix">Loading %1$s…</string>

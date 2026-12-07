@@ -233,6 +233,24 @@ public class MusicParseTest {
         assertTrue(YtMusic.parseSuggestions("[\"q\",[]]").isEmpty());
     }
 
+    @Test
+    public void parsesTvHomeFeed() throws Exception {
+        // TV home when YTM is geo-blocked: 3 video shelves + 1 shorts shelf.
+        JSONObject root = new JSONObject(readResource("tv-home.json"));
+        List<Track> tracks = YtMusic.parseHome(root);
+
+        // 3 x 5 video tiles; the 8 shorts are filtered out for audio-only.
+        // One video repeats across shelves, so 15 tiles dedupe to 14 tracks.
+        assertEquals(14, tracks.size());
+        java.util.Set<String> ids = new java.util.HashSet<String>();
+        for (Track track : tracks) {
+            assertNotNull("videoId", track.videoId);
+            assertTrue("no duplicates", ids.add(track.videoId));
+            assertNotNull("title", track.title);
+            assertFalse("no shorts leaked", track.title.contains("#"));
+        }
+    }
+
     private static JSONObject sabrFormat(int itag, String mime, long bitrate)
             throws Exception {
         JSONObject format = format(itag, mime, bitrate);

@@ -64,14 +64,14 @@ public final class HomeTab {
         io.execute(new Runnable() {
             @Override
             public void run() {
-                YtMusic.MusicHome home = null;
+                YtMusic.HomeSurface surface = null;
                 Exception failure = null;
                 try {
-                    home = YtMusic.musicHome();
+                    surface = YtMusic.homeSurface();
                 } catch (Exception e) {
                     failure = e;
                 }
-                final YtMusic.MusicHome finalHome = home;
+                final YtMusic.HomeSurface finalSurface = surface;
                 final Exception error = failure;
                 main.post(new Runnable() {
                     @Override
@@ -83,16 +83,93 @@ public final class HomeTab {
                             return;
                         }
                         loaded = true;
-                        if (finalHome != null && finalHome.notice != null) {
-                            status.setText(finalHome.notice);
-                        } else {
+                        if (finalSurface.hasMusicShelves()) {
                             status.setText(activity.getString(R.string.home_recommendations));
+                            renderShelves(finalSurface.music.shelves);
+                        } else {
+                            renderFallback(finalSurface.fallbackVideos, finalSurface.notice);
                         }
-                        renderShelves(finalHome != null ? finalHome.shelves : null);
                     }
                 });
             }
         });
+    }
+
+    /** Geo-blocked YTM: the notice (if any) plus the TV recommendations. */
+    private void renderFallback(List<Track> videos, String notice) {
+        sections.removeAllViews();
+        if (videos == null || videos.isEmpty()) {
+            status.setText(notice != null ? notice
+                    : activity.getString(R.string.home_failed));
+            return;
+        }
+        status.setText(notice != null ? notice
+                : activity.getString(R.string.home_fallback));
+        TextView header = new TextView(activity);
+        header.setText(R.string.home_fallback);
+        header.setTextSize(18);
+        header.setTypeface(Typeface.DEFAULT_BOLD);
+        header.setPadding(8, 16, 8, 8);
+        sections.addView(header);
+        fallbackTracks = videos;
+        for (int i = 0; i < videos.size(); i++) {
+            sections.addView(buildFallbackRow(videos.get(i), i));
+        }
+    }
+
+    private List<Track> fallbackTracks = new java.util.ArrayList<Track>();
+
+    private View buildFallbackRow(final Track track, final int index) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(12, 8, 12, 8);
+
+        ImageView cover = new ImageView(activity);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        LinearLayout.LayoutParams coverParams =
+                new LinearLayout.LayoutParams(140, 80);
+        coverParams.setMargins(0, 0, 14, 0);
+        cover.setLayoutParams(coverParams);
+        if (track.thumbnailUrl != null) {
+            ImageLoader.load(track.thumbnailUrl, cover);
+        }
+        row.addView(cover);
+
+        LinearLayout texts = new LinearLayout(activity);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(activity);
+        title.setText(track.title != null ? track.title : track.videoId);
+        title.setTextSize(15);
+        title.setMaxLines(2);
+        texts.addView(title);
+        if (track.author != null) {
+            TextView author = new TextView(activity);
+            author.setText(track.author);
+            author.setTextSize(12);
+            author.setMaxLines(1);
+            texts.addView(author);
+        }
+        row.addView(texts, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (fallbackTracks != null && !fallbackTracks.isEmpty()) {
+                    PlaybackService.playNow(
+                            new java.util.ArrayList<Track>(fallbackTracks), index);
+                }
+            }
+        });
+        row.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                TrackActions.show(activity, track);
+                return true;
+            }
+        });
+        return row;
     }
 
     private void renderShelves(List<YtMusic.MusicShelf> shelves) {

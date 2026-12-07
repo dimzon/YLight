@@ -4,6 +4,7 @@
     <string name="tab_home">Головна</string>
     <string name="home_loading">Завантаження рекомендацій…</string>
     <string name="home_recommendations">Для вас</string>
+    <string name="home_fallback">Рекомендуємо вам</string>
     <string name="home_failed">Не вдалося завантажити</string>
     <string name="home_empty_mix">порожній мікс</string>
     <string name="home_loading_mix">Завантажую %1$s…</string>

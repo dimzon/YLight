@@ -1279,6 +1279,9 @@ public final class YtMusic {
         }
         TileItem tile = wrapper.getTileItem();
         if (tile != null) {
+            if (tile.isShorts()) {
+                return null; // audio-only client: shorts are noise
+            }
             String videoId = tile.getVideoId();
             if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
                 return null;
@@ -1441,6 +1444,43 @@ public final class YtMusic {
         } catch (JSONException e) {
             throw new IOException("Home parse failed", e);
         }
+    }
+
+    /**
+     * What Home should show: YTM mix carousels when reachable, otherwise the
+     * TV recommendations feed as a flat list (geo-blocked YTM still leaves the
+     * signed-in account's recommendations available). The notice (when any)
+     * travels along so the view can show it above the fallback.
+     */
+    public static final class HomeSurface {
+        public final MusicHome music;
+        public final List<Track> fallbackVideos = new ArrayList<Track>();
+        public final String notice;
+
+        HomeSurface(MusicHome music, String notice) {
+            this.music = music;
+            this.notice = notice;
+        }
+
+        public boolean hasMusicShelves() {
+            return music != null && music.notice == null && !music.shelves.isEmpty();
+        }
+    }
+
+    public static HomeSurface homeSurface() throws IOException {
+        MusicHome music = musicHome();
+        String notice = music != null ? music.notice : null;
+        HomeSurface surface = new HomeSurface(music, notice);
+        if (!surface.hasMusicShelves()) {
+            try {
+                surface.fallbackVideos.addAll(homeFeed());
+            } catch (Exception e) {
+                // TV fallback is best-effort; the notice (if any) still shows.
+            }
+        }
+        YLog.i(TAG, "home surface -> music shelves: " + surface.hasMusicShelves()
+                + ", fallback: " + surface.fallbackVideos.size() + " videos");
+        return surface;
     }
 
     /** Pure Home parser over one TV browse response. */
