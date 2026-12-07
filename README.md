@@ -51,6 +51,19 @@ R8-minified release APK: **~1.3 MB** (about 2.1 MB uncompressed, mostly
 `proguard-rules.pro` keeps the reflectively bound MediaServiceCore DTOs
 (fields, generic signatures, no-arg constructors) intact.
 
+## Status and known limitations
+
+- Music home/search/radio use the guest WEB_REMIX surface. Account music
+  library (YouTube Music playlists) is not imported: WEB_REMIX rejects the
+  OAuth bearer, so local playlists + likes/dislikes are the account signal we
+  send (via the TV client).
+- Direct `IOS_PRODUCER` URLs are the primary audio source; SABR/UMP remains a
+  fallback for clients that only return a manifest. PoToken/attestation
+  hardening can break SABR first — direct URLs are unaffected.
+- Device-code login uses the public TV OAuth client; Google can revoke it
+  upstream, credentials live in one place for replacement.
+- Downloads keep original M4A/WebM bytes; no transcoding or WebM muxing yet.
+
 ## License
 
 GPL-3.0. Third-party components: see THIRD_PARTY_NOTICES.md.
