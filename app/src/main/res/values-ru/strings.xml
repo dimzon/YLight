@@ -18,6 +18,9 @@
     <string name="action_previous">Предыдущий</string>
     <string name="action_play_pause">Играть или пауза</string>
     <string name="action_next">Следующий</string>
+    <string name="action_shuffle">Перемешать</string>
+    <string name="action_repeat">Режим повтора</string>
+    <string name="player_queue">Очередь</string>
     <string name="auth_not_signed_in">Вы не вошли</string>
     <string name="auth_signed_in">Вы вошли</string>
     <string name="auth_signed_in_as">Вы вошли как %1$s</string>

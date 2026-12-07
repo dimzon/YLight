@@ -18,6 +18,9 @@
     <string name="action_previous">Попередній</string>
     <string name="action_play_pause">Грати або пауза</string>
     <string name="action_next">Наступний</string>
+    <string name="action_shuffle">Перемішати</string>
+    <string name="action_repeat">Режим повтору</string>
+    <string name="player_queue">Черга</string>
     <string name="auth_not_signed_in">Ви не увійшли</string>
     <string name="auth_signed_in">Ви увійшли</string>
     <string name="auth_signed_in_as">Ви увійшли як %1$s</string>

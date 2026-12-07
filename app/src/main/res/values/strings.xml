@@ -18,6 +18,9 @@
     <string name="action_previous">Previous</string>
     <string name="action_play_pause">Play or pause</string>
     <string name="action_next">Next</string>
+    <string name="action_shuffle">Shuffle</string>
+    <string name="action_repeat">Repeat mode</string>
+    <string name="player_queue">Queue</string>
     <string name="auth_not_signed_in">Not signed in</string>
     <string name="auth_signed_in">Signed in</string>
     <string name="auth_signed_in_as">Signed in as %1$s</string>

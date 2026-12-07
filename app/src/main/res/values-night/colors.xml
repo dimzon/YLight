@@ -3,4 +3,5 @@
     <color name="window_bg">#101010</color>
     <color name="tab_bg">#1C1C1C</color>
     <color name="tab_inactive">#9A9A9A</color>
+    <color name="player_icon">#FFFFFF</color>
 </resources>

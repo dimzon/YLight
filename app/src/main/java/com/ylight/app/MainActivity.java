@@ -112,6 +112,15 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         miniPlayer = findViewById(R.id.mini_player);
         miniTitle = findViewById(R.id.mini_title);
         miniToggle = findViewById(R.id.mini_toggle);
+        View.OnClickListener openPlayer = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this,
+                        com.ylight.app.player.PlayerActivity.class));
+            }
+        };
+        miniPlayer.setOnClickListener(openPlayer);
+        miniTitle.setOnClickListener(openPlayer);
         miniToggle.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

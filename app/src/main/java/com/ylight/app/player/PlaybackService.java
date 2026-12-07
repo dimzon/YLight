@@ -270,6 +270,97 @@ public final class PlaybackService extends MediaSessionService {
         }
     }
 
+    // ------------------------------------------------- full player surface
+
+    public static Track currentTrack() {
+        PlaybackService svc = instance;
+        if (svc == null) {
+            return null;
+        }
+        synchronized (svc.queue) {
+            return svc.queueIndex >= 0 && svc.queueIndex < svc.queue.size()
+                    ? svc.queue.get(svc.queueIndex) : null;
+        }
+    }
+
+    public static List<Track> queueSnapshot() {
+        PlaybackService svc = instance;
+        if (svc == null) {
+            return new ArrayList<Track>();
+        }
+        synchronized (svc.queue) {
+            return new ArrayList<Track>(svc.queue);
+        }
+    }
+
+    public static int queueIndex() {
+        PlaybackService svc = instance;
+        return svc != null ? svc.queueIndex : -1;
+    }
+
+    public static long currentPositionMs() {
+        PlaybackService svc = instance;
+        return svc != null && svc.player != null ? svc.player.getCurrentPosition() : 0;
+    }
+
+    public static long durationMs() {
+        PlaybackService svc = instance;
+        return svc != null && svc.player != null ? svc.player.getDuration() : 0;
+    }
+
+    public static void seekToMs(long positionMs) {
+        PlaybackService svc = instance;
+        if (svc != null && svc.player != null) {
+            svc.player.seekTo(positionMs);
+        }
+    }
+
+    /** Jumps to any item of the logical queue, resolving from that point. */
+    public static void playAtQueueIndex(final int index) {
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            return;
+        }
+        svc.executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Track> copy;
+                synchronized (svc.queue) {
+                    if (index < 0 || index >= svc.queue.size()) {
+                        return;
+                    }
+                    copy = new ArrayList<Track>(svc.queue);
+                }
+                svc.startQueue(copy, index);
+            }
+        });
+    }
+
+    public static int repeatMode() {
+        PlaybackService svc = instance;
+        return svc != null && svc.player != null
+                ? svc.player.getRepeatMode() : 0;
+    }
+
+    public static void setRepeatMode(int mode) {
+        PlaybackService svc = instance;
+        if (svc != null && svc.player != null) {
+            svc.player.setRepeatMode(mode);
+        }
+    }
+
+    public static boolean isShuffleEnabled() {
+        PlaybackService svc = instance;
+        return svc != null && svc.player != null && svc.player.getShuffleModeEnabled();
+    }
+
+    public static void setShuffleEnabled(boolean enabled) {
+        PlaybackService svc = instance;
+        if (svc != null && svc.player != null) {
+            svc.player.setShuffleModeEnabled(enabled);
+        }
+    }
+
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onPlayerError(androidx.media3.common.PlaybackException error) {
