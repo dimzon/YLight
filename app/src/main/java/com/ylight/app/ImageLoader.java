@@ -25,7 +25,9 @@ import okhttp3.Response;
  */
 public final class ImageLoader {
 
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(64) {
+    // sizeOf() is in KB, so this is a 16 MB bitmap cache.
+    private static final LruCache<String, Bitmap> CACHE =
+            new LruCache<String, Bitmap>(16 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
             return value.getByteCount() / 1024;
