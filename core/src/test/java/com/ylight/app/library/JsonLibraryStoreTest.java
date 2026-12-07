@@ -105,6 +105,25 @@ public class JsonLibraryStoreTest {
     }
 
     @Test
+    public void removeDownloadClearsFileEverywhere() {
+        JsonLibraryStore store = new JsonLibraryStore(new MapStorage());
+        store.toggleLiked(item("v1", "One"));
+        store.addHistory(item("v1", "One"));
+        LibraryRepository.Playlist playlist = store.createPlaylist("Mix");
+        store.addToPlaylist(playlist.id, item("v1", "One"));
+        store.markDownloaded(item("v1", "One").withFile("/d/v1.m4a", "audio/mp4"));
+
+        store.removeDownloaded("v1");
+
+        assertTrue(store.downloaded().isEmpty());
+        assertNull(store.liked().get(0).filePath);
+        assertNull(store.history().get(0).filePath);
+        assertNull(store.playlists().get(0).items.get(0).filePath);
+        // Metadata survives in the other lists.
+        assertEquals("One", store.liked().get(0).title);
+    }
+
+    @Test
     public void clearHistoryKeepsOtherSections() {
         MapStorage storage = new MapStorage();
         JsonLibraryStore store = new JsonLibraryStore(storage);

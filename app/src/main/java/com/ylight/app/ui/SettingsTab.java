@@ -27,6 +27,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Switch historySwitch;
     private final Button clearLocalHistory;
     private final Button clearSearchHistory;
+    private final Button downloads;
     private final Button clearYoutubeHistory;
     private final LoginController login = new LoginController();
     private final HistoryController history = new HistoryController();
@@ -43,6 +44,7 @@ public final class SettingsTab implements LoginController.Listener {
         historySwitch = view.findViewById(R.id.settings_history);
         clearLocalHistory = view.findViewById(R.id.settings_clear_history);
         clearSearchHistory = view.findViewById(R.id.settings_clear_search);
+        downloads = view.findViewById(R.id.settings_downloads);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
 
         signIn.setOnClickListener(new View.OnClickListener() {
@@ -85,6 +87,12 @@ public final class SettingsTab implements LoginController.Listener {
                 history.clearSearchHistory();
                 Toast.makeText(activity, R.string.settings_search_cleared,
                         Toast.LENGTH_SHORT).show();
+            }
+        });
+        downloads.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                activity.startActivity(CollectionActivity.downloadsIntent(activity));
             }
         });
         clearYoutubeHistory.setOnClickListener(new View.OnClickListener() {

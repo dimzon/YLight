@@ -48,6 +48,10 @@ public final class CollectionActivity extends Activity {
                 .putExtra(EXTRA_TITLE, title);
     }
 
+    public static Intent downloadsIntent(Context context) {
+        return new Intent(context, CollectionActivity.class);
+    }
+
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -57,6 +61,8 @@ public final class CollectionActivity extends Activity {
     private List<Track> tracks = new ArrayList<Track>();
     private String playlistId;
     private String title;
+    private boolean downloadMode;
+    private long totalBytes = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,6 +103,14 @@ public final class CollectionActivity extends Activity {
                                     loadPlaylist();
                                 }
                             });
+                } else if (downloadMode) {
+                    TrackActions.show(CollectionActivity.this, tracks.get(position),
+                            null, tracks.get(position).videoId, new Runnable() {
+                                @Override
+                                public void run() {
+                                    loadDownloads();
+                                }
+                            });
                 } else {
                     TrackActions.show(CollectionActivity.this, tracks.get(position));
                 }
@@ -106,10 +120,33 @@ public final class CollectionActivity extends Activity {
 
         if (playlistId != null) {
             loadPlaylist();
-        } else {
+        } else if (getIntent().getStringExtra(EXTRA_CHANNEL_ID) != null) {
             loadChannel(getIntent().getStringExtra(EXTRA_CHANNEL_ID),
                     getIntent().getStringExtra(EXTRA_CHANNEL_PARAMS));
+        } else {
+            downloadMode = true;
+            loadDownloads();
         }
+    }
+
+    private void loadDownloads() {
+        downloadMode = true;
+        LibraryRepository repository = AppWiring.library();
+        List<LibraryRepository.Item> items = repository != null
+                ? repository.downloaded() : new ArrayList<LibraryRepository.Item>();
+        title = getString(R.string.library_downloads);
+        titleView.setText(title);
+        tracks = toTracks(items);
+        totalBytes = 0;
+        for (Track track : tracks) {
+            LibraryRepository.Item item = repository != null
+                    ? repository.findById(track.videoId) : null;
+            if (item != null && item.filePath != null) {
+                File file = new File(item.filePath);
+                totalBytes += file.length();
+            }
+        }
+        render();
     }
 
     private void loadPlaylist() {
@@ -173,9 +210,22 @@ public final class CollectionActivity extends Activity {
 
     private void render() {
         adapter.setTracks(tracks);
-        subtitleView.setText(tracks.isEmpty()
-                ? getString(R.string.collection_empty)
-                : getString(R.string.collection_count, tracks.size()));
+        if (tracks.isEmpty()) {
+            subtitleView.setText(R.string.collection_empty);
+            return;
+        }
+        String subtitle = getString(R.string.collection_count, tracks.size());
+        if (totalBytes >= 0) {
+            subtitle += " · " + humanSize(totalBytes);
+        }
+        subtitleView.setText(subtitle);
+    }
+
+    private static String humanSize(long bytes) {
+        if (bytes < 1024L * 1024L) {
+            return String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0);
+        }
+        return String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
     }
 
     private static List<Track> toTracks(List<LibraryRepository.Item> items) {

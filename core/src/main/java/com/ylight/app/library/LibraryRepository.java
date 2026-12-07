@@ -85,6 +85,9 @@ public interface LibraryRepository {
     /** Marks a track as downloaded (updates file path when already indexed). */
     void markDownloaded(Item item);
 
+    /** Drops the download entry and clears its file path in every list. */
+    void removeDownloaded(String videoId);
+
     Item findById(String videoId);
 
     // --------------------------------------------------------------- playlists

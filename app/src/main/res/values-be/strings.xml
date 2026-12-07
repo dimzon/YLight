@@ -46,6 +46,8 @@
     <string name="download_notification_progress">Спампоўка… %1$d%%</string>
     <string name="download_done">Спампоўка завершана</string>
     <string name="download_failed">Памылка спампоўкі</string>
+    <string name="download_deleted">Спампоўка выдалена</string>
+    <string name="action_delete_download">Выдаліць спампоўку</string>
     <string name="action_like">Падабаецца</string>
     <string name="action_unlike">Прыбраць лайк</string>
     <string name="action_dislike">Не падабаецца</string>

@@ -11,6 +11,7 @@ import com.ylight.app.innertube.Track;
 import com.ylight.app.library.LibraryActions;
 import com.ylight.app.player.DownloadService;
 
+import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -23,48 +24,77 @@ public final class TrackActions {
     }
 
     public static void show(final Activity activity, final Track track) {
-        show(activity, track, null, null);
+        show(activity, track, null, null, null);
+    }
+
+    public static void show(final Activity activity, final Track track,
+                            final String removeFromPlaylistId, final Runnable onRemoved) {
+        show(activity, track, removeFromPlaylistId, null, onRemoved);
     }
 
     /**
-     * @param removeFromPlaylistId when non-null, a "Remove from playlist" action
-     *                             is prepended and {@code onRemoved} runs after it
+     * @param removeFromPlaylistId when non-null, prepends "Remove from playlist"
+     * @param deleteDownloadId     when non-null, prepends "Delete download"
+     * @param onChanged            runs after either extra action
      */
     public static void show(final Activity activity, final Track track,
-                            final String removeFromPlaylistId, final Runnable onRemoved) {
+                            final String removeFromPlaylistId,
+                            final String deleteDownloadId,
+                            final Runnable onChanged) {
         if (AppWiring.library() == null || track.videoId == null || track.videoId.isEmpty()) {
             return;
         }
         final LibraryActions actions = new LibraryActions(AppWiring.library());
         final boolean liked = actions.isLiked(track.videoId);
         final boolean disliked = actions.isDisliked(track.videoId);
-        final int base = removeFromPlaylistId != null ? 1 : 0;
-        String[] items = new String[4 + base];
-        int index = 0;
-        if (base == 1) {
-            items[index++] = activity.getString(R.string.action_remove_from_playlist);
+        final boolean canRemoveFromPlaylist = removeFromPlaylistId != null;
+        final boolean canDeleteDownload = deleteDownloadId != null;
+        final int base = (canRemoveFromPlaylist ? 1 : 0) + (canDeleteDownload ? 1 : 0);
+        ArrayList<String> labels = new ArrayList<String>();
+        if (canRemoveFromPlaylist) {
+            labels.add(activity.getString(R.string.action_remove_from_playlist));
         }
-        items[index++] = activity.getString(liked
-                ? R.string.action_unlike : R.string.action_like);
-        items[index++] = activity.getString(disliked
-                ? R.string.action_remove_dislike : R.string.action_dislike);
-        items[index] = activity.getString(R.string.action_add_to_playlist);
-        items[index + 1] = activity.getString(R.string.action_download);
+        if (canDeleteDownload) {
+            labels.add(activity.getString(R.string.action_delete_download));
+        }
+        labels.add(activity.getString(liked
+                ? R.string.action_unlike : R.string.action_like));
+        labels.add(activity.getString(disliked
+                ? R.string.action_remove_dislike : R.string.action_dislike));
+        labels.add(activity.getString(R.string.action_add_to_playlist));
+        labels.add(activity.getString(R.string.action_download));
+        final String[] items = labels.toArray(new String[0]);
 
         new AlertDialog.Builder(activity)
                 .setTitle(track.title != null ? track.title : track.videoId)
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        if (which < base) {
-                            actions.repository().removeFromPlaylist(
-                                    removeFromPlaylistId, track.videoId);
-                            Toast.makeText(activity, R.string.playlist_removed,
-                                    Toast.LENGTH_SHORT).show();
-                            if (onRemoved != null) {
-                                onRemoved.run();
+                        int cursor = 0;
+                        if (canRemoveFromPlaylist) {
+                            if (which == cursor) {
+                                actions.repository().removeFromPlaylist(
+                                        removeFromPlaylistId, track.videoId);
+                                Toast.makeText(activity, R.string.playlist_removed,
+                                        Toast.LENGTH_SHORT).show();
+                                if (onChanged != null) {
+                                    onChanged.run();
+                                }
+                                return;
                             }
-                            return;
+                            cursor++;
+                        }
+                        if (canDeleteDownload) {
+                            if (which == cursor) {
+                                actions.removeDownload(track.videoId);
+                                Toast.makeText(activity, R.string.download_deleted,
+                                        Toast.LENGTH_SHORT).show();
+                                if (onChanged != null) {
+                                    onChanged.run();
+                                }
+                                return;
+                            }
+                            cursor++;
                         }
                         int action = which - base;
                         if (action == 0) {

@@ -156,6 +156,28 @@ public final class JsonLibraryStore implements LibraryRepository {
     }
 
     @Override
+    public synchronized void removeDownloaded(String videoId) {
+        int index = indexOf(downloaded, videoId);
+        if (index >= 0) {
+            downloaded.remove(index);
+        }
+        clearFile(liked, videoId);
+        clearFile(disliked, videoId);
+        clearFile(history, videoId);
+        for (Playlist playlist : playlists) {
+            clearFile(playlist.items, videoId);
+        }
+        persist();
+    }
+
+    private static void clearFile(List<Item> list, String videoId) {
+        int index = indexOf(list, videoId);
+        if (index >= 0) {
+            list.set(index, list.get(index).withFile(null, null));
+        }
+    }
+
+    @Override
     public synchronized Item findById(String videoId) {
         Item found = findInAll(videoId);
         return found;

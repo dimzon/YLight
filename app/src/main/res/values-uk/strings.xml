@@ -46,6 +46,8 @@
     <string name="download_notification_progress">Завантаження… %1$d%%</string>
     <string name="download_done">Завантаження завершено</string>
     <string name="download_failed">Помилка завантаження</string>
+    <string name="download_deleted">Завантаження видалено</string>
+    <string name="action_delete_download">Видалити завантаження</string>
     <string name="action_like">Вподобати</string>
     <string name="action_unlike">Прибрати вподобання</string>
     <string name="action_dislike">Не подобається</string>

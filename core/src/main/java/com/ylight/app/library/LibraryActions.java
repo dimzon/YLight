@@ -4,6 +4,7 @@ import com.ylight.app.innertube.AccountActions;
 import com.ylight.app.innertube.LoginManager;
 import com.ylight.app.innertube.Track;
 
+import java.io.File;
 import java.util.List;
 
 /**
@@ -76,6 +77,28 @@ public final class LibraryActions {
 
     public List<LibraryRepository.Item> history() {
         return repository.history();
+    }
+
+    public List<LibraryRepository.Item> downloads() {
+        return repository.downloaded();
+    }
+
+    /** Removes the index entry and deletes the local file when it exists. */
+    public void removeDownload(String videoId) {
+        String path = null;
+        for (LibraryRepository.Item item : repository.downloaded()) {
+            if (item.videoId.equals(videoId)) {
+                path = item.filePath;
+                break;
+            }
+        }
+        repository.removeDownloaded(videoId);
+        if (path != null) {
+            File file = new File(path);
+            if (file.exists()) {
+                file.delete();
+            }
+        }
     }
 
     public void clearLocalHistory() {
