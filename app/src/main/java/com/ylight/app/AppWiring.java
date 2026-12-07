@@ -6,10 +6,11 @@ import android.util.Log;
 
 import com.ylight.app.core.Storage;
 import com.ylight.app.core.YLog;
+import com.ylight.app.data.SqliteStore;
 import com.ylight.app.innertube.LoginManager;
-import com.ylight.app.library.JsonLibraryStore;
 import com.ylight.app.library.LibraryProvider;
 import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.search.SearchHistoryRepository;
 
 /** Wires the pure-Java core to Android facilities (logging, storage). */
 public final class AppWiring {
@@ -17,9 +18,10 @@ public final class AppWiring {
     private static final String KEY_YOUTUBE_HISTORY = "youtube_history_enabled";
 
     private static volatile boolean initialized;
+    private static SqliteStore store;
     private static LibraryRepository library;
     private static SharedPreferences settings;
-    private static com.ylight.app.search.SearchHistoryStore searchHistory;
+    private static SearchHistoryRepository searchHistory;
 
     private AppWiring() {
     }
@@ -61,16 +63,13 @@ public final class AppWiring {
                 context.getApplicationContext()
                         .getSharedPreferences("ylight_auth", Context.MODE_PRIVATE)));
 
-        library = new JsonLibraryStore(new PrefsStorage(
-                context.getApplicationContext()
-                        .getSharedPreferences("ylight_library", Context.MODE_PRIVATE)));
+        store = new SqliteStore(context.getApplicationContext());
+        library = store;
         LibraryProvider.set(library);
 
         settings = context.getApplicationContext()
                 .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
-        searchHistory = new com.ylight.app.search.SearchHistoryStore(new PrefsStorage(
-                context.getApplicationContext()
-                        .getSharedPreferences("ylight_search", Context.MODE_PRIVATE)));
+        searchHistory = store;
         applyHistorySettings();
         resetStealthOnNetworkChange(context.getApplicationContext());
     }
@@ -79,7 +78,7 @@ public final class AppWiring {
         return library;
     }
 
-    public static com.ylight.app.search.SearchHistoryStore searchHistory() {
+    public static SearchHistoryRepository searchHistory() {
         return searchHistory;
     }
 

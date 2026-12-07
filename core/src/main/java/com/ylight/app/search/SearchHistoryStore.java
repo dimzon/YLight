@@ -12,7 +12,7 @@ import java.util.List;
  * Recent search queries, newest first, deduplicated and capped. Persisted as a
  * JSON array through the Storage abstraction; swappable like the library index.
  */
-public final class SearchHistoryStore {
+public final class SearchHistoryStore implements SearchHistoryRepository {
 
     private static final String STORAGE_KEY = "search_history_v1";
     private static final int LIMIT = 20;

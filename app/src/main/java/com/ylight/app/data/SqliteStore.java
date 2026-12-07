@@ -1,0 +1,567 @@
+package com.ylight.app.data;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+
+import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.search.SearchHistoryRepository;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * SQLite-backed library index and search history (one database, one process).
+ * Replaces the JSON-in-SharedPreferences store; auth tokens and scalar
+ * settings stay in SharedPreferences because they are single KV values.
+ *
+ * Legacy JSON documents are imported on first creation and then removed.
+ */
+public final class SqliteStore extends SQLiteOpenHelper
+        implements LibraryRepository, SearchHistoryRepository {
+
+    private static final String DB_NAME = "ylight.db";
+    private static final int DB_VERSION = 1;
+
+    private static final String ITEM_COLUMNS =
+            "video_id,title,author,duration_text,thumbnail,file_path,mime,added_at";
+    private static final String[] TABLES = {"liked", "disliked", "history", "downloads"};
+    private static final int HISTORY_LIMIT = 100;
+    private static final int SEARCH_LIMIT = 20;
+
+    private final Context context;
+
+    public SqliteStore(Context context) {
+        super(context, DB_NAME, null, DB_VERSION);
+        this.context = context.getApplicationContext();
+        setWriteAheadLoggingEnabled(true);
+    }
+
+    @Override
+    public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE liked("
+                + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,"
+                + "duration_text TEXT,thumbnail TEXT,file_path TEXT,mime TEXT,"
+                + "added_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE disliked("
+                + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,"
+                + "duration_text TEXT,thumbnail TEXT,file_path TEXT,mime TEXT,"
+                + "added_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE history("
+                + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,"
+                + "duration_text TEXT,thumbnail TEXT,file_path TEXT,mime TEXT,"
+                + "added_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE downloads("
+                + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,"
+                + "duration_text TEXT,thumbnail TEXT,file_path TEXT,mime TEXT,"
+                + "added_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE playlists("
+                + "id TEXT PRIMARY KEY,name TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE playlist_items("
+                + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "playlist_id TEXT NOT NULL,video_id TEXT NOT NULL,"
+                + "title TEXT,author TEXT,duration_text TEXT,thumbnail TEXT,"
+                + "file_path TEXT,mime TEXT,added_at INTEGER NOT NULL,"
+                + "UNIQUE(playlist_id, video_id))");
+        db.execSQL("CREATE INDEX playlist_items_playlist ON playlist_items(playlist_id)");
+        db.execSQL("CREATE TABLE search_history("
+                + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "query TEXT NOT NULL UNIQUE,added_at INTEGER NOT NULL)");
+        migrateLegacy(db);
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        // Version 1: no migrations yet.
+    }
+
+    // ------------------------------------------------------------- liked
+
+    @Override
+    public synchronized List<Item> liked() {
+        return list("liked", "seq ASC");
+    }
+
+    @Override
+    public synchronized boolean isLiked(String videoId) {
+        return exists(getWritableDatabase(), "liked", "video_id", videoId);
+    }
+
+    @Override
+    public synchronized boolean toggleLiked(Item item) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            boolean liked = exists(db, "liked", "video_id", item.videoId);
+            if (liked) {
+                db.delete("liked", "video_id=?", args(item.videoId));
+            } else {
+                db.delete("disliked", "video_id=?", args(item.videoId));
+                insertWithFile(db, "liked", item);
+            }
+            db.setTransactionSuccessful();
+            return !liked;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    @Override
+    public synchronized List<Item> disliked() {
+        return list("disliked", "seq ASC");
+    }
+
+    @Override
+    public synchronized boolean isDisliked(String videoId) {
+        return exists(getWritableDatabase(), "disliked", "video_id", videoId);
+    }
+
+    @Override
+    public synchronized boolean toggleDisliked(Item item) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            boolean disliked = exists(db, "disliked", "video_id", item.videoId);
+            if (disliked) {
+                db.delete("disliked", "video_id=?", args(item.videoId));
+            } else {
+                db.delete("liked", "video_id=?", args(item.videoId));
+                insertWithFile(db, "disliked", item);
+            }
+            db.setTransactionSuccessful();
+            return !disliked;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    // ------------------------------------------------------------ history
+
+    @Override
+    public synchronized List<Item> history() {
+        return list("history", "seq DESC");
+    }
+
+    @Override
+    public synchronized void addHistory(Item item) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("history", "video_id=?", args(item.videoId));
+            insertWithFile(db, "history", item);
+            db.execSQL("DELETE FROM history WHERE seq NOT IN ("
+                    + "SELECT seq FROM history ORDER BY seq DESC LIMIT " + HISTORY_LIMIT + ")");
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    @Override
+    public synchronized void clearHistory() {
+        getWritableDatabase().delete("history", null, null);
+    }
+
+    // ---------------------------------------------------------- downloads
+
+    @Override
+    public synchronized List<Item> downloaded() {
+        return list("downloads", "seq DESC");
+    }
+
+    @Override
+    public synchronized void markDownloaded(Item item) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            insert(db, "downloads", item, item.filePath, item.mimeType);
+            updateFileEverywhere(db, item.videoId, item.filePath, item.mimeType);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    @Override
+    public synchronized void removeDownloaded(String videoId) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("downloads", "video_id=?", args(videoId));
+            updateFileEverywhere(db, videoId, null, null);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    @Override
+    public synchronized Item findById(String videoId) {
+        SQLiteDatabase db = getWritableDatabase();
+        for (String table : TABLES) {
+            Item item = single(db, table, videoId);
+            if (item != null) {
+                return item;
+            }
+        }
+        return single(db, "playlist_items", videoId);
+    }
+
+    // ---------------------------------------------------------- playlists
+
+    @Override
+    public synchronized List<Playlist> playlists() {
+        SQLiteDatabase db = getWritableDatabase();
+        List<Playlist> result = new ArrayList<Playlist>();
+        try (Cursor cursor = db.query("playlists", new String[]{"id", "name"},
+                null, null, null, null, "rowid ASC")) {
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(0);
+                result.add(new Playlist(id, cursor.getString(1),
+                        playlistItems(db, id)));
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public synchronized Playlist createPlaylist(String name) {
+        String id = UUID.randomUUID().toString();
+        ContentValues values = new ContentValues();
+        values.put("id", id);
+        values.put("name", name);
+        getWritableDatabase().insert("playlists", null, values);
+        return new Playlist(id, name, new ArrayList<Item>());
+    }
+
+    @Override
+    public synchronized void deletePlaylist(String playlistId) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("playlist_items", "playlist_id=?", args(playlistId));
+            db.delete("playlists", "id=?", args(playlistId));
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    @Override
+    public synchronized boolean addToPlaylist(String playlistId, Item item) {
+        SQLiteDatabase db = getWritableDatabase();
+        if (!exists(db, "playlists", "id", playlistId)) {
+            return false;
+        }
+        FileRef ref = findFile(db, item.videoId);
+        ContentValues values = itemValues(item,
+                ref != null ? ref.path : item.filePath,
+                ref != null ? ref.mime : item.mimeType);
+        values.put("playlist_id", playlistId);
+        long row = db.insertWithOnConflict("playlist_items", null, values,
+                SQLiteDatabase.CONFLICT_IGNORE);
+        return row != -1;
+    }
+
+    @Override
+    public synchronized void removeFromPlaylist(String playlistId, String videoId) {
+        getWritableDatabase().delete("playlist_items",
+                "playlist_id=? AND video_id=?", new String[]{playlistId, videoId});
+    }
+
+    // ------------------------------------------------------ search history
+
+    @Override
+    public synchronized List<String> queries() {
+        List<String> result = new ArrayList<String>();
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT query FROM search_history ORDER BY seq DESC", null)) {
+            while (cursor.moveToNext()) {
+                result.add(cursor.getString(0));
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public synchronized void add(String query) {
+        if (query == null) {
+            return;
+        }
+        String trimmed = query.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("search_history", "query=?", args(trimmed));
+            ContentValues values = new ContentValues();
+            values.put("query", trimmed);
+            values.put("added_at", System.currentTimeMillis());
+            db.insert("search_history", null, values);
+            db.execSQL("DELETE FROM search_history WHERE seq NOT IN ("
+                    + "SELECT seq FROM search_history ORDER BY seq DESC LIMIT "
+                    + SEARCH_LIMIT + ")");
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    @Override
+    public synchronized void remove(String query) {
+        getWritableDatabase().delete("search_history", "query=?", args(query));
+    }
+
+    @Override
+    public synchronized void clear() {
+        getWritableDatabase().delete("search_history", null, null);
+    }
+
+    // ----------------------------------------------------------- helpers
+
+    private List<Item> list(String table, String order) {
+        List<Item> result = new ArrayList<Item>();
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT " + ITEM_COLUMNS + " FROM " + table + " ORDER BY " + order,
+                null)) {
+            while (cursor.moveToNext()) {
+                result.add(readItem(cursor));
+            }
+        }
+        return result;
+    }
+
+    private List<Item> playlistItems(SQLiteDatabase db, String playlistId) {
+        List<Item> result = new ArrayList<Item>();
+        try (Cursor cursor = db.rawQuery("SELECT " + ITEM_COLUMNS
+                        + " FROM playlist_items WHERE playlist_id=? ORDER BY seq ASC",
+                args(playlistId))) {
+            while (cursor.moveToNext()) {
+                result.add(readItem(cursor));
+            }
+        }
+        return result;
+    }
+
+    private static Item readItem(Cursor cursor) {
+        return new Item(
+                cursor.getString(0),
+                cursor.isNull(1) ? null : cursor.getString(1),
+                cursor.isNull(2) ? null : cursor.getString(2),
+                cursor.isNull(3) ? null : cursor.getString(3),
+                cursor.isNull(4) ? null : cursor.getString(4),
+                cursor.isNull(5) ? null : cursor.getString(5),
+                cursor.isNull(6) ? null : cursor.getString(6),
+                cursor.getLong(7));
+    }
+
+    private static ContentValues itemValues(Item item, String filePath, String mime) {
+        ContentValues values = new ContentValues();
+        values.put("video_id", item.videoId);
+        values.put("title", item.title);
+        values.put("author", item.author);
+        values.put("duration_text", item.durationText);
+        values.put("thumbnail", item.thumbnailUrl);
+        values.put("file_path", filePath);
+        values.put("mime", mime);
+        values.put("added_at", item.addedAtMs > 0
+                ? item.addedAtMs : System.currentTimeMillis());
+        return values;
+    }
+
+    private static void insert(SQLiteDatabase db, String table, Item item,
+                               String filePath, String mime) {
+        db.insertWithOnConflict(table, null, itemValues(item, filePath, mime),
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /** Inserts using the file reference of an existing copy, when present. */
+    private void insertWithFile(SQLiteDatabase db, String table, Item item) {
+        FileRef ref = findFile(db, item.videoId);
+        insert(db, table, item, ref != null ? ref.path : item.filePath,
+                ref != null ? ref.mime : item.mimeType);
+    }
+
+    private static void updateFileEverywhere(SQLiteDatabase db, String videoId,
+                                             String filePath, String mime) {
+        ContentValues values = new ContentValues();
+        values.put("file_path", filePath);
+        values.put("mime", mime);
+        for (String table : new String[]{"liked", "disliked", "history",
+                "playlist_items"}) {
+            db.update(table, values, "video_id=?", args(videoId));
+        }
+    }
+
+    private static final class FileRef {
+        final String path;
+        final String mime;
+
+        FileRef(String path, String mime) {
+            this.path = path;
+            this.mime = mime;
+        }
+    }
+
+    private static FileRef findFile(SQLiteDatabase db, String videoId) {
+        for (String table : new String[]{"downloads", "liked", "disliked",
+                "history", "playlist_items"}) {
+            try (Cursor cursor = db.rawQuery("SELECT file_path,mime FROM " + table
+                    + " WHERE video_id=? AND file_path IS NOT NULL LIMIT 1",
+                    args(videoId))) {
+                if (cursor.moveToFirst()) {
+                    return new FileRef(cursor.getString(0), cursor.getString(1));
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Item single(SQLiteDatabase db, String table, String videoId) {
+        try (Cursor cursor = db.rawQuery("SELECT " + ITEM_COLUMNS + " FROM "
+                + table + " WHERE video_id=? LIMIT 1", args(videoId))) {
+            return cursor.moveToFirst() ? readItem(cursor) : null;
+        }
+    }
+
+    private static boolean exists(SQLiteDatabase db, String table,
+                                  String column, String value) {
+        try (Cursor cursor = db.rawQuery("SELECT 1 FROM " + table + " WHERE "
+                + column + "=? LIMIT 1", args(value))) {
+            return cursor.moveToFirst();
+        }
+    }
+
+    private static String[] args(String value) {
+        return new String[]{value};
+    }
+
+    // ------------------------------------------------------- migration
+
+    /** Imports the legacy JSON documents once, then removes them. */
+    private void migrateLegacy(SQLiteDatabase db) {
+        SharedPreferences libraryPrefs = context.getSharedPreferences(
+                "ylight_library", Context.MODE_PRIVATE);
+        String libraryRaw = libraryPrefs.getString("library_v1", null);
+        boolean migrated = false;
+        if (libraryRaw != null && !libraryRaw.isEmpty()) {
+            try {
+                JSONObject root = new JSONObject(libraryRaw);
+                importItems(db, "liked", root.optJSONArray("liked"), false);
+                importItems(db, "disliked", root.optJSONArray("disliked"), false);
+                importItems(db, "history", root.optJSONArray("history"), true);
+                importItems(db, "downloads", root.optJSONArray("downloaded"), true);
+                JSONArray playlists = root.optJSONArray("playlists");
+                if (playlists != null) {
+                    for (int i = 0; i < playlists.length(); i++) {
+                        JSONObject playlist = playlists.optJSONObject(i);
+                        if (playlist == null) {
+                            continue;
+                        }
+                        String id = playlist.optString("id", UUID.randomUUID().toString());
+                        ContentValues values = new ContentValues();
+                        values.put("id", id);
+                        values.put("name", playlist.optString("name", "Playlist"));
+                        db.insertWithOnConflict("playlists", null, values,
+                                SQLiteDatabase.CONFLICT_REPLACE);
+                        JSONArray items = playlist.optJSONArray("items");
+                        if (items != null) {
+                            for (int j = 0; j < items.length(); j++) {
+                                JSONObject object = items.optJSONObject(j);
+                                if (object == null) {
+                                    continue;
+                                }
+                                Item item = itemFromJson(object);
+                                ContentValues itemValues = itemValues(item,
+                                        stringOrNull(object, "filePath"),
+                                        stringOrNull(object, "mimeType"));
+                                itemValues.put("playlist_id", id);
+                                db.insertWithOnConflict("playlist_items", null,
+                                        itemValues, SQLiteDatabase.CONFLICT_REPLACE);
+                            }
+                        }
+                    }
+                }
+                migrated = true;
+            } catch (Exception e) {
+                android.util.Log.w("SqliteStore", "library migration failed: " + e);
+            }
+        }
+        if (migrated) {
+            libraryPrefs.edit().remove("library_v1").apply();
+        }
+
+        SharedPreferences searchPrefs = context.getSharedPreferences(
+                "ylight_search", Context.MODE_PRIVATE);
+        String searchRaw = searchPrefs.getString("search_history_v1", null);
+        if (searchRaw != null && !searchRaw.isEmpty()) {
+            try {
+                JSONArray array = new JSONArray(searchRaw);
+                for (int i = array.length() - 1; i >= 0; i--) {
+                    String query = array.optString(i, "").trim();
+                    if (query.isEmpty()) {
+                        continue;
+                    }
+                    ContentValues values = new ContentValues();
+                    values.put("query", query);
+                    values.put("added_at", System.currentTimeMillis());
+                    db.insertWithOnConflict("search_history", null, values,
+                            SQLiteDatabase.CONFLICT_REPLACE);
+                }
+                searchPrefs.edit().remove("search_history_v1").apply();
+            } catch (Exception e) {
+                android.util.Log.w("SqliteStore", "search migration failed: " + e);
+            }
+        }
+    }
+
+    private void importItems(SQLiteDatabase db, String table,
+                             JSONArray array, boolean reverse) {
+        if (array == null) {
+            return;
+        }
+        for (int n = 0; n < array.length(); n++) {
+            int index = reverse ? array.length() - 1 - n : n;
+            JSONObject object = array.optJSONObject(index);
+            if (object == null) {
+                continue;
+            }
+            Item item = itemFromJson(object);
+            insert(db, table, item,
+                    stringOrNull(object, "filePath"),
+                    stringOrNull(object, "mimeType"));
+        }
+    }
+
+    private static Item itemFromJson(JSONObject object) {
+        return new Item(
+                object.optString("videoId", ""),
+                stringOrNull(object, "title"),
+                stringOrNull(object, "author"),
+                stringOrNull(object, "durationText"),
+                stringOrNull(object, "thumbnailUrl"),
+                stringOrNull(object, "filePath"),
+                stringOrNull(object, "mimeType"),
+                object.optLong("addedAtMs", 0));
+    }
+
+    private static String stringOrNull(JSONObject object, String key) {
+        if (!object.has(key) || object.isNull(key)) {
+            return null;
+        }
+        return object.optString(key, null);
+    }
+}

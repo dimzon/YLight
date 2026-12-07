@@ -25,11 +25,14 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
 
 ## Library and offline
 
-- `LibraryRepository` is the swappable index interface; the default
-  `JsonLibraryStore` persists liked/disliked tracks, play history, downloads
-  and local playlists as JSON over `Storage`. `LibraryModel` builds the
-  Library rows and resolves taps, `LibraryActions` owns all mutations —
-  both pure Java and covered by JVM tests.
+- `LibraryRepository` is the swappable index interface. On Android the default
+  implementation is `SqliteStore` (one `ylight.db`: liked/disliked/history/
+  downloads/playlists/search history, WAL). Legacy JSON documents in
+  SharedPreferences are imported once and removed. Auth tokens and scalar
+  settings stay in SharedPreferences (single KV values).
+  `JsonLibraryStore` remains as the JVM-tested reference implementation.
+  `LibraryModel` builds the Library rows and resolves taps, `LibraryActions`
+  owns all mutations — both pure Java and covered by JVM tests.
 - Downloads keep the original bytes (M4A/itag 140 preferred), no transcoding.
   Local files play through `FileDataSource`; `StreamResolver` checks the index
   before going to the network.
