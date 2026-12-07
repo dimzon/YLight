@@ -18,7 +18,7 @@ import java.util.Map;
  */
 public final class LibraryModel {
 
-    public enum Kind { HEADER, TRACK, PLAYLIST, NEW_PLAYLIST, CHANNEL }
+    public enum Kind { HEADER, TRACK, PLAYLIST, NEW_PLAYLIST, CHANNEL, ACCOUNT_TAB }
 
     public static final class Row {
         public final Kind kind;
@@ -27,7 +27,7 @@ public final class LibraryModel {
         public final String subtitle;
         public final String thumbnailUrl;
         public final String durationText;
-        /** For CHANNEL rows: browse params for the channel feed. */
+        /** For CHANNEL and ACCOUNT_TAB rows: browse params for the feed. */
         public final String channelParams;
 
         Row(Kind kind, String id, String title, String subtitle,
@@ -42,7 +42,7 @@ public final class LibraryModel {
         }
     }
 
-    public enum IntentType { NONE, PLAY, OPEN_CHANNEL, CREATE_PLAYLIST }
+    public enum IntentType { NONE, PLAY, OPEN_CHANNEL, OPEN_ACCOUNT_TAB, CREATE_PLAYLIST }
 
     public static final class Intent {
         public final IntentType type;
@@ -75,6 +75,12 @@ public final class LibraryModel {
             return new Intent(IntentType.OPEN_CHANNEL, null, 0, id, params, title);
         }
 
+        /** channelId carries the browse id (FEmy_youtube), channelParams the tab params. */
+        static Intent accountTab(String browseId, String params, String title) {
+            return new Intent(IntentType.OPEN_ACCOUNT_TAB, null, 0,
+                    browseId, params, title);
+        }
+
         static Intent createPlaylist() {
             return new Intent(IntentType.CREATE_PLAYLIST, null, 0, null, null, null);
         }
@@ -87,15 +93,18 @@ public final class LibraryModel {
         public final String history;
         public final String playlists;
         public final String newPlaylist;
+        public final String account;
         public final String subscriptions;
 
         public Labels(String downloads, String liked, String history,
-                      String playlists, String newPlaylist, String subscriptions) {
+                      String playlists, String newPlaylist, String account,
+                      String subscriptions) {
             this.downloads = downloads;
             this.liked = liked;
             this.history = history;
             this.playlists = playlists;
             this.newPlaylist = newPlaylist;
+            this.account = account;
             this.subscriptions = subscriptions;
         }
     }
@@ -103,10 +112,12 @@ public final class LibraryModel {
     private final List<Row> rows = new ArrayList<Row>();
     private final Map<String, List<Track>> playlistTracks = new HashMap<String, List<Track>>();
     private final YtMusic.SubscriptionFeed feed;
+    private final List<YtMusic.AccountTab> accountTabs;
 
     public LibraryModel(LibraryRepository repository, YtMusic.SubscriptionFeed feed,
-                        Labels labels) {
+                        List<YtMusic.AccountTab> accountTabs, Labels labels) {
         this.feed = feed;
+        this.accountTabs = accountTabs;
         if (repository != null) {
             addGroup(labels.downloads, toTracks(repository.downloaded()));
             addGroup(labels.liked, toTracks(repository.liked()));
@@ -123,6 +134,16 @@ public final class LibraryModel {
             }
             rows.add(new Row(Kind.NEW_PLAYLIST, null, labels.newPlaylist,
                     null, null, null, null));
+        }
+        if (accountTabs != null && !accountTabs.isEmpty()) {
+            rows.add(new Row(Kind.HEADER, null, labels.account, null, null, null, null));
+            for (YtMusic.AccountTab tab : accountTabs) {
+                if (!tab.selectable) {
+                    continue; // "Playlists" separator
+                }
+                rows.add(new Row(Kind.ACCOUNT_TAB, "FEmy_youtube", tab.title,
+                        null, null, null, tab.params));
+            }
         }
         if (feed != null && (!feed.channels.isEmpty() || !feed.videos.isEmpty())) {
             rows.add(new Row(Kind.HEADER, null, labels.subscriptions,
@@ -164,6 +185,9 @@ public final class LibraryModel {
         }
         if (row.kind == Kind.CHANNEL) {
             return Intent.channel(row.id, row.channelParams, row.title);
+        }
+        if (row.kind == Kind.ACCOUNT_TAB) {
+            return Intent.accountTab(row.id, row.channelParams, row.title);
         }
         if (row.kind != Kind.TRACK) {
             return Intent.none(); // section header
@@ -215,7 +239,8 @@ public final class LibraryModel {
 
     private boolean isBoundary(Row row) {
         return row.kind == Kind.HEADER || row.kind == Kind.CHANNEL
-                || row.kind == Kind.PLAYLIST || row.kind == Kind.NEW_PLAYLIST;
+                || row.kind == Kind.PLAYLIST || row.kind == Kind.NEW_PLAYLIST
+                || row.kind == Kind.ACCOUNT_TAB;
     }
 
     private void addGroup(String title, List<Track> tracks) {

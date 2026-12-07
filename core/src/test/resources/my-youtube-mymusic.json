@@ -1,0 +1,3554 @@
+{
+ "responseContext": {
+  "visitorData": "Cgt2QmFwVGk3amlGWSjp29vYBjIsCgJOTBImEiISIAsMDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSosIEE%3D",
+  "serviceTrackingParams": [
+   {
+    "service": "GFEEDBACK",
+    "params": [
+     {
+      "key": "browse_id",
+      "value": "FEmy_youtube"
+     },
+     {
+      "key": "browse_id_prefix",
+      "value": ""
+     },
+     {
+      "key": "logged_in",
+      "value": "1"
+     }
+    ]
+   }
+  ],
+  "maxAgeSeconds": 0,
+  "responseId": "IhMIjbSJ_unBmAMVlnx6BR38AyUe"
+ },
+ "contents": {
+  "tvBrowseRenderer": {
+   "content": {
+    "tvSurfaceContentRenderer": {
+     "content": {
+      "gridRenderer": {
+       "items": [
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/FH-Ckyk_p90/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayResumePlaybackRenderer": {
+               "percentDurationWatched": 100
+              }
+             },
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "5 minutes, 36 seconds"
+                 }
+                },
+                "simpleText": "5:36"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Би 2 Лётчик"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "simpleText": "Zigman Live"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CGcQhbwCGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "FH-Ckyk_p90",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CGcQhbwCGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR5A3c_-ybLS4L8U",
+          "contentId": "FH-Ckyk_p90",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CGcQhbwCGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "FH-Ckyk_p90",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/FH-Ckyk_p90/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Би 2 Лётчик"
+            },
+            "subtitle": {
+             "simpleText": "Zigman Live • @zigmanlive3033"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CG0QmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "FH-Ckyk_p90",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CG0QmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CGwQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "FH-Ckyk_p90",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CGwQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CGsQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "FH-Ckyk_p90"
+                  }
+                 },
+                 "trackingParams": "CGsQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CGoQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UCvrj4OeRcU6FhdzNk62iwkg"
+                  }
+                 },
+                 "trackingParams": "CGoQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CGkQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "56B44F6D10557CC6",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CGkQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CGgQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/d73tiBBzvFM/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "3 minutes, 34 seconds"
+                 }
+                },
+                "simpleText": "3:34"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Ace of Base - All That She Wants (Official Music Video)"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Ace of Base",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CGAQhbwCGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCansLl8T6imFHqOhfXoAHmg",
+                       "canonicalBaseUrl": "/channel/UCansLl8T6imFHqOhfXoAHmg"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CGAQhbwCGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "d73tiBBzvFM",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CGAQhbwCGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR5A0_jOg4Gx-953",
+          "contentId": "d73tiBBzvFM",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CGAQhbwCGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "d73tiBBzvFM",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/d73tiBBzvFM/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Ace of Base - All That She Wants (Official Music Video)"
+            },
+            "subtitle": {
+             "simpleText": "Ace of Base • @AceOfBase"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CGYQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "d73tiBBzvFM",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CGYQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CGUQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "d73tiBBzvFM",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CGUQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CGQQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "d73tiBBzvFM"
+                  }
+                 },
+                 "trackingParams": "CGQQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CGMQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UCansLl8T6imFHqOhfXoAHmg"
+                  }
+                 },
+                 "trackingParams": "CGMQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CGIQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "289F4A46DF0A30D2",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CGIQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CGEQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/HWjCStB6k4o/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "3 minutes, 32 seconds"
+                 }
+                },
+                "simpleText": "3:32"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Ace of Base - Happy Nation (Official Music Video)"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Ace of Base",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CFkQhbwCGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCansLl8T6imFHqOhfXoAHmg",
+                       "canonicalBaseUrl": "/channel/UCansLl8T6imFHqOhfXoAHmg"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CFkQhbwCGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "HWjCStB6k4o",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CFkQhbwCGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR5Aiqfqg63JsLQd",
+          "contentId": "HWjCStB6k4o",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CFkQhbwCGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "HWjCStB6k4o",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/HWjCStB6k4o/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Ace of Base - Happy Nation (Official Music Video)"
+            },
+            "subtitle": {
+             "simpleText": "Ace of Base • @AceOfBase"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CF8QmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "HWjCStB6k4o",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CF8QmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CF4QwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "HWjCStB6k4o",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CF4QwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CF0Q-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "HWjCStB6k4o"
+                  }
+                 },
+                 "trackingParams": "CF0Q-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CFwQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UCansLl8T6imFHqOhfXoAHmg"
+                  }
+                 },
+                 "trackingParams": "CFwQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CFsQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "017208FAA85233F9",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CFsQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CFoQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/lWA2pjMjpBs/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayResumePlaybackRenderer": {
+               "percentDurationWatched": 100
+              }
+             },
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "4 minutes, 43 seconds"
+                 }
+                },
+                "simpleText": "4:43"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Rihanna - Diamonds"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Rihanna",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CFIQhbwCGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCcgqSM4YEo5vVQpqwN-MaNw",
+                       "canonicalBaseUrl": "/channel/UCcgqSM4YEo5vVQpqwN-MaNw"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CFIQhbwCGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "lWA2pjMjpBs",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcB0gcJCbIIAYcqIYzvsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CFIQhbwCGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR5Am8iOmePUjbCVAQ==",
+          "contentId": "lWA2pjMjpBs",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CFIQhbwCGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "lWA2pjMjpBs",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/lWA2pjMjpBs/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Rihanna - Diamonds"
+            },
+            "subtitle": {
+             "simpleText": "Rihanna • @rihanna"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CFgQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "lWA2pjMjpBs",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CFgQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CFcQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "lWA2pjMjpBs",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CFcQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CFYQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "lWA2pjMjpBs"
+                  }
+                 },
+                 "trackingParams": "CFYQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CFUQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UC2xskkQVFEpLcGFnNSLQY0A"
+                  }
+                 },
+                 "trackingParams": "CFUQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CFQQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "52152B4946C2F73F",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CFQQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CFMQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/CvBfHwUxHIk/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "4 minutes, 15 seconds"
+                 }
+                },
+                "simpleText": "4:15"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Rihanna - Umbrella (Orange Version) (Official Music Video) ft. JAŸ-Z"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Rihanna",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CEsQhbwCGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCcgqSM4YEo5vVQpqwN-MaNw",
+                       "canonicalBaseUrl": "/channel/UCcgqSM4YEo5vVQpqwN-MaNw"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CEsQhbwCGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "CvBfHwUxHIk",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CEsQhbwCGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR5AibnEqfDjl_gK",
+          "contentId": "CvBfHwUxHIk",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CEsQhbwCGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "CvBfHwUxHIk",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/CvBfHwUxHIk/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Rihanna - Umbrella (Orange Version) (Official Music Video) ft. JAŸ-Z"
+            },
+            "subtitle": {
+             "simpleText": "Rihanna • @rihanna"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CFEQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "CvBfHwUxHIk",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcB0gcJCbIIAYcqIYzvsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CFEQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CFAQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "CvBfHwUxHIk",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CFAQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CE8Q-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "CvBfHwUxHIk"
+                  }
+                 },
+                 "trackingParams": "CE8Q-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CE4Q8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UC2xskkQVFEpLcGFnNSLQY0A"
+                  }
+                 },
+                 "trackingParams": "CE4Q8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CE0Q5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "090796A75D153932",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CE0Q5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CEwQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/rp4UwPZfRis/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "4 minutes, 57 seconds"
+                 }
+                },
+                "simpleText": "4:57"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Rihanna - Unfaithful (Official Music Video)"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Rihanna",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CEQQhbwCGAUiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCcgqSM4YEo5vVQpqwN-MaNw",
+                       "canonicalBaseUrl": "/channel/UCcgqSM4YEo5vVQpqwN-MaNw"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CEQQhbwCGAUiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "rp4UwPZfRis",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CEQQhbwCGAUiEwiNtIn-6cGYAxWWfHoFHfwDJR5Aq4z9so-Yhc-uAQ==",
+          "contentId": "rp4UwPZfRis",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CEQQhbwCGAUiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "rp4UwPZfRis",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/rp4UwPZfRis/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Rihanna - Unfaithful (Official Music Video)"
+            },
+            "subtitle": {
+             "simpleText": "Rihanna • @rihanna"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CEoQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "rp4UwPZfRis",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CEoQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CEkQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "rp4UwPZfRis",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CEkQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CEgQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "rp4UwPZfRis"
+                  }
+                 },
+                 "trackingParams": "CEgQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CEcQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UC2xskkQVFEpLcGFnNSLQY0A"
+                  }
+                 },
+                 "trackingParams": "CEcQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CEYQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "12EFB3B1C57DE4E1",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CEYQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CEUQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/ZQ2nCGawrSY/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "4 minutes, 24 seconds"
+                 }
+                },
+                "simpleText": "4:24"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Rihanna - Russian Roulette"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Rihanna",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CD0QhbwCGAYiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCcgqSM4YEo5vVQpqwN-MaNw",
+                       "canonicalBaseUrl": "/channel/UCcgqSM4YEo5vVQpqwN-MaNw"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CD0QhbwCGAYiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "ZQ2nCGawrSY",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CD0QhbwCGAYiEwiNtIn-6cGYAxWWfHoFHfwDJR5AptrCtYbh6YZl",
+          "contentId": "ZQ2nCGawrSY",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CD0QhbwCGAYiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "ZQ2nCGawrSY",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/ZQ2nCGawrSY/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Rihanna - Russian Roulette"
+            },
+            "subtitle": {
+             "simpleText": "Rihanna • @rihanna"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CEMQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "ZQ2nCGawrSY",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CEMQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CEIQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "ZQ2nCGawrSY",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CEIQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CEEQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "ZQ2nCGawrSY"
+                  }
+                 },
+                 "trackingParams": "CEEQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CEAQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UC2xskkQVFEpLcGFnNSLQY0A"
+                  }
+                 },
+                 "trackingParams": "CEAQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CD8Q5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "532BB0B422FBC7EC",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CD8Q5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CD4QpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/Oe4Ic7fHWf8/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "4 minutes, 10 seconds"
+                 }
+                },
+                "simpleText": "4:10"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Rihanna - Te Amo"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Rihanna",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CDYQhbwCGAciEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCcgqSM4YEo5vVQpqwN-MaNw",
+                       "canonicalBaseUrl": "/channel/UCcgqSM4YEo5vVQpqwN-MaNw"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CDYQhbwCGAciEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "Oe4Ic7fHWf8",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CDYQhbwCGAciEwiNtIn-6cGYAxWWfHoFHfwDJR5A_7OdvruOgvc5",
+          "contentId": "Oe4Ic7fHWf8",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CDYQhbwCGAciEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "Oe4Ic7fHWf8",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/Oe4Ic7fHWf8/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Rihanna - Te Amo"
+            },
+            "subtitle": {
+             "simpleText": "Rihanna • @rihanna"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CDwQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "Oe4Ic7fHWf8",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CDwQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CDsQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "Oe4Ic7fHWf8",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CDsQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CDoQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "Oe4Ic7fHWf8"
+                  }
+                 },
+                 "trackingParams": "CDoQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CDkQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UC2xskkQVFEpLcGFnNSLQY0A"
+                  }
+                 },
+                 "trackingParams": "CDkQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CDgQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "CACDD466B3ED1565",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CDgQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CDcQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/tAp9BKosZXs/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "3 minutes, 5 seconds"
+                 }
+                },
+                "simpleText": "3:05"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Katy Perry - I Kissed A Girl (Official Music Video)"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Katy Perry",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CC8QhbwCGAgiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCYvmuw-JtVrTZQ-7Y4kd63Q",
+                       "canonicalBaseUrl": "/channel/UCYvmuw-JtVrTZQ-7Y4kd63Q"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CC8QhbwCGAgiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "tAp9BKosZXs",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CC8QhbwCGAgiEwiNtIn-6cGYAxWWfHoFHfwDJR5A-8qx0cqgn4W0AQ==",
+          "contentId": "tAp9BKosZXs",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CC8QhbwCGAgiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "tAp9BKosZXs",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/tAp9BKosZXs/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Katy Perry - I Kissed A Girl (Official Music Video)"
+            },
+            "subtitle": {
+             "simpleText": "Katy Perry • @KatyPerry"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CDUQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "tAp9BKosZXs",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CDUQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CDQQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "tAp9BKosZXs",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CDQQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CDMQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "tAp9BKosZXs"
+                  }
+                 },
+                 "trackingParams": "CDMQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CDIQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UC-8Q-hLdECwQmaWNwXitYDw"
+                  }
+                 },
+                 "trackingParams": "CDIQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CDEQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "9495DFD78D359043",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CDEQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CDAQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/hTWKbfoikeg/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "4 minutes, 39 seconds"
+                 }
+                },
+                "simpleText": "4:39"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Nirvana - Smells Like Teen Spirit (Official Music Video)"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Nirvana",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CCgQhbwCGAkiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCFMZHIQMgBXTSxsr86Caazw",
+                       "canonicalBaseUrl": "/channel/UCFMZHIQMgBXTSxsr86Caazw"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CCgQhbwCGAkiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "hTWKbfoikeg",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcB0gcJCbIIAYcqIYzvsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CCgQhbwCGAkiEwiNtIn-6cGYAxWWfHoFHfwDJR5A6KOK0d_N4pqFAQ==",
+          "contentId": "hTWKbfoikeg",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CCgQhbwCGAkiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "hTWKbfoikeg",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/hTWKbfoikeg/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Nirvana - Smells Like Teen Spirit (Official Music Video)"
+            },
+            "subtitle": {
+             "simpleText": "Nirvana • @nirvana"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CC4QmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "hTWKbfoikeg",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CC4QmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CC0QwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "hTWKbfoikeg",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CC0QwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CCwQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "hTWKbfoikeg"
+                  }
+                 },
+                 "trackingParams": "CCwQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CCsQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UCzGrGrvf9g8CVVzh_LvGf-g"
+                  }
+                 },
+                 "trackingParams": "CCsQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CCoQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "F63CD4D04198B046",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CCoQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CCkQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/PJGpsL_XYQI/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "3 minutes, 49 seconds"
+                 }
+                },
+                "simpleText": "3:49"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Evanescence - Lithium (Official HD Music Video)"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "runs": [
+                    {
+                     "text": "Evanescence",
+                     "navigationEndpoint": {
+                      "clickTrackingParams": "CCEQhbwCGAoiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                      "browseEndpoint": {
+                       "browseId": "UCJeH7gl6PbDVV4DTldIOPOA",
+                       "canonicalBaseUrl": "/channel/UCJeH7gl6PbDVV4DTldIOPOA"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CCEQhbwCGAoiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "PJGpsL_XYQI",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcB0gcJCbIIAYcqIYzvsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CCEQhbwCGAoiEwiNtIn-6cGYAxWWfHoFHfwDJR5AgsLd_ou26sg8",
+          "contentId": "PJGpsL_XYQI",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CCEQhbwCGAoiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "PJGpsL_XYQI",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/PJGpsL_XYQI/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Evanescence - Lithium (Official HD Music Video)"
+            },
+            "subtitle": {
+             "simpleText": "Evanescence • @Evanescence"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CCcQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "PJGpsL_XYQI",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CCcQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CCYQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "PJGpsL_XYQI",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CCYQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CCUQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "PJGpsL_XYQI"
+                  }
+                 },
+                 "trackingParams": "CCUQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CCQQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UCDDmukrq0bwckrp09bNt-Rw"
+                  }
+                 },
+                 "trackingParams": "CCQQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CCMQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "476B0DC25D7DEE8A",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CCMQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CCIQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/ZYDA6ns5T2I/sddefault.jpg?sqp=-oaymwEmCIAFEOAD8quKqQMa8AEB-AH-CYAC0AWKAgwIABABGHIgUigwMA8=&rs=AOn4CLAxVLlzaffO9SG-ECl9jB8XEIZVQw",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "2 minutes, 27 seconds"
+                 }
+                },
+                "simpleText": "2:27"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Мельница - Рапунцель (Зов крови. Аудио)"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "simpleText": "Navigator Records"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CBoQhbwCGAsiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "ZYDA6ns5T2I",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CBoQhbwCGAsiEwiNtIn-6cGYAxWWfHoFHfwDJR5A4p7l2aedsMBl",
+          "contentId": "ZYDA6ns5T2I",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CBoQhbwCGAsiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "ZYDA6ns5T2I",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/ZYDA6ns5T2I/sddefault.jpg?sqp=-oaymwEmCIAFEOAD8quKqQMa8AEB-AH-CYAC0AWKAgwIABABGHIgUigwMA8=&rs=AOn4CLAxVLlzaffO9SG-ECl9jB8XEIZVQw",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Мельница - Рапунцель (Зов крови. Аудио)"
+            },
+            "subtitle": {
+             "simpleText": "Navigator Records • @navigator"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CCAQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "ZYDA6ns5T2I",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CCAQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CB8QwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "ZYDA6ns5T2I",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CB8QwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CB4Q-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "ZYDA6ns5T2I"
+                  }
+                 },
+                 "trackingParams": "CB4Q-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CB0Q8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UCBJux4gJv1Bf7JytG_nkp2Q"
+                  }
+                 },
+                 "trackingParams": "CB0Q8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CBwQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "D0A0EF93DCE5742B",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CBwQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CBsQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/P5Zr13LmjlU/sddefault.jpg?sqp=-oaymwEmCIAFEOAD8quKqQMa8AEB-AH-CYAC0AWKAgwIABABGDkgPyh_MA8=&rs=AOn4CLBN3XBBd_dGctLM6__menTbHtZD9w",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "4 minutes, 4 seconds"
+                 }
+                },
+                "simpleText": "4:04"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "ГУЗЕЛЬ ХАСАНОВА - Двое / ЖАРА В БАКУ 2018 / Неизданное"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "simpleText": "ЖАРА TV"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CBMQhbwCGAwiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "P5Zr13LmjlU",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CBMQhbwCGAwiEwiNtIn-6cGYAxWWfHoFHfwDJR5A1Zyal_f6mss_",
+          "contentId": "P5Zr13LmjlU",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CBMQhbwCGAwiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "P5Zr13LmjlU",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/P5Zr13LmjlU/sddefault.jpg?sqp=-oaymwEmCIAFEOAD8quKqQMa8AEB-AH-CYAC0AWKAgwIABABGDkgPyh_MA8=&rs=AOn4CLBN3XBBd_dGctLM6__menTbHtZD9w",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "ГУЗЕЛЬ ХАСАНОВА - Двое / ЖАРА В БАКУ 2018 / Неизданное"
+            },
+            "subtitle": {
+             "simpleText": "ЖАРА TV • @zharamedia"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CBkQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "P5Zr13LmjlU",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CBkQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CBgQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "P5Zr13LmjlU",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CBgQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CBcQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "P5Zr13LmjlU"
+                  }
+                 },
+                 "trackingParams": "CBcQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CBYQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UCWWovcoNO5kPi6L-f_mYcgQ"
+                  }
+                 },
+                 "trackingParams": "CBYQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CBUQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "984C584B086AA6D2",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CBUQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CBQQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/sCdwgxncBgk/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "3 minutes, 38 seconds"
+                 }
+                },
+                "simpleText": "3:38"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "Гузель Хасанова ft Mastank - Двое"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "simpleText": "Stanley Holden"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CAwQhbwCGA0iEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "sCdwgxncBgk",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CAwQhbwCGA0iEwiNtIn-6cGYAxWWfHoFHfwDJR5AiYzwzrGQ3JOwAQ==",
+          "contentId": "sCdwgxncBgk",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CAwQhbwCGA0iEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "sCdwgxncBgk",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/sCdwgxncBgk/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "Гузель Хасанова ft Mastank - Двое"
+            },
+            "subtitle": {
+             "simpleText": "Stanley Holden • @stanleyholden1898"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CBIQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "sCdwgxncBgk",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CBIQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CBEQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "sCdwgxncBgk",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CBEQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CBAQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "sCdwgxncBgk"
+                  }
+                 },
+                 "trackingParams": "CBAQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CA8Q8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UCq22Yei9cYkOVCzFgmOWyXQ"
+                  }
+                 },
+                 "trackingParams": "CA8Q8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CA4Q5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "30892D90EC0C5586",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CA4Q5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CA0QpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "tileRenderer": {
+          "style": "TILE_STYLE_YTLR_DEFAULT",
+          "header": {
+           "tileHeaderRenderer": {
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/graLOzZwpw8/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "thumbnailOverlays": [
+             {
+              "thumbnailOverlayTimeStatusRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "3 minutes, 46 seconds"
+                 }
+                },
+                "simpleText": "3:46"
+               },
+               "style": "DEFAULT",
+               "icon": {
+                "iconType": "AUDIO"
+               }
+              }
+             }
+            ]
+           }
+          },
+          "metadata": {
+           "tileMetadataRenderer": {
+            "title": {
+             "simpleText": "A'Studio - Так Же Как Все (LIVE @ Авторадио)"
+            },
+            "lines": [
+             {
+              "lineRenderer": {
+               "items": [
+                {
+                 "lineItemRenderer": {
+                  "text": {
+                   "simpleText": "Авторадио"
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          },
+          "onSelectCommand": {
+           "clickTrackingParams": "CAUQhbwCGA4iEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+           "watchEndpoint": {
+            "videoId": "graLOzZwpw8",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "params": "uAUB",
+            "playerParams": "iAQB8AUBoAcBsAgC",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          },
+          "trackingParams": "CAUQhbwCGA4iEwiNtIn-6cGYAxWWfHoFHfwDJR5Aj87Cs7PnotuCAQ==",
+          "contentId": "graLOzZwpw8",
+          "contentType": "TILE_CONTENT_TYPE_VIDEO",
+          "onLongPressCommand": {
+           "clickTrackingParams": "CAUQhbwCGA4iEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+           "showMenuCommand": {
+            "contentId": "graLOzZwpw8",
+            "thumbnail": {
+             "thumbnails": [
+              {
+               "url": "https://i.ytimg.com/vi/graLOzZwpw8/sddefault.jpg",
+               "width": 640,
+               "height": 480
+              }
+             ]
+            },
+            "title": {
+             "simpleText": "A'Studio - Так Же Как Все (LIVE @ Авторадио)"
+            },
+            "subtitle": {
+             "simpleText": "Авторадио • @AvtoradioMoscow"
+            },
+            "menu": {
+             "menuRenderer": {
+              "items": [
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Play"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CAsQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4yCnBscHBfdmlkZW9aJFZMUExWMmljWEFxN0xDSDg1bHBDb01zZUdWN1pTb1RvaFozSZoBBwgMEPosGAHKAQRzujz1",
+                  "watchEndpoint": {
+                   "videoId": "graLOzZwpw8",
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "params": "uAUB",
+                   "playerParams": "iAQB8AUBoAcBsAgC",
+                   "loggingContext": {
+                    "vssLoggingContext": {
+                     "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+                    }
+                   }
+                  }
+                 },
+                 "trackingParams": "CAsQmvwFGAAiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to Watch later"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CAoQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "WL",
+                   "actions": [
+                    {
+                     "addedVideoId": "graLOzZwpw8",
+                     "action": "ACTION_ADD_VIDEO"
+                    }
+                   ]
+                  }
+                 },
+                 "trackingParams": "CAoQwcoIGAEiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Save to playlist"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CAkQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "addToPlaylistEndpoint": {
+                   "videoId": "graLOzZwpw8"
+                  }
+                 },
+                 "trackingParams": "CAkQ-ZwEGAIiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuNavigationItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Go to channel"
+                   }
+                  ]
+                 },
+                 "navigationEndpoint": {
+                  "clickTrackingParams": "CAgQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "browseEndpoint": {
+                   "browseId": "UC9D_41XZiozyLLeRKVQIBmQ"
+                  }
+                 },
+                 "trackingParams": "CAgQ8sgIGAMiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               },
+               {
+                "menuServiceItemRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Remove from "
+                   },
+                   {
+                    "text": "My Music 0"
+                   }
+                  ]
+                 },
+                 "serviceEndpoint": {
+                  "clickTrackingParams": "CAcQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1",
+                  "playlistEditEndpoint": {
+                   "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+                   "actions": [
+                    {
+                     "setVideoId": "DAA551CF700844C3",
+                     "action": "ACTION_REMOVE_VIDEO"
+                    }
+                   ],
+                   "params": "CAFAAQ%3D%3D"
+                  }
+                 },
+                 "trackingParams": "CAcQ5JsFGAQiEwiNtIn-6cGYAxWWfHoFHfwDJR4="
+                }
+               }
+              ],
+              "trackingParams": "CAYQpzsiEwiNtIn-6cGYAxWWfHoFHfwDJR4=",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "Action menu"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       ],
+       "continuations": [
+        {
+         "nextContinuationData": {
+          "continuation": "4qmFsgJ4EgxGRW15X3lvdXR1YmUaaENBRndCSG9lVUZRNlEwRTRhVVZFVmtKT2FsWkVVbFJGZUU1VlNUUk9lazB4VDBWUnNnUWlVRXhXTW1saldFRnhOMHhEU0RnMWJIQkRiMDF6WlVkV04xcFRiMVJ2YUZvelNRJTNEJTNE",
+          "clickTrackingParams": "CAQQybcCIhMIjbSJ_unBmAMVlnx6BR38AyUeygEEc7o89Q=="
+         }
+        }
+       ],
+       "trackingParams": "CAMQ6IsCIhMIjbSJ_unBmAMVlnx6BR38AyUe"
+      }
+     },
+     "header": {
+      "tvSurfaceHeaderRenderer": {
+       "title": {
+        "simpleText": "My Music 0"
+       },
+       "subtitle": {
+        "runs": [
+         {
+          "text": "Playlist by "
+         },
+         {
+          "text": "Dmitry Alexandrov"
+         },
+         {
+          "text": " • "
+         },
+         {
+          "text": "191"
+         },
+         {
+          "text": " videos"
+         }
+        ]
+       },
+       "buttons": [
+        {
+         "buttonRenderer": {
+          "isDisabled": false,
+          "text": {
+           "runs": [
+            {
+             "text": "Play all"
+            }
+           ]
+          },
+          "trackingParams": "CAIQ8FsYACITCI20if7pwZgDFZZ8egUd_AMlHg==",
+          "command": {
+           "clickTrackingParams": "CAIQ8FsYACITCI20if7pwZgDFZZ8egUd_AMlHsoBBHO6PPU=",
+           "watchEndpoint": {
+            "videoId": "FH-Ckyk_p90",
+            "playlistId": "PLV2icXAq7LCH85lpCoMseGV7ZSoTohZ3I",
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "GiJQTFYyaWNYQXE3TENIODVscENvTXNlR1Y3WlNvVG9oWjNJ"
+             }
+            }
+           }
+          }
+         }
+        }
+       ]
+      }
+     },
+     "trackingParams": "CAEQ0IwDIhMIjbSJ_unBmAMVlnx6BR38AyUe"
+    }
+   }
+  }
+ },
+ "trackingParams": "CAAQhGciEwiNtIn-6cGYAxWWfHoFHfwDJR7KAQRzujz1"
+}

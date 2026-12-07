@@ -1264,63 +1264,68 @@ public final class YtMusic {
         }
         String sectionTitle = section.getTitle();
         for (ItemWrapper wrapper : section.getItemWrappers()) {
-            if (wrapper == null) {
-                continue;
-            }
-            TileItem tile = wrapper.getTileItem();
-            if (tile != null) {
-                String videoId = tile.getVideoId();
-                if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
-                    continue;
-                }
-                String author = sectionTitle;
-                if (author == null && tile.getMetadata() != null) {
-                    author = tile.getMetadata().getFirstLineItem();
-                }
-                feed.videos.add(new Track(
-                        videoId,
-                        tile.getTitle(),
-                        author,
-                        tile.getBadgeText(),
-                        firstThumbUrl(tile.getThumbnails())));
-                continue;
-            }
-            VideoItem video = wrapper.getVideoItem();
-            if (video != null) {
-                String videoId = video.getVideoId();
-                if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
-                    continue;
-                }
-                CharSequence userName = video.getUserName();
-                feed.videos.add(new Track(
-                        videoId,
-                        video.getTitle(),
-                        userName != null ? userName.toString() : null,
-                        video.getLengthText(),
-                        firstThumbUrl(video.getThumbnails())));
-                continue;
-            }
-            LockupItem lockup = wrapper.getLockupItem();
-            if (lockup != null) {
-                if (!lockup.isVideo()) {
-                    continue;
-                }
-                String videoId = lockup.getContentId();
-                if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
-                    continue;
-                }
-                String author = lockup.getAuthor();
-                if (author == null) {
-                    author = sectionTitle;
-                }
-                feed.videos.add(new Track(
-                        videoId,
-                        lockup.getTitle(),
-                        author,
-                        null,
-                        lockup.getThumbnailUrl()));
+            Track track = trackFromItem(wrapper, sectionTitle, seen);
+            if (track != null) {
+                feed.videos.add(track);
             }
         }
+    }
+
+    /** Converts one grid/shelf item into a Track, or null when not a video. */
+    private static Track trackFromItem(ItemWrapper wrapper, String fallbackAuthor,
+                                       java.util.Set<String> seen) {
+        if (wrapper == null) {
+            return null;
+        }
+        TileItem tile = wrapper.getTileItem();
+        if (tile != null) {
+            String videoId = tile.getVideoId();
+            if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
+                return null;
+            }
+            String author = fallbackAuthor;
+            if (author == null && tile.getMetadata() != null) {
+                author = tile.getMetadata().getFirstLineItem();
+            }
+            return new Track(
+                    videoId,
+                    tile.getTitle(),
+                    author,
+                    tile.getBadgeText(),
+                    firstThumbUrl(tile.getThumbnails()));
+        }
+        VideoItem video = wrapper.getVideoItem();
+        if (video != null) {
+            String videoId = video.getVideoId();
+            if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
+                return null;
+            }
+            CharSequence userName = video.getUserName();
+            return new Track(
+                    videoId,
+                    video.getTitle(),
+                    userName != null ? userName.toString() : null,
+                    video.getLengthText(),
+                    firstThumbUrl(video.getThumbnails()));
+        }
+        LockupItem lockup = wrapper.getLockupItem();
+        if (lockup != null && lockup.isVideo()) {
+            String videoId = lockup.getContentId();
+            if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
+                return null;
+            }
+            String author = lockup.getAuthor();
+            if (author == null) {
+                author = fallbackAuthor;
+            }
+            return new Track(
+                    videoId,
+                    lockup.getTitle(),
+                    author,
+                    null,
+                    lockup.getThumbnailUrl());
+        }
+        return null;
     }
 
     private static String firstThumbUrl(List<Thumbnail> thumbnails) {
@@ -1452,6 +1457,122 @@ public final class YtMusic {
         collectSections(response, feed, new java.util.HashSet<String>());
         YLog.i(TAG, "channel feed -> " + feed.videos.size() + " videos");
         return feed.videos;
+    }
+
+    /** One YouTube account tab: a core surface (History, Watch later, ...)
+     * or a saved playlist surfaced after the "Playlists" separator. */
+    public static final class AccountTab {
+        public final String title;
+        public final String params;
+        /** false for separators such as the "Playlists" label. */
+        public final boolean selectable;
+
+        public AccountTab(String title, String params, boolean selectable) {
+            this.title = title;
+            this.params = params;
+            this.selectable = selectable;
+        }
+    }
+
+    /** Account library (FEmy_youtube): tabs plus the selected tab's videos. */
+    public static final class AccountLibrary {
+        public final List<AccountTab> tabs = new ArrayList<AccountTab>();
+        public final List<Track> selectedVideos = new ArrayList<Track>();
+        public String selectedTitle;
+    }
+
+    /** Fetches the YouTube account library (requires sign-in, TV client). */
+    public static AccountLibrary accountLibrary() throws IOException {
+        try {
+            return parseAccountLibrary(
+                    browse(InnerTubeClients.TVHTML5, "FEmy_youtube", null));
+        } catch (JSONException e) {
+            throw new IOException("Account library parse failed", e);
+        }
+    }
+
+    /**
+     * Pure parser: tabs from the secondary nav (core surfaces then saved
+     * playlists) and videos of whichever tab carries a grid (the selected
+     * one). Works for both the root response and single-tab pages.
+     */
+    static AccountLibrary parseAccountLibrary(JSONObject response) {
+        AccountLibrary library = new AccountLibrary();
+        GridTabList tabList = PathBinder.bind(response, GridTabList.class);
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        if (tabList != null && tabList.getTabs() != null) {
+            for (GridTab tab : tabList.getTabs()) {
+                if (tab == null || tab.getTitle() == null) {
+                    continue;
+                }
+                library.tabs.add(new AccountTab(tab.getTitle(), tab.getParams(),
+                        !tab.isUnselectable()));
+                collectItems(tab.getItemWrappers(), library.selectedVideos, seen);
+                if (!library.selectedVideos.isEmpty() && library.selectedTitle == null) {
+                    library.selectedTitle = tab.getTitle();
+                }
+            }
+        }
+        YLog.i(TAG, "account library -> " + library.tabs.size() + " tabs, "
+                + library.selectedVideos.size() + " videos");
+        return library;
+    }
+
+    /** Videos of one account tab (browse FEmy_youtube + the tab params). */
+    public static List<Track> accountTabVideos(String params) throws IOException {
+        try {
+            return parseAccountTab(
+                    browse(InnerTubeClients.TVHTML5, "FEmy_youtube", params));
+        } catch (JSONException e) {
+            throw new IOException("Account tab parse failed", e);
+        }
+    }
+
+    /** Pure parser for a single account-tab page (tabbed or direct surface). */
+    static List<Track> parseAccountTab(JSONObject response) {
+        List<Track> tracks = new ArrayList<Track>();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        GridTabList tabList = PathBinder.bind(response, GridTabList.class);
+        if (tabList != null && tabList.getTabs() != null) {
+            for (GridTab tab : tabList.getTabs()) {
+                if (tab == null) {
+                    continue;
+                }
+                collectItems(tab.getItemWrappers(), tracks, seen);
+            }
+        }
+        if (tracks.isEmpty()) {
+            // Playlist tabs answer without the secondary-nav wrapper: the grid
+            // sits directly at contents.tvBrowseRenderer.content.
+            JSONObject contents = response.optJSONObject("contents");
+            JSONObject tvBrowse = contents != null
+                    ? contents.optJSONObject("tvBrowseRenderer") : null;
+            JSONObject content = tvBrowse != null
+                    ? tvBrowse.optJSONObject("content") : null;
+            if (content != null && content.has("tvSurfaceContentRenderer")) {
+                JSONObject wrapper = new JSONObject();
+                wrapper.put("content", content);
+                GridTab surface = PathBinder.bind(wrapper, GridTab.class);
+                if (surface != null) {
+                    collectItems(surface.getItemWrappers(), tracks, seen);
+                }
+            }
+        }
+        YLog.i(TAG, "account tab -> " + tracks.size() + " videos");
+        return tracks;
+    }
+
+    private static void collectItems(List<ItemWrapper> wrappers, List<Track> out,
+                                     java.util.Set<String> seen) {
+        if (wrappers == null) {
+            return;
+        }
+        for (ItemWrapper wrapper : wrappers) {
+            Track track = trackFromItem(wrapper, null, seen);
+            if (track != null) {
+                out.add(track);
+            }
+        }
     }
 
     private static JSONObject browse(InnerTubeClients.Client client, String browseId,

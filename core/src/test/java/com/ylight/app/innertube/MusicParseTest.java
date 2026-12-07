@@ -155,6 +155,69 @@ public class MusicParseTest {
         YtMusic.setAudioQuality(YtMusic.QUALITY_HIGH);
     }
 
+    @Test
+    public void parsesAccountLibraryTabs() throws Exception {
+        JSONObject root = new JSONObject(readResource("my-youtube.json"));
+        YtMusic.AccountLibrary library = YtMusic.parseAccountLibrary(root);
+
+        assertTrue("core tabs present", library.tabs.size() >= 5);
+        YtMusic.AccountTab history = library.tabs.get(0);
+        assertEquals("History (paused)", history.title);
+        assertEquals("cAg%3D", history.params);
+        assertTrue("history selectable", history.selectable);
+
+        boolean playlistsSeparator = false;
+        int playlistTabs = 0;
+        for (YtMusic.AccountTab tab : library.tabs) {
+            if (!tab.selectable) {
+                playlistsSeparator = true;
+            } else if (!"cAg%3D".equals(tab.params) && !"cAY%3D".equals(tab.params)
+                    && !"cAc%3D".equals(tab.params) && !"cAU%3D".equals(tab.params)
+                    && !"cACyBAJMTA%3D%3D".equals(tab.params)) {
+                playlistTabs++;
+            }
+        }
+        assertTrue("Playlists separator present", playlistsSeparator);
+        assertTrue("saved playlists surface as tabs", playlistTabs > 0);
+
+        assertFalse("selected tab videos", library.selectedVideos.isEmpty());
+        assertNotNull("selected tab title", library.selectedTitle);
+        for (Track track : library.selectedVideos) {
+            assertNotNull("videoId", track.videoId);
+            assertFalse("videoId empty", track.videoId.isEmpty());
+            assertNotNull("title", track.title);
+        }
+    }
+
+    @Test
+    public void parsesAccountTabPage() throws Exception {
+        JSONObject root = new JSONObject(readResource("my-youtube-tab.json"));
+        List<Track> tracks = YtMusic.parseAccountTab(root);
+
+        assertTrue("tab page videos", tracks.size() >= 20);
+        java.util.Set<String> ids = new java.util.HashSet<String>();
+        for (Track track : tracks) {
+            assertNotNull("videoId", track.videoId);
+            assertTrue("no duplicates", ids.add(track.videoId));
+            assertNotNull("title", track.title);
+        }
+        assertEquals("Your videos first item", "vVLRPYya-lw", tracks.get(0).videoId);
+    }
+
+    @Test
+    public void parsesAccountTabDirectSurface() throws Exception {
+        // Playlist tabs answer without the secondary-nav wrapper.
+        JSONObject root = new JSONObject(readResource("my-youtube-mymusic.json"));
+        List<Track> tracks = YtMusic.parseAccountTab(root);
+
+        assertFalse("direct surface videos", tracks.isEmpty());
+        for (Track track : tracks) {
+            assertNotNull("videoId", track.videoId);
+            assertFalse("videoId empty", track.videoId.isEmpty());
+            assertNotNull("title", track.title);
+        }
+    }
+
     private static JSONObject sabrFormat(int itag, String mime, long bitrate)
             throws Exception {
         JSONObject format = format(itag, mime, bitrate);

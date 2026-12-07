@@ -44,6 +44,11 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
 - Play history is always recorded locally. Reporting to the YouTube account
   (watch time plus pause/resume/clear history, MSC-style endpoints) is opt-in
   in Settings; likes and dislikes are synced to the account when signed in.
+- Signed-in users get the YouTube account library (`FEmy_youtube` via the TV
+  client) in the Library tab: History, Your videos, Watch later, Your movies,
+  Liked videos and every saved playlist as browsable sections with playback
+  (works even where YouTube Music is geo-blocked). Parsers are JVM-tested on
+  captured fixtures.
 
 ## Links and languages
 
@@ -65,9 +70,9 @@ R8-minified release APK: **~1.3 MB** (about 2.1 MB uncompressed, mostly
   Music is geo-blocked ("isn't available in your country"), search falls back
   to the TV search surface (including the new `lockupViewModel` items), radio
   falls back to the WEB watch-next playlist, and Home shows the YTM notice.
-  Account music library (YouTube Music playlists) is not imported: WEB_REMIX
-  rejects the OAuth bearer, so local playlists + likes/dislikes are the account
-  signal we send (via the TV client).
+  YouTube Music's own library (YTM playlists/albums) still needs WEB_REMIX,
+  which rejects the OAuth bearer; the regular YouTube account library
+  (`FEmy_youtube`) covers server playlists, history and likes instead.
 - Direct `IOS_PRODUCER` URLs are the primary audio source; SABR/UMP remains a
   fallback for clients that only return a manifest. PoToken/attestation
   hardening can break SABR first — direct URLs are unaffected.

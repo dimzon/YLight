@@ -63,6 +63,7 @@
     <string name="library_downloads">Завантаження</string>
     <string name="library_history">Нещодавно слухали</string>
     <string name="library_new_playlist">＋ Новий плейлист</string>
+    <string name="library_account">Акаунт YouTube</string>
     <string name="playlists_title">Плейлисти</string>
     <string name="playlist_new">Новий плейлист</string>
     <string name="playlist_name_hint">Назва плейлиста</string>

@@ -71,6 +71,7 @@ public final class LibraryTab implements LibraryPresenter.View {
                 activity.getString(R.string.library_history),
                 activity.getString(R.string.playlists_title),
                 activity.getString(R.string.library_new_playlist),
+                activity.getString(R.string.library_account),
                 activity.getString(R.string.library_feed_count, videoCount, channelCount));
     }
 
@@ -135,6 +136,11 @@ public final class LibraryTab implements LibraryPresenter.View {
     public void openChannel(String channelId, String params, String title) {
         activity.startActivity(CollectionActivity.channelIntent(
                 activity, channelId, params, title));
+    }
+
+    @Override
+    public void openAccountTab(String params, String title) {
+        activity.startActivity(CollectionActivity.accountTabIntent(activity, params, title));
     }
 
     @Override

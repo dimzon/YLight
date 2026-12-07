@@ -2,6 +2,7 @@ package com.ylight.app.library;
 
 import com.ylight.app.core.Storage;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.YtMusic;
 
 import org.junit.Test;
 
@@ -19,7 +20,7 @@ public class LibraryModelTest {
 
     private static final LibraryModel.Labels LABELS =
             new LibraryModel.Labels("Downloads", "Liked", "History",
-                    "Playlists", "New playlist", "Subscriptions");
+                    "Playlists", "New playlist", "Account", "Subscriptions");
 
     private static final class MapStorage implements Storage {
         final Map<String, String> map = new HashMap<String, String>();
@@ -51,7 +52,7 @@ public class LibraryModelTest {
         store.addHistory(item("a", "A"));
         store.addHistory(item("b", "B"));
 
-        LibraryModel model = new LibraryModel(store, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, LABELS);
         List<LibraryModel.Row> rows = model.rows();
 
         // Newest first: history header, b, a, playlists header, new-playlist row.
@@ -85,7 +86,7 @@ public class LibraryModelTest {
         store.addToPlaylist(playlist.id, item("c", "C"));
         store.addToPlaylist(playlist.id, item("d", "D"));
 
-        LibraryModel model = new LibraryModel(store, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, LABELS);
         int playlistRow = -1;
         int newRow = -1;
         for (int i = 0; i < model.rows().size(); i++) {
@@ -121,7 +122,7 @@ public class LibraryModelTest {
                 .withFile("/definitely/not/here.m4a", "audio/mp4"));
         store.markDownloaded(item("plain", "Plain"));
 
-        LibraryModel model = new LibraryModel(store, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, LABELS);
         boolean sawMissing = false;
         boolean sawPlain = false;
         for (LibraryModel.Row row : model.rows()) {
@@ -157,5 +158,43 @@ public class LibraryModelTest {
         actions.clearLocalHistory();
         assertTrue(actions.history().isEmpty());
         assertNull(actions.feedbackSync("v1", true, false)); // signed out
+    }
+
+    @Test
+    public void accountTabsRenderAndOpen() {
+        java.util.List<YtMusic.AccountTab> tabs =
+                new java.util.ArrayList<YtMusic.AccountTab>();
+        tabs.add(new YtMusic.AccountTab("History (paused)", "cAg%3D", true));
+        tabs.add(new YtMusic.AccountTab("Playlists", null, false)); // separator
+        tabs.add(new YtMusic.AccountTab("My playlist", "cASyBCJQTF", true));
+
+        LibraryModel model = new LibraryModel(null, null, tabs, LABELS);
+        int header = -1;
+        int historyRow = -1;
+        int playlistRow = -1;
+        for (int i = 0; i < model.rows().size(); i++) {
+            LibraryModel.Row row = model.rows().get(i);
+            if (row.kind == LibraryModel.Kind.HEADER && "Account".equals(row.title)) {
+                header = i;
+            }
+            if ("cAg%3D".equals(row.channelParams)) {
+                historyRow = i;
+            }
+            if ("cASyBCJQTF".equals(row.channelParams)) {
+                playlistRow = i;
+            }
+        }
+        assertTrue("account header", header >= 0);
+        assertTrue("history tab row", historyRow == header + 1);
+
+        // The "Playlists" separator is never rendered.
+        assertEquals(historyRow + 1, playlistRow);
+
+        LibraryModel.Intent open = model.resolveClick(historyRow);
+        assertEquals(LibraryModel.IntentType.OPEN_ACCOUNT_TAB, open.type);
+        assertEquals("FEmy_youtube", open.channelId);
+        assertEquals("cAg%3D", open.channelParams);
+        assertEquals("History (paused)", open.channelTitle);
+        assertFalse("tab rows are not playable tracks", model.isActionable(historyRow));
     }
 }

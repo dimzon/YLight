@@ -63,6 +63,7 @@
     <string name="library_downloads">Downloads</string>
     <string name="library_history">Recently played</string>
     <string name="library_new_playlist">＋ New playlist</string>
+    <string name="library_account">YouTube account</string>
     <string name="playlists_title">Playlists</string>
     <string name="playlist_new">New playlist</string>
     <string name="playlist_name_hint">Playlist name</string>

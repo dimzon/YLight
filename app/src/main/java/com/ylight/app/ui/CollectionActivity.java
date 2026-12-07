@@ -32,6 +32,7 @@ public final class CollectionActivity extends Activity {
     private static final String EXTRA_PLAYLIST_ID = "playlistId";
     private static final String EXTRA_CHANNEL_ID = "channelId";
     private static final String EXTRA_CHANNEL_PARAMS = "channelParams";
+    private static final String EXTRA_ACCOUNT_PARAMS = "accountParams";
     private static final String EXTRA_TITLE = "title";
 
     public static Intent playlistIntent(Context context, String playlistId, String title) {
@@ -45,6 +46,13 @@ public final class CollectionActivity extends Activity {
         return new Intent(context, CollectionActivity.class)
                 .putExtra(EXTRA_CHANNEL_ID, channelId)
                 .putExtra(EXTRA_CHANNEL_PARAMS, params)
+                .putExtra(EXTRA_TITLE, title);
+    }
+
+    /** YouTube account tab (FEmy_youtube + params): History, Watch later, ... */
+    public static Intent accountTabIntent(Context context, String params, String title) {
+        return new Intent(context, CollectionActivity.class)
+                .putExtra(EXTRA_ACCOUNT_PARAMS, params)
                 .putExtra(EXTRA_TITLE, title);
     }
 
@@ -123,6 +131,8 @@ public final class CollectionActivity extends Activity {
         } else if (getIntent().getStringExtra(EXTRA_CHANNEL_ID) != null) {
             loadChannel(getIntent().getStringExtra(EXTRA_CHANNEL_ID),
                     getIntent().getStringExtra(EXTRA_CHANNEL_PARAMS));
+        } else if (getIntent().getStringExtra(EXTRA_ACCOUNT_PARAMS) != null) {
+            loadAccountTab(getIntent().getStringExtra(EXTRA_ACCOUNT_PARAMS));
         } else {
             downloadMode = true;
             loadDownloads();
@@ -182,6 +192,39 @@ public final class CollectionActivity extends Activity {
                 Exception failure = null;
                 try {
                     loaded = YtMusic.channelVideos(channelId, params);
+                } catch (Exception e) {
+                    failure = e;
+                }
+                final List<Track> result = loaded;
+                final Exception error = failure;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (error != null || result == null) {
+                            subtitleView.setText(activityError(error));
+                            return;
+                        }
+                        tracks = result;
+                        render();
+                    }
+                });
+            }
+        });
+    }
+
+    private void loadAccountTab(final String params) {
+        subtitleView.setText(R.string.collection_loading);
+        if (params == null || params.isEmpty()) {
+            render();
+            return;
+        }
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Track> loaded = null;
+                Exception failure = null;
+                try {
+                    loaded = YtMusic.accountTabVideos(params);
                 } catch (Exception e) {
                     failure = e;
                 }

@@ -41,6 +41,8 @@ public final class LibraryPresenter {
 
         void openChannel(String channelId, String params, String title);
 
+        void openAccountTab(String params, String title);
+
         void showTrackActions(Track track);
 
         void play(List<Track> tracks, int startIndex);
@@ -52,6 +54,7 @@ public final class LibraryPresenter {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private YtMusic.SubscriptionFeed feed;
+    private List<YtMusic.AccountTab> accountTabs;
     private boolean loading;
     private LibraryModel model;
 
@@ -88,6 +91,9 @@ public final class LibraryPresenter {
             case OPEN_CHANNEL:
                 view.openChannel(intent.channelId, intent.channelParams,
                         intent.channelTitle);
+                break;
+            case OPEN_ACCOUNT_TAB:
+                view.openAccountTab(intent.channelParams, intent.channelTitle);
                 break;
             case CREATE_PLAYLIST:
                 view.showCreatePlaylistDialog();
@@ -140,7 +146,7 @@ public final class LibraryPresenter {
     private void publish() {
         int videos = feed != null ? feed.videos.size() : 0;
         int channels = feed != null ? feed.channels.size() : 0;
-        model = new LibraryModel(actions.repository(), feed,
+        model = new LibraryModel(actions.repository(), feed, accountTabs,
                 view.labels(videos, channels));
         view.showRows(toRows(model));
         if (model.isEmpty()) {
@@ -160,13 +166,20 @@ public final class LibraryPresenter {
             @Override
             public void run() {
                 YtMusic.SubscriptionFeed result = null;
+                List<YtMusic.AccountTab> tabs = null;
                 Exception failure = null;
                 try {
                     result = YtMusic.subscriptionsFeed();
                 } catch (Exception e) {
                     failure = e;
                 }
+                try {
+                    tabs = YtMusic.accountLibrary().tabs;
+                } catch (Exception e) {
+                    // Account library is optional; keep subscriptions result.
+                }
                 final YtMusic.SubscriptionFeed finalResult = result;
+                final List<YtMusic.AccountTab> finalTabs = tabs;
                 final Exception error = failure;
                 main.post(new Runnable() {
                     @Override
@@ -175,6 +188,7 @@ public final class LibraryPresenter {
                         if (error == null) {
                             feed = finalResult;
                         }
+                        accountTabs = finalTabs;
                         publish();
                         if (error != null) {
                             view.showLoadError(error.getMessage());
