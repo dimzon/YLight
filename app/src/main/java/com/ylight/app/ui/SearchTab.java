@@ -37,6 +37,12 @@ public final class SearchTab {
         View go = view.findViewById(R.id.search_go);
         list = view.findViewById(R.id.search_results);
         adapter = new TrackAdapter(activity);
+        adapter.setOnTrackLongClick(new TrackAdapter.OnTrackLongClick() {
+            @Override
+            public void onLongClick(Track track) {
+                TrackActions.show(activity, track);
+            }
+        });
         list.setAdapter(adapter);
 
         go.setOnClickListener(new View.OnClickListener() {

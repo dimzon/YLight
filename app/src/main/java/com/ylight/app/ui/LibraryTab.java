@@ -8,21 +8,24 @@ import android.view.View;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import com.ylight.app.AppWiring;
 import com.ylight.app.R;
 import com.ylight.app.innertube.LoginManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
+import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.PlaybackService;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Library tab: the account's subscriptions. The TV surface returns channel
- * tiles (MSC model); tap a channel to open its videos. When the feed carries
- * videos directly, they are listed and playable right away.
+ * Library tab: local sections (Downloads, Liked, Recently played) followed by
+ * the account subscriptions feed. Section headers are rows with an empty id;
+ * a track row click plays its whole section, a channel row opens its feed.
  */
 public final class LibraryTab {
 
@@ -34,7 +37,6 @@ public final class LibraryTab {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private YtMusic.SubscriptionFeed feed;
-    private boolean inChannel;
     private boolean loading;
     private final List<YtMusic.ChannelItem> rowChannels = new ArrayList<YtMusic.ChannelItem>();
 
@@ -45,18 +47,17 @@ public final class LibraryTab {
         ListView list = view.findViewById(R.id.library_list);
         adapter = new TrackAdapter(activity);
         list.setAdapter(adapter);
+        adapter.setOnTrackLongClick(new TrackAdapter.OnTrackLongClick() {
+            @Override
+            public void onLongClick(Track track) {
+                TrackActions.show(activity, track);
+            }
+        });
         list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(android.widget.AdapterView<?> parent, View v,
                                     int position, long id) {
-                synchronized (rowChannels) {
-                    if (position < rowChannels.size()) {
-                        openChannel(rowChannels.get(position));
-                        return;
-                    }
-                }
-                List<Track> snapshot = new ArrayList<Track>(adapter.tracks);
-                PlaybackService.playNow(snapshot, position);
+                handleClick(position);
             }
         });
     }
@@ -65,53 +66,127 @@ public final class LibraryTab {
         return view;
     }
 
-    /** Called every time the tab becomes visible; second tap leaves a channel. */
     public void onSelected() {
-        if (!LoginManager.isLoggedIn()) {
+        if (LoginManager.isLoggedIn() && feed == null && !loading) {
+            loadSubscriptions();
+        }
+        rebuild();
+    }
+
+    // ---------------------------------------------------------------- rows
+
+    private void rebuild() {
+        LibraryRepository repository = AppWiring.library();
+        List<Track> rows = new ArrayList<Track>();
+        rowChannels.clear();
+
+        if (repository != null) {
+            addGroup(rows, activity.getString(R.string.library_downloads),
+                    toTracks(repository.downloaded()));
+            addGroup(rows, activity.getString(R.string.library_liked),
+                    toTracks(repository.liked()));
+            addGroup(rows, activity.getString(R.string.library_history),
+                    toTracks(repository.history()));
+        }
+        if (feed != null && (!feed.channels.isEmpty() || !feed.videos.isEmpty())) {
+            rows.add(header(activity.getString(R.string.tab_library) + " · "
+                    + activity.getString(R.string.library_subscriptions_count,
+                    feed.videos.size())));
+            for (YtMusic.ChannelItem channel : feed.channels) {
+                rowChannels.add(channel);
+                rows.add(new Track("channel:" + channel.channelId,
+                        channel.title != null ? channel.title : channel.channelId,
+                        null, null, channel.thumbnailUrl));
+            }
+            rows.addAll(feed.videos);
+        }
+
+        adapter.setTracks(rows);
+        if (rows.isEmpty()) {
+            status.setText(R.string.library_empty);
+        } else if (!LoginManager.isLoggedIn()) {
             status.setText(R.string.library_not_signed_in);
-            setRows(new ArrayList<Track>(), new ArrayList<YtMusic.ChannelItem>());
-            feed = null;
-            inChannel = false;
-            return;
+        } else {
+            status.setText(activity.getString(R.string.library_feed_count,
+                    feed != null ? feed.videos.size() : 0,
+                    feed != null ? feed.channels.size() : 0));
         }
-        if (inChannel) {
-            inChannel = false;
-            showFeed();
-            return;
-        }
-        if (loading || feed != null) {
-            return;
-        }
-        load();
     }
 
-    private void setRows(List<Track> tracks, List<YtMusic.ChannelItem> channels) {
-        synchronized (rowChannels) {
-            rowChannels.clear();
-            rowChannels.addAll(channels);
-        }
-        List<Track> display = new ArrayList<Track>();
-        for (YtMusic.ChannelItem channel : channels) {
-            display.add(new Track("channel:" + channel.channelId,
-                    channel.title != null ? channel.title : channel.channelId,
-                    null, null, channel.thumbnailUrl));
-        }
-        display.addAll(tracks);
-        adapter.setTracks(display);
-    }
-
-    private void showFeed() {
-        if (feed == null) {
+    private void addGroup(List<Track> rows, String title, List<Track> tracks) {
+        if (tracks.isEmpty()) {
             return;
         }
-        status.setText(activity.getString(R.string.library_feed_count,
-                feed.videos.size(), feed.channels.size()));
-        setRows(feed.videos, feed.channels);
+        rows.add(header(title));
+        rows.addAll(tracks);
     }
 
-    private void load() {
+    private static Track header(String title) {
+        return new Track("", title, null, null, null);
+    }
+
+    private static List<Track> toTracks(List<LibraryRepository.Item> items) {
+        List<Track> tracks = new ArrayList<Track>();
+        for (LibraryRepository.Item item : items) {
+            if (item.filePath != null && !new File(item.filePath).exists()) {
+                continue; // stale index entry
+            }
+            tracks.add(new Track(item.videoId, item.title, item.author,
+                    item.durationText, item.thumbnailUrl));
+        }
+        return tracks;
+    }
+
+    private void handleClick(int position) {
+        if (position < 0 || position >= adapter.tracks.size()) {
+            return;
+        }
+        Track row = adapter.tracks.get(position);
+        if (row.videoId == null || row.videoId.isEmpty()) {
+            return; // header
+        }
+        if (row.videoId.startsWith("channel:")) {
+            synchronized (rowChannels) {
+                for (YtMusic.ChannelItem channel : rowChannels) {
+                    if (row.videoId.equals("channel:" + channel.channelId)) {
+                        openChannel(channel);
+                        return;
+                    }
+                }
+            }
+            return;
+        }
+        // Play the whole section this row belongs to.
+        int start = position;
+        while (start > 0 && !adapter.tracks.get(start - 1).videoId.isEmpty()) {
+            start--;
+        }
+        int end = position;
+        while (end + 1 < adapter.tracks.size()
+                && !adapter.tracks.get(end + 1).videoId.isEmpty()
+                && !adapter.tracks.get(end + 1).videoId.startsWith("channel:")) {
+            end++;
+        }
+        List<Track> group = new ArrayList<Track>();
+        int playIndex = 0;
+        for (int i = start; i <= end; i++) {
+            Track track = adapter.tracks.get(i);
+            if (!track.videoId.isEmpty() && !track.videoId.startsWith("channel:")) {
+                if (i == position) {
+                    playIndex = group.size();
+                }
+                group.add(track);
+            }
+        }
+        if (!group.isEmpty()) {
+            PlaybackService.playNow(group, playIndex);
+        }
+    }
+
+    // -------------------------------------------------------- subscriptions
+
+    private void loadSubscriptions() {
         loading = true;
-        status.setText(R.string.library_loading);
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -128,13 +203,10 @@ public final class LibraryTab {
                     @Override
                     public void run() {
                         loading = false;
-                        if (error != null) {
-                            status.setText(activity.getString(R.string.library_load_failed)
-                                    + ": " + error.getMessage());
-                            return;
+                        if (error == null) {
+                            feed = finalResult;
                         }
-                        feed = finalResult;
-                        showFeed();
+                        rebuild();
                     }
                 });
             }
@@ -146,7 +218,6 @@ public final class LibraryTab {
             return;
         }
         loading = true;
-        inChannel = true;
         status.setText(activity.getString(R.string.library_channel_loading,
                 channel.title != null ? channel.title : channel.channelId));
         io.execute(new Runnable() {
@@ -165,16 +236,16 @@ public final class LibraryTab {
                     @Override
                     public void run() {
                         loading = false;
-                        if (error != null) {
+                        if (error != null || finalResult == null) {
                             status.setText(activity.getString(R.string.library_load_failed)
-                                    + ": " + error.getMessage());
-                            inChannel = false;
+                                    + ": " + (error != null ? error.getMessage() : ""));
                             return;
                         }
+                        adapter.setTracks(finalResult);
+                        rowChannels.clear();
                         status.setText(activity.getString(R.string.library_channel_videos,
                                 channel.title != null ? channel.title : channel.channelId,
                                 finalResult.size()));
-                        setRows(finalResult, new ArrayList<YtMusic.ChannelItem>());
                     }
                 });
             }

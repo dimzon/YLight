@@ -1,0 +1,94 @@
+package com.ylight.app.library;
+
+import java.util.List;
+
+/**
+ * Local library index: liked tracks, play history and playlists.
+ *
+ * Swappable by design: the default JsonLibraryStore persists JSON through the
+ * Storage abstraction; a SQLite-backed implementation can replace it without
+ * touching callers.
+ */
+public interface LibraryRepository {
+
+    /** One indexed track (metadata is enough to rebuild a queue offline). */
+    final class Item {
+        public final String videoId;
+        public final String title;
+        public final String author;
+        public final String durationText;
+        public final String thumbnailUrl;
+        /** Local file path once the track is downloaded; null otherwise. */
+        public final String filePath;
+        /** Container mime of the local file ("audio/mp4", "audio/webm"). */
+        public final String mimeType;
+        public final long addedAtMs;
+
+        public Item(String videoId, String title, String author, String durationText,
+                    String thumbnailUrl, String filePath, String mimeType, long addedAtMs) {
+            this.videoId = videoId;
+            this.title = title;
+            this.author = author;
+            this.durationText = durationText;
+            this.thumbnailUrl = thumbnailUrl;
+            this.filePath = filePath;
+            this.mimeType = mimeType;
+            this.addedAtMs = addedAtMs;
+        }
+
+        public Item withFile(String path, String mime) {
+            return new Item(videoId, title, author, durationText, thumbnailUrl,
+                    path, mime, addedAtMs);
+        }
+    }
+
+    final class Playlist {
+        public final String id;
+        public final String name;
+        public final List<Item> items;
+
+        public Playlist(String id, String name, List<Item> items) {
+            this.id = id;
+            this.name = name;
+            this.items = items;
+        }
+    }
+
+    // ------------------------------------------------------------ liked/history
+
+    List<Item> liked();
+
+    boolean isLiked(String videoId);
+
+    /** Adds when absent, removes when present. Returns the new liked state. */
+    boolean toggleLiked(Item item);
+
+    List<Item> history();
+
+    /** Records a play; newest first, deduplicated by videoId, capped. */
+    void addHistory(Item item);
+
+    /** Drops the whole play history (liked/downloads are untouched). */
+    void clearHistory();
+
+    // --------------------------------------------------------------- downloads
+
+    List<Item> downloaded();
+
+    /** Marks a track as downloaded (updates file path when already indexed). */
+    void markDownloaded(Item item);
+
+    Item findById(String videoId);
+
+    // --------------------------------------------------------------- playlists
+
+    List<Playlist> playlists();
+
+    Playlist createPlaylist(String name);
+
+    void deletePlaylist(String playlistId);
+
+    boolean addToPlaylist(String playlistId, Item item);
+
+    void removeFromPlaylist(String playlistId, String videoId);
+}

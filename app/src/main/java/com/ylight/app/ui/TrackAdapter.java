@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.TextView;
 
@@ -18,6 +19,16 @@ public final class TrackAdapter extends BaseAdapter {
 
     private final Activity activity;
     public final List<Track> tracks = new ArrayList<Track>();
+
+    public interface OnTrackLongClick {
+        void onLongClick(Track track);
+    }
+
+    private OnTrackLongClick longClick;
+
+    public void setOnTrackLongClick(OnTrackLongClick listener) {
+        this.longClick = listener;
+    }
 
     public TrackAdapter(Activity activity) {
         this.activity = activity;
@@ -60,6 +71,30 @@ public final class TrackAdapter extends BaseAdapter {
             sub = sub.isEmpty() ? track.durationText : sub + " · " + track.durationText;
         }
         subtitle.setText(sub);
+        final Track clickable = track;
+        final int itemPosition = position;
+        // A row with a long-click listener is long-clickable and swallows the
+        // normal tap itself, so forward taps to the ListView's item listener.
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (parent instanceof AdapterView) {
+                    ((AdapterView<?>) parent).performItemClick(
+                            v, itemPosition, getItemId(itemPosition));
+                }
+            }
+        });
+        row.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                if (longClick != null && clickable.videoId != null
+                        && !clickable.videoId.isEmpty()) {
+                    longClick.onLongClick(clickable);
+                    return true;
+                }
+                return false;
+            }
+        });
         return row;
     }
 }

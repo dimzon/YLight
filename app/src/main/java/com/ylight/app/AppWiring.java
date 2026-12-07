@@ -7,11 +7,18 @@ import android.util.Log;
 import com.ylight.app.core.Storage;
 import com.ylight.app.core.YLog;
 import com.ylight.app.innertube.LoginManager;
+import com.ylight.app.library.JsonLibraryStore;
+import com.ylight.app.library.LibraryProvider;
+import com.ylight.app.library.LibraryRepository;
 
 /** Wires the pure-Java core to Android facilities (logging, storage). */
 public final class AppWiring {
 
+    private static final String KEY_YOUTUBE_HISTORY = "youtube_history_enabled";
+
     private static volatile boolean initialized;
+    private static LibraryRepository library;
+    private static SharedPreferences settings;
 
     private AppWiring() {
     }
@@ -52,6 +59,41 @@ public final class AppWiring {
         LoginManager.init(new PrefsStorage(
                 context.getApplicationContext()
                         .getSharedPreferences("ylight_auth", Context.MODE_PRIVATE)));
+
+        library = new JsonLibraryStore(new PrefsStorage(
+                context.getApplicationContext()
+                        .getSharedPreferences("ylight_library", Context.MODE_PRIVATE)));
+        LibraryProvider.set(library);
+
+        settings = context.getApplicationContext()
+                .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
+        applyHistorySettings();
+    }
+
+    public static LibraryRepository library() {
+        return library;
+    }
+
+    /**
+     * Whether plays are reported to the YouTube account (server-side history).
+     * Local "Recently played" is kept regardless of this flag.
+     */
+    public static boolean isYoutubeHistoryEnabled() {
+        return settings != null && settings.getBoolean(KEY_YOUTUBE_HISTORY, false);
+    }
+
+    public static void setYoutubeHistoryEnabled(boolean value) {
+        if (settings != null) {
+            settings.edit().putBoolean(KEY_YOUTUBE_HISTORY, value).apply();
+        }
+        applyHistorySettings();
+    }
+
+    private static void applyHistorySettings() {
+        boolean enabled = isYoutubeHistoryEnabled();
+        com.ylight.app.innertube.PlaybackTracking.setEnabled(enabled);
+        // History off: resolve/play streams through an anonymous visitor id.
+        com.ylight.app.innertube.InnerTube.setAnonymousPlayback(!enabled);
     }
 
     private static final class PrefsStorage implements Storage {

@@ -32,6 +32,26 @@ public final class InnerTube {
 
     private final OkHttpClient http;
     private String visitorData; // best-effort, may stay null
+    /** Visitor id learned from guest-only requests; never refreshed by signed-in calls. */
+    private String guestVisitorData;
+    /**
+     * Privacy mode for playback: player/next requests use the guest visitor id
+     * (never the one refreshed by authenticated calls) and never carry OAuth.
+     * Watch-time stats are not sent by this app at all.
+     */
+    private static volatile boolean anonymousPlayback = true;
+
+    public static void setAnonymousPlayback(boolean enabled) {
+        anonymousPlayback = enabled;
+    }
+
+    public static boolean isAnonymousPlayback() {
+        return anonymousPlayback;
+    }
+
+    private static boolean isPlaybackEndpoint(String endpoint) {
+        return "player".equals(endpoint) || "next".equals(endpoint);
+    }
 
     /** Hosts that get DoH + ClientHello fragmentation. */
     public static Set<String> dpiTargetHosts() {
@@ -96,9 +116,11 @@ public final class InnerTube {
 
     public JSONObject call(InnerTubeClients.Client client, String endpoint, JSONObject body)
             throws IOException, JSONException {
-        body.put("context", buildContext(client));
-        if (visitorData != null && !body.has("visitorData")) {
-            body.put("visitorData", visitorData);
+        boolean playback = isPlaybackEndpoint(endpoint);
+        String requestVisitor = playback && anonymousPlayback ? guestVisitorData : visitorData;
+        body.put("context", buildContext(client, requestVisitor));
+        if (requestVisitor != null && !body.has("visitorData")) {
+            body.put("visitorData", requestVisitor);
         }
 
         Request.Builder rb = new Request.Builder()
@@ -117,16 +139,17 @@ public final class InnerTube {
             // SmartTube sends this Referer for its TV client.
             rb.header("Referer", "https://www.youtube.com/tv");
         }
-        if (visitorData != null) {
-            rb.header("X-Goog-Visitor-Id", visitorData);
+        if (requestVisitor != null) {
+            rb.header("X-Goog-Visitor-Id", requestVisitor);
         }
         // Empirically, only the TV client accepts the OAuth bearer token:
         // WEB_REMIX and player clients (ANDROID/IOS/...) answer HTTP 400
         // when Authorization is attached. Matches SmartTube, which signs
         // only its TV requests.
-        if ("TVHTML5".equals(client.clientName) && LoginManager.isLoggedIn()) {
+        String token = null;
+        if (!playback && "TVHTML5".equals(client.clientName) && LoginManager.isLoggedIn()) {
             try {
-                String token = LoginManager.getAccessToken();
+                token = LoginManager.getAccessToken();
                 if (token != null) {
                     rb.header("Authorization", "Bearer " + token);
                 }
@@ -134,6 +157,7 @@ public final class InnerTube {
                 YLog.w(TAG, "auth token unavailable: " + e);
             }
         }
+        boolean authorized = token != null;
 
         Response response = http.newCall(rb.build()).execute();
         try {
@@ -154,10 +178,20 @@ public final class InnerTube {
                 throw new IOException(endpoint + " HTTP " + response.code());
             }
             String text = response.body().string();
+            if (text == null || text.isEmpty()) {
+                // Actions like history/pause return an empty body.
+                return new JSONObject();
+            }
             JSONObject json = new JSONObject(text);
             String vd = json.optString("visitorData", null);
             if (vd != null && !vd.isEmpty()) {
                 visitorData = vd;
+                // Only requests made without an OAuth token may teach the
+                // guest identity; signed-in browse responses must not leak
+                // the account-linked visitor id into playback requests.
+                if (!authorized) {
+                    guestVisitorData = vd;
+                }
             }
             return json;
         } finally {
@@ -165,7 +199,8 @@ public final class InnerTube {
         }
     }
 
-    private JSONObject buildContext(InnerTubeClients.Client c) throws JSONException {
+    private JSONObject buildContext(InnerTubeClients.Client c, String visitor)
+            throws JSONException {
         JSONObject client = new JSONObject();
         client.put("clientName", c.clientName);
         client.put("clientVersion", c.clientVersion);
@@ -183,8 +218,8 @@ public final class InnerTube {
             if (c.userAgent != null) {
                 client.put("userAgent", c.userAgent);
             }
-            if (visitorData != null) {
-                client.put("visitorData", visitorData);
+            if (visitor != null) {
+                client.put("visitorData", visitor);
             }
         }
         JSONObject context = new JSONObject();

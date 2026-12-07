@@ -366,12 +366,59 @@ public final class YtMusic {
         if (!"OK".equals(status)) {
             throw new IOException(client.key + " status " + status);
         }
+        storeTracking(videoId, response);
         YLog.d(TAG, "player " + videoId + " ok via " + client.key);
         return response;
     }
 
+    /** Keeps the tracking URLs needed for server-side watch history. */
+    private static void storeTracking(String videoId, JSONObject response) {
+        JSONObject tracking = response.optJSONObject("playbackTracking");
+        if (tracking == null) {
+            return;
+        }
+        String playbackUrl = baseUrlOf(tracking.optJSONObject("videostatsPlaybackUrl"));
+        String watchtimeUrl = baseUrlOf(tracking.optJSONObject("videostatsWatchtimeUrl"));
+        JSONObject details = response.optJSONObject("videoDetails");
+        long length = details != null ? details.optLong("lengthSeconds", 0) : 0;
+        PlaybackTracking.store(videoId, playbackUrl, watchtimeUrl, length);
+    }
+
+    private static String baseUrlOf(JSONObject entry) {
+        if (entry == null) {
+            return null;
+        }
+        String base = entry.optString("baseUrl", null);
+        return base != null && !base.isEmpty() ? base : null;
+    }
+
     private static StreamInfo directAudio(JSONObject response, String videoId,
                                           InnerTubeClients.Client client) throws JSONException {
+        return directAudio(response, videoId, client, false);
+    }
+
+    /** Download resolution prefers audio/mp4 (itag 140): clean progressive container. */
+    public static StreamInfo resolveDownload(String videoId) throws IOException {
+        IOException last = null;
+        for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
+            try {
+                JSONObject response = playerResponse(videoId, client);
+                StreamInfo direct = directAudio(response, videoId, client, true);
+                if (direct != null) {
+                    YLog.i(TAG, "download " + videoId + " via " + client.key
+                            + " itag " + direct.itag + " " + direct.mimeType);
+                    return direct;
+                }
+            } catch (IOException | JSONException e) {
+                last = e instanceof IOException ? (IOException) e : new IOException(e);
+            }
+        }
+        throw last != null ? last : new IOException("No downloadable stream for " + videoId);
+    }
+
+    private static StreamInfo directAudio(JSONObject response, String videoId,
+                                          InnerTubeClients.Client client,
+                                          boolean preferMp4) throws JSONException {
         JSONObject streamingData = response.optJSONObject("streamingData");
         if (streamingData == null) {
             return null;
@@ -390,11 +437,18 @@ public final class YtMusic {
             if (format.optString("url", "").isEmpty()) {
                 continue; // ciphered or SABR item
             }
+            if (preferMp4 && !format.optString("mimeType", "").startsWith("audio/mp4")) {
+                continue;
+            }
             long bitrate = format.optLong("bitrate", 0);
             if (bitrate > bestBitrate) {
                 bestBitrate = bitrate;
                 best = format;
             }
+        }
+        if (best == null && preferMp4) {
+            // No MP4 present: fall back to any direct audio (webm/opus stays raw).
+            return directAudio(response, videoId, client, false);
         }
         if (best == null) {
             return null;

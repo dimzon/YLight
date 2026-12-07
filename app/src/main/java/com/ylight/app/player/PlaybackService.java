@@ -17,6 +17,7 @@ import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
 import com.ylight.app.StreamResolver;
+import com.ylight.app.innertube.PlaybackTracking;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
 
@@ -47,12 +48,30 @@ public final class PlaybackService extends MediaSessionService {
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Playback position cached on the main thread for the SABR loader thread. */
     private volatile long playbackClockMs;
+    private long lastHistoryReportMs;
 
     private final Runnable clockTicker = new Runnable() {
         @Override
         public void run() {
             if (player != null) {
                 playbackClockMs = player.getCurrentPosition();
+                // Server-side watch history: one report per minute (SmartTube
+                // uses a three-minute tickle; one minute keeps progress fresher).
+                if (player.isPlaying()
+                        && System.currentTimeMillis() - lastHistoryReportMs >= 60_000) {
+                    MediaItem item = player.getCurrentMediaItem();
+                    if (item != null && item.mediaId != null && !item.mediaId.isEmpty()) {
+                        lastHistoryReportMs = System.currentTimeMillis();
+                        final String videoId = item.mediaId;
+                        final float positionSec = playbackClockMs / 1000f;
+                        executor.execute(new Runnable() {
+                            @Override
+                            public void run() {
+                                PlaybackTracking.update(videoId, positionSec);
+                            }
+                        });
+                    }
+                }
             }
             main.postDelayed(this, 250);
         }
@@ -115,6 +134,16 @@ public final class PlaybackService extends MediaSessionService {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 notifyChanged();
+                if (!isPlaying) {
+                    final float positionSec = player != null
+                            ? player.getCurrentPosition() / 1000f : 0f;
+                    executor.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            PlaybackTracking.flush(positionSec);
+                        }
+                    });
+                }
             }
 
             @Override
@@ -122,6 +151,18 @@ public final class PlaybackService extends MediaSessionService {
                 queueIndex = player.getCurrentMediaItemIndex();
                 appendNextIfNeeded();
                 notifyChanged();
+                recordHistory(mediaItem);
+                lastHistoryReportMs = System.currentTimeMillis();
+                if (mediaItem != null && mediaItem.mediaId != null
+                        && !mediaItem.mediaId.isEmpty()) {
+                    final String videoId = mediaItem.mediaId;
+                    executor.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            PlaybackTracking.start(videoId, 0f);
+                        }
+                    });
+                }
             }
         });
     }
@@ -215,6 +256,12 @@ public final class PlaybackService extends MediaSessionService {
     };
 
     private void startQueue(List<Track> tracks, int startIndex) {
+        if (tracks == null || tracks.isEmpty()) {
+            return;
+        }
+        if (startIndex < 0 || startIndex >= tracks.size()) {
+            startIndex = 0;
+        }
         queue.clear();
         queue.addAll(tracks);
         queueIndex = startIndex;
@@ -346,6 +393,9 @@ public final class PlaybackService extends MediaSessionService {
                                 return svc != null ? svc.playbackClockMs : 0;
                             }
                         });
+            } else if ("file".equals(dataSpec.uri.getScheme())) {
+                // Downloaded tracks play straight from disk, no network.
+                delegate = new androidx.media3.datasource.FileDataSource();
             } else {
                 delegate = new OkHttpDataSource.Factory().createDataSource();
             }
@@ -381,6 +431,34 @@ public final class PlaybackService extends MediaSessionService {
         }
         int semi = mimeType.indexOf(';');
         return semi > 0 ? mimeType.substring(0, semi) : mimeType;
+    }
+
+    /** Adds the track to Recently played (thumbnail/duration come from the queue). */
+    private void recordHistory(MediaItem item) {
+        if (item == null || item.mediaId == null || item.mediaId.isEmpty()) {
+            return;
+        }
+        com.ylight.app.library.LibraryRepository repository =
+                com.ylight.app.library.LibraryProvider.get();
+        if (repository == null) {
+            return;
+        }
+        String title = item.mediaMetadata != null && item.mediaMetadata.title != null
+                ? String.valueOf(item.mediaMetadata.title) : null;
+        String author = item.mediaMetadata != null && item.mediaMetadata.artist != null
+                ? String.valueOf(item.mediaMetadata.artist) : null;
+        String thumb = null;
+        synchronized (queue) {
+            for (Track track : queue) {
+                if (track.videoId.equals(item.mediaId)) {
+                    thumb = track.thumbnailUrl;
+                    break;
+                }
+            }
+        }
+        repository.addHistory(new com.ylight.app.library.LibraryRepository.Item(
+                item.mediaId, title, author, null, thumb, null, null,
+                System.currentTimeMillis()));
     }
 
     private void toastError(Exception e) {
