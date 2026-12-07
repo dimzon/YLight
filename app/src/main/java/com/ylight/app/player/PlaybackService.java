@@ -361,6 +361,48 @@ public final class PlaybackService extends MediaSessionService {
         }
     }
 
+    public static float playbackSpeed() {
+        PlaybackService svc = instance;
+        return svc != null && svc.player != null
+                ? svc.player.getPlaybackParameters().speed : 1f;
+    }
+
+    public static void setPlaybackSpeed(float speed) {
+        PlaybackService svc = instance;
+        if (svc != null && svc.player != null) {
+            svc.player.setPlaybackSpeed(speed);
+        }
+    }
+
+    private static final Handler sleepHandler = new Handler(Looper.getMainLooper());
+    private static Runnable sleepRunnable;
+
+    /** Pauses playback after the given number of minutes; 0 cancels. */
+    public static void setSleepTimerMinutes(int minutes) {
+        cancelSleepTimer();
+        if (minutes <= 0) {
+            return;
+        }
+        sleepRunnable = new Runnable() {
+            @Override
+            public void run() {
+                PlaybackService svc = instance;
+                if (svc != null && svc.player != null) {
+                    svc.player.pause();
+                }
+                sleepRunnable = null;
+            }
+        };
+        sleepHandler.postDelayed(sleepRunnable, minutes * 60_000L);
+    }
+
+    public static void cancelSleepTimer() {
+        if (sleepRunnable != null) {
+            sleepHandler.removeCallbacks(sleepRunnable);
+            sleepRunnable = null;
+        }
+    }
+
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onPlayerError(androidx.media3.common.PlaybackException error) {

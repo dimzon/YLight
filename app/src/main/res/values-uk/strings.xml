@@ -22,6 +22,10 @@
     <string name="action_shuffle">Перемішати</string>
     <string name="action_repeat">Режим повтору</string>
     <string name="player_queue">Черга</string>
+    <string name="player_sleep">Таймер сну</string>
+    <string name="player_sleep_off">Вимк</string>
+    <string name="player_sleep_minutes">%1$d хв</string>
+    <string name="player_speed_title">Швидкість відтворення</string>
     <string name="auth_not_signed_in">Ви не увійшли</string>
     <string name="auth_signed_in">Ви увійшли</string>
     <string name="auth_signed_in_as">Ви увійшли як %1$s</string>

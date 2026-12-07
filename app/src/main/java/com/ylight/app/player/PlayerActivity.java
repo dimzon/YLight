@@ -1,6 +1,8 @@
 package com.ylight.app.player;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.os.Handler;
@@ -39,9 +41,12 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private TextView artist;
     private TextView positionLabel;
     private TextView durationLabel;
+    private TextView speedView;
+    private TextView sleepView;
     private SeekBar seekBar;
     private ListView queueList;
     private TrackAdapter queueAdapter;
+    private int sleepMinutes;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean userSeeking;
@@ -71,6 +76,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         artist = findViewById(R.id.player_artist);
         positionLabel = findViewById(R.id.player_position);
         durationLabel = findViewById(R.id.player_duration);
+        speedView = findViewById(R.id.player_speed);
+        sleepView = findViewById(R.id.player_sleep);
         seekBar = findViewById(R.id.player_seek);
         queueList = findViewById(R.id.player_queue);
         queueAdapter = new TrackAdapter(this);
@@ -153,6 +160,47 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 PlaybackService.seekToMs(bar.getProgress() * 1000L);
             }
         });
+        speedView.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final float[] speeds = {0.75f, 1f, 1.25f, 1.5f, 2f};
+                String[] labels = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
+                new AlertDialog.Builder(PlayerActivity.this)
+                        .setTitle(R.string.player_speed_title)
+                        .setItems(labels, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                PlaybackService.setPlaybackSpeed(speeds[which]);
+                                refresh();
+                            }
+                        })
+                        .show();
+            }
+        });
+        sleepView.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final int[] minutes = {0, 15, 30, 45, 60};
+                String[] labels = {
+                        getString(R.string.player_sleep_off),
+                        getString(R.string.player_sleep_minutes, 15),
+                        getString(R.string.player_sleep_minutes, 30),
+                        getString(R.string.player_sleep_minutes, 45),
+                        getString(R.string.player_sleep_minutes, 60)
+                };
+                new AlertDialog.Builder(PlayerActivity.this)
+                        .setTitle(R.string.player_sleep)
+                        .setItems(labels, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                PlaybackService.setSleepTimerMinutes(minutes[which]);
+                                sleepMinutes = minutes[which];
+                                refresh();
+                            }
+                        })
+                        .show();
+            }
+        });
     }
 
     @Override
@@ -205,6 +253,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         tint(repeat, repeatMode == Player.REPEAT_MODE_OFF ? icon : accent);
         toggle.setImageResource(PlaybackService.isPlaying()
                 ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
+        speedView.setText(PlaybackService.playbackSpeed() + "x");
+        sleepView.setText(sleepMinutes > 0
+                ? getString(R.string.player_sleep_minutes, sleepMinutes)
+                : getString(R.string.player_sleep));
 
         long duration = PlaybackService.durationMs();
         long position = PlaybackService.currentPositionMs();
