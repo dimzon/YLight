@@ -40,6 +40,13 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
   (`DeepLinks` parser is JVM-tested).
 - UI localized in English, Russian, Ukrainian and Belarusian.
 
+## Size
+
+R8-minified release APK: **~1.3 MB** (about 2.1 MB uncompressed, mostly
+`classes.dex`). Under the 3 MB sporting target with room to spare.
+`proguard-rules.pro` keeps the reflectively bound MediaServiceCore DTOs
+(fields, generic signatures, no-arg constructors) intact.
+
 ## License
 
 GPL-3.0. Third-party components: see THIRD_PARTY_NOTICES.md.
