@@ -28,6 +28,33 @@ public final class YtMusic {
 
     private static final String TAG = "YtMusic";
 
+    public static final int QUALITY_HIGH = 0;
+    public static final int QUALITY_MEDIUM = 1;
+    public static final int QUALITY_LOW = 2;
+
+    private static volatile int audioQuality = QUALITY_HIGH;
+
+    /** Playback bitrate cap; downloads always take the best available. */
+    public static void setAudioQuality(int quality) {
+        audioQuality = quality == QUALITY_MEDIUM || quality == QUALITY_LOW
+                ? quality : QUALITY_HIGH;
+    }
+
+    public static int audioQuality() {
+        return audioQuality;
+    }
+
+    private static long qualityBitrateCap() {
+        switch (audioQuality) {
+            case QUALITY_MEDIUM:
+                return 150_000L;
+            case QUALITY_LOW:
+                return 70_000L;
+            default:
+                return Long.MAX_VALUE;
+        }
+    }
+
     private YtMusic() {
     }
 
@@ -475,7 +502,7 @@ public final class YtMusic {
         for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
             try {
                 JSONObject response = playerResponse(videoId, client);
-                StreamInfo direct = directAudio(response, videoId, client, true);
+                StreamInfo direct = directAudio(response, videoId, client, true, false);
                 if (direct != null) {
                     YLog.i(TAG, "download " + videoId + " via " + client.key
                             + " itag " + direct.itag + " " + direct.mimeType);
@@ -491,36 +518,18 @@ public final class YtMusic {
     private static StreamInfo directAudio(JSONObject response, String videoId,
                                           InnerTubeClients.Client client,
                                           boolean preferMp4) throws JSONException {
-        JSONObject streamingData = response.optJSONObject("streamingData");
-        if (streamingData == null) {
-            return null;
-        }
-        JSONArray formats = streamingData.optJSONArray("adaptiveFormats");
-        if (formats == null) {
-            return null;
-        }
-        JSONObject best = null;
-        long bestBitrate = -1;
-        for (int i = 0; i < formats.length(); i++) {
-            JSONObject format = formats.getJSONObject(i);
-            if (!format.optString("mimeType", "").startsWith("audio")) {
-                continue;
-            }
-            if (format.optString("url", "").isEmpty()) {
-                continue; // ciphered or SABR item
-            }
-            if (preferMp4 && !format.optString("mimeType", "").startsWith("audio/mp4")) {
-                continue;
-            }
-            long bitrate = format.optLong("bitrate", 0);
-            if (bitrate > bestBitrate) {
-                bestBitrate = bitrate;
-                best = format;
-            }
-        }
+        return directAudio(response, videoId, client, preferMp4, true);
+    }
+
+    private static StreamInfo directAudio(JSONObject response, String videoId,
+                                          InnerTubeClients.Client client,
+                                          boolean preferMp4, boolean applyQuality)
+            throws JSONException {
+        long cap = applyQuality ? qualityBitrateCap() : Long.MAX_VALUE;
+        JSONObject best = pickAudioFormat(response, preferMp4, cap);
         if (best == null && preferMp4) {
             // No MP4 present: fall back to any direct audio (webm/opus stays raw).
-            return directAudio(response, videoId, client, false);
+            best = pickAudioFormat(response, false, cap);
         }
         if (best == null) {
             return null;
@@ -535,6 +544,50 @@ public final class YtMusic {
                 best.optLong("bitrate", 0),
                 best.optLong("contentLength", 0),
                 client.key);
+    }
+
+    /**
+     * Picks the highest-bitrate direct audio format under {@code bitrateCap}.
+     * When nothing fits the cap, the best available format is returned so
+     * playback still works (e.g. only a 128 kbps MP4 exists for "low").
+     */
+    static JSONObject pickAudioFormat(JSONObject response, boolean preferMp4,
+                                      long bitrateCap) throws JSONException {
+        JSONObject streamingData = response.optJSONObject("streamingData");
+        if (streamingData == null) {
+            return null;
+        }
+        JSONArray formats = streamingData.optJSONArray("adaptiveFormats");
+        if (formats == null) {
+            return null;
+        }
+        JSONObject bestWithinCap = null;
+        long bestWithinBitrate = -1;
+        JSONObject bestAny = null;
+        long bestAnyBitrate = -1;
+        for (int i = 0; i < formats.length(); i++) {
+            JSONObject format = formats.getJSONObject(i);
+            String mime = format.optString("mimeType", "");
+            if (!mime.startsWith("audio")) {
+                continue;
+            }
+            if (format.optString("url", "").isEmpty()) {
+                continue; // ciphered or SABR item
+            }
+            if (preferMp4 && !mime.startsWith("audio/mp4")) {
+                continue;
+            }
+            long bitrate = format.optLong("bitrate", 0);
+            if (bitrate > bestAnyBitrate) {
+                bestAnyBitrate = bitrate;
+                bestAny = format;
+            }
+            if (bitrate <= bitrateCap && bitrate > bestWithinBitrate) {
+                bestWithinBitrate = bitrate;
+                bestWithinCap = format;
+            }
+        }
+        return bestWithinCap != null ? bestWithinCap : bestAny;
     }
 
     /** Builds a SABR session from the player response and buffers the track to a file. */
@@ -660,31 +713,12 @@ public final class YtMusic {
                 format.optString("xtags", null));
     }
 
-    private static final int[] SABR_AUDIO_PREFERENCE = {251, 250, 249, 140, 139};
-
-    private static JSONObject pickSabrAudio(JSONArray formats) throws JSONException {
-        JSONObject byPreference = null;
-        for (int preferred : SABR_AUDIO_PREFERENCE) {
-            for (int i = 0; i < formats.length(); i++) {
-                JSONObject format = formats.getJSONObject(i);
-                if (format.optInt("itag", 0) != preferred) {
-                    continue;
-                }
-                if (!format.optString("mimeType", "").startsWith("audio")) {
-                    continue;
-                }
-                if (!hasSabrIdentity(format)) {
-                    continue;
-                }
-                byPreference = format;
-                break;
-            }
-            if (byPreference != null) {
-                return byPreference;
-            }
-        }
-        JSONObject best = null;
-        long bestBitrate = -1;
+    static JSONObject pickSabrAudio(JSONArray formats) throws JSONException {
+        long cap = qualityBitrateCap();
+        JSONObject bestWithinCap = null;
+        long bestWithinBitrate = -1;
+        JSONObject bestAny = null;
+        long bestAnyBitrate = -1;
         for (int i = 0; i < formats.length(); i++) {
             JSONObject format = formats.getJSONObject(i);
             if (!format.optString("mimeType", "").startsWith("audio")) {
@@ -694,12 +728,16 @@ public final class YtMusic {
                 continue;
             }
             long bitrate = format.optLong("bitrate", 0);
-            if (bitrate > bestBitrate) {
-                bestBitrate = bitrate;
-                best = format;
+            if (bitrate > bestAnyBitrate) {
+                bestAnyBitrate = bitrate;
+                bestAny = format;
+            }
+            if (bitrate <= cap && bitrate > bestWithinBitrate) {
+                bestWithinBitrate = bitrate;
+                bestWithinCap = format;
             }
         }
-        return best;
+        return bestWithinCap != null ? bestWithinCap : bestAny;
     }
 
     private static JSONObject pickDiscardVideo(JSONArray formats) throws JSONException {

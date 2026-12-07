@@ -114,6 +114,65 @@ public class MusicParseTest {
     }
 
     @Test
+    public void picksAudioFormatByQualityCap() throws Exception {
+        org.json.JSONArray formats = new org.json.JSONArray();
+        formats.put(format(140, "audio/mp4; codecs=\"mp4a.40.2\"", 129000));
+        formats.put(format(251, "audio/webm; codecs=\"opus\"", 160000));
+        formats.put(format(139, "audio/mp4; codecs=\"mp4a.40.2\"", 48000));
+        formats.put(format(250, "audio/webm; codecs=\"opus\"", 70000));
+        JSONObject streaming = new JSONObject();
+        streaming.put("adaptiveFormats", formats);
+        JSONObject root = new JSONObject();
+        root.put("streamingData", streaming);
+
+        assertEquals("high, any container", 251,
+                YtMusic.pickAudioFormat(root, false, Long.MAX_VALUE).getInt("itag"));
+        assertEquals("medium cap", 140,
+                YtMusic.pickAudioFormat(root, false, 150_000L).getInt("itag"));
+        assertEquals("medium cap, MP4 preferred", 140,
+                YtMusic.pickAudioFormat(root, true, 150_000L).getInt("itag"));
+        assertEquals("low cap", 250,
+                YtMusic.pickAudioFormat(root, false, 70_000L).getInt("itag"));
+        assertEquals("low cap, MP4 preferred", 139,
+                YtMusic.pickAudioFormat(root, true, 70_000L).getInt("itag"));
+        assertEquals("nothing fits cap: best available", 251,
+                YtMusic.pickAudioFormat(root, false, 10_000L).getInt("itag"));
+    }
+
+    @Test
+    public void picksSabrAudioByQualityCap() throws Exception {
+        org.json.JSONArray formats = new org.json.JSONArray();
+        formats.put(sabrFormat(251, "audio/webm; codecs=\"opus\"", 160000));
+        formats.put(sabrFormat(250, "audio/webm; codecs=\"opus\"", 70000));
+        formats.put(sabrFormat(140, "audio/mp4; codecs=\"mp4a.40.2\"", 129000));
+
+        YtMusic.setAudioQuality(YtMusic.QUALITY_HIGH);
+        assertEquals(251, YtMusic.pickSabrAudio(formats).getInt("itag"));
+        YtMusic.setAudioQuality(YtMusic.QUALITY_MEDIUM);
+        assertEquals(140, YtMusic.pickSabrAudio(formats).getInt("itag"));
+        YtMusic.setAudioQuality(YtMusic.QUALITY_LOW);
+        assertEquals(250, YtMusic.pickSabrAudio(formats).getInt("itag"));
+        YtMusic.setAudioQuality(YtMusic.QUALITY_HIGH);
+    }
+
+    private static JSONObject sabrFormat(int itag, String mime, long bitrate)
+            throws Exception {
+        JSONObject format = format(itag, mime, bitrate);
+        format.put("lastModified", "1234567890");
+        return format;
+    }
+
+    private static JSONObject format(int itag, String mime, long bitrate)
+            throws Exception {
+        JSONObject format = new JSONObject();
+        format.put("itag", itag);
+        format.put("mimeType", mime);
+        format.put("bitrate", bitrate);
+        format.put("url", "https://example/" + itag);
+        return format;
+    }
+
+    @Test
     public void parsesMusicPlaylist() throws Exception {
         JSONObject root = new JSONObject(readResource("music-playlist.json"));
         List<Track> tracks = YtMusic.parseMusicPlaylist(root);

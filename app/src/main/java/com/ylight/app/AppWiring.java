@@ -16,6 +16,7 @@ import com.ylight.app.search.SearchHistoryRepository;
 public final class AppWiring {
 
     private static final String KEY_YOUTUBE_HISTORY = "youtube_history_enabled";
+    private static final String KEY_AUDIO_QUALITY = "audio_quality";
 
     private static volatile boolean initialized;
     private static SqliteStore store;
@@ -71,6 +72,7 @@ public final class AppWiring {
                 .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
         searchHistory = store;
         applyHistorySettings();
+        com.ylight.app.innertube.YtMusic.setAudioQuality(audioQuality());
         resetStealthOnNetworkChange(context.getApplicationContext());
     }
 
@@ -102,6 +104,18 @@ public final class AppWiring {
         com.ylight.app.innertube.PlaybackTracking.setEnabled(enabled);
         // History off: resolve/play streams through an anonymous visitor id.
         com.ylight.app.innertube.InnerTube.setAnonymousPlayback(!enabled);
+    }
+
+    /** 0 = high, 1 = medium, 2 = low (playback only; downloads stay best). */
+    public static int audioQuality() {
+        return settings != null ? settings.getInt(KEY_AUDIO_QUALITY, 0) : 0;
+    }
+
+    public static void setAudioQuality(int quality) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_AUDIO_QUALITY, quality).apply();
+        }
+        com.ylight.app.innertube.YtMusic.setAudioQuality(quality);
     }
 
     /**

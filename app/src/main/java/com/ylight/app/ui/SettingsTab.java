@@ -28,6 +28,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button clearLocalHistory;
     private final Button clearSearchHistory;
     private final Button downloads;
+    private final Button audioQuality;
     private final Button clearYoutubeHistory;
     private final LoginController login = new LoginController();
     private final HistoryController history = new HistoryController();
@@ -45,6 +46,7 @@ public final class SettingsTab implements LoginController.Listener {
         clearLocalHistory = view.findViewById(R.id.settings_clear_history);
         clearSearchHistory = view.findViewById(R.id.settings_clear_search);
         downloads = view.findViewById(R.id.settings_downloads);
+        audioQuality = view.findViewById(R.id.settings_audio_quality);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
 
         signIn.setOnClickListener(new View.OnClickListener() {
@@ -93,6 +95,27 @@ public final class SettingsTab implements LoginController.Listener {
             @Override
             public void onClick(View v) {
                 activity.startActivity(CollectionActivity.downloadsIntent(activity));
+            }
+        });
+        updateAudioQualityLabel();
+        audioQuality.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String[] labels = {
+                        activity.getString(R.string.quality_high),
+                        activity.getString(R.string.quality_medium),
+                        activity.getString(R.string.quality_low)
+                };
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.settings_audio_quality)
+                        .setItems(labels, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                AppWiring.setAudioQuality(which);
+                                updateAudioQualityLabel();
+                            }
+                        })
+                        .show();
             }
         });
         clearYoutubeHistory.setOnClickListener(new View.OnClickListener() {
@@ -234,5 +257,13 @@ public final class SettingsTab implements LoginController.Listener {
         bindingSwitch = true;
         historySwitch.setChecked(checked);
         bindingSwitch = false;
+    }
+
+    private void updateAudioQualityLabel() {
+        int quality = AppWiring.audioQuality();
+        int label = quality == 1 ? R.string.quality_medium
+                : quality == 2 ? R.string.quality_low : R.string.quality_high;
+        audioQuality.setText(activity.getString(R.string.settings_audio_quality)
+                + ": " + activity.getString(label));
     }
 }

@@ -83,6 +83,10 @@
     <string name="settings_history_cleared">Лакальная гісторыя ачышчана</string>
     <string name="settings_clear_search">Ачысціць гісторыю пошуку</string>
     <string name="settings_search_cleared">Гісторыя пошуку ачышчана</string>
+    <string name="settings_audio_quality">Якасць аўдыё</string>
+    <string name="quality_high">Высокая</string>
+    <string name="quality_medium">Сярэдняя</string>
+    <string name="quality_low">Нізкая</string>
     <string name="settings_clear_youtube_history">Ачысціць гісторыю YouTube</string>
     <string name="settings_clear_youtube_confirm">Ачысціць гісторыю праглядаў у акаўнце YouTube? Гэта закране ўсе прылады.</string>
     <string name="settings_youtube_history_on">Гісторыя YouTube уключана</string>
