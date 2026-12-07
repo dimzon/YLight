@@ -265,7 +265,7 @@ public final class LoginManager {
                 .header("Content-Type", "application/json")
                 .header("User-Agent", "YLight/0.1")
                 .build();
-        try (Response response = InnerTube.get().httpClient().newCall(request).execute()) {
+        try (Response response = InnerTube.get().execute(request)) {
             String text = response.body() != null ? response.body().string() : "";
             try {
                 return new JSONObject(text);
@@ -301,7 +301,7 @@ public final class LoginManager {
                     .header("X-YouTube-Client-Version", InnerTubeClients.TVHTML5.clientVersion)
                     .header("Referer", "https://www.youtube.com/tv")
                     .build();
-            try (Response response = InnerTube.get().httpClient().newCall(request).execute()) {
+            try (Response response = InnerTube.get().execute(request)) {
                 if (!response.isSuccessful() || response.body() == null) {
                     YLog.w(TAG, "accounts_list HTTP " + response.code());
                     return null;

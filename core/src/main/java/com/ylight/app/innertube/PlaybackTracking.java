@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import okhttp3.HttpUrl;
-import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
@@ -171,9 +170,8 @@ public final class PlaybackTracking {
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }
-        OkHttpClient client = InnerTube.get().httpClient();
         try {
-            Response response = client.newCall(request.build()).execute();
+            Response response = InnerTube.get().execute(request.build());
             try {
                 if (response.code() >= 400) {
                     YLog.w(TAG, "stats HTTP " + response.code() + " for " + baseUrl);

@@ -100,7 +100,9 @@ public final class OkHttpDataSource implements HttpDataSource {
         }
 
         try {
-            Response response = client.newCall(builder.build()).execute();
+            Response response = client != null
+                    ? client.newCall(builder.build()).execute()
+                    : InnerTube.get().execute(builder.build());
             this.response = response;
             responseCode = response.code();
             ResponseBody body = response.body();
@@ -192,12 +194,13 @@ public final class OkHttpDataSource implements HttpDataSource {
     /** Factory producing OkHttpDataSource instances on the shared KVN client. */
     public static final class Factory implements HttpDataSource.Factory {
 
+        @Nullable
         private final OkHttpClient client;
         private final HttpDataSource.RequestProperties defaultRequestProperties =
                 new HttpDataSource.RequestProperties();
 
         public Factory() {
-            this(InnerTube.get().httpClient());
+            this.client = null; // resolved lazily so a KVN toggle applies
         }
 
         public Factory(OkHttpClient client) {

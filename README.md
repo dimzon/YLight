@@ -18,6 +18,10 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
 - `app/` — Classic Views UI, Media3 playback service, DPI-bypass ("KVN")
   networking glue. Tabs use presenters/controllers (`LibraryPresenter`,
   `LoginController`, `HistoryController`); views only render and show dialogs.
+- KVN runs automatically, Rutorushka-style: requests go direct first, the
+  first connection failure silently promotes DoH + ClientHello fragmentation
+  and retries, and every later request stays on KVN. The strategy resets when
+  the network changes, so there is no manual switch.
 
 ## Library and offline
 

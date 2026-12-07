@@ -30,7 +30,10 @@ public final class InnerTube {
 
     private static volatile InnerTube instance;
 
-    private final OkHttpClient http;
+    /** Direct client first; KVN is promoted automatically on the first failure. */
+    private final OkHttpClient direct;
+    private final OkHttpClient kvn;
+    private volatile boolean stealthActive;
     private String visitorData; // best-effort, may stay null
     /** Visitor id learned from guest-only requests; never refreshed by signed-in calls. */
     private String guestVisitorData;
@@ -69,11 +72,16 @@ public final class InnerTube {
     }
 
     private InnerTube() {
-        OkHttpClient.Builder b = new OkHttpClient.Builder()
+        OkHttpClient.Builder plain = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS);
-        KvnOkHttp.install(b, null, dpiTargetHosts());
-        http = b.build();
+        direct = plain.build();
+
+        OkHttpClient.Builder stealth = new OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS);
+        KvnOkHttp.install(stealth, null, dpiTargetHosts());
+        kvn = stealth.build();
     }
 
     public static InnerTube get() {
@@ -87,9 +95,42 @@ public final class InnerTube {
         return instance;
     }
 
-    /** Access to the shared KVN-fitted client (for thumbnails, DoH, and the player). */
+    /** Current client (direct until a failure promotes KVN, like Rutorushka). */
     public OkHttpClient httpClient() {
-        return http;
+        return stealthActive ? kvn : direct;
+    }
+
+    public boolean isStealthActive() {
+        return stealthActive;
+    }
+
+    /** Starts over from the direct path (e.g. after a network change). */
+    public void resetStealth() {
+        stealthActive = false;
+    }
+
+    /**
+     * Executes a request over the current strategy. The first IOException on
+     * the direct path silently promotes KVN and retries the same request;
+     * every later call keeps using KVN. This is the automatic "stealth" mode
+     * from Rutorushka, with no user-visible switch.
+     */
+    public Response execute(Request request) throws IOException {
+        OkHttpClient current = stealthActive ? kvn : direct;
+        try {
+            return current.newCall(request).execute();
+        } catch (IOException e) {
+            if (stealthActive) {
+                throw e;
+            }
+            synchronized (this) {
+                if (!stealthActive) {
+                    stealthActive = true;
+                    YLog.i(TAG, "direct request failed, switching to KVN: " + e);
+                }
+            }
+            return kvn.newCall(request).execute();
+        }
     }
 
     private static volatile OkHttpClient plainHttp;
@@ -159,7 +200,7 @@ public final class InnerTube {
         }
         boolean authorized = token != null;
 
-        Response response = http.newCall(rb.build()).execute();
+        Response response = execute(rb.build());
         try {
             if (response.code() != 200) {
                 String errorBody = "";

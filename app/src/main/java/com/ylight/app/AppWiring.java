@@ -68,6 +68,7 @@ public final class AppWiring {
         settings = context.getApplicationContext()
                 .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
         applyHistorySettings();
+        resetStealthOnNetworkChange(context.getApplicationContext());
     }
 
     public static LibraryRepository library() {
@@ -94,6 +95,29 @@ public final class AppWiring {
         com.ylight.app.innertube.PlaybackTracking.setEnabled(enabled);
         // History off: resolve/play streams through an anonymous visitor id.
         com.ylight.app.innertube.InnerTube.setAnonymousPlayback(!enabled);
+    }
+
+    /**
+     * Automatic stealth (Rutorushka-style): start each network on the direct
+     * path and let InnerTube promote KVN after the first failure.
+     */
+    private static void resetStealthOnNetworkChange(Context context) {
+        try {
+            android.net.ConnectivityManager manager =
+                    (android.net.ConnectivityManager) context.getSystemService(
+                            Context.CONNECTIVITY_SERVICE);
+            if (manager != null) {
+                manager.registerDefaultNetworkCallback(
+                        new android.net.ConnectivityManager.NetworkCallback() {
+                            @Override
+                            public void onAvailable(android.net.Network network) {
+                                com.ylight.app.innertube.InnerTube.get().resetStealth();
+                            }
+                        });
+            }
+        } catch (Exception e) {
+            Log.w("AppWiring", "network callback unavailable: " + e);
+        }
     }
 
     private static final class PrefsStorage implements Storage {
