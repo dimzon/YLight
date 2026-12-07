@@ -64,14 +64,14 @@ public final class HomeTab {
         io.execute(new Runnable() {
             @Override
             public void run() {
-                List<YtMusic.MusicShelf> shelves = null;
+                YtMusic.MusicHome home = null;
                 Exception failure = null;
                 try {
-                    shelves = YtMusic.musicHome();
+                    home = YtMusic.musicHome();
                 } catch (Exception e) {
                     failure = e;
                 }
-                final List<YtMusic.MusicShelf> finalShelves = shelves;
+                final YtMusic.MusicHome finalHome = home;
                 final Exception error = failure;
                 main.post(new Runnable() {
                     @Override
@@ -83,8 +83,12 @@ public final class HomeTab {
                             return;
                         }
                         loaded = true;
-                        status.setText(activity.getString(R.string.home_recommendations));
-                        renderShelves(finalShelves);
+                        if (finalHome != null && finalHome.notice != null) {
+                            status.setText(finalHome.notice);
+                        } else {
+                            status.setText(activity.getString(R.string.home_recommendations));
+                        }
+                        renderShelves(finalHome != null ? finalHome.shelves : null);
                     }
                 });
             }

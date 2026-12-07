@@ -32,6 +32,9 @@ public class ItemWrapper {
                "$.compactPlaylistRenderer"})
     private PlaylistItem mPlaylistItem;
 
+    @JsonPath("$.lockupViewModel")
+    private LockupItem mLockupItem;
+
     public VideoItem getVideoItem() {
         return mVideoItem;
     }
@@ -54,6 +57,10 @@ public class ItemWrapper {
 
     public TileItem getTileItem() {
         return mTileItem;
+    }
+
+    public LockupItem getLockupItem() {
+        return mLockupItem;
     }
 
     public boolean isLive() {

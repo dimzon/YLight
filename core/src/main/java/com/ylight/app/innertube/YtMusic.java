@@ -5,6 +5,7 @@ import com.ylight.app.core.jsonpath.PathBinder;
 import com.ylight.app.core.model.GridTab;
 import com.ylight.app.core.model.GridTabList;
 import com.ylight.app.core.model.ItemWrapper;
+import com.ylight.app.core.model.LockupItem;
 import com.ylight.app.core.model.Section;
 import com.ylight.app.core.model.SectionTab;
 import com.ylight.app.core.model.Thumbnail;
@@ -41,6 +42,12 @@ public final class YtMusic {
             JSONObject response = InnerTube.get()
                     .call(InnerTubeClients.MUSIC, "search", body);
             List<Track> tracks = parseSearchShelves(response);
+            if (tracks.isEmpty()) {
+                // YTM is unavailable in some countries (messageRenderer instead
+                // of results). Regular YouTube search still works there.
+                YLog.w(TAG, "music search empty, falling back to TV search");
+                tracks = tvSearch(query);
+            }
             YLog.i(TAG, "search '" + query + "' -> " + tracks.size() + " tracks");
             return tracks;
         } catch (JSONException e) {
@@ -48,7 +55,7 @@ public final class YtMusic {
         }
     }
 
-    private static List<Track> parseSearchShelves(JSONObject response) {
+    static List<Track> parseSearchShelves(JSONObject response) {
         List<Track> tracks = new ArrayList<Track>();
         java.util.Set<String> seen = new java.util.HashSet<String>();
         try {
@@ -90,6 +97,16 @@ public final class YtMusic {
             addItems(card.optJSONArray("contents"), tracks, seen);
             return;
         }
+        // Newer flattened layout: itemSectionRenderer.contents[*] holds the
+        // musicResponsiveListItemRenderer directly (no musicShelfRenderer).
+        JSONObject direct = node.optJSONObject("musicResponsiveListItemRenderer");
+        if (direct != null) {
+            Track track = parseResponsiveListItem(direct);
+            if (track != null && seen.add(track.videoId)) {
+                tracks.add(track);
+            }
+            return;
+        }
         JSONObject section = node.optJSONObject("itemSectionRenderer");
         if (section != null) {
             JSONArray contents = section.optJSONArray("contents");
@@ -121,6 +138,61 @@ public final class YtMusic {
                 tracks.add(track);
             }
         }
+    }
+
+    /**
+     * Regular YouTube search over the TV surface. Used as a fallback when the
+     * YouTube Music web client answers with the geo "not available" message.
+     */
+    public static List<Track> tvSearch(String query) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("query", query);
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.TVHTML5, "search", body);
+            return parseTvSearch(response);
+        } catch (JSONException e) {
+            throw new IOException("TV search parse failed", e);
+        }
+    }
+
+    /**
+     * TV search response: contents.sectionListRenderer.contents[*].shelfRenderer
+     * with tileRenderer/videoRenderer items. The vendored SectionTab expects a
+     * tvSurfaceContentRenderer wrapper, so one is synthesized here.
+     */
+    static List<Track> parseTvSearch(JSONObject response) {
+        List<Track> result = new ArrayList<Track>();
+        JSONObject contents = response.optJSONObject("contents");
+        JSONObject sectionList = contents != null
+                ? contents.optJSONObject("sectionListRenderer") : null;
+        if (sectionList == null) {
+            return result;
+        }
+        try {
+            JSONObject inner = new JSONObject();
+            inner.put("sectionListRenderer", sectionList);
+            JSONObject tvSurface = new JSONObject();
+            tvSurface.put("content", inner);
+            JSONObject container = new JSONObject();
+            container.put("tvSurfaceContentRenderer", tvSurface);
+            JSONObject wrapper = new JSONObject();
+            wrapper.put("content", container);
+
+            SectionTab tab = PathBinder.bind(wrapper, SectionTab.class);
+            if (tab != null && tab.getSections() != null) {
+                SubscriptionFeed feed = new SubscriptionFeed();
+                java.util.Set<String> seen = new java.util.HashSet<String>();
+                for (Section section : tab.getSections()) {
+                    parseSection(section, feed, seen);
+                }
+                result.addAll(feed.videos);
+            }
+        } catch (JSONException e) {
+            YLog.w(TAG, "tv search parse: " + e);
+        }
+        YLog.i(TAG, "tv search -> " + result.size() + " videos");
+        return result;
     }
 
     private static Track parseResponsiveListItem(JSONObject item) {
@@ -704,11 +776,81 @@ public final class YtMusic {
             body.put("playlistId", "RD" + videoId);
             JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "next", body);
             List<Track> tracks = parseQueue(response, videoId);
+            if (tracks.isEmpty()) {
+                // YTM unavailable (geo) or empty panel: the WEB watch-next
+                // surface still returns the RD queue under twoColumnWatchNext.
+                YLog.w(TAG, "music radio empty, falling back to WEB next");
+                JSONObject webBody = new JSONObject();
+                webBody.put("videoId", videoId);
+                webBody.put("playlistId", "RD" + videoId);
+                JSONObject web = InnerTube.get()
+                        .call(InnerTubeClients.WEB, "next", webBody);
+                tracks = parseWebQueue(web, videoId);
+            }
             YLog.i(TAG, "radio for " + videoId + " -> " + tracks.size() + " tracks");
             return tracks;
         } catch (JSONException e) {
             throw new IOException("Radio parse failed", e);
         }
+    }
+
+    /**
+     * WEB watch-next queue: contents.twoColumnWatchNextResults.playlist.playlist
+     * .contents[*].playlistPanelVideoRenderer (singleColumn in some layouts).
+     */
+    static List<Track> parseWebQueue(JSONObject response, String excludeVideoId) {
+        List<Track> tracks = new ArrayList<Track>();
+        JSONArray contents = webPlaylistContents(response);
+        if (contents == null) {
+            YLog.w(TAG, "web queue: playlist contents not found");
+            return tracks;
+        }
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (int i = 0; i < contents.length(); i++) {
+            JSONObject entry = contents.optJSONObject(i);
+            JSONObject video = entry != null
+                    ? entry.optJSONObject("playlistPanelVideoRenderer") : null;
+            if (video == null) {
+                continue;
+            }
+            String videoId = null;
+            JSONObject nav = video.optJSONObject("navigationEndpoint");
+            JSONObject watch = nav != null ? nav.optJSONObject("watchEndpoint") : null;
+            if (watch != null) {
+                videoId = watch.optString("videoId", null);
+            }
+            if (videoId == null) {
+                videoId = watchIdFromRuns(video.optJSONObject("title"));
+            }
+            if (videoId == null || videoId.isEmpty()
+                    || videoId.equals(excludeVideoId) || !seen.add(videoId)) {
+                continue;
+            }
+            tracks.add(new Track(
+                    videoId,
+                    textOf(video.optJSONObject("title")),
+                    textOf(video.optJSONObject("longBylineText")),
+                    textOf(video.optJSONObject("lengthText")),
+                    largestThumb(video.optJSONObject("thumbnail"))));
+        }
+        return tracks;
+    }
+
+    private static JSONArray webPlaylistContents(JSONObject response) {
+        JSONObject contents = response.optJSONObject("contents");
+        if (contents == null) {
+            return null;
+        }
+        JSONObject two = contents.optJSONObject("twoColumnWatchNextResults");
+        JSONObject playlist = two != null ? two.optJSONObject("playlist") : null;
+        JSONObject inner = playlist != null ? playlist.optJSONObject("playlist") : null;
+        if (inner != null) {
+            return inner.optJSONArray("contents");
+        }
+        JSONObject one = contents.optJSONObject("singleColumnWatchNextResults");
+        playlist = one != null ? one.optJSONObject("playlist") : null;
+        inner = playlist != null ? playlist.optJSONObject("playlist") : null;
+        return inner != null ? inner.optJSONArray("contents") : null;
     }
 
     private static List<Track> parseQueue(JSONObject response, String excludeVideoId) {
@@ -768,6 +910,17 @@ public final class YtMusic {
         }
     }
 
+    /** Home result: carousels plus an optional geo/user-facing notice. */
+    public static final class MusicHome {
+        public final List<MusicShelf> shelves;
+        public final String notice;
+
+        MusicHome(List<MusicShelf> shelves, String notice) {
+            this.shelves = shelves;
+            this.notice = notice;
+        }
+    }
+
     /** A YTM mix/playlist card (musicTwoRowItemRenderer with browseEndpoint). */
     public static final class MixCard {
         public final String title;
@@ -787,15 +940,57 @@ public final class YtMusic {
     }
 
     /** Fetches FEmusic_home and parses its carousels. */
-    public static List<MusicShelf> musicHome() throws IOException {
+    public static MusicHome musicHome() throws IOException {
         try {
             JSONObject body = new JSONObject();
             body.put("browseId", "FEmusic_home");
             JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
-            return parseMusicHome(response);
+            List<MusicShelf> shelves = parseMusicHome(response);
+            String notice = shelves.isEmpty() ? musicNotice(response) : null;
+            return new MusicHome(shelves, notice);
         } catch (JSONException e) {
             throw new IOException("Music home parse failed", e);
         }
+    }
+
+    /**
+     * YTM answers with a messageRenderer ("YouTube Music isn't available in
+     * your country...") where carousels would be.
+     */
+    static String musicNotice(JSONObject response) {
+        JSONObject message = findMessageRenderer(response, 0);
+        if (message == null) {
+            return null;
+        }
+        String text = textOf(message.optJSONObject("text"));
+        return text != null && !text.isEmpty() ? text : null;
+    }
+
+    private static JSONObject findMessageRenderer(JSONObject node, int depth) {
+        if (node == null || depth > 12) {
+            return null;
+        }
+        JSONObject message = node.optJSONObject("messageRenderer");
+        if (message != null) {
+            return message;
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            JSONObject found = null;
+            if (child instanceof JSONObject) {
+                found = findMessageRenderer((JSONObject) child, depth + 1);
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length() && found == null; i++) {
+                    found = findMessageRenderer(array.optJSONObject(i), depth + 1);
+                }
+            }
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     /**
@@ -1065,6 +1260,27 @@ public final class YtMusic {
                         userName != null ? userName.toString() : null,
                         video.getLengthText(),
                         firstThumbUrl(video.getThumbnails())));
+                continue;
+            }
+            LockupItem lockup = wrapper.getLockupItem();
+            if (lockup != null) {
+                if (!lockup.isVideo()) {
+                    continue;
+                }
+                String videoId = lockup.getContentId();
+                if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
+                    continue;
+                }
+                String author = lockup.getAuthor();
+                if (author == null) {
+                    author = sectionTitle;
+                }
+                feed.videos.add(new Track(
+                        videoId,
+                        lockup.getTitle(),
+                        author,
+                        null,
+                        lockup.getThumbnailUrl()));
             }
         }
     }

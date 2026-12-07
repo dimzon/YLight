@@ -53,10 +53,13 @@ R8-minified release APK: **~1.3 MB** (about 2.1 MB uncompressed, mostly
 
 ## Status and known limitations
 
-- Music home/search/radio use the guest WEB_REMIX surface. Account music
-  library (YouTube Music playlists) is not imported: WEB_REMIX rejects the
-  OAuth bearer, so local playlists + likes/dislikes are the account signal we
-  send (via the TV client).
+- Music home/search/radio use the guest WEB_REMIX surface. Where YouTube
+  Music is geo-blocked ("isn't available in your country"), search falls back
+  to the TV search surface (including the new `lockupViewModel` items), radio
+  falls back to the WEB watch-next playlist, and Home shows the YTM notice.
+  Account music library (YouTube Music playlists) is not imported: WEB_REMIX
+  rejects the OAuth bearer, so local playlists + likes/dislikes are the account
+  signal we send (via the TV client).
 - Direct `IOS_PRODUCER` URLs are the primary audio source; SABR/UMP remains a
   fallback for clients that only return a manifest. PoToken/attestation
   hardening can break SABR first — direct URLs are unaffected.

@@ -51,6 +51,69 @@ public class MusicParseTest {
     }
 
     @Test
+    public void parsesFlattenedSearchSections() throws Exception {
+        JSONObject root = new JSONObject(readResource("search.json"));
+        org.json.JSONArray sections = root.getJSONObject("contents")
+                .getJSONObject("tabbedSearchResultsRenderer")
+                .getJSONArray("tabs").getJSONObject(0)
+                .getJSONObject("tabRenderer").getJSONObject("content")
+                .getJSONObject("sectionListRenderer").getJSONArray("contents");
+
+        // The captured geo-limited response contains only artist profiles.
+        // Inject a watch endpoint into the first flattened item (section 1 is
+        // itemSectionRenderer -> musicResponsiveListItemRenderer directly) to
+        // exercise the new traversal branch.
+        JSONObject item = sections.getJSONObject(1)
+                .getJSONObject("itemSectionRenderer")
+                .getJSONArray("contents").getJSONObject(0)
+                .getJSONObject("musicResponsiveListItemRenderer");
+        org.json.JSONArray runs = item.getJSONArray("flexColumns").getJSONObject(0)
+                .getJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                .getJSONObject("text").getJSONArray("runs");
+        runs.getJSONObject(0).put("navigationEndpoint", new JSONObject()
+                .put("watchEndpoint", new JSONObject().put("videoId", "dQw4w9WgXcQ")));
+
+        List<Track> tracks = YtMusic.parseSearchShelves(root);
+        assertEquals("flattened track parsed", 1, tracks.size());
+        assertEquals("dQw4w9WgXcQ", tracks.get(0).videoId);
+        assertNotNull("title", tracks.get(0).title);
+    }
+
+    @Test
+    public void parsesTvSearchFallback() throws Exception {
+        JSONObject root = new JSONObject(readResource("tv-search.json"));
+        List<Track> tracks = YtMusic.parseTvSearch(root);
+
+        assertFalse("TV search videos", tracks.isEmpty());
+        for (Track track : tracks) {
+            assertNotNull("videoId", track.videoId);
+            assertFalse("videoId empty", track.videoId.isEmpty());
+            assertNotNull("title", track.title);
+        }
+    }
+
+    @Test
+    public void parsesWebRadioQueue() throws Exception {
+        JSONObject root = new JSONObject(readResource("web-next.json"));
+        List<Track> tracks = YtMusic.parseWebQueue(root, "uJ_1HMAGb4k");
+
+        assertFalse("WEB radio queue", tracks.isEmpty());
+        for (Track track : tracks) {
+            assertNotNull("videoId", track.videoId);
+            assertFalse("seed excluded", "uJ_1HMAGb4k".equals(track.videoId));
+            assertNotNull("title", track.title);
+        }
+    }
+
+    @Test
+    public void readsMusicUnavailableNotice() throws Exception {
+        JSONObject root = new JSONObject(readResource("music-home-unavailable.json"));
+        String notice = YtMusic.musicNotice(root);
+        assertNotNull("notice", notice);
+        assertTrue("geo message", notice.toLowerCase().contains("available"));
+    }
+
+    @Test
     public void parsesMusicPlaylist() throws Exception {
         JSONObject root = new JSONObject(readResource("music-playlist.json"));
         List<Track> tracks = YtMusic.parseMusicPlaylist(root);
