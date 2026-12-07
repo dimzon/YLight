@@ -76,6 +76,7 @@ public final class SabrDownloader {
         int requests = 0;
         int requestsWithoutProgress = 0;
         boolean success = false;
+        long backoffMs = 0;
         final java.util.Map<Integer, SabrCodec.Context> contexts =
                 new java.util.LinkedHashMap<Integer, SabrCodec.Context>();
 
@@ -226,6 +227,13 @@ public final class SabrDownloader {
                                     if (policy.playbackCookie != null) {
                                         playbackCookie = policy.playbackCookie;
                                     }
+                                    backoffMs = policy.backoffTimeMs;
+                                    YLog.d(TAG, "policy: readahead=" + policy.targetAudioReadaheadMs
+                                            + " minReadahead=" + policy.minAudioReadaheadMs
+                                            + " backoff=" + policy.backoffTimeMs
+                                            + " maxSinceLast=" + policy.maxTimeSinceLastRequestMs
+                                            + " cookie=" + (policy.playbackCookie != null
+                                            ? policy.playbackCookie.length : 0));
                                     break;
                                 }
                                 case UmpReader.SABR_REDIRECT: {
@@ -277,8 +285,19 @@ public final class SabrDownloader {
                     initialized = true;
                     if (lastSequence > sequenceBefore) {
                         requestsWithoutProgress = 0;
+                        backoffMs = 0;
                     } else {
                         requestsWithoutProgress++;
+                        if (backoffMs > 0) {
+                            // The server paces continuations: honour its backoff
+                            // before hammering the session again.
+                            try {
+                                Thread.sleep(backoffMs);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                throw new SabrException("interrupted in SABR backoff");
+                            }
+                        }
                     }
                     YLog.i(TAG, "SABR request " + requests
                             + " done: lastSeq=" + lastSequence + " endMs=" + lastEndMs
