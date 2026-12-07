@@ -34,6 +34,11 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
   `LibraryModel` builds the Library rows and resolves taps, `LibraryActions`
   owns all mutations — both pure Java and covered by JVM tests.
 - Downloads keep the original bytes (M4A/itag 140 preferred), no transcoding.
+  Transfers resume with HTTP Range and retry on slow networks. On completion
+  the container is remuxed in pure Java: MP4 gets `ilst` title/artist/cover,
+  WebM gets Matroska Tags/Attachments; media payloads are copied byte-for-byte
+  and a remux failure falls back to the original file. Remuxers live in
+  `core/.../remux/` and are covered by JVM tests on synthetic fixtures.
   Local files play through `FileDataSource`; `StreamResolver` checks the index
   before going to the network.
 - Play history is always recorded locally. Reporting to the YouTube account

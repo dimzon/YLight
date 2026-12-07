@@ -16,6 +16,9 @@ import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.LibraryProvider;
 import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.remux.M4aRemuxer;
+import com.ylight.app.remux.RemuxMetadata;
+import com.ylight.app.remux.WebmRemuxer;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -27,7 +30,6 @@ import java.util.concurrent.Executors;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
-import okhttp3.ResponseBody;
 
 /**
  * Minimal foreground download service: fetches the original audio bytes
@@ -103,39 +105,41 @@ public final class DownloadService extends Service {
         File target = new File(dir, videoId + "." + extension);
         File part = new File(dir, videoId + "." + extension + ".part");
 
-        OkHttpClient client = InnerTube.plainClient();
-        Request request = new Request.Builder().url(info.url)
-                .header("User-Agent", "YLight/0.1")
+        OkHttpClient client = InnerTube.plainClient().newBuilder()
+                .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
                 .build();
-        FileOutputStream out = new FileOutputStream(part);
-        try {
-            Response response = client.newCall(request).execute();
-            try {
-                if (!response.isSuccessful() || response.body() == null) {
-                    throw new IOException("HTTP " + response.code());
-                }
-                ResponseBody body = response.body();
-                InputStream in = body.byteStream();
-                byte[] buffer = new byte[64 * 1024];
-                long total = body.contentLength();
-                long written = 0;
-                int read;
-                while ((read = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, read);
-                    written += read;
-                    updateProgress(title, written, total);
-                }
-            } finally {
-                response.close();
-            }
-        } finally {
-            out.close();
-        }
+        downloadToPart(client, info.url, part, title);
         if (target.exists() && !target.delete()) {
             android.util.Log.w(TAG, "cannot replace " + target);
         }
-        if (!part.renameTo(target)) {
+
+        // Remux only the container: embed tags + cover, keep audio bytes as-is.
+        File source = part;
+        boolean isMp4 = info.mimeType != null && info.mimeType.contains("mp4");
+        boolean isWebm = info.mimeType != null && info.mimeType.contains("webm");
+        if (isMp4 || isWebm) {
+            RemuxMetadata metadata = new RemuxMetadata(
+                    title, author, null, fetchCover(videoId), false);
+            if (!metadata.isEmpty()) {
+                File tagged = new File(dir, videoId + "." + extension + ".tagged");
+                try {
+                    if (isWebm) {
+                        WebmRemuxer.remux(part, tagged, metadata);
+                    } else {
+                        M4aRemuxer.remux(part, tagged, metadata);
+                    }
+                    source = tagged;
+                } catch (Exception e) {
+                    android.util.Log.w(TAG, "remux failed, keeping original: " + e);
+                    tagged.delete();
+                }
+            }
+        }
+        if (!source.renameTo(target)) {
             throw new IOException("cannot finalize " + target);
+        }
+        if (source != part) {
+            part.delete();
         }
 
         LibraryRepository repository = LibraryProvider.get();
@@ -143,6 +147,107 @@ public final class DownloadService extends Service {
             repository.markDownloaded(new LibraryRepository.Item(
                     videoId, title, author, null, thumb,
                     target.getPath(), info.mimeType, System.currentTimeMillis()));
+        }
+    }
+
+    /** Retries with HTTP Range resume: slow proxies like to drop one connection. */
+    private void downloadToPart(OkHttpClient client, String url, File part, String title)
+            throws IOException {
+        IOException last = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (attempt > 0) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            try {
+                downloadOnce(client, url, part, title);
+                return;
+            } catch (IOException e) {
+                last = e;
+                android.util.Log.w(TAG, "download attempt " + (attempt + 1)
+                        + " failed at " + part.length() + " bytes: " + e);
+            }
+        }
+        throw last != null ? last : new IOException("download failed");
+    }
+
+    private void downloadOnce(OkHttpClient client, String url, File part, String title)
+            throws IOException {
+        long existing = part.exists() ? part.length() : 0;
+        Request.Builder builder = new Request.Builder().url(url)
+                .header("User-Agent", "YLight/0.1");
+        if (existing > 0) {
+            builder.header("Range", "bytes=" + existing + "-");
+        }
+        Response response = client.newCall(builder.build()).execute();
+        FileOutputStream out = null;
+        try {
+            if (response.code() == 416) {
+                part.delete();
+                throw new IOException("range rejected");
+            }
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException("HTTP " + response.code());
+            }
+            boolean append = existing > 0 && response.code() == 206;
+            long base = append ? existing : 0;
+            long contentLength = response.body().contentLength();
+            long total = contentLength > 0 ? base + contentLength : -1;
+            out = new FileOutputStream(part, append);
+            InputStream in = response.body().byteStream();
+            byte[] buffer = new byte[64 * 1024];
+            long written = 0;
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+                written += read;
+                updateProgress(title, base + written, total);
+            }
+            out.close();
+            out = null;
+        } finally {
+            if (out != null) {
+                try {
+                    out.close();
+                } catch (IOException ignored) {
+                    // keep the partial file for the next attempt
+                }
+            }
+            response.close();
+        }
+    }
+
+    /** JPEG cover for tag embedding; null when unavailable or not a JPEG. */
+    private byte[] fetchCover(String videoId) {
+        Request request = new Request.Builder()
+                .url("https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg")
+                .header("User-Agent", "YLight/0.1")
+                .build();
+        try {
+            Response response = InnerTube.plainClient().newCall(request).execute();
+            try {
+                if (!response.isSuccessful() || response.body() == null) {
+                    return null;
+                }
+                if (response.body().contentLength() > 512 * 1024) {
+                    return null;
+                }
+                byte[] data = response.body().bytes();
+                if (data.length < 2 || (data[0] & 0xFF) != 0xFF
+                        || (data[1] & 0xFF) != 0xD8) {
+                    return null;
+                }
+                return data;
+            } finally {
+                response.close();
+            }
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "cover fetch failed: " + e);
+            return null;
         }
     }
 
