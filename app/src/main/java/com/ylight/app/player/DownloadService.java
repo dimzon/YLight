@@ -93,11 +93,15 @@ public final class DownloadService extends Service {
             throws IOException {
         AppWiring.init(this);
         StreamInfo info = YtMusic.resolveDownload(videoId);
-        if (info == null || info.url == null || info.url.isEmpty()) {
-            throw new IOException("no direct download url");
+        boolean hasDirect = info != null && info.url != null && !info.url.isEmpty();
+        boolean hasSabr = info != null && info.sabr != null;
+        if (!hasDirect && !hasSabr) {
+            throw new IOException("no downloadable stream");
         }
-        String extension = info.mimeType != null && info.mimeType.contains("webm")
-                ? "webm" : "m4a";
+        com.ylight.app.remux.DownloadFormat format =
+                com.ylight.app.remux.DownloadFormat.of(info.mimeType);
+        String extension = format.extension;
+        String storageMime = format.storageMime;
         File dir = new File(getFilesDir(), "downloads");
         if (!dir.exists() && !dir.mkdirs()) {
             throw new IOException("cannot create downloads dir");
@@ -105,25 +109,28 @@ public final class DownloadService extends Service {
         File target = new File(dir, videoId + "." + extension);
         File part = new File(dir, videoId + "." + extension + ".part");
 
-        OkHttpClient client = InnerTube.plainClient().newBuilder()
-                .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
-                .build();
-        downloadToPart(client, info.url, part, title);
+        if (info.sabr != null && (info.url == null || info.url.isEmpty())) {
+            // No direct URL: buffer the SABR session (WebM/Opus) to the part file.
+            com.ylight.app.sabr.SabrDownloader.download(info.sabr, part);
+        } else {
+            OkHttpClient client = InnerTube.plainClient().newBuilder()
+                    .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                    .build();
+            downloadToPart(client, info.url, part, title);
+        }
         if (target.exists() && !target.delete()) {
             android.util.Log.w(TAG, "cannot replace " + target);
         }
 
         // Remux only the container: embed tags + cover, keep audio bytes as-is.
         File source = part;
-        boolean isMp4 = info.mimeType != null && info.mimeType.contains("mp4");
-        boolean isWebm = info.mimeType != null && info.mimeType.contains("webm");
-        if (isMp4 || isWebm) {
+        if (format.remux) {
             RemuxMetadata metadata = new RemuxMetadata(
                     title, author, null, fetchCover(videoId), false);
             if (!metadata.isEmpty()) {
                 File tagged = new File(dir, videoId + "." + extension + ".tagged");
                 try {
-                    if (isWebm) {
+                    if (format.webm) {
                         WebmRemuxer.remux(part, tagged, metadata);
                     } else {
                         M4aRemuxer.remux(part, tagged, metadata);
@@ -141,12 +148,22 @@ public final class DownloadService extends Service {
         if (source != part) {
             part.delete();
         }
+        // A re-download in the other format leaves the old file behind.
+        for (File stale : dir.listFiles()) {
+            String name = stale.getName();
+            if (stale.equals(target) || !name.startsWith(videoId + ".")) {
+                continue;
+            }
+            if (!name.equals(videoId + "." + extension + ".part")) {
+                stale.delete();
+            }
+        }
 
         LibraryRepository repository = LibraryProvider.get();
         if (repository != null) {
             repository.markDownloaded(new LibraryRepository.Item(
                     videoId, title, author, null, thumb,
-                    target.getPath(), info.mimeType, System.currentTimeMillis()));
+                    target.getPath(), storageMime, System.currentTimeMillis()));
         }
     }
 

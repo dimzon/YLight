@@ -3,7 +3,6 @@ package com.ylight.app.library;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -264,14 +263,6 @@ public final class LibraryModel {
     }
 
     private static List<Track> toTracks(List<LibraryRepository.Item> items) {
-        List<Track> tracks = new ArrayList<Track>();
-        for (LibraryRepository.Item item : items) {
-            if (item.filePath != null && !new File(item.filePath).exists()) {
-                continue; // stale index entry
-            }
-            tracks.add(new Track(item.videoId, item.title, item.author,
-                    item.durationText, item.thumbnailUrl));
-        }
-        return tracks;
+        return LibraryTracks.of(items);
     }
 }

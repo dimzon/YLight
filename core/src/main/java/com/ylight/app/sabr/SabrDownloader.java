@@ -29,7 +29,7 @@ public final class SabrDownloader {
     private static final String TAG = "SabrDownloader";
 
     private static final int MAX_REQUESTS = 2_000;
-    private static final int MAX_REQUESTS_WITHOUT_PROGRESS = 5;
+    private static final int MAX_REQUESTS_WITHOUT_PROGRESS = 30;
     private static final int MAX_SEGMENT_BYTES = 8 * 1024 * 1024;
 
     private SabrDownloader() {

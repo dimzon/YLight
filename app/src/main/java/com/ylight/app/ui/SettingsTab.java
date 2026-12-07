@@ -29,6 +29,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button clearSearchHistory;
     private final Button downloads;
     private final Button audioQuality;
+    private final Button downloadFormat;
     private final Button theme;
     private final Button clearYoutubeHistory;
     private final LoginController login = new LoginController();
@@ -48,6 +49,7 @@ public final class SettingsTab implements LoginController.Listener {
         clearSearchHistory = view.findViewById(R.id.settings_clear_search);
         downloads = view.findViewById(R.id.settings_downloads);
         audioQuality = view.findViewById(R.id.settings_audio_quality);
+        downloadFormat = view.findViewById(R.id.settings_download_format);
         theme = view.findViewById(R.id.settings_theme);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
 
@@ -115,6 +117,26 @@ public final class SettingsTab implements LoginController.Listener {
                             public void onClick(DialogInterface dialog, int which) {
                                 AppWiring.setAudioQuality(which);
                                 updateAudioQualityLabel();
+                            }
+                        })
+                        .show();
+            }
+        });
+        updateDownloadFormatLabel();
+        downloadFormat.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String[] labels = {
+                        activity.getString(R.string.format_m4a),
+                        activity.getString(R.string.format_mka)
+                };
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.settings_download_format)
+                        .setItems(labels, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                AppWiring.setDownloadFormat(which);
+                                updateDownloadFormatLabel();
                             }
                         })
                         .show();
@@ -290,6 +312,13 @@ public final class SettingsTab implements LoginController.Listener {
         int label = quality == 1 ? R.string.quality_medium
                 : quality == 2 ? R.string.quality_low : R.string.quality_high;
         audioQuality.setText(activity.getString(R.string.settings_audio_quality)
+                + ": " + activity.getString(label));
+    }
+
+    private void updateDownloadFormatLabel() {
+        int format = AppWiring.downloadFormat();
+        int label = format == 1 ? R.string.format_mka : R.string.format_m4a;
+        downloadFormat.setText(activity.getString(R.string.settings_download_format)
                 + ": " + activity.getString(label));
     }
 

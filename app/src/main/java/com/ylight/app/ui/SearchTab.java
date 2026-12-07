@@ -17,6 +17,7 @@ import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.player.PlaybackService;
+import com.ylight.app.search.SuggestionRows;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -95,9 +96,12 @@ public final class SearchTab {
                 }
                 Track row = adapter.tracks.get(position);
                 if (showingSuggestions || showingHistory) {
-                    if (row.title != null && !row.title.equals(
-                            activity.getString(R.string.search_recent))
-                            && !row.title.equals(activity.getString(R.string.search_suggestions))) {
+                    boolean header = showingSuggestions
+                            ? position < suggestionFlags.size()
+                            && suggestionFlags.get(position)
+                            : row.title != null && row.title.equals(
+                            activity.getString(R.string.search_recent));
+                    if (row.title != null && !header) {
                         queryField.setText(row.title);
                         queryField.setSelection(row.title.length());
                         search(row.title);
@@ -181,38 +185,30 @@ public final class SearchTab {
         showingSuggestions = false;
     }
 
+    /** Suggestion/history merge lives in core ({@link SuggestionRows}). */
     private void showSuggestions(String prefix, List<String> server) {
         List<String> history = AppWiring.searchHistory() != null
                 ? AppWiring.searchHistory().queries() : new ArrayList<String>();
-        String needle = prefix.toLowerCase();
-        List<Track> rows = new ArrayList<Track>();
-        if (server != null && !server.isEmpty()) {
-            rows.add(new Track("", activity.getString(R.string.search_suggestions),
-                    null, null, null));
-            for (String suggestion : server) {
-                rows.add(new Track("", suggestion, null, null, null));
-            }
-        }
-        boolean anyHistory = false;
-        for (String query : history) {
-            if (query.toLowerCase().contains(needle)
-                    && (server == null || !server.contains(query))) {
-                if (!anyHistory) {
-                    rows.add(new Track("", activity.getString(R.string.search_recent),
-                            null, null, null));
-                    anyHistory = true;
-                }
-                rows.add(new Track("", query, null, null, null));
-            }
-        }
-        if (rows.isEmpty()) {
+        List<SuggestionRows.Row> merged = SuggestionRows.merge(
+                activity.getString(R.string.search_suggestions),
+                activity.getString(R.string.search_recent),
+                server, history, prefix);
+        if (merged.isEmpty()) {
             showHistory(prefix);
             return;
+        }
+        List<Track> rows = new ArrayList<Track>();
+        suggestionFlags = new ArrayList<Boolean>();
+        for (SuggestionRows.Row row : merged) {
+            rows.add(new Track("", row.text, null, null, null));
+            suggestionFlags.add(row.header);
         }
         adapter.setTracks(rows);
         showingSuggestions = true;
         showingHistory = false;
     }
+
+    private List<Boolean> suggestionFlags = new ArrayList<Boolean>();
 
     private void search(final String q) {
         if (q == null || q.trim().isEmpty()) {

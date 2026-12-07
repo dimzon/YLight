@@ -277,14 +277,6 @@ public final class CollectionActivity extends Activity {
     }
 
     private static List<Track> toTracks(List<LibraryRepository.Item> items) {
-        List<Track> result = new ArrayList<Track>();
-        for (LibraryRepository.Item item : items) {
-            if (item.filePath != null && !new File(item.filePath).exists()) {
-                continue;
-            }
-            result.add(new Track(item.videoId, item.title, item.author,
-                    item.durationText, item.thumbnailUrl));
-        }
-        return result;
+        return com.ylight.app.library.LibraryTracks.of(items);
     }
 }

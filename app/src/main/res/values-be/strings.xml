@@ -87,6 +87,9 @@
     <string name="settings_clear_search">Ачысціць гісторыю пошуку</string>
     <string name="settings_search_cleared">Гісторыя пошуку ачышчана</string>
     <string name="settings_audio_quality">Якасць аўдыё</string>
+    <string name="settings_download_format">Фармат загрузак</string>
+    <string name="format_m4a">M4A (AAC)</string>
+    <string name="format_mka">MKA (Opus)</string>
     <string name="settings_theme">Тэма</string>
     <string name="quality_high">Высокая</string>
     <string name="theme_system">Сістэмная</string>

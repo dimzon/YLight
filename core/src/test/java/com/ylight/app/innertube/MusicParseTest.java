@@ -139,6 +139,26 @@ public class MusicParseTest {
                 YtMusic.pickAudioFormat(root, false, 10_000L).getInt("itag"));
     }
 
+    private static final class MutableSettings implements com.ylight.app.core.UserSettings {
+        int quality = YtMusic.QUALITY_HIGH;
+        int format = YtMusic.DOWNLOAD_M4A;
+
+        @Override
+        public int audioQuality() {
+            return quality;
+        }
+
+        @Override
+        public int downloadFormat() {
+            return format;
+        }
+
+        @Override
+        public boolean watchHistoryEnabled() {
+            return false;
+        }
+    }
+
     @Test
     public void picksSabrAudioByQualityCap() throws Exception {
         org.json.JSONArray formats = new org.json.JSONArray();
@@ -146,13 +166,18 @@ public class MusicParseTest {
         formats.put(sabrFormat(250, "audio/webm; codecs=\"opus\"", 70000));
         formats.put(sabrFormat(140, "audio/mp4; codecs=\"mp4a.40.2\"", 129000));
 
-        YtMusic.setAudioQuality(YtMusic.QUALITY_HIGH);
-        assertEquals(251, YtMusic.pickSabrAudio(formats).getInt("itag"));
-        YtMusic.setAudioQuality(YtMusic.QUALITY_MEDIUM);
-        assertEquals(140, YtMusic.pickSabrAudio(formats).getInt("itag"));
-        YtMusic.setAudioQuality(YtMusic.QUALITY_LOW);
-        assertEquals(250, YtMusic.pickSabrAudio(formats).getInt("itag"));
-        YtMusic.setAudioQuality(YtMusic.QUALITY_HIGH);
+        MutableSettings settings = new MutableSettings();
+        com.ylight.app.core.UserSettingsStore.set(settings);
+        try {
+            settings.quality = YtMusic.QUALITY_HIGH;
+            assertEquals(251, YtMusic.pickSabrAudio(formats).getInt("itag"));
+            settings.quality = YtMusic.QUALITY_MEDIUM;
+            assertEquals(140, YtMusic.pickSabrAudio(formats).getInt("itag"));
+            settings.quality = YtMusic.QUALITY_LOW;
+            assertEquals(250, YtMusic.pickSabrAudio(formats).getInt("itag"));
+        } finally {
+            com.ylight.app.core.UserSettingsStore.set(null);
+        }
     }
 
     @Test

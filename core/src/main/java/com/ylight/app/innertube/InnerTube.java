@@ -42,14 +42,8 @@ public final class InnerTube {
      * (never the one refreshed by authenticated calls) and never carry OAuth.
      * Watch-time stats are not sent by this app at all.
      */
-    private static volatile boolean anonymousPlayback = true;
-
-    public static void setAnonymousPlayback(boolean enabled) {
-        anonymousPlayback = enabled;
-    }
-
     public static boolean isAnonymousPlayback() {
-        return anonymousPlayback;
+        return !com.ylight.app.core.UserSettingsStore.get().watchHistoryEnabled();
     }
 
     private static boolean isPlaybackEndpoint(String endpoint) {
@@ -158,7 +152,7 @@ public final class InnerTube {
     public JSONObject call(InnerTubeClients.Client client, String endpoint, JSONObject body)
             throws IOException, JSONException {
         boolean playback = isPlaybackEndpoint(endpoint);
-        String requestVisitor = playback && anonymousPlayback ? guestVisitorData : visitorData;
+        String requestVisitor = playback && isAnonymousPlayback() ? guestVisitorData : visitorData;
         body.put("context", buildContext(client, requestVisitor));
         if (requestVisitor != null && !body.has("visitorData")) {
             body.put("visitorData", requestVisitor);

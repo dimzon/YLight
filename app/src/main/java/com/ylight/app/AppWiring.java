@@ -17,7 +17,27 @@ public final class AppWiring {
 
     private static final String KEY_YOUTUBE_HISTORY = "youtube_history_enabled";
     private static final String KEY_AUDIO_QUALITY = "audio_quality";
+    private static final String KEY_DOWNLOAD_FORMAT = "download_format";
     private static final String KEY_THEME_MODE = "theme_mode";
+
+    /** The data layer reads preferences through this interface only. */
+    private static final com.ylight.app.core.UserSettings CORE_SETTINGS =
+            new com.ylight.app.core.UserSettings() {
+                @Override
+                public int audioQuality() {
+                    return AppWiring.audioQuality();
+                }
+
+                @Override
+                public int downloadFormat() {
+                    return AppWiring.downloadFormat();
+                }
+
+                @Override
+                public boolean watchHistoryEnabled() {
+                    return AppWiring.isYoutubeHistoryEnabled();
+                }
+            };
 
     private static volatile boolean initialized;
     private static SqliteStore store;
@@ -72,8 +92,7 @@ public final class AppWiring {
         settings = context.getApplicationContext()
                 .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
         searchHistory = store;
-        applyHistorySettings();
-        com.ylight.app.innertube.YtMusic.setAudioQuality(audioQuality());
+        com.ylight.app.core.UserSettingsStore.set(CORE_SETTINGS);
         resetStealthOnNetworkChange(context.getApplicationContext());
     }
 
@@ -97,14 +116,6 @@ public final class AppWiring {
         if (settings != null) {
             settings.edit().putBoolean(KEY_YOUTUBE_HISTORY, value).apply();
         }
-        applyHistorySettings();
-    }
-
-    private static void applyHistorySettings() {
-        boolean enabled = isYoutubeHistoryEnabled();
-        com.ylight.app.innertube.PlaybackTracking.setEnabled(enabled);
-        // History off: resolve/play streams through an anonymous visitor id.
-        com.ylight.app.innertube.InnerTube.setAnonymousPlayback(!enabled);
     }
 
     /** 0 = high, 1 = medium, 2 = low (playback only; downloads stay best). */
@@ -116,7 +127,19 @@ public final class AppWiring {
         if (settings != null) {
             settings.edit().putInt(KEY_AUDIO_QUALITY, quality).apply();
         }
-        com.ylight.app.innertube.YtMusic.setAudioQuality(quality);
+
+    }
+
+    /** 0 = M4A/AAC, 1 = MKA/Opus (Matroska with tags + cover). */
+    public static int downloadFormat() {
+        return settings != null ? settings.getInt(KEY_DOWNLOAD_FORMAT, 0) : 0;
+    }
+
+    public static void setDownloadFormat(int format) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_DOWNLOAD_FORMAT, format).apply();
+        }
+
     }
 
     /** 0 = follow system, 1 = light, 2 = dark. */

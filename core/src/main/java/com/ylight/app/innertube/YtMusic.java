@@ -28,24 +28,26 @@ public final class YtMusic {
 
     private static final String TAG = "YtMusic";
 
-    public static final int QUALITY_HIGH = 0;
-    public static final int QUALITY_MEDIUM = 1;
-    public static final int QUALITY_LOW = 2;
+    public static final int QUALITY_HIGH = com.ylight.app.core.UserSettings.QUALITY_HIGH;
+    public static final int QUALITY_MEDIUM = com.ylight.app.core.UserSettings.QUALITY_MEDIUM;
+    public static final int QUALITY_LOW = com.ylight.app.core.UserSettings.QUALITY_LOW;
 
-    private static volatile int audioQuality = QUALITY_HIGH;
+    public static final int DOWNLOAD_M4A = com.ylight.app.core.UserSettings.DOWNLOAD_M4A;
+    public static final int DOWNLOAD_MKA = com.ylight.app.core.UserSettings.DOWNLOAD_MKA;
 
-    /** Playback bitrate cap; downloads always take the best available. */
-    public static void setAudioQuality(int quality) {
-        audioQuality = quality == QUALITY_MEDIUM || quality == QUALITY_LOW
+    public static int audioQuality() {
+        int quality = com.ylight.app.core.UserSettingsStore.get().audioQuality();
+        return quality == QUALITY_MEDIUM || quality == QUALITY_LOW
                 ? quality : QUALITY_HIGH;
     }
 
-    public static int audioQuality() {
-        return audioQuality;
+    public static int downloadFormat() {
+        return com.ylight.app.core.UserSettingsStore.get().downloadFormat()
+                == DOWNLOAD_MKA ? DOWNLOAD_MKA : DOWNLOAD_M4A;
     }
 
     private static long qualityBitrateCap() {
-        switch (audioQuality) {
+        switch (audioQuality()) {
             case QUALITY_MEDIUM:
                 return 150_000L;
             case QUALITY_LOW:
@@ -496,16 +498,66 @@ public final class YtMusic {
         return directAudio(response, videoId, client, false);
     }
 
-    /** Download resolution prefers audio/mp4 (itag 140): clean progressive container. */
     public static StreamInfo resolveDownload(String videoId) throws IOException {
         IOException last = null;
+        // M4A (ilst tags + cover art read everywhere) is the default; MKA
+        // picks Opus/WebM, which WebmRemuxer tags the same way. The first
+        // pass is strict about the container (clients that only expose the
+        // other one are skipped); the second pass takes the best any client
+        // has if the preferred container is unavailable everywhere.
+        boolean wantMka = downloadFormat() == DOWNLOAD_MKA;
+        YLog.i(TAG, "resolveDownload " + videoId + " format pref: "
+                + (wantMka ? "MKA" : "M4A"));
+        // 1) Direct URL in the requested container. Clients that only expose
+        //    the other container are skipped.
         for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
             try {
                 JSONObject response = playerResponse(videoId, client);
-                StreamInfo direct = directAudio(response, videoId, client, true, false);
+                StreamInfo direct = directAudio(response, videoId, client,
+                        !wantMka, false);
+                if (direct == null) {
+                    continue;
+                }
+                String mime = direct.mimeType != null ? direct.mimeType : "";
+                if (wantMka && !mime.contains("webm")) {
+                    continue;
+                }
+                if (!wantMka && !mime.contains("mp4")) {
+                    continue;
+                }
+                YLog.i(TAG, "download " + videoId + " via " + client.key
+                        + " itag " + direct.itag + " " + direct.mimeType);
+                return direct;
+            } catch (IOException | JSONException e) {
+                last = e instanceof IOException ? (IOException) e : new IOException(e);
+            }
+        }
+        // 2) No direct WebM is served anymore: buffer the Opus stream through
+        //    the SABR session instead (SabrDownloader writes it to a file).
+        if (wantMka) {
+            for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
+                try {
+                    JSONObject response = playerResponse(videoId, client);
+                    StreamInfo sabr = sabrAudio(response, videoId, client, true);
+                    if (sabr != null) {
+                        YLog.i(TAG, "download " + videoId + " via " + client.key
+                                + " (sabr) itag " + sabr.itag + " " + sabr.mimeType);
+                        return sabr;
+                    }
+                } catch (IOException | JSONException e) {
+                    last = e instanceof IOException ? (IOException) e : new IOException(e);
+                }
+            }
+        }
+        // 3) Any direct stream, so the download still succeeds.
+        for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
+            try {
+                JSONObject response = playerResponse(videoId, client);
+                StreamInfo direct = directAudio(response, videoId, client, false, false);
                 if (direct != null) {
                     YLog.i(TAG, "download " + videoId + " via " + client.key
-                            + " itag " + direct.itag + " " + direct.mimeType);
+                            + " itag " + direct.itag + " " + direct.mimeType
+                            + " (container fallback)");
                     return direct;
                 }
             } catch (IOException | JSONException e) {
@@ -594,12 +646,22 @@ public final class YtMusic {
     private static StreamInfo sabrAudio(JSONObject response,
                                         String videoId, InnerTubeClients.Client client)
             throws IOException, JSONException {
+        return sabrAudio(response, videoId, client, false);
+    }
+
+    /** webmOnly forces an Opus/WebM SABR pick (MKA downloads). */
+    private static StreamInfo sabrAudio(JSONObject response, String videoId,
+                                        InnerTubeClients.Client client,
+                                        boolean webmOnly)
+            throws IOException, JSONException {
         JSONObject streamingData = response.optJSONObject("streamingData");
         if (streamingData == null) {
+            YLog.w(TAG, client.key + ": no streamingData for SABR");
             return null;
         }
         String sabrUrl = streamingData.optString("serverAbrStreamingUrl", "");
         if (sabrUrl.isEmpty()) {
+            YLog.w(TAG, client.key + ": no serverAbrStreamingUrl for SABR");
             return null;
         }
         String configB64 = null;
@@ -628,7 +690,7 @@ public final class YtMusic {
         if (formats == null) {
             return null;
         }
-        JSONObject audio = pickSabrAudio(formats);
+        JSONObject audio = webmOnly ? pickSabrWebm(formats) : pickSabrAudio(formats);
         JSONObject video = pickDiscardVideo(formats);
         if (audio == null || video == null) {
             YLog.w(TAG, client.key + ": no SABR audio/video formats");
@@ -738,6 +800,34 @@ public final class YtMusic {
             }
         }
         return bestWithinCap != null ? bestWithinCap : bestAny;
+    }
+
+    /** Best Opus/WebM SABR format (MKA downloads ignore the quality cap). */
+    static JSONObject pickSabrWebm(JSONArray formats) {
+        JSONObject best = null;
+        long bestBitrate = -1;
+        if (formats == null) {
+            return null;
+        }
+        for (int i = 0; i < formats.length(); i++) {
+            JSONObject format = formats.optJSONObject(i);
+            if (format == null) {
+                continue;
+            }
+            String mime = format.optString("mimeType", "");
+            if (!mime.startsWith("audio/webm")) {
+                continue;
+            }
+            if (!hasSabrIdentity(format)) {
+                continue;
+            }
+            long bitrate = format.optLong("bitrate", 0);
+            if (bitrate > bestBitrate) {
+                bestBitrate = bitrate;
+                best = format;
+            }
+        }
+        return best;
     }
 
     private static JSONObject pickDiscardVideo(JSONArray formats) throws JSONException {

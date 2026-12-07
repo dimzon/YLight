@@ -51,7 +51,6 @@ public final class PlaybackTracking {
             };
 
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static volatile boolean enabled;
 
     private static String activeVideoId;
     private static String activeCpn;
@@ -60,12 +59,9 @@ public final class PlaybackTracking {
     private PlaybackTracking() {
     }
 
-    public static void setEnabled(boolean value) {
-        enabled = value;
-    }
-
+    /** Server-side history follows the stored user preference, live. */
     public static boolean isEnabled() {
-        return enabled;
+        return com.ylight.app.core.UserSettingsStore.get().watchHistoryEnabled();
     }
 
     /** Called for every player response; at least one base URL is required. */
@@ -140,7 +136,7 @@ public final class PlaybackTracking {
     }
 
     private static boolean canReport(String videoId) {
-        return enabled && videoId != null && !videoId.isEmpty()
+        return isEnabled() && videoId != null && !videoId.isEmpty()
                 && LoginManager.isLoggedIn();
     }
 

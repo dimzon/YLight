@@ -80,7 +80,9 @@ R8-minified release APK: **~1.3 MB** (about 2.1 MB uncompressed, mostly
   hardening can break SABR first — direct URLs are unaffected.
 - Device-code login uses the public TV OAuth client; Google can revoke it
   upstream, credentials live in one place for replacement.
-- Downloads keep original M4A/WebM bytes; no transcoding or WebM muxing yet.
+- Downloads keep the original audio bytes and remux only the container so
+  tags and cover art ride along: M4A/AAC (default, ilst tags) or MKA/Opus
+  (Matroska Tags + Attachments), selectable in Settings. No transcoding.
 
 ## License
 
