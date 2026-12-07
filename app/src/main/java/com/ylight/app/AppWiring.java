@@ -17,6 +17,7 @@ public final class AppWiring {
 
     private static final String KEY_YOUTUBE_HISTORY = "youtube_history_enabled";
     private static final String KEY_AUDIO_QUALITY = "audio_quality";
+    private static final String KEY_THEME_MODE = "theme_mode";
 
     private static volatile boolean initialized;
     private static SqliteStore store;
@@ -116,6 +117,17 @@ public final class AppWiring {
             settings.edit().putInt(KEY_AUDIO_QUALITY, quality).apply();
         }
         com.ylight.app.innertube.YtMusic.setAudioQuality(quality);
+    }
+
+    /** 0 = follow system, 1 = light, 2 = dark. */
+    public static int themeMode() {
+        return settings != null ? settings.getInt(KEY_THEME_MODE, 0) : 0;
+    }
+
+    public static void setThemeMode(int mode) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_THEME_MODE, mode).apply();
+        }
     }
 
     /**

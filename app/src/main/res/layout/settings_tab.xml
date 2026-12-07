@@ -92,6 +92,13 @@
         android:text="@string/settings_audio_quality" />
 
     <Button
+        android:id="@+id/settings_theme"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_theme" />
+
+    <Button
         android:id="@+id/settings_clear_youtube_history"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

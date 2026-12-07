@@ -86,7 +86,11 @@
     <string name="settings_clear_search">Очистить историю поиска</string>
     <string name="settings_search_cleared">История поиска очищена</string>
     <string name="settings_audio_quality">Качество аудио</string>
+    <string name="settings_theme">Тема</string>
     <string name="quality_high">Высокое</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
     <string name="quality_medium">Среднее</string>
     <string name="quality_low">Низкое</string>
     <string name="settings_clear_youtube_history">Очистить историю YouTube</string>

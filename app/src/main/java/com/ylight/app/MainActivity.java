@@ -28,6 +28,11 @@ import java.util.concurrent.Executors;
 
 /** Single-activity shell with a framework-only bottom tab bar and mini-player. */
 public class MainActivity extends Activity implements PlaybackService.Listener {
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(com.ylight.app.Themes.wrap(base));
+    }
+
 
     private static final int TAB_COUNT = 4;
 

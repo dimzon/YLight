@@ -28,6 +28,11 @@ import java.util.concurrent.Executors;
  * count and a track list. Tapping a row plays the collection from that point.
  */
 public final class CollectionActivity extends Activity {
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(com.ylight.app.Themes.wrap(base));
+    }
+
 
     private static final String EXTRA_PLAYLIST_ID = "playlistId";
     private static final String EXTRA_CHANNEL_ID = "channelId";

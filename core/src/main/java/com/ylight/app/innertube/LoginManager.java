@@ -287,6 +287,15 @@ public final class LoginManager {
         }
         try {
             JSONObject body = new JSONObject();
+            // youtubei rejects bodies without a client context (HTTP 400).
+            JSONObject client = new JSONObject()
+                    .put("clientName", InnerTubeClients.TVHTML5.clientName)
+                    .put("clientVersion", InnerTubeClients.TVHTML5.clientVersion)
+                    .put("clientScreen", "WATCH")
+                    .put("userAgent", InnerTubeClients.TVHTML5.userAgent)
+                    .put("hl", "en")
+                    .put("gl", "US");
+            body.put("context", new JSONObject().put("client", client));
             body.put("accountReadMask", new JSONObject()
                     .put("returnOwner", true)
                     .put("returnBrandAccounts", true)
@@ -314,17 +323,16 @@ public final class LoginManager {
         }
     }
 
-    /** First account name found under accounts[].accountName/accountProfile. */
-    private static String parseAccountName(Object node) {
+    /** First account name found under accounts[].accountName/accountProfile. */    private static String parseAccountName(Object node) {
         if (node instanceof JSONObject) {
             JSONObject object = (JSONObject) node;
-            String name = object.optString("accountName", null);
+            String name = textValue(object.opt("accountName"));
             if (name != null && !name.isEmpty()) {
                 return name;
             }
             JSONObject profile = object.optJSONObject("accountProfile");
             if (profile != null) {
-                String profileName = profile.optString("accountName", null);
+                String profileName = textValue(profile.opt("accountName"));
                 if (profileName != null && !profileName.isEmpty()) {
                     return profileName;
                 }
@@ -346,6 +354,22 @@ public final class LoginManager {
                     return found;
                 }
             }
+        }
+        return null;
+    }
+
+    /** accountName is either a plain string or a {simpleText}/{text} object. */
+    private static String textValue(Object value) {
+        if (value instanceof String) {
+            return (String) value;
+        }
+        if (value instanceof JSONObject) {
+            JSONObject object = (JSONObject) value;
+            String text = object.optString("simpleText", object.optString("text", ""));
+            if (!text.isEmpty()) {
+                return text;
+            }
+            return object.optString("content", "");
         }
         return null;
     }

@@ -30,6 +30,11 @@ import java.util.Locale;
  * and forwards intents.
  */
 public final class PlayerActivity extends Activity implements PlaybackService.Listener {
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(com.ylight.app.Themes.wrap(base));
+    }
+
 
     private ImageView art;
     private ImageView shuffle;

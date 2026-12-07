@@ -55,7 +55,9 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
 - VIEW deeplinks (`youtube.com`, `m.youtube.com`, `music.youtube.com`,
   `youtu.be`) and `ACTION_SEND` text shares start playback directly
   (`DeepLinks` parser is JVM-tested).
-- UI localized in English, Russian, Ukrainian and Belarusian.
+- UI localized in English, Russian, Ukrainian and Belarusian. The Settings
+  theme picker (system/light/dark) applies per-app by overriding uiMode, so
+  the same `-night` resources serve all three modes.
 
 ## Size
 
