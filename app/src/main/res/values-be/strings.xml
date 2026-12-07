@@ -14,6 +14,7 @@
     <string name="search_hint">Песні, выканаўцы, плэйлісты…</string>
     <string name="search_go">Знайсці</string>
     <string name="search_failed">Памылка пошуку</string>
+    <string name="search_recent">Нядаўнія запыты</string>
     <string name="stream_failed">Не ўдалося атрымаць паток</string>
     <string name="action_previous">Папярэдні</string>
     <string name="action_play_pause">Гуляць або пауза</string>
@@ -74,6 +75,8 @@
     <string name="settings_history_summary">Лакальная гісторыя заўсёды захоўваецца на прыладзе. Калі ўключана, праслухоўванні таксама адпраўляюцца ў акаўнт YouTube і ўплываюць на рэкамендацыі.</string>
     <string name="settings_clear_history">Ачысціць лакальную гісторыю</string>
     <string name="settings_history_cleared">Лакальная гісторыя ачышчана</string>
+    <string name="settings_clear_search">Ачысціць гісторыю пошуку</string>
+    <string name="settings_search_cleared">Гісторыя пошуку ачышчана</string>
     <string name="settings_clear_youtube_history">Ачысціць гісторыю YouTube</string>
     <string name="settings_clear_youtube_confirm">Ачысціць гісторыю праглядаў у акаўнце YouTube? Гэта закране ўсе прылады.</string>
     <string name="settings_youtube_history_on">Гісторыя YouTube уключана</string>

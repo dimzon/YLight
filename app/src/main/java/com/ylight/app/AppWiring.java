@@ -19,6 +19,7 @@ public final class AppWiring {
     private static volatile boolean initialized;
     private static LibraryRepository library;
     private static SharedPreferences settings;
+    private static com.ylight.app.search.SearchHistoryStore searchHistory;
 
     private AppWiring() {
     }
@@ -67,12 +68,19 @@ public final class AppWiring {
 
         settings = context.getApplicationContext()
                 .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
+        searchHistory = new com.ylight.app.search.SearchHistoryStore(new PrefsStorage(
+                context.getApplicationContext()
+                        .getSharedPreferences("ylight_search", Context.MODE_PRIVATE)));
         applyHistorySettings();
         resetStealthOnNetworkChange(context.getApplicationContext());
     }
 
     public static LibraryRepository library() {
         return library;
+    }
+
+    public static com.ylight.app.search.SearchHistoryStore searchHistory() {
+        return searchHistory;
     }
 
     /**

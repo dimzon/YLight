@@ -14,6 +14,7 @@
     <string name="search_hint">Песни, исполнители, плейлисты…</string>
     <string name="search_go">Найти</string>
     <string name="search_failed">Ошибка поиска</string>
+    <string name="search_recent">Недавние запросы</string>
     <string name="stream_failed">Не удалось получить поток</string>
     <string name="action_previous">Предыдущий</string>
     <string name="action_play_pause">Играть или пауза</string>
@@ -74,6 +75,8 @@
     <string name="settings_history_summary">Локальная история всегда хранится на устройстве. Если включено, прослушивания также отправляются в аккаунт YouTube и влияют на рекомендации.</string>
     <string name="settings_clear_history">Очистить локальную историю</string>
     <string name="settings_history_cleared">Локальная история очищена</string>
+    <string name="settings_clear_search">Очистить историю поиска</string>
+    <string name="settings_search_cleared">История поиска очищена</string>
     <string name="settings_clear_youtube_history">Очистить историю YouTube</string>
     <string name="settings_clear_youtube_confirm">Очистить историю просмотров в аккаунте YouTube? Это затронет все устройства.</string>
     <string name="settings_youtube_history_on">История YouTube включена</string>

@@ -226,6 +226,9 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         if (index == 0 && homeTab != null) {
             homeTab.onSelected();
         }
+        if (index == 1 && searchTab != null) {
+            searchTab.onSelected();
+        }
         if (index == 2 && libraryTab != null) {
             libraryTab.onSelected();
         }

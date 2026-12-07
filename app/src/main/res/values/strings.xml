@@ -14,6 +14,7 @@
     <string name="search_hint">Songs, artists, playlists…</string>
     <string name="search_go">Search</string>
     <string name="search_failed">Search failed</string>
+    <string name="search_recent">Recent searches</string>
     <string name="stream_failed">Could not resolve stream</string>
     <string name="action_previous">Previous</string>
     <string name="action_play_pause">Play or pause</string>
@@ -74,6 +75,8 @@
     <string name="settings_history_summary">Local play history is always kept on this device. When on, plays are also reported to your YouTube account and feed its recommendations.</string>
     <string name="settings_clear_history">Clear local play history</string>
     <string name="settings_history_cleared">Local play history cleared</string>
+    <string name="settings_clear_search">Clear search history</string>
+    <string name="settings_search_cleared">Search history cleared</string>
     <string name="settings_clear_youtube_history">Clear YouTube watch history</string>
     <string name="settings_clear_youtube_confirm">Clear watch history on your YouTube account? This affects all devices.</string>
     <string name="settings_youtube_history_on">YouTube history enabled</string>

@@ -63,6 +63,12 @@ public final class HistoryController {
         }
     }
 
+    public void clearSearchHistory() {
+        if (AppWiring.searchHistory() != null) {
+            AppWiring.searchHistory().clear();
+        }
+    }
+
     private void post(final Callback callback, final Exception failure) {
         if (callback == null) {
             return;

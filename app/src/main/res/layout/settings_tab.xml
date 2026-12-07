@@ -66,6 +66,13 @@
         android:text="@string/settings_clear_history" />
 
     <Button
+        android:id="@+id/settings_clear_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_clear_search" />
+
+    <Button
         android:id="@+id/settings_clear_youtube_history"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
