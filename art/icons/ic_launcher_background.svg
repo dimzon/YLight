@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon BACKGROUND layer, 108x108dp, full bleed.
+     Warm amber "vinyl sunset" gradient. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFB43A"/>
+      <stop offset="0.55" stop-color="#F07B1D"/>
+      <stop offset="1" stop-color="#C24E0B"/>
+    </linearGradient>
+    <radialGradient id="hl" cx="0.5" cy="0.3" r="0.9">
+      <stop offset="0" stop-color="#FFE9A8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FFE9A8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="108" height="108" fill="url(#base)"/>
+  <rect width="108" height="108" fill="url(#hl)"/>
+</svg>

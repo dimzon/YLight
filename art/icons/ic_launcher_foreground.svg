@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon FOREGROUND layer, 108x108dp.
+     Schematic vinyl turntable (line art). All content inside 66dp safe zone. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <defs>
+    <radialGradient id="disc" cx="0.5" cy="0.42" r="0.75">
+      <stop offset="0" stop-color="#2B2B2B"/>
+      <stop offset="1" stop-color="#101010"/>
+    </radialGradient>
+    <linearGradient id="labelGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF2D2D"/>
+      <stop offset="1" stop-color="#C40000"/>
+    </linearGradient>
+  </defs>
+
+  <!-- soft drop shadow under the platter -->
+  <circle cx="51" cy="57" r="26.5" fill="#000000" fill-opacity="0.4"/>
+
+  <!-- vinyl disc -->
+  <circle cx="50" cy="54" r="26.5" fill="url(#disc)" stroke="#FFFFFF" stroke-width="3.5"/>
+  <!-- grooves -->
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1">
+    <circle cx="50" cy="54" r="22"/>
+    <circle cx="50" cy="54" r="18.5"/>
+    <circle cx="50" cy="54" r="15"/>
+  </g>
+
+  <!-- red label + spindle hole -->
+  <circle cx="50" cy="54" r="8.5" fill="url(#labelGrad)"/>
+  <circle cx="50" cy="54" r="1.8" fill="#1A0505"/>
+
+  <!-- tonearm: pivot top-right, stylus resting on the record -->
+  <g stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" fill="none">
+    <path d="M 74 32 L 74 40 L 62.5 49"/>
+  </g>
+  <!-- pivot base -->
+  <circle cx="74" cy="31" r="3.6" fill="#FFFFFF"/>
+  <circle cx="74" cy="31" r="1.4" fill="#1A0505"/>
+  <!-- headshell -->
+  <rect x="58.6" y="47" width="7" height="3.4" rx="1.2"
+        fill="#FFFFFF" transform="rotate(38 62 48.7)"/>
+</svg>
