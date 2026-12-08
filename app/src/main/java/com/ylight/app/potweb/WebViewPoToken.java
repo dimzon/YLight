@@ -19,7 +19,9 @@ import com.ylight.app.pot.PoTokenProvider;
 import com.ylight.app.pot.PoTokenStore;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -103,6 +105,10 @@ public final class WebViewPoToken implements PoTokenProvider {
 
     private static final Pattern CHALLENGE_REQUEST_KEY =
             Pattern.compile("\"challengeRequestKey\":\"(.*?)\"");
+    private static final Pattern YTCFG =
+            Pattern.compile("ytcfg\\.set\\((\\{.+?\\})\\);", Pattern.DOTALL);
+    private static final Pattern YT_AT_N =
+            Pattern.compile("window\\.ytAtN\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)");
     private static final Pattern CHALLENGE_PARAMS =
             Pattern.compile("\"challengeParams\":\\{\"R\":\"(.*?)\",\"T\"");
     private static final Pattern VISITOR_DATA =
@@ -248,7 +254,7 @@ public final class WebViewPoToken implements PoTokenProvider {
         }
         requestKey = matcher.group(1);
         tvConfigChallenge = extractChallengeParams(page);
-        YLog.d(TAG, "tv_config: requestKey ok, challenge "
+        Log.d(TAG, "tv_config: requestKey ok, challenge "
                 + (tvConfigChallenge != null ? "present" : "absent"));
     }
 
@@ -262,12 +268,14 @@ public final class WebViewPoToken implements PoTokenProvider {
         if (!matcher.find()) {
             return null;
         }
-        // The value is an escaped JSON string: unescape to get the raw R blob.
-        String raw = matcher.group(1);
+        // The value is a JSON string nested in JSON. JSONTokener does the
+        // standard unescape in one step (no hand-written escape handling).
         try {
-            return new JSONObject().put("r", raw).getString("r");
+            Object value = new JSONTokener("\"" + matcher.group(1) + "\"").nextValue();
+            return value instanceof String ? (String) value : null;
         } catch (JSONException e) {
-            return raw;
+            Log.w(TAG, "challengeParams decode failed: " + e);
+            return null;
         }
     }
 
@@ -427,13 +435,14 @@ public final class WebViewPoToken implements PoTokenProvider {
         try {
             String parsedChallenge = fetchAttChallenge();
             Log.i(TAG, "challenge fetched, running BotGuard");
+            final String ytcfg = ytcfgJson;
+            Log.d(TAG, "JS challenge head: "
+                    + parsedChallenge.substring(0, Math.min(160, parsedChallenge.length())));
             runOnMain(evalScript("try {\n"
+                    + (ytcfg != null ? "    yt = { config_: " + ytcfg + " };\n" : "")
                     + "    runBotGuard(" + parsedChallenge + ").then(function (result) {\n"
                     + "        webPoSignalOutput = result.webPoSignalOutput\n"
-                    + "        if (!webPoSignalOutput.length)\n"
-                    + "            " + JS_INTERFACE + ".onJsInitializationError(\"webPoSignalOutput is empty\")\n"
-                    + "        else\n"
-                    + "            " + JS_INTERFACE + ".onRunBotguardResult(result.botguardResponse)\n"
+                    + "        " + JS_INTERFACE + ".onRunBotguardResult(result.botguardResponse)\n"
                     + "    }, function (error) {\n"
                     + "        " + JS_INTERFACE + ".onJsInitializationError(error + \"\\n\" + error.stack)\n"
                     + "    })\n"
@@ -460,11 +469,26 @@ public final class WebViewPoToken implements PoTokenProvider {
                     "[\"" + escape(requestKey) + "\", \"" + escape(botguardResponse) + "\"]", true);
             Log.i(TAG, "GenerateIT raw: " + raw);
             JSONArray data = new JSONArray(raw);
-            String integrityTokenU8 = base64ToU8(data.getString(0));
+            // Two shapes in the wild:
+            //   [<token>, <seconds>, 100]            (GenerateIT classic)
+            //   [null, <seconds>, null, <token>, ...] (newer answer)
+            String tokenB64 = null;
+            for (int i = 0; i < data.length(); i++) {
+                Object value = data.opt(i);
+                if (value instanceof String && ((String) value).length() > 40) {
+                    tokenB64 = (String) value;
+                    break;
+                }
+            }
+            if (tokenB64 == null) {
+                throw new IllegalStateException("GenerateIT returned no token: " + raw);
+            }
+            String integrityTokenU8 = base64ToU8(tokenB64);
             long seconds = data.getLong(1);
             expirationMs = System.currentTimeMillis()
                     + Math.max(0, seconds - EXPIRY_MARGIN_SECONDS) * 1000;
             runOnMain(evalScript("try {\n"
+                    + "    " + JS_INTERFACE + ".onObtainPoTokenError('dbg', 'signalLen=' + (webPoSignalOutput ? webPoSignalOutput.length : -1))\n"
                     + "    getMinter = webPoSignalOutput[0]\n"
                     + "    mintCallback = getMinter(" + integrityTokenU8 + ")\n"
                     + "    if (typeof mintCallback === 'undefined')\n"
@@ -578,13 +602,125 @@ public final class WebViewPoToken implements PoTokenProvider {
      * and build the challenge object runBotGuard expects.
      */
     private String fetchAttChallenge() throws Exception {
+        // tv_config's own challenge first: it is the pair SmartTube passes
+        // as presetChallenge, and its VM fills webPoSignalOutput (needed to
+        // build the minter). The homepage pair works only as a fallback.
         String fromConfig = tvConfigChallenge;
         if (fromConfig != null && fromConfig.contains("bgChallenge")) {
-            YLog.i(TAG, "using the tv_config challenge");
+            Log.i(TAG, "using the tv_config challenge");
             return buildChallenge(fromConfig);
         }
-        YLog.i(TAG, "tv_config challenge absent, asking /att/get");
+        HomeChallenge home = fetchHomeChallenge();
+        if (home != null) {
+            ytcfgJson = home.ytcfg;
+            Log.i(TAG, "using the homepage challenge (ytcfg="
+                    + (home.ytcfg != null) + ")");
+            return home.parsedChallenge;
+        }
+        Log.i(TAG, "falling back to /att/get");
         return fetchAttGetChallenge();
+    }
+
+    /** ytcfg of the homepage challenge; injected into BotGuard's global. */
+    private volatile String ytcfgJson;
+
+    private static final class HomeChallenge {
+        final String parsedChallenge;
+        final String ytcfg;
+
+        HomeChallenge(String parsedChallenge, String ytcfg) {
+            this.parsedChallenge = parsedChallenge;
+            this.ytcfg = ytcfg;
+        }
+    }
+
+    /** GET the homepage; pull out a self-consistent (ytcfg, ytAtN) pair. */
+    private HomeChallenge fetchHomeChallenge() {
+        try {
+            String page = get("https://www.youtube.com");
+            Matcher ytcfg = YTCFG.matcher(page);
+            Matcher att = YT_AT_N.matcher(page);
+            if (!att.find()) {
+                Log.w(TAG, "homepage: no ytAtN challenge");
+                return null;
+            }
+            String config = ytcfg.find() ? ytcfg.group(1) : null;
+            String payload = looseJsField(att.group(1), "R");
+            if (payload == null || !payload.contains("bgChallenge")) {
+                Log.w(TAG, "homepage: ytAtN payload has no bgChallenge");
+                return null;
+            }
+            return new HomeChallenge(buildChallenge(payload), config);
+        } catch (Exception e) {
+            Log.w(TAG, "homepage challenge failed: " + e);
+            return null;
+        }
+    }
+
+/**
+     * Reads a JS string literal of a loose object literal: handles hex and
+     * unicode escapes, and a closing quote that is either ' or ".
+     */
+    static String looseJsField(String literal, String field) {
+        Pattern pattern = Pattern.compile(
+                "[\"']" + field + "[\"']\\s*:\\s*([\"'])");
+        Matcher matcher = pattern.matcher(literal);
+        if (!matcher.find()) {
+            return null;
+        }
+        char quote = matcher.group(1).charAt(0);
+        StringBuilder out = new StringBuilder();
+        int i = matcher.end();
+        while (i < literal.length()) {
+            char c = literal.charAt(i);
+            if (c == '\\' && i + 1 < literal.length()) {
+                char next = literal.charAt(i + 1);
+                if (next == 'x' && i + 3 < literal.length()) {
+                    out.append((char) Integer.parseInt(
+                            literal.substring(i + 2, i + 4), 16));
+                    i += 4;
+                    continue;
+                }
+                if (next == 'u' && i + 5 < literal.length()) {
+                    out.append((char) Integer.parseInt(
+                            literal.substring(i + 2, i + 6), 16));
+                    i += 6;
+                    continue;
+                }
+                if (next == 'n') {
+                    out.append('\n');
+                } else if (next == 'r') {
+                    out.append('\r');
+                } else if (next == 't') {
+                    out.append('\t');
+                } else {
+                    out.append(next);
+                }
+                i += 2;
+                continue;
+            }
+            if (c == quote) {
+                return out.toString();
+            }
+            out.append(c);
+            i++;
+        }
+        return null;
+    }
+
+    /** Minimal reader for one escaped string field of a JS object literal. */
+    private static String looseJsonField(String literal, String field) {
+        Pattern pattern = Pattern.compile(
+                "\"" + field + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+        Matcher matcher = pattern.matcher(literal);
+        if (!matcher.find()) {
+            return null;
+        }
+        try {
+            return new JSONObject().put("v", matcher.group(1)).getString("v");
+        } catch (JSONException e) {
+            return matcher.group(1);
+        }
     }
 
     private String buildChallenge(String rawChallengeData) throws Exception {
@@ -592,7 +728,11 @@ public final class WebViewPoToken implements PoTokenProvider {
                 .getJSONObject("bgChallenge");
         String interpreterUrl = bgChallenge.getJSONObject("interpreterUrl")
                 .getString("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue");
-        String interpreter = get("https:" + interpreterUrl);
+        String absolute = interpreterUrl.startsWith("//")
+                ? "https:" + interpreterUrl : interpreterUrl;
+        String interpreter = get(absolute);
+        Log.d(TAG, "interpreter " + absolute.substring(0, Math.min(60, absolute.length()))
+                + " -> " + interpreter.length() + " chars");
         JSONObject wrapped = new JSONObject()
                 .put("privateDoNotAccessOrElseSafeScriptWrappedValue", interpreter)
                 .put("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue",

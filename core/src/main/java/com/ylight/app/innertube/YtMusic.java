@@ -687,25 +687,6 @@ public final class YtMusic {
             }
         }
 
-        // 1a) The proven MKA path: the ANDROID client's SABR session serves
-        //     the whole track unattested (no PoToken mixed in: the TV
-        //     session token is bound to the TV client and would be rejected).
-        if (wantMka) {
-            try {
-                JSONObject response = playerResponse(videoId, InnerTubeClients.ANDROID);
-                StreamInfo sabr = sabrAudio(response, videoId,
-                        InnerTubeClients.ANDROID, true, null);
-                if (sabr != null) {
-                    YLog.i(TAG, "download " + videoId + " via ANDROID (sabr) itag "
-                            + sabr.itag + " " + sabr.mimeType);
-                    return sabr;
-                }
-            } catch (IOException | JSONException e) {
-                YLog.w(TAG, "ANDROID sabr failed: " + e);
-                last = e instanceof IOException ? (IOException) e : new IOException(e);
-            }
-        }
-
         // 1b) Attested TV session (SmartTube's working path): a BotGuard
         //     PoToken bound to the TV visitor. Tried first because it is the
         //     only path observed to pass YouTube's gates on flagged egress.
@@ -738,6 +719,25 @@ public final class YtMusic {
                 last = e instanceof IOException ? (IOException) e : new IOException(e);
             } catch (RuntimeException e) {
                 YLog.w(TAG, "attested TV sabr crashed: " + e);
+            }
+        }
+
+        // 1d) The proven unattested MKA path: the ANDROID client's SABR session serves
+        //     the whole track unattested (no PoToken mixed in: the TV
+        //     session token is bound to the TV client and would be rejected).
+        if (wantMka) {
+            try {
+                JSONObject response = playerResponse(videoId, InnerTubeClients.ANDROID);
+                StreamInfo sabr = sabrAudio(response, videoId,
+                        InnerTubeClients.ANDROID, true, null);
+                if (sabr != null) {
+                    YLog.i(TAG, "download " + videoId + " via ANDROID (sabr) itag "
+                            + sabr.itag + " " + sabr.mimeType);
+                    return sabr;
+                }
+            } catch (IOException | JSONException e) {
+                YLog.w(TAG, "ANDROID sabr failed: " + e);
+                last = e instanceof IOException ? (IOException) e : new IOException(e);
             }
         }
 
