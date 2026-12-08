@@ -72,19 +72,44 @@ public final class InnerTube {
                 "yt3.ggpht.com"));
     }
 
+    /** Debug: an HTTP proxy from system properties (SmartTube-style). */
+    private static java.net.Proxy httpProxy() {
+        String host = System.getProperty("https.proxyHost");
+        String port = System.getProperty("https.proxyPort");
+        if (host == null || port == null) {
+            return null;
+        }
+        try {
+            return new java.net.Proxy(java.net.Proxy.Type.HTTP,
+                    java.net.InetSocketAddress.createUnresolved(host,
+                            Integer.parseInt(port)));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static OkHttpClient.Builder withProxy(OkHttpClient.Builder builder) {
+        java.net.Proxy proxy = httpProxy();
+        if (proxy != null) {
+            builder.proxy(proxy);
+            YLog.i(TAG, "HTTP proxy " + proxy.address());
+        }
+        return builder;
+    }
+
     private InnerTube() {
-        OkHttpClient.Builder plain = new OkHttpClient.Builder()
+        OkHttpClient.Builder plain = withProxy(new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 // SmartTube forces HTTP/1.1: YouTube's h2 path answers some
                 // attested requests differently (fixStreamResetError).
-                .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1));
+                .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1)));
         direct = plain.build();
 
-        OkHttpClient.Builder stealth = new OkHttpClient.Builder()
+        OkHttpClient.Builder stealth = withProxy(new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
-                .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1));
+                .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1)));
         KvnOkHttp.install(stealth, null, dpiTargetHosts());
         kvn = stealth.build();
     }
@@ -150,11 +175,11 @@ public final class InnerTube {
         if (plainHttp == null) {
             synchronized (InnerTube.class) {
                 if (plainHttp == null) {
-                    plainHttp = new OkHttpClient.Builder()
+                    plainHttp = withProxy(new OkHttpClient.Builder()
                             .connectTimeout(10, TimeUnit.SECONDS)
                             .readTimeout(20, TimeUnit.SECONDS)
                             .protocols(java.util.Collections.singletonList(
-                                    okhttp3.Protocol.HTTP_1_1))
+                                    okhttp3.Protocol.HTTP_1_1)))
                             .build();
                 }
             }

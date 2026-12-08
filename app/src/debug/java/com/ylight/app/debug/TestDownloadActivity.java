@@ -59,6 +59,16 @@ public final class TestDownloadActivity extends Activity {
             Log.i(TAG, "download format -> M4A");
         }
 
+        String proxy = getIntent().getStringExtra("proxy");
+        if (proxy != null && proxy.contains(":")) {
+            String[] parts = proxy.split(":");
+            System.setProperty("https.proxyHost", parts[0]);
+            System.setProperty("https.proxyPort", parts[1]);
+            System.setProperty("http.proxyHost", parts[0]);
+            System.setProperty("http.proxyPort", parts[1]);
+            Log.i(TAG, "HTTP proxy " + proxy);
+        }
+
         String sabrClient = getIntent().getStringExtra("sabrClient");
         if (sabrClient != null && !sabrClient.isEmpty()) {
             YtMusic.SABR_CLIENT_OVERRIDE = sabrClient;

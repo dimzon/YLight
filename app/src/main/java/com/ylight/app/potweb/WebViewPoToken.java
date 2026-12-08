@@ -103,6 +103,8 @@ public final class WebViewPoToken implements PoTokenProvider {
 
     private static final Pattern CHALLENGE_REQUEST_KEY =
             Pattern.compile("\"challengeRequestKey\":\"(.*?)\"");
+    private static final Pattern CHALLENGE_PARAMS =
+            Pattern.compile("\"challengeParams\":\\{\"R\":\"(.*?)\",\"T\"");
     private static final Pattern VISITOR_DATA =
             Pattern.compile("\"visitorData\":\"(.*?)\"");
     private static final Pattern LIVING_ROOM_ID =
@@ -115,6 +117,7 @@ public final class WebViewPoToken implements PoTokenProvider {
 
     // TV session identity; written under generationLock, read anywhere.
     private volatile String requestKey;          // tv_config challengeRequestKey
+    private volatile String tvConfigChallenge;   // tv_config challengeParams.R
     private volatile String sessionPotBase64Url;
     private volatile String tvVisitorData;
     private volatile String livingRoomId;
@@ -235,7 +238,7 @@ public final class WebViewPoToken implements PoTokenProvider {
         }
     }
 
-    /** GET /tv_config -> BotGuard GenerateIT request key. */
+    /** GET /tv_config -> BotGuard request key and the ready TV challenge. */
     private void fetchChallengeRequestKey() throws Exception {
         String page = get(TV_CONFIG_URL);
         Matcher matcher = CHALLENGE_REQUEST_KEY.matcher(page);
@@ -244,6 +247,28 @@ public final class WebViewPoToken implements PoTokenProvider {
                     "tv_config has no challengeRequestKey");
         }
         requestKey = matcher.group(1);
+        tvConfigChallenge = extractChallengeParams(page);
+        YLog.d(TAG, "tv_config: requestKey ok, challenge "
+                + (tvConfigChallenge != null ? "present" : "absent"));
+    }
+
+    /**
+     * tv_config ships the TV client's ready BotGuard challenge
+     * ("challengeParams":{"R":"...","T"}). SmartTube mints with this one and
+     * only falls back to /att/get when it is missing.
+     */
+    private static String extractChallengeParams(String page) {
+        Matcher matcher = CHALLENGE_PARAMS.matcher(page);
+        if (!matcher.find()) {
+            return null;
+        }
+        // The value is an escaped JSON string: unescape to get the raw R blob.
+        String raw = matcher.group(1);
+        try {
+            return new JSONObject().put("r", raw).getString("r");
+        } catch (JSONException e) {
+            return raw;
+        }
     }
 
     /** GET /tv -> livingRoomPoTokenId + visitorData (session identity). */
@@ -553,6 +578,36 @@ public final class WebViewPoToken implements PoTokenProvider {
      * and build the challenge object runBotGuard expects.
      */
     private String fetchAttChallenge() throws Exception {
+        String fromConfig = tvConfigChallenge;
+        if (fromConfig != null && fromConfig.contains("bgChallenge")) {
+            YLog.i(TAG, "using the tv_config challenge");
+            return buildChallenge(fromConfig);
+        }
+        YLog.i(TAG, "tv_config challenge absent, asking /att/get");
+        return fetchAttGetChallenge();
+    }
+
+    private String buildChallenge(String rawChallengeData) throws Exception {
+        JSONObject bgChallenge = new JSONObject(rawChallengeData)
+                .getJSONObject("bgChallenge");
+        String interpreterUrl = bgChallenge.getJSONObject("interpreterUrl")
+                .getString("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue");
+        String interpreter = get("https:" + interpreterUrl);
+        JSONObject wrapped = new JSONObject()
+                .put("privateDoNotAccessOrElseSafeScriptWrappedValue", interpreter)
+                .put("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue",
+                        interpreterUrl);
+        return new JSONObject()
+                .put("interpreterJavascript", wrapped)
+                .put("interpreterHash", bgChallenge.getString("interpreterHash"))
+                .put("program", bgChallenge.getString("program"))
+                .put("globalName", bgChallenge.getString("globalName"))
+                .put("clientExperimentsStateBlob",
+                        bgChallenge.optString("clientExperimentsStateBlob"))
+                .toString();
+    }
+
+    private String fetchAttGetChallenge() throws Exception {
         JSONObject client = new JSONObject()
                 .put("clientName", InnerTubeClients.TVHTML5.clientName)
                 .put("clientVersion", InnerTubeClients.TVHTML5.clientVersion);
