@@ -602,10 +602,17 @@ public final class WebViewPoToken implements PoTokenProvider {
      * and build the challenge object runBotGuard expects.
      */
     private String fetchAttChallenge() throws Exception {
-        // Exactly what a working SmartTube logs on the same box:
-        //   "tv_config doesn't contain the BotGuard challenge. Using /att/get"
-        // /att/get (TV client) therefore comes first; the homepage pair and
-        // the tv_config challenge stay as fallbacks.
+        // Measured on this box: tv_config -> SABR 200, /att/get -> SABR 403
+        // with an otherwise identical request. tv_config is therefore first.
+        String fromConfig = tvConfigChallenge;
+        if (fromConfig != null && fromConfig.contains("bgChallenge")) {
+            try {
+                Log.i(TAG, "challenge: tv_config");
+                return buildChallenge(fromConfig);
+            } catch (Exception e) {
+                Log.w(TAG, "tv_config challenge failed: " + e);
+            }
+        }
         try {
             Log.i(TAG, "challenge: /att/get (TV)");
             return fetchAttGetChallenge();
@@ -617,11 +624,6 @@ public final class WebViewPoToken implements PoTokenProvider {
             ytcfgJson = home.ytcfg;
             Log.i(TAG, "challenge: homepage (ytcfg=" + (home.ytcfg != null) + ")");
             return home.parsedChallenge;
-        }
-        String fromConfig = tvConfigChallenge;
-        if (fromConfig != null && fromConfig.contains("bgChallenge")) {
-            Log.i(TAG, "challenge: tv_config");
-            return buildChallenge(fromConfig);
         }
         throw new IllegalStateException("no BotGuard challenge available");
     }

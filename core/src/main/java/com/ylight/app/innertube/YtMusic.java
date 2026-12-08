@@ -473,11 +473,11 @@ public final class YtMusic {
         if (livingRoom != null) {
             client.put("tvAppInfo", new JSONObject().put("livingRoomPoTokenId", livingRoom));
         }
-        client.put("webpSupport", false);
-        client.put("animatedWebpSupport", true);
-        client.put("acceptLanguage", "en");
-        client.put("acceptRegion", "US");
-        client.put("utcOffsetMinutes", "0");
+        // The reference TV request carries neither webp flag, and uses the
+        // device locale (ru-RU / RU / 180 on the box).
+        client.put("acceptLanguage", "ru-RU");
+        client.put("acceptRegion", "RU");
+        client.put("utcOffsetMinutes", "180");
         String tvVisitor = com.ylight.app.pot.PoTokenStore.tvVisitorData();
         if (tvVisitor != null) {
             client.put("visitorData", tvVisitor);
