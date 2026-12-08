@@ -602,22 +602,26 @@ public final class WebViewPoToken implements PoTokenProvider {
      * and build the challenge object runBotGuard expects.
      */
     private String fetchAttChallenge() throws Exception {
-        // tv_config's own challenge first: it is the pair SmartTube passes
-        // as presetChallenge, and its VM fills webPoSignalOutput (needed to
-        // build the minter). The homepage pair works only as a fallback.
+        // Measured on the TV box: the tv_config challenge yields a token the
+        // SABR front end accepts (HTTP 200), while an /att/get token is
+        // refused with 403. tv_config is therefore preferred; the homepage
+        // pair and /att/get stay as fallbacks.
         String fromConfig = tvConfigChallenge;
         if (fromConfig != null && fromConfig.contains("bgChallenge")) {
-            Log.i(TAG, "using the tv_config challenge");
-            return buildChallenge(fromConfig);
+            try {
+                Log.i(TAG, "challenge: tv_config");
+                return buildChallenge(fromConfig);
+            } catch (Exception e) {
+                Log.w(TAG, "tv_config challenge failed: " + e);
+            }
         }
         HomeChallenge home = fetchHomeChallenge();
         if (home != null) {
             ytcfgJson = home.ytcfg;
-            Log.i(TAG, "using the homepage challenge (ytcfg="
-                    + (home.ytcfg != null) + ")");
+            Log.i(TAG, "challenge: homepage (ytcfg=" + (home.ytcfg != null) + ")");
             return home.parsedChallenge;
         }
-        Log.i(TAG, "falling back to /att/get");
+        Log.i(TAG, "challenge: /att/get (TV)");
         return fetchAttGetChallenge();
     }
 
@@ -747,10 +751,20 @@ public final class WebViewPoToken implements PoTokenProvider {
                 .toString();
     }
 
+    private String fetchAttGetWebChallenge() throws Exception {
+        return fetchAttGetChallenge("WEB", "2.20260907.06.00");
+    }
+
     private String fetchAttGetChallenge() throws Exception {
+        return fetchAttGetChallenge(InnerTubeClients.TVHTML5.clientName,
+                InnerTubeClients.TVHTML5.clientVersion);
+    }
+
+    private String fetchAttGetChallenge(String clientName, String clientVersion)
+            throws Exception {
         JSONObject client = new JSONObject()
-                .put("clientName", InnerTubeClients.TVHTML5.clientName)
-                .put("clientVersion", InnerTubeClients.TVHTML5.clientVersion);
+                .put("clientName", clientName)
+                .put("clientVersion", clientVersion);
         String body = new JSONObject()
                 .put("context", new JSONObject().put("client", client))
                 .put("engagementType", "ENGAGEMENT_TYPE_UNBOUND")
