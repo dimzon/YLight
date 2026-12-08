@@ -602,18 +602,15 @@ public final class WebViewPoToken implements PoTokenProvider {
      * and build the challenge object runBotGuard expects.
      */
     private String fetchAttChallenge() throws Exception {
-        // Measured on the TV box: the tv_config challenge yields a token the
-        // SABR front end accepts (HTTP 200), while an /att/get token is
-        // refused with 403. tv_config is therefore preferred; the homepage
-        // pair and /att/get stay as fallbacks.
-        String fromConfig = tvConfigChallenge;
-        if (fromConfig != null && fromConfig.contains("bgChallenge")) {
-            try {
-                Log.i(TAG, "challenge: tv_config");
-                return buildChallenge(fromConfig);
-            } catch (Exception e) {
-                Log.w(TAG, "tv_config challenge failed: " + e);
-            }
+        // Exactly what a working SmartTube logs on the same box:
+        //   "tv_config doesn't contain the BotGuard challenge. Using /att/get"
+        // /att/get (TV client) therefore comes first; the homepage pair and
+        // the tv_config challenge stay as fallbacks.
+        try {
+            Log.i(TAG, "challenge: /att/get (TV)");
+            return fetchAttGetChallenge();
+        } catch (Exception e) {
+            Log.w(TAG, "/att/get (TV) failed: " + e);
         }
         HomeChallenge home = fetchHomeChallenge();
         if (home != null) {
@@ -621,8 +618,12 @@ public final class WebViewPoToken implements PoTokenProvider {
             Log.i(TAG, "challenge: homepage (ytcfg=" + (home.ytcfg != null) + ")");
             return home.parsedChallenge;
         }
-        Log.i(TAG, "challenge: /att/get (TV)");
-        return fetchAttGetChallenge();
+        String fromConfig = tvConfigChallenge;
+        if (fromConfig != null && fromConfig.contains("bgChallenge")) {
+            Log.i(TAG, "challenge: tv_config");
+            return buildChallenge(fromConfig);
+        }
+        throw new IllegalStateException("no BotGuard challenge available");
     }
 
     /** ytcfg of the homepage challenge; injected into BotGuard's global. */
