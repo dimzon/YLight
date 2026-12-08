@@ -135,18 +135,17 @@ final class SabrCodec {
         writer.message(1, new ProtoWriter.Block() {
             @Override
             public void write(ProtoWriter w) {
-                if (bootstrap.videoHeight != 0) {
-                    w.int32(21, bootstrap.videoHeight);
+                // SmartTube's audio init state: no sticky resolution, no
+                // visibility; the bandwidth estimate names the audio bitrate.
+                w.int32(22, 0); // clientViewportIsFlexible
+                if (bootstrap.audioBitrate > 0) {
+                    w.int64(23, bootstrap.audioBitrate);
                 }
-                if (playerTimeMs != 0) {
-                    w.int64(28, playerTimeMs);
-                }
-                w.int32(34, 1);
+                w.int64(28, playerTimeMs);
                 w.float32(35, 1.0f);
-                w.int32(40, 1); // media type: audio
-                if (bootstrap.isDrc) {
-                    w.bool(46, true);
-                }
+                w.int32(40, 1); // enabled track types: audio only
+                w.bool(46, bootstrap.isDrc);
+                w.int32(68, 0); // sabrForceMaxNetworkInterruptionDurationMs
                 if (bootstrap.audioTrackId != null && !bootstrap.audioTrackId.isEmpty()) {
                     w.string(69, bootstrap.audioTrackId);
                 }
@@ -233,6 +232,9 @@ final class SabrCodec {
                     public void write(ProtoWriter inner) {
                         inner.int32(16, bootstrap.clientNameId);
                         inner.string(17, bootstrap.clientVersion);
+                        // SmartTube's client info: macOS identity even on TV.
+                        inner.string(18, "Macintosh");
+                        inner.string(19, "10_15_7");
                     }
                 });
                 if (poToken != null && poToken.length > 0) {

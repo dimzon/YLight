@@ -282,7 +282,7 @@ public final class SabrSession {
     /** Issues one SABR request around {@code requestMs}; true if media arrived. */
     private boolean requestMoreLocked(long requestMs) throws IOException {
         byte[] body = SabrCodec.encodeRequest(
-                bootstrap, requestMs, initialized, playbackCookie, null,
+                bootstrap, requestMs, initialized, playbackCookie, bootstrap.poToken,
                 firstSequence, lastSequence, 0, lastBufferedMsLocked(),
                 contexts.values());
         String requestUrl = withRequestNumber(url, lastSequence + 1);
@@ -294,6 +294,9 @@ public final class SabrSession {
                 .header("Content-Type", "application/x-protobuf");
         if (bootstrap.userAgent != null) {
             requestBuilder.header("User-Agent", bootstrap.userAgent);
+        }
+        if (bootstrap.visitorData != null && !bootstrap.visitorData.isEmpty()) {
+            requestBuilder.header("X-Goog-Visitor-Id", bootstrap.visitorData);
         }
         if (bootstrap.origin != null) {
             requestBuilder.header("Origin", bootstrap.origin);

@@ -8,9 +8,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
+import android.util.Log;
 
 import com.ylight.app.AppWiring;
 import com.ylight.app.innertube.InnerTube;
+import com.ylight.app.innertube.InnerTubeClients;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
@@ -116,7 +118,7 @@ public final class DownloadService extends Service {
             OkHttpClient client = InnerTube.plainClient().newBuilder()
                     .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
                     .build();
-            downloadToPart(client, info.url, part, title);
+            downloadToPart(client, info.url, part, title, info.viaClient);
         }
         if (target.exists() && !target.delete()) {
             android.util.Log.w(TAG, "cannot replace " + target);
@@ -168,8 +170,13 @@ public final class DownloadService extends Service {
     }
 
     /** Retries with HTTP Range resume: slow proxies like to drop one connection. */
-    private void downloadToPart(OkHttpClient client, String url, File part, String title)
+    private void downloadToPart(OkHttpClient client, String url, File part, String title,
+                                String viaClient)
             throws IOException {
+        InnerTubeClients.Client source = InnerTubeClients.byKey(viaClient);
+        String userAgent = source != null && source.userAgent != null
+                ? source.userAgent : "YLight/0.1";
+        String visitor = InnerTube.get().currentVisitor();
         IOException last = null;
         for (int attempt = 0; attempt < 3; attempt++) {
             if (attempt > 0) {
@@ -181,7 +188,7 @@ public final class DownloadService extends Service {
                 }
             }
             try {
-                downloadOnce(client, url, part, title);
+                downloadOnce(client, url, part, title, userAgent, visitor);
                 return;
             } catch (IOException e) {
                 last = e;
@@ -192,15 +199,36 @@ public final class DownloadService extends Service {
         throw last != null ? last : new IOException("download failed");
     }
 
-    private void downloadOnce(OkHttpClient client, String url, File part, String title)
+    private static String uriHost(String url) {
+        try {
+            return java.net.URI.create(url).getHost();
+        } catch (RuntimeException e) {
+            return "?";
+        }
+    }
+
+    private void downloadOnce(OkHttpClient client, String url, File part, String title,
+                              String userAgent, String visitor)
             throws IOException {
         long existing = part.exists() ? part.length() : 0;
         Request.Builder builder = new Request.Builder().url(url)
-                .header("User-Agent", "YLight/0.1");
+                .header("User-Agent", userAgent);
+        if (visitor != null && !visitor.isEmpty()) {
+            // googlevideo URLs are bound to the player session identity.
+            builder.header("X-Goog-Visitor-Id", visitor);
+        }
         if (existing > 0) {
             builder.header("Range", "bytes=" + existing + "-");
         }
+        String targetHost = uriHost(url);
+        Log.d(TAG, "media GET " + targetHost + " range=" + existing
+                + " ua=" + (userAgent == null ? "none"
+                : userAgent.substring(0, Math.min(40, userAgent.length())))
+                + " visitor=" + (visitor == null ? "none" : "yes"));
         Response response = client.newCall(builder.build()).execute();
+        Log.d(TAG, "media response " + response.code() + " "
+                + response.header("Content-Type") + " len="
+                + response.header("Content-Length"));
         FileOutputStream out = null;
         try {
             if (response.code() == 416) {
@@ -208,7 +236,18 @@ public final class DownloadService extends Service {
                 throw new IOException("range rejected");
             }
             if (!response.isSuccessful() || response.body() == null) {
-                throw new IOException("HTTP " + response.code());
+                String detail = "";
+                try {
+                    if (response.body() != null) {
+                        detail = response.body().string();
+                        if (detail.length() > 300) {
+                            detail = detail.substring(0, 300);
+                        }
+                    }
+                } catch (IOException ignored) {
+                    // diagnostic only
+                }
+                throw new IOException("HTTP " + response.code() + " " + detail);
             }
             boolean append = existing > 0 && response.code() == 206;
             long base = append ? existing : 0;

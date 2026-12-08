@@ -61,6 +61,71 @@ public final class SabrDownloader {
      * Downloads the whole track. {@code target} is replaced atomically.
      * Blocking; call from a worker thread.
      */
+    /** Reads a failed UMP response and renders its parts for diagnostics. */
+    private static String readErrorDetail(Response response) {
+        try {
+            ResponseBody body = response.body();
+            if (body == null) {
+                return "";
+            }
+            byte[] bytes = body.bytes();
+            if (bytes.length == 0) {
+                return "";
+            }
+            StringBuilder detail = new StringBuilder();
+            detail.append("(").append(bytes.length).append("B)");
+            String contentType = response.header("Content-Type", "");
+            if (contentType != null && contentType.startsWith("application/vnd.yt-ump")) {
+                UmpReader reader = new UmpReader();
+                for (UmpReader.Part part : reader.feed(bytes, 0, bytes.length)) {
+                    detail.append(" part").append(part.type).append("[")
+                            .append(part.payload.length).append("B");
+                    if (part.type == UmpReader.SABR_ERROR && part.payload.length > 0) {
+                        detail.append(" ").append(new String(part.payload,
+                                java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                    detail.append("]");
+                }
+            } else {
+                detail.append(" ").append(new String(bytes,
+                        java.nio.charset.StandardCharsets.UTF_8));
+            }
+            if (detail.length() > 400) {
+                detail.setLength(400);
+            }
+            return detail.toString();
+        } catch (IOException e) {
+            return "body unreadable: " + e;
+        }
+    }
+
+    private static String truncateUrl(String url) {
+        int query = url.indexOf('?');
+        return query < 0 ? url : url.substring(0, query) + "?..."
+                + (url.length() - query) + " chars";
+    }
+
+    /** Probe aid: dumps the first SABR request for replay diagnostics. */
+    private static void dumpProbeRequest(Request request) {
+        String dir = System.getProperty("sabr.debugDumpDir");
+        if (dir == null) {
+            return;
+        }
+        try {
+            java.nio.file.Path path = java.nio.file.Paths.get(dir);
+            java.nio.file.Files.createDirectories(path);
+            java.nio.file.Files.write(path.resolve("url.txt"),
+                    request.url().toString().getBytes("UTF-8"));
+            java.nio.file.Files.write(path.resolve("headers.txt"),
+                    request.headers().toString().getBytes("UTF-8"));
+            okio.Buffer buffer = new okio.Buffer();
+            request.body().writeTo(buffer);
+            java.nio.file.Files.write(path.resolve("body.bin"), buffer.readByteArray());
+        } catch (Exception e) {
+            YLog.w(TAG, "probe dump failed: " + e);
+        }
+    }
+
     public static File download(SabrBootstrap bootstrap, File target) throws IOException {
         File part = new File(target.getPath() + ".part");
         OkHttpClient client = sharedClient();
@@ -73,7 +138,7 @@ public final class SabrDownloader {
         long lastEndMs = 0;
         int endSegment = -1;
         boolean endOfTrack = false;
-        int requests = 0;
+        int requests = 1;
         int requestsWithoutProgress = 0;
         boolean success = false;
         long backoffMs = 0;
@@ -97,9 +162,21 @@ public final class SabrDownloader {
 
                 long requestPlayerTimeMs = initialized ? lastEndMs : 0;
                 byte[] body = SabrCodec.encodeRequest(
-                        bootstrap, requestPlayerTimeMs, initialized, playbackCookie, null,
+                        bootstrap, requestPlayerTimeMs, initialized, playbackCookie, bootstrap.poToken,
                         firstSequence, lastSequence, 0, lastEndMs, contexts.values());
                 String requestUrl = withRequestNumber(url, requests);
+                if (bootstrap.poToken != null && bootstrap.poToken.length > 0
+                        && requestUrl.indexOf("pot=") < 0) {
+                    // The SABR frontend expects the attested session token in
+                    // the URL (server-side sessions get it echoed at mint).
+                    String pot = java.util.Base64.getUrlEncoder().withoutPadding()
+                            .encodeToString(bootstrap.poToken);
+                    int rn = requestUrl.lastIndexOf("&rn=");
+                    requestUrl = rn < 0
+                            ? requestUrl + "&pot=" + pot
+                            : requestUrl.substring(0, rn) + "&pot=" + pot
+                            + requestUrl.substring(rn);
+                }
                 requests++;
 
                 Request.Builder requestBuilder = new Request.Builder()
@@ -112,17 +189,34 @@ public final class SabrDownloader {
                 if (bootstrap.userAgent != null) {
                     requestBuilder.header("User-Agent", bootstrap.userAgent);
                 }
+                if (bootstrap.visitorData != null && !bootstrap.visitorData.isEmpty()) {
+                    requestBuilder.header("X-Goog-Visitor-Id", bootstrap.visitorData);
+                }
                 if (bootstrap.origin != null) {
                     requestBuilder.header("Origin", bootstrap.origin);
                     requestBuilder.header("Referer", bootstrap.origin + "/");
                 }
                 Request request = requestBuilder.build();
 
+                YLog.d(TAG, "sabr request #" + requests + " -> "
+                        + truncateUrl(request.url().toString()) + " body="
+                        + body.length + "B");
+                if (requests == 1) {
+                    YLog.d(TAG, "sabr url full: " + request.url());
+                    YLog.d(TAG, "sabr body b64: " + java.util.Base64.getEncoder()
+                            .encodeToString(body));
+                }
+                dumpProbeRequest(request);
+
                 int sequenceBefore = lastSequence;
                 Response response = client.newCall(request).execute();
+                YLog.d(TAG, "sabr response #" + requests + " <- " + response.code()
+                        + " " + response.header("Content-Type"));
                 try {
                     if (!response.isSuccessful()) {
-                        throw new IOException("SABR HTTP " + response.code());
+                        String detail = readErrorDetail(response);
+                        throw new IOException("SABR HTTP " + response.code()
+                                + (detail.isEmpty() ? "" : ": " + detail));
                     }
                     String contentType = response.header("Content-Type", "");
                     if (contentType != null && !contentType.isEmpty()
@@ -205,7 +299,19 @@ public final class SabrDownloader {
                                             if (endMs > lastEndMs) {
                                                 lastEndMs = endMs;
                                             }
+                                            YLog.d(TAG, "segment stored: seq="
+                                                    + header.sequenceNumber + " bytes="
+                                                    + segment.bytes.size() + " posMs="
+                                                    + header.startMs);
+                                        } else {
+                                            YLog.d(TAG, "segment duplicate/skipped: seq="
+                                                    + header.sequenceNumber
+                                                    + " lastSeq=" + lastSequence);
                                         }
+                                    } else {
+                                        YLog.d(TAG, "segment not selected: seq="
+                                                + segment.header.sequenceNumber
+                                                + " itag=" + segment.header.itag);
                                     }
                                     break;
                                 }
@@ -250,6 +356,8 @@ public final class SabrDownloader {
                                 case UmpReader.STREAM_PROTECTION_STATUS: {
                                     SabrCodec.StreamProtection protection =
                                             SabrCodec.decodeStreamProtection(umpPart.payload);
+                                    YLog.i(TAG, "protection status=" + protection.status
+                                            + " maxRetries=" + protection.maxRetries);
                                     if (protection.status >= 3) {
                                         throw new SabrException(
                                                 "SABR attestation required (status "

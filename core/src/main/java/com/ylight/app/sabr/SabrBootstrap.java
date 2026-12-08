@@ -28,17 +28,24 @@ public final class SabrBootstrap {
     public final int videoHeight;
     public final String audioTrackId;
     public final boolean isDrc;
+    /** Audio bitrate: the bandwidth estimate of the ABR request. */
+    public final long audioBitrate;
     public final long durationMs;
     public final String mimeType;
     /** File extension for the buffered track ("webm" for Opus, "m4a" otherwise). */
     public final String fileExtension;
+    /** Visitor this SABR session was created for (empty when unknown). */
+    public final String visitorData;
+    /** BotGuard PoToken bytes for {@link #visitorData}; null = unattested. */
+    public final byte[] poToken;
 
     public SabrBootstrap(String videoId, String serverAbrStreamingUrl,
                          byte[] videoPlaybackUstreamerConfig, int clientNameId,
                          String clientVersion, String userAgent, String origin,
                          FormatId audioFormat, FormatId videoFormat, int videoHeight,
-                         String audioTrackId, boolean isDrc, long durationMs,
-                         String mimeType) {
+                         String audioTrackId, boolean isDrc, long audioBitrate,
+                         long durationMs,
+                         String mimeType, String visitorData, byte[] poToken) {
         this.videoId = videoId;
         this.serverAbrStreamingUrl = serverAbrStreamingUrl;
         this.videoPlaybackUstreamerConfig = videoPlaybackUstreamerConfig;
@@ -51,8 +58,11 @@ public final class SabrBootstrap {
         this.videoHeight = videoHeight;
         this.audioTrackId = audioTrackId;
         this.isDrc = isDrc;
+        this.audioBitrate = audioBitrate;
         this.durationMs = durationMs;
         this.mimeType = mimeType;
         this.fileExtension = mimeType != null && mimeType.contains("webm") ? "webm" : "m4a";
+        this.visitorData = visitorData != null ? visitorData : "";
+        this.poToken = poToken;
     }
 }

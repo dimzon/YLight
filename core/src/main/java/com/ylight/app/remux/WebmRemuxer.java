@@ -65,8 +65,11 @@ public final class WebmRemuxer {
                 if (segment.dataStart + segment.size != length) {
                     throw new IOException("trailing data after Segment");
                 }
-                encodedSize = encodeSize(segment.size + appended.length);
-                if (encodedSize.length != segment.sizeLength) {
+                // Pad to the original VINT width: a wider field can encode
+                // the same value (leading zero bits), so tags fit in place.
+                encodedSize = encodeSize(segment.size + appended.length,
+                        segment.sizeLength);
+                if (encodedSize.length > segment.sizeLength) {
                     throw new IOException("Segment size VINT width would change");
                 }
             }
@@ -234,7 +237,12 @@ public final class WebmRemuxer {
 
     /** Minimal-width EBML size VINT. */
     static byte[] encodeSize(long value) {
-        int length = 1;
+        return encodeSize(value, 1);
+    }
+
+    /** Encodes a VINT size, padded up to {@code minWidth} bytes when needed. */
+    static byte[] encodeSize(long value, int minWidth) {
+        int length = minWidth < 1 ? 1 : Math.min(minWidth, 8);
         while (length < 8 && value >= (1L << (7 * length)) - 1) {
             length++;
         }

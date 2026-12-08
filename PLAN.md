@@ -1,0 +1,79 @@
+# YLight — статус и план (2026-12-08)
+
+Минимальный GPL-3.0 клиент YouTube Music: чистая Java, без натив-кода и WebView в UI,
+Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-кэш без транскодинга.
+
+## Сделано (коммиты)
+- Скелет, плеер + SABR-ядро, KVN DPI-bypass
+- Логин device-code, аккаунт-библиотека, подсказки поиска, тема (system/light/dark)
+- Home fallback: ТВ-рекомендации при geo-блоке Music
+- Иконка (adaptive vinyl), опция скачивания M4A/MKA
+- SABR: next-request-policy backoff (350b6bb)
+
+## В работе (незакоммичено)
+- **POT-инфраструктура (core)**: `PoTokenProvider`/`PoTokenStore` — кэш по identifier,
+  TV-identity геттеры (`tvVisitorData()`, `livingRoomPoTokenId()`), JVM-тесты
+- **SabrBootstrap**: `visitorData` + `poToken` в стример-контексте (поле 2),
+  X-Goog-Visitor-Id, backoff
+- **WebViewPoToken (app/potweb, изолированный кусок)**: TV-флоу SmartTube
+  (TvPoTokenWebView4): tv_config requestKey → /tv livingRoomId+visitor →
+  po_token2.html (локальная страница) → att/get(TVHTML5) challenge → GenerateIT →
+  минт до ≤120 символов (trusted). **Проверено на стенде**: доверенный токен 120
+  симв. с первой попытки, сессия ~12 ч, кэшируется между запросами
+- **YtMusic**: two-token flow в SABR-pass; сейчас первичный путь скачивания
+  переключён на **TVHTML5_SIMPLY** (работает без POT) — ещё не проверен end-to-end
+- **InnerTube**: visitorData propagation (responseContext), `callRaw` для нестандартных
+  тел, TV watch-referer
+- **Debug TestDownloadActivity**: `am start -n com.ylight.app/com.ylight.app.debug.TestDownloadActivity
+  --es videoId … --es format mka` — закачка без прокликивания UI (только debug-сборка)
+
+## Открытый вопрос — блокер MKA >60s
+SABR-сервер без аттестации отдаёт ~60 с Opus, потом policy-only ответы.
+- Обычный **TVHTML5-guest**: глобально `UNPLAYABLE: The page needs to be reloaded`
+  (матрица с хоста: все шейпы запроса, с куками /tv и без)
+- **TVHTML5_SIMPLY**: `OK` + ustreamerConfig + serverAbrStreamingUrl **без POT**
+  (хост-проб) → главный кандидат, проверить, что SABR живёт >60s
+- **SmartTube 32.80** (бокс, гость): `client=TV;pot=true`, `protocol=SABR`,
+  `engine=Cronet`, буфер 39 s — играет → его TV player запрос нужно снять
+  (декомпиляция: `/c/Work/YM/st3280-src`); возможно, дело в Cronet TLS-стеке
+- Наш POT-минт 1:1 совпадает с 32.80 (120 симв., те же эндпоинты, 43200 s)
+
+## Дальше (roadmap)
+1. Дожать MKA >60s (SIMPLY-путь или TV+pot как у 32.80) → проверить закачку
+2. Воспроизведение 251 через тот же источник (музыка/рекомендации/миксы)
+
+### Плеер и очередь
+- Очередь воспроизведения: текущая очередь на экране (список, текущий трек)
+- shuffle / repeat (один/все) / next-prev — проверки и полировка
+- «Далее из…» / радио по треку (похожие), автопереход по миксам
+- Переупорядочивание очереди, удаление из очереди, «играть следующим»
+- Аудио-фокус/наушники, восстановление очереди после kill процесса
+
+### Плейлисты
+- Локальные плейлисты: создать/переименовать/удалить, добавить трек
+  (из «…»-меню трека), сортировка, обложка плейлиста
+- «Понравившиеся»: лайк/дизлайк трека (сервер + локальный кэш)
+- Серверные YT-плейлисты: просмотр/добавление/удаление, синхронизация (опц.)
+- История прослушивания (watch-history, если включено)
+
+### Контент
+3. Поиск: фильтры (YTM-bound)
+4. Экраны альбомов/синглов (geo-блок на стенде — аналогично home fallback)
+5. Артисты: топ-треки, альбомы (если даст API)
+
+### Оболочка
+6. Deeplink'и + share (youtube.com / music.youtube.com / youtu.be)
+7. Офлайн: лимиты SimpleCache, airplane-mode, список загрузок
+8. Настройки: качество аудио (есть), размер кэша, тумблер КВН
+9. Релиз: R8-правила, размер APK (цель ≤3 МБ), README/LICENSE/NOTICES
+
+## Тестовая инфраструктура
+- Стенды: AOSP-13-5555 / **5556** (сеть через `adb reverse tcp:2080`), TVBOX-22
+  (SmartTube 31.63 → 32.80, гость, ARM; его VPN-сеть — не наш инструмент)
+- Debug-лаунчер закачки: TestDownloadActivity (см. выше)
+- JVM-проб SABR: `/c/Work/YM/probe/jvm-sabr/SabrProbe.java` (proxy 2080)
+- SmartTube 32.80: APK `C:\Work\YM\smarttube-32.80.apk`, декомпиляция
+  `/c/Work/YM/st3280-src`; рабочая референс-логика POT: MediaServiceCore master
+  (`/c/Work/smarttube-gh/smarttube/MediaServiceCore`, potokennp2)
+- Бэкап SmartTube на боксе: `/sdcard/smarttube-stable-backup-1796697280.tgz`
+  (перед сбросом; восстановление: untar + chown u0_a122)

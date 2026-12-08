@@ -27,6 +27,8 @@ import okhttp3.Response;
 public final class InnerTube {
 
     public static final String TAG = "InnerTube";
+    /** Public YouTube web API key every guest client sends (SmartTube too). */
+    private static final String API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
 
     private static volatile InnerTube instance;
 
@@ -44,6 +46,11 @@ public final class InnerTube {
      */
     public static boolean isAnonymousPlayback() {
         return !com.ylight.app.core.UserSettingsStore.get().watchHistoryEnabled();
+    }
+
+    /** Visitor identity used for playback requests right now. */
+    public String currentVisitor() {
+        return isAnonymousPlayback() ? guestVisitorData : visitorData;
     }
 
     private static boolean isPlaybackEndpoint(String endpoint) {
@@ -68,12 +75,16 @@ public final class InnerTube {
     private InnerTube() {
         OkHttpClient.Builder plain = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS);
+                .readTimeout(20, TimeUnit.SECONDS)
+                // SmartTube forces HTTP/1.1: YouTube's h2 path answers some
+                // attested requests differently (fixStreamResetError).
+                .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1));
         direct = plain.build();
 
         OkHttpClient.Builder stealth = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS);
+                .readTimeout(20, TimeUnit.SECONDS)
+                .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1));
         KvnOkHttp.install(stealth, null, dpiTargetHosts());
         kvn = stealth.build();
     }
@@ -142,6 +153,8 @@ public final class InnerTube {
                     plainHttp = new OkHttpClient.Builder()
                             .connectTimeout(10, TimeUnit.SECONDS)
                             .readTimeout(20, TimeUnit.SECONDS)
+                            .protocols(java.util.Collections.singletonList(
+                                    okhttp3.Protocol.HTTP_1_1))
                             .build();
                 }
             }
@@ -151,15 +164,56 @@ public final class InnerTube {
 
     public JSONObject call(InnerTubeClients.Client client, String endpoint, JSONObject body)
             throws IOException, JSONException {
-        boolean playback = isPlaybackEndpoint(endpoint);
-        String requestVisitor = playback && isAnonymousPlayback() ? guestVisitorData : visitorData;
-        body.put("context", buildContext(client, requestVisitor));
-        if (requestVisitor != null && !body.has("visitorData")) {
-            body.put("visitorData", requestVisitor);
-        }
+        return call(client, endpoint, body, true);
+    }
 
+    /**
+     * Raw variant: the caller provides the complete body (context included).
+     * Used for client shapes that don't match buildContext (attested TV).
+     */
+    public JSONObject callRaw(InnerTubeClients.Client client, String endpoint, JSONObject body)
+            throws IOException, JSONException {
+        return call(client, endpoint, body, false);
+    }
+
+    private JSONObject call(InnerTubeClients.Client client, String endpoint, JSONObject body,
+                            boolean injectContext)
+            throws IOException, JSONException {
+        boolean playback = isPlaybackEndpoint(endpoint);
+        // TV playback attests with the TV session's identity (visitor from
+        // the /tv page), never with the app's own visitor.
+        String tvVisitor = playback && "TVHTML5".equals(client.clientName)
+                ? com.ylight.app.pot.PoTokenStore.tvVisitorData() : null;
+        // Empirically, only the TV client accepts the OAuth bearer token:
+        // WEB_REMIX and player clients (ANDROID/IOS/...) answer HTTP 400
+        // when Authorization is attached. Matches SmartTube, which signs
+        // only its TV requests.
+        String token = null;
+        if (!playback && "TVHTML5".equals(client.clientName) && LoginManager.isLoggedIn()) {
+            try {
+                token = LoginManager.getAccessToken();
+            } catch (IOException e) {
+                YLog.w(TAG, "auth token unavailable: " + e);
+            }
+        }
+        String requestVisitor = tvVisitor != null ? tvVisitor
+                : playback && isAnonymousPlayback() ? guestVisitorData : visitorData;
+        if (injectContext) {
+            body.put("context", buildContext(client, requestVisitor, playback));
+            if (requestVisitor != null && !body.has("visitorData")) {
+                body.put("visitorData", requestVisitor);
+            }
+        }
+        YLog.d(TAG, endpoint + " via " + client.key + " body: " + truncate(body.toString(), 500));
+
+        String requestUrl = "https://" + client.host + "/youtubei/v1/" + endpoint
+                + "?prettyPrint=false";
+        if (token == null) {
+            // SmartTube parity: guest API calls carry the public web API key.
+            requestUrl += "&key=" + API_KEY;
+        }
         Request.Builder rb = new Request.Builder()
-                .url("https://" + client.host + "/youtubei/v1/" + endpoint + "?prettyPrint=false")
+                .url(requestUrl)
                 .post(RequestBody.create(MediaType.parse("application/json"),
                         body.toString().getBytes("UTF-8")))
                 .header("Content-Type", "application/json");
@@ -171,30 +225,33 @@ public final class InnerTube {
             rb.header("X-YouTube-Client-Version", client.clientVersion);
         }
         if ("TVHTML5".equals(client.clientName)) {
-            // SmartTube sends this Referer for its TV client.
+            // SmartTube sends the plain TV referer on every api call.
             rb.header("Referer", "https://www.youtube.com/tv");
+            // No manual Accept-Encoding: OkHttp adds gzip and decompresses
+            // transparently; setting it by hand disables that.
         }
         if (requestVisitor != null) {
             rb.header("X-Goog-Visitor-Id", requestVisitor);
         }
-        // Empirically, only the TV client accepts the OAuth bearer token:
-        // WEB_REMIX and player clients (ANDROID/IOS/...) answer HTTP 400
-        // when Authorization is attached. Matches SmartTube, which signs
-        // only its TV requests.
-        String token = null;
-        if (!playback && "TVHTML5".equals(client.clientName) && LoginManager.isLoggedIn()) {
-            try {
-                token = LoginManager.getAccessToken();
-                if (token != null) {
-                    rb.header("Authorization", "Bearer " + token);
-                }
-            } catch (IOException e) {
-                YLog.w(TAG, "auth token unavailable: " + e);
+        boolean authorized = token != null;
+        if (token != null) {
+            rb.header("Authorization", "Bearer " + token);
+        }
+
+        Request built = rb.build();
+        YLog.d(TAG, endpoint + " via " + client.key + " -> " + built.url());
+        for (String header : new String[]{"User-Agent", "X-YouTube-Client-Name",
+                "X-YouTube-Client-Version", "X-Goog-Visitor-Id", "Referer",
+                "Content-Type"}) {
+            String value = built.header(header);
+            if (value != null) {
+                YLog.d(TAG, "  header " + header + ": "
+                        + ("X-Goog-Visitor-Id".equals(header) ? truncate(value, 24) : truncate(value, 160)));
             }
         }
-        boolean authorized = token != null;
-
-        Response response = execute(rb.build());
+        YLog.d(TAG, "  auth: "
+                + (built.header("Authorization") != null ? "bearer" : "none"));
+        Response response = execute(built);
         try {
             if (response.code() != 200) {
                 String errorBody = "";
@@ -213,13 +270,22 @@ public final class InnerTube {
                 throw new IOException(endpoint + " HTTP " + response.code());
             }
             String text = response.body().string();
+            YLog.d(TAG, endpoint + " via " + client.key + " <- " + response.code()
+                    + " (" + (text == null ? 0 : text.length()) + " bytes)");
             if (text == null || text.isEmpty()) {
                 // Actions like history/pause return an empty body.
                 return new JSONObject();
             }
             JSONObject json = new JSONObject(text);
             String vd = json.optString("visitorData", null);
-            if (vd != null && !vd.isEmpty()) {
+            if (vd == null || vd.isEmpty()) {
+                // Player/browse answers carry the visitor inside responseContext.
+                JSONObject responseContext = json.optJSONObject("responseContext");
+                if (responseContext != null) {
+                    vd = responseContext.optString("visitorData", null);
+                }
+            }
+            if (vd != null && !vd.isEmpty() && tvVisitor == null) {
                 visitorData = vd;
                 // Only requests made without an OAuth token may teach the
                 // guest identity; signed-in browse responses must not leak
@@ -234,7 +300,15 @@ public final class InnerTube {
         }
     }
 
-    private JSONObject buildContext(InnerTubeClients.Client c, String visitor)
+    private static String truncate(String value, int max) {
+        if (value == null) {
+            return "null";
+        }
+        return value.length() <= max ? value : value.substring(0, max) + "...";
+    }
+
+    private JSONObject buildContext(InnerTubeClients.Client c, String visitor,
+                                    boolean playback)
             throws JSONException {
         JSONObject client = new JSONObject();
         client.put("clientName", c.clientName);
@@ -247,14 +321,24 @@ public final class InnerTube {
         if (c.deviceModel != null) {
             client.put("deviceModel", c.deviceModel);
         }
+        if (visitor != null) {
+            // Attestation (PoToken) is bound to the visitor, so every client
+            // must send the same identity it was minted for.
+            client.put("visitorData", visitor);
+        }
         if ("TVHTML5".equals(c.clientName)) {
             // SmartTube-style TV context: screen type and the TV user agent.
             client.put("clientScreen", "WATCH");
             if (c.userAgent != null) {
                 client.put("userAgent", c.userAgent);
             }
-            if (visitor != null) {
-                client.put("visitorData", visitor);
+            if (playback) {
+                // The TV PoToken is bound to this id (tvAppInfo of /tv).
+                String livingRoom = com.ylight.app.pot.PoTokenStore.livingRoomPoTokenId();
+                if (livingRoom != null) {
+                    client.put("tvAppInfo", new JSONObject()
+                            .put("livingRoomPoTokenId", livingRoom));
+                }
             }
         }
         JSONObject context = new JSONObject();

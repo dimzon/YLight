@@ -455,18 +455,170 @@ public final class YtMusic {
         throw last != null ? last : new IOException("No playable stream for " + videoId);
     }
 
+    /**
+     * TV player request in SmartTube's QueryBuilder shape: the attested
+     * living-room session (visitor + tvAppInfo + PoToken) travels with it.
+     */
+    private static JSONObject playerResponseTv(String videoId, String poTokenBase64Url)
+            throws IOException, JSONException {
+        JSONObject client = new JSONObject();
+        client.put("clientName", InnerTubeClients.TVHTML5.clientName);
+        client.put("clientVersion", InnerTubeClients.TVHTML5.clientVersion);
+        client.put("clientScreen", "WATCH");
+        client.put("userAgent", InnerTubeClients.TVHTML5.userAgent);
+        // SmartTube's TV chunk: Cobalt browser identity parsed from the UA.
+        client.put("browserName", "Cobalt");
+        client.put("browserVersion", "22.lts.3.306369-gold");
+        String livingRoom = com.ylight.app.pot.PoTokenStore.livingRoomPoTokenId();
+        if (livingRoom != null) {
+            client.put("tvAppInfo", new JSONObject().put("livingRoomPoTokenId", livingRoom));
+        }
+        client.put("webpSupport", false);
+        client.put("animatedWebpSupport", true);
+        client.put("acceptLanguage", "en");
+        client.put("acceptRegion", "US");
+        client.put("utcOffsetMinutes", "0");
+        String tvVisitor = com.ylight.app.pot.PoTokenStore.tvVisitorData();
+        if (tvVisitor != null) {
+            client.put("visitorData", tvVisitor);
+        }
+        JSONObject body = new JSONObject();
+        body.put("context", new JSONObject()
+                .put("client", client)
+                .put("user", new JSONObject()
+                        .put("enableSafetyMode", false)
+                        .put("lockedSafetyMode", false)));
+        if (poTokenBase64Url != null && !poTokenBase64Url.isEmpty()) {
+            body.put("serviceIntegrityDimensions",
+                    new JSONObject().put("poToken", poTokenBase64Url));
+        }
+        // SmartTube's TV body carries the live player signature timestamp:
+        // without it the TV frontend answers "The page needs to be reloaded".
+        body.put("playbackContext", new JSONObject()
+                .put("contentPlaybackContext", new JSONObject()
+                        .put("html5Preference", "HTML5_PREF_WANTS")
+                        .put("lactMilliseconds", 60000)
+                        .put("isInlinePlaybackNoAd", true)
+                        .put("signatureTimestamp",
+                                Integer.parseInt(TvPlayerExtras.signatureTimestamp())))
+                .put("devicePlaybackCapabilities", new JSONObject()
+                        .put("supportsVp9Encoding", true)
+                        .put("supportXhr", false)));
+        body.put("racyCheckOk", true);
+        body.put("contentCheckOk", true);
+        body.put("videoId", videoId);
+        body.put("cpn", randomCpn());
+        YLog.d(TAG, "TV player body: " + body.toString());
+        JSONObject response = InnerTube.get().callRaw(InnerTubeClients.TVHTML5, "player", body);
+        assertPlayable(InnerTubeClients.TVHTML5, response);
+        storeTracking(videoId, response);
+        YLog.d(TAG, "player " + videoId + " ok via TVHTML5 (attested)");
+        return response;
+    }
+
+    /**
+     * Player request in the exact shape of SmartTube's working TVHTML5_SIMPLY
+     * call: no attestation, a playback context and a playback nonce.
+     */
+    private static JSONObject playerResponseSimply(String videoId)
+            throws IOException, JSONException {
+        JSONObject client = new JSONObject();
+        client.put("clientName", InnerTubeClients.TVHTML5_SIMPLY.clientName);
+        client.put("clientVersion", InnerTubeClients.TVHTML5_SIMPLY.clientVersion);
+        client.put("clientScreen", "WATCH");
+        client.put("userAgent", InnerTubeClients.TVHTML5_SIMPLY.userAgent);
+        client.put("browserName", "Cobalt");
+        client.put("browserVersion", "22.lts.3.306369-gold");
+        client.put("acceptLanguage", "en");
+        client.put("acceptRegion", "US");
+        client.put("utcOffsetMinutes", "180");
+        String visitor = InnerTube.get().currentVisitor();
+        if (visitor != null) {
+            client.put("visitorData", visitor);
+        }
+        JSONObject body = new JSONObject();
+        body.put("context", new JSONObject()
+                .put("client", client)
+                .put("user", new JSONObject()
+                        .put("enableSafetyMode", false)
+                        .put("lockedSafetyMode", false)));
+        body.put("playbackContext", new JSONObject()
+                .put("contentPlaybackContext", new JSONObject()
+                        .put("html5Preference", "HTML5_PREF_WANTS")
+                        .put("lactMilliseconds", 60000)
+                        .put("isInlinePlaybackNoAd", true)
+                        .put("signatureTimestamp", SIGNATURE_TIMESTAMP))
+                .put("devicePlaybackCapabilities", new JSONObject()
+                        .put("supportsVp9Encoding", true)
+                        .put("supportXhr", false)));
+        body.put("racyCheckOk", true);
+        body.put("contentCheckOk", true);
+        body.put("videoId", videoId);
+        body.put("cpn", randomCpn());
+        JSONObject response = InnerTube.get().callRaw(
+                InnerTubeClients.TVHTML5_SIMPLY, "player", body);
+        assertPlayable(InnerTubeClients.TVHTML5_SIMPLY, response);
+        storeTracking(videoId, response);
+        YLog.d(TAG, "player " + videoId + " ok via TVHTML5_SIMPLY");
+        return response;
+    }
+
+    /** Debug-only: forces one SABR client (set from the test activity). */
+    public static volatile String SABR_CLIENT_OVERRIDE;
+
+    /** Player JS signature timestamp SmartTube sends; refresh when stale. */
+    private static final int SIGNATURE_TIMESTAMP = 20789;
+
+    /** Content playback nonce, a 16-char id SmartTube sends per playback. */
+    private static String randomCpn() {
+        String alphabet =
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
+        StringBuilder sb = new StringBuilder(16);
+        for (int i = 0; i < 16; i++) {
+            sb.append(alphabet.charAt(RANDOM.nextInt(alphabet.length())));
+        }
+        return sb.toString();
+    }
+
+    private static final java.util.Random RANDOM = new java.util.Random();
+
+    private static void assertPlayable(InnerTubeClients.Client client, JSONObject response)
+            throws IOException {
+        String status = response.optJSONObject("playabilityStatus") != null
+                ? response.getJSONObject("playabilityStatus").optString("status") : "";
+        if (!"OK".equals(status)) {
+            JSONObject playability = response.optJSONObject("playabilityStatus");
+            String reason = playability != null
+                    ? playability.optString("reason", "") : "";
+            throw new IOException(client.key + " status " + status
+                    + (reason.isEmpty() ? "" : ": " + reason));
+        }
+    }
+
+
     private static JSONObject playerResponse(String videoId, InnerTubeClients.Client client)
+            throws IOException, JSONException {
+        return playerResponse(videoId, client, null);
+    }
+
+    /**
+     * Player request, optionally attesting the session with a PoToken.
+     * YouTube attaches the SABR allowance to the attested request, so the
+     * token also travels in {@code serviceIntegrityDimensions.poToken}.
+     */
+    private static JSONObject playerResponse(String videoId, InnerTubeClients.Client client,
+                                             String poTokenBase64Url)
             throws IOException, JSONException {
         JSONObject body = new JSONObject();
         body.put("videoId", videoId);
         body.put("contentCheckOk", true);
         body.put("racyCheckOk", true);
-        JSONObject response = InnerTube.get().call(client, "player", body);
-        String status = response.optJSONObject("playabilityStatus") != null
-                ? response.getJSONObject("playabilityStatus").optString("status") : "";
-        if (!"OK".equals(status)) {
-            throw new IOException(client.key + " status " + status);
+        if (poTokenBase64Url != null && !poTokenBase64Url.isEmpty()) {
+            body.put("serviceIntegrityDimensions",
+                    new JSONObject().put("poToken", poTokenBase64Url));
         }
+        JSONObject response = InnerTube.get().call(client, "player", body);
+        assertPlayable(client, response);
         storeTracking(videoId, response);
         YLog.d(TAG, "player " + videoId + " ok via " + client.key);
         return response;
@@ -506,8 +658,108 @@ public final class YtMusic {
         // other one are skipped); the second pass takes the best any client
         // has if the preferred container is unavailable everywhere.
         boolean wantMka = downloadFormat() == DOWNLOAD_MKA;
+        if (SABR_CLIENT_OVERRIDE != null) {
+            // Debug hook: force one SABR client, bypassing the strategy order.
+            for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
+                if (client.key.equals(SABR_CLIENT_OVERRIDE)) {
+                    JSONObject response = playerResponse(videoId, client);
+                    return sabrAudio(response, videoId, client, wantMka);
+                }
+            }
+        }
         YLog.i(TAG, "resolveDownload " + videoId + " format pref: "
                 + (wantMka ? "MKA" : "M4A"));
+        // 0) M4A via SABR: on throttled media paths direct GETs crawl, while
+        //    the SABR session serves the whole track at full speed.
+        if (!wantMka) {
+            try {
+                JSONObject response = playerResponse(videoId, InnerTubeClients.ANDROID);
+                StreamInfo sabr = sabrAudio(response, videoId,
+                        InnerTubeClients.ANDROID, false, true, null);
+                if (sabr != null) {
+                    YLog.i(TAG, "download " + videoId + " via ANDROID (sabr mp4) itag "
+                            + sabr.itag + " " + sabr.mimeType);
+                    return sabr;
+                }
+            } catch (IOException | JSONException e) {
+                YLog.w(TAG, "ANDROID sabr mp4 failed: " + e);
+                last = e instanceof IOException ? (IOException) e : new IOException(e);
+            }
+        }
+
+        // 1a) The proven MKA path: the ANDROID client's SABR session serves
+        //     the whole track unattested (no PoToken mixed in: the TV
+        //     session token is bound to the TV client and would be rejected).
+        if (wantMka) {
+            try {
+                JSONObject response = playerResponse(videoId, InnerTubeClients.ANDROID);
+                StreamInfo sabr = sabrAudio(response, videoId,
+                        InnerTubeClients.ANDROID, true, null);
+                if (sabr != null) {
+                    YLog.i(TAG, "download " + videoId + " via ANDROID (sabr) itag "
+                            + sabr.itag + " " + sabr.mimeType);
+                    return sabr;
+                }
+            } catch (IOException | JSONException e) {
+                YLog.w(TAG, "ANDROID sabr failed: " + e);
+                last = e instanceof IOException ? (IOException) e : new IOException(e);
+            }
+        }
+
+        // 1b) Attested TV session (SmartTube's working path): a BotGuard
+        //     PoToken bound to the TV visitor. Tried first because it is the
+        //     only path observed to pass YouTube's gates on flagged egress.
+        if (wantMka && com.ylight.app.pot.PoTokenStore.isEnabled()) {
+            try {
+                // Warm the player signature timestamp BEFORE the PoToken
+                // mint: the attested player request must directly follow
+                // GenerateIT on the same keep-alive connection.
+                TvPlayerExtras.signatureTimestamp();
+                byte[] tvPot = com.ylight.app.pot.PoTokenStore.tvSessionToken();
+                String tvVisitor = com.ylight.app.pot.PoTokenStore.tvVisitorData();
+                String livingRoom = com.ylight.app.pot.PoTokenStore.livingRoomPoTokenId();
+                if (tvPot != null && tvVisitor != null && livingRoom != null) {
+                    JSONObject response = playerResponseTv(videoId, base64Url(tvPot));
+                    StreamInfo sabr = sabrAudio(response, videoId,
+                            InnerTubeClients.TVHTML5, true, tvPot);
+                    if (sabr != null) {
+                        YLog.i(TAG, "download " + videoId
+                                + " via TVHTML5 (attested sabr) itag " + sabr.itag
+                                + " " + sabr.mimeType);
+                        return sabr;
+                    }
+                } else {
+                    YLog.w(TAG, "TV PoToken session incomplete: pot="
+                            + (tvPot != null) + " visitor=" + (tvVisitor != null)
+                            + " livingRoom=" + (livingRoom != null));
+                }
+            } catch (IOException | JSONException e) {
+                YLog.w(TAG, "attested TV sabr failed: " + e);
+                last = e instanceof IOException ? (IOException) e : new IOException(e);
+            } catch (RuntimeException e) {
+                YLog.w(TAG, "attested TV sabr crashed: " + e);
+            }
+        }
+
+        // 1c) The old embedded TV client serves SABR without attestation
+        //     while the egress is not flagged.
+        if (wantMka) {
+            try {
+                JSONObject response = playerResponseSimply(videoId);
+                StreamInfo sabr = sabrAudio(response, videoId,
+                        InnerTubeClients.TVHTML5_SIMPLY, true);
+                if (sabr != null) {
+                    YLog.i(TAG, "download " + videoId
+                            + " via TVHTML5_SIMPLY (sabr) itag " + sabr.itag
+                            + " " + sabr.mimeType);
+                    return sabr;
+                }
+            } catch (IOException | JSONException e) {
+                YLog.w(TAG, "TVHTML5_SIMPLY sabr failed: " + e);
+                last = e instanceof IOException ? (IOException) e : new IOException(e);
+            }
+        }
+
         // 1) Direct URL in the requested container. Clients that only expose
         //    the other container are skipped.
         for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
@@ -538,6 +790,32 @@ public final class YtMusic {
             for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
                 try {
                     JSONObject response = playerResponse(videoId, client);
+                    String visitor = visitorDataOf(response);
+                    if (visitor != null) {
+                        // Two tokens: the streaming one (bound to the visitor)
+                        // goes into the SABR streamer context; the player one
+                        // (bound to the video) attests the player request.
+                        byte[] streamingPot =
+                                com.ylight.app.pot.PoTokenStore.tokenFor(visitor);
+                        byte[] playerPot =
+                                com.ylight.app.pot.PoTokenStore.tokenFor(videoId);
+                        if (streamingPot != null || playerPot != null) {
+                            try {
+                                response = playerResponse(videoId, client,
+                                        playerPot != null ? base64Url(playerPot) : null);
+                            } catch (IOException | JSONException attestationError) {
+                                YLog.w(TAG, client.key + ": attested player failed: "
+                                        + attestationError);
+                            }
+                        }
+                        StreamInfo sabr = sabrAudio(response, videoId, client, true,
+                                streamingPot);
+                        if (sabr != null) {
+                            YLog.i(TAG, "download " + videoId + " via " + client.key
+                                    + " (sabr) itag " + sabr.itag + " " + sabr.mimeType);
+                            return sabr;
+                        }
+                    }
                     StreamInfo sabr = sabrAudio(response, videoId, client, true);
                     if (sabr != null) {
                         YLog.i(TAG, "download " + videoId + " via " + client.key
@@ -545,7 +823,11 @@ public final class YtMusic {
                         return sabr;
                     }
                 } catch (IOException | JSONException e) {
+                    YLog.w(TAG, "sabr download failed via " + client.key + ": " + e);
                     last = e instanceof IOException ? (IOException) e : new IOException(e);
+                } catch (RuntimeException e) {
+                    YLog.w(TAG, "sabr download crashed via " + client.key + ": " + e);
+                    throw e;
                 }
             }
         }
@@ -654,6 +936,24 @@ public final class YtMusic {
                                         InnerTubeClients.Client client,
                                         boolean webmOnly)
             throws IOException, JSONException {
+        String visitor = visitorDataOf(response);
+        byte[] streamingPot = visitor != null
+                ? com.ylight.app.pot.PoTokenStore.tokenFor(visitor) : null;
+        return sabrAudio(response, videoId, client, webmOnly, streamingPot);
+    }
+
+    private static StreamInfo sabrAudio(JSONObject response, String videoId,
+                                        InnerTubeClients.Client client,
+                                        boolean webmOnly, byte[] streamingPot)
+            throws IOException, JSONException {
+        return sabrAudio(response, videoId, client, webmOnly, false, streamingPot);
+    }
+
+    private static StreamInfo sabrAudio(JSONObject response, String videoId,
+                                        InnerTubeClients.Client client,
+                                        boolean webmOnly, boolean mp4Only,
+                                        byte[] streamingPot)
+            throws IOException, JSONException {
         JSONObject streamingData = response.optJSONObject("streamingData");
         if (streamingData == null) {
             YLog.w(TAG, client.key + ": no streamingData for SABR");
@@ -691,6 +991,9 @@ public final class YtMusic {
             return null;
         }
         JSONObject audio = webmOnly ? pickSabrWebm(formats) : pickSabrAudio(formats);
+        if (mp4Only) {
+            audio = pickSabrMp4(formats);
+        }
         JSONObject video = pickDiscardVideo(formats);
         if (audio == null || video == null) {
             YLog.w(TAG, client.key + ": no SABR audio/video formats");
@@ -729,6 +1032,18 @@ public final class YtMusic {
 
         String origin = "WEB_REMIX".equals(client.clientName)
                 ? "https://music.youtube.com" : null;
+        // Attestation: YouTube serves only a short Opus allowance without a
+        // BotGuard PoToken. The provider is optional (see PoTokenStore).
+        String visitorData = null;
+        JSONObject responseContext = response.optJSONObject("responseContext");
+        if (responseContext != null) {
+            visitorData = responseContext.optString("visitorData", null);
+        }
+        byte[] poToken = streamingPot != null ? streamingPot
+                : com.ylight.app.pot.PoTokenStore.tokenFor(visitorData);
+        if (poToken != null) {
+            YLog.i(TAG, client.key + ": SABR poToken " + poToken.length + " bytes");
+        }
         com.ylight.app.sabr.SabrBootstrap bootstrap =
                 new com.ylight.app.sabr.SabrBootstrap(
                         videoId,
@@ -743,12 +1058,45 @@ public final class YtMusic {
                         video.optInt("height", 144),
                         audioTrackId,
                         audio.optBoolean("isDrc", false),
+                        audio.optLong("bitrate", 0),
                         durationMs,
-                        mime);
+                        mime,
+                        visitorData,
+                        poToken);
 
         return new StreamInfo(videoId, null, null, bootstrap,
                 audioFormat.itag, mime, audio.optLong("bitrate", 0),
                 audio.optLong("contentLength", 0), client.key + "+sabr");
+    }
+
+    private static String visitorDataOf(JSONObject response) {
+        JSONObject context = response.optJSONObject("responseContext");
+        if (context == null) {
+            return null;
+        }
+        String visitor = context.optString("visitorData", null);
+        return visitor != null && !visitor.isEmpty() ? visitor : null;
+    }
+
+    /** Minimal base64url encoder (no padding) for the player poToken field. */
+    static String base64Url(byte[] data) {
+        final char[] alphabet =
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".toCharArray();
+        StringBuilder out = new StringBuilder((data.length * 4 + 2) / 3);
+        int buffer = 0;
+        int bits = 0;
+        for (byte b : data) {
+            buffer = (buffer << 8) | (b & 0xff);
+            bits += 8;
+            while (bits >= 6) {
+                out.append(alphabet[(buffer >> (bits - 6)) & 0x3f]);
+                bits -= 6;
+            }
+        }
+        if (bits > 0) {
+            out.append(alphabet[(buffer << (6 - bits)) & 0x3f]);
+        }
+        return out.toString();
     }
 
     private static byte[] decodeBase64Url(String value) {
@@ -800,6 +1148,34 @@ public final class YtMusic {
             }
         }
         return bestWithinCap != null ? bestWithinCap : bestAny;
+    }
+
+    /** Best mp4 (AAC) SABR format for M4A downloads. */
+    static JSONObject pickSabrMp4(JSONArray formats) {
+        JSONObject best = null;
+        long bestBitrate = -1;
+        if (formats == null) {
+            return null;
+        }
+        for (int i = 0; i < formats.length(); i++) {
+            JSONObject format = formats.optJSONObject(i);
+            if (format == null) {
+                continue;
+            }
+            String mime = format.optString("mimeType", "");
+            if (!mime.startsWith("audio/mp4")) {
+                continue;
+            }
+            if (!hasSabrIdentity(format)) {
+                continue;
+            }
+            long bitrate = format.optLong("bitrate", 0);
+            if (bitrate > bestBitrate) {
+                bestBitrate = bitrate;
+                best = format;
+            }
+        }
+        return best;
     }
 
     /** Best Opus/WebM SABR format (MKA downloads ignore the quality cap). */

@@ -20,6 +20,13 @@ public final class AppWiring {
     private static final String KEY_DOWNLOAD_FORMAT = "download_format";
     private static final String KEY_THEME_MODE = "theme_mode";
 
+    /**
+     * WebView-backed BotGuard PoToken provider (isolated in potweb).
+     * Set false to disable the feature; delete the package + asset and the
+     * install call below to remove it completely.
+     */
+    private static final boolean ENABLE_PO_TOKEN = true;
+
     /** The data layer reads preferences through this interface only. */
     private static final com.ylight.app.core.UserSettings CORE_SETTINGS =
             new com.ylight.app.core.UserSettings() {
@@ -93,6 +100,9 @@ public final class AppWiring {
                 .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
         searchHistory = store;
         com.ylight.app.core.UserSettingsStore.set(CORE_SETTINGS);
+        if (ENABLE_PO_TOKEN) {
+            com.ylight.app.potweb.WebViewPoToken.install(context.getApplicationContext());
+        }
         resetStealthOnNetworkChange(context.getApplicationContext());
     }
 

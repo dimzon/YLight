@@ -71,6 +71,16 @@ public final class InnerTubeClients {
             "Mozilla/5.0 (Linux armeabi-v7a; Android 7.1.2; Fire OS 6.0) Cobalt/22.lts.3.306369-gold (unlike Gecko) v8/8.8.278.8-jit gles Starboard/13, Amazon_ATV_mediatek8695_2019/NS6294 (Amazon, AFTMM, Wireless) com.amazon.firetv.youtube/22.3.r2.v66.0",
             "www.youtube.com", "7", null, null, 7);
 
+    /**
+     * Old embedded TV client: the only one that still serves full SABR
+     * streams without BotGuard attestation (SmartTube's current playback
+     * client; observed on a fresh guest install, 2026-12).
+     */
+    public static final Client TVHTML5_SIMPLY = new Client(
+            "TVHTML5_SIMPLY", "TVHTML5_SIMPLY", "1.0",
+            "Mozilla/5.0 (Linux armeabi-v7a; Android 7.1.2; Fire OS 6.0) Cobalt/22.lts.3.306369-gold (unlike Gecko) v8/8.8.278.8-jit gles Starboard/13, Amazon_ATV_mediatek8695_2019/NS6294 (Amazon, AFTMM, Wireless) com.amazon.firetv.youtube/22.3.r2.v66.0",
+            "www.youtube.com", "74", null, null, 74);
+
     /** iOS YouTube Producer: SABR responses carry no attestation status. */
     public static final Client IOS_PRODUCER = new Client(
             "IOS_PRODUCER", "IOS_PRODUCER", "0.147.945",
@@ -82,6 +92,16 @@ public final class InnerTubeClients {
 
     /** Identity for YouTube Music data APIs (search/browse/next). */
     public static final Client MUSIC = WEB_REMIX;
+
+    /** Client by its diagnostic key, or null. */
+    public static Client byKey(String key) {
+        for (Client client : PLAYBACK_ORDER) {
+            if (client.key.equals(key)) {
+                return client;
+            }
+        }
+        return null;
+    }
 
     private InnerTubeClients() {
     }
