@@ -102,6 +102,8 @@ final class SabrCodec {
 
     // ---------------------------------------------------------------- request
 
+    private static final byte[] EMPTY_BYTES = new byte[0];
+
     static byte[] encodeRequest(SabrBootstrap bootstrap, long playerTimeMs,
                                 boolean initialized, byte[] playbackCookie,
                                 byte[] poToken) {
@@ -240,9 +242,10 @@ final class SabrCodec {
                 if (poToken != null && poToken.length > 0) {
                     w.bytes(2, poToken);
                 }
-                if (playbackCookie != null && playbackCookie.length > 0) {
-                    w.bytes(3, playbackCookie);
-                }
+                // Field 3 is always present: SmartTube sets it to an empty
+                // ByteString before any policy arrives, and a streamer
+                // context without it is treated as incomplete.
+                w.bytes(3, playbackCookie != null ? playbackCookie : EMPTY_BYTES);
                 if (contexts != null) {
                     for (final Context context : contexts) {
                         w.message(5, new ProtoWriter.Block() {

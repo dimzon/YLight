@@ -61,18 +61,6 @@ public final class SabrDownloader {
      * Downloads the whole track. {@code target} is replaced atomically.
      * Blocking; call from a worker thread.
      */
-    /** A 403 is retried this many times before the download gives up. */
-    private static final int MAX_403_RETRIES = 5;
-    private static final long MAX_BACKOFF_MS = 15000;
-
-    private static void sleepQuietly(long ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
     /** Reads a failed UMP response and renders its parts for diagnostics. */
     private static String readErrorDetail(Response response) {
         try {
@@ -151,10 +139,13 @@ public final class SabrDownloader {
         int endSegment = -1;
         boolean endOfTrack = false;
         int requests = 1;
+        final String potParam = bootstrap.poToken != null && bootstrap.poToken.length > 0
+                ? java.util.Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString(bootstrap.poToken)
+                : null;
         int requestsWithoutProgress = 0;
         boolean success = false;
         long backoffMs = 0;
-        int attemptsOn403 = 0;
         final java.util.Map<Integer, SabrCodec.Context> contexts =
                 new java.util.LinkedHashMap<Integer, SabrCodec.Context>();
 
@@ -177,10 +168,18 @@ public final class SabrDownloader {
                 byte[] body = SabrCodec.encodeRequest(
                         bootstrap, requestPlayerTimeMs, initialized, playbackCookie, bootstrap.poToken,
                         firstSequence, lastSequence, 0, lastEndMs, contexts.values());
-                // The streaming URL is taken verbatim from the player
-                // response: SmartTube does not append pot either, the
-                // attestation travels in the streamer context.
                 String requestUrl = withRequestNumber(url, requests);
+                if (potParam != null && requestUrl.indexOf("pot=") < 0) {
+                    // SmartTube appends the session PoToken to the streaming
+                    // URL itself (unpadded base64url); the URL is rewritten
+                    // through its query parser so the param survives later
+                    // rn/cver edits. Without it the front end refuses (403).
+                    int rn = requestUrl.lastIndexOf("&rn=");
+                    requestUrl = rn < 0
+                            ? requestUrl + "&pot=" + potParam
+                            : requestUrl.substring(0, rn) + "&pot=" + potParam
+                            + requestUrl.substring(rn);
+                }
                 requests++;
 
                 Request.Builder requestBuilder = new Request.Builder()
@@ -205,36 +204,36 @@ public final class SabrDownloader {
                 YLog.d(TAG, "sabr request #" + requests + " -> "
                         + truncateUrl(request.url().toString()) + " body="
                         + body.length + "B");
-                if (requests == 1) {
-                    YLog.d(TAG, "sabr url full: " + request.url());
-                    YLog.d(TAG, "sabr body b64: " + java.util.Base64.getEncoder()
-                            .encodeToString(body));
+                if (requests <= 3) {
+                    YLog.d(TAG, "sabr url full #" + requests + ": " + request.url());
+                    YLog.d(TAG, "sabr headers: ua="
+                            + (bootstrap.userAgent == null ? "none" : "set")
+                            + " visitor=" + (bootstrap.visitorData == null ? "none" : "set")
+                            + " pot=" + (bootstrap.poToken == null ? 0 : bootstrap.poToken.length)
+                            + "B client=" + bootstrap.clientNameId + " ver="
+                            + bootstrap.clientVersion);
+                    YLog.d(TAG, "sabr body b64 #" + requests + ": "
+                            + java.util.Base64.getEncoder().encodeToString(body));
                 }
                 dumpProbeRequest(request);
 
                 int sequenceBefore = lastSequence;
                 Response response = client.newCall(request).execute();
                 YLog.d(TAG, "sabr response #" + requests + " <- " + response.code()
-                        + " " + response.header("Content-Type"));
+                        + " " + response.header("Content-Type") + " len="
+                        + response.header("Content-Length")
+                        + " encoding=" + response.header("Content-Encoding"));
                 try {
                     if (!response.isSuccessful()) {
+                        // A 403 here is the server refusing this session
+                        // outright (attestation not accepted). Retrying it in
+                        // a tight loop only burns the account's egress
+                        // reputation, so fail fast and let the caller fall
+                        // back to another source.
                         String detail = readErrorDetail(response);
-                        if (response.code() == 403 && attemptsOn403 < MAX_403_RETRIES) {
-                            // The short unattested allowance ran out: the
-                            // stream may resume once the server re-opens it.
-                            attemptsOn403++;
-                            backoffMs = Math.min(backoffMs > 0 ? backoffMs * 2 : 1000,
-                                    MAX_BACKOFF_MS);
-                            YLog.w(TAG, "SABR 403 " + detail + " - retry in "
-                                    + backoffMs + " ms (" + attemptsOn403 + "/"
-                                    + MAX_403_RETRIES + ")");
-                            sleepQuietly(backoffMs);
-                            continue;
-                        }
                         throw new IOException("SABR HTTP " + response.code()
                                 + (detail.isEmpty() ? "" : ": " + detail));
                     }
-                    attemptsOn403 = 0;
                     String contentType = response.header("Content-Type", "");
                     if (contentType != null && !contentType.isEmpty()
                             && !contentType.startsWith("application/vnd.yt-ump")) {

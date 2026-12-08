@@ -1039,6 +1039,16 @@ public final class YtMusic {
         if (responseContext != null) {
             visitorData = responseContext.optString("visitorData", null);
         }
+        // The PoToken is bound to the visitor it was minted for. A TV
+        // session token therefore also dictates the SABR identity: sending
+        // the token with another visitor makes the server refuse (403).
+        if (streamingPot != null) {
+            String tvVisitor = com.ylight.app.pot.PoTokenStore.tvVisitorData();
+            if (tvVisitor != null) {
+                YLog.i(TAG, client.key + ": SABR visitor -> TV session visitor");
+                visitorData = tvVisitor;
+            }
+        }
         byte[] poToken = streamingPot != null ? streamingPot
                 : com.ylight.app.pot.PoTokenStore.tokenFor(visitorData);
         if (poToken != null) {
