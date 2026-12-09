@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light coral gradient, vector-only: scales to any density, ~1 KB in the APK. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="linear"
+                android:angle="315"
+                android:startColor="#FFB6A6"
+                android:centerColor="#FF8378"
+                android:endColor="#C93C39" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.30"
+                android:centerY="0.20"
+                android:gradientRadius="72%p"
+                android:startColor="#7AFFE0D2"
+                android:endColor="#00FFE0D2" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.50"
+                android:centerY="0.60"
+                android:gradientRadius="46%p"
+                android:startColor="#4A4E0604"
+                android:endColor="#004E0604" />
+        </shape>
+    </item>
+</layer-list>

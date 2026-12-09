@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">YLight</string>
+    <string name="app_name">Граммофонъ</string>
     <string name="tab_home">Головна</string>
     <string name="home_loading">Завантаження рекомендацій…</string>
     <string name="home_recommendations">Для вас</string>

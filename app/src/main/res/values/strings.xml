@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">YLight</string>
+    <string name="app_name">Граммофонъ</string>
     <string name="tab_home">Home</string>
     <string name="home_loading">Loading recommendations…</string>
     <string name="home_recommendations">For you</string>
@@ -49,7 +49,7 @@
     <string name="library_channel_videos">%1$s: %2$d videos</string>
     <string name="download_channel">Downloads</string>
     <string name="playback_channel">Playback</string>
-    <string name="playback_notification_title">YLight</string>
+    <string name="playback_notification_title">Граммофонъ</string>
     <string name="download_notification_title">Downloading…</string>
     <string name="download_notification_progress">Downloading… %1$d%%</string>
     <string name="download_done">Download complete</string>
