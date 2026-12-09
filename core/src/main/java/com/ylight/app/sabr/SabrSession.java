@@ -295,12 +295,16 @@ public final class SabrSession {
         if (bootstrap.userAgent != null) {
             requestBuilder.header("User-Agent", bootstrap.userAgent);
         }
-        if (bootstrap.visitorData != null && !bootstrap.visitorData.isEmpty()) {
-            requestBuilder.header("X-Goog-Visitor-Id", bootstrap.visitorData);
-        }
-        if (bootstrap.origin != null) {
-            requestBuilder.header("Origin", bootstrap.origin);
-            requestBuilder.header("Referer", bootstrap.origin + "/");
+        // The reference sends only Accept, Content-Type and User-Agent;
+        // the extra identity headers are a debug option (see SabrDownloader).
+        if (SabrDownloader.SABR_EXTRA_HEADERS) {
+            if (bootstrap.visitorData != null && !bootstrap.visitorData.isEmpty()) {
+                requestBuilder.header("X-Goog-Visitor-Id", bootstrap.visitorData);
+            }
+            if (bootstrap.origin != null) {
+                requestBuilder.header("Origin", bootstrap.origin);
+                requestBuilder.header("Referer", bootstrap.origin + "/");
+            }
         }
 
         int sequenceBefore = lastSequence;

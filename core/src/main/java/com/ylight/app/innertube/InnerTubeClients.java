@@ -62,6 +62,15 @@ public final class InnerTubeClients {
             "www.youtube.com", "1", null, null, 1);
 
     /**
+     * The exact web client SmartTube uses for its second player request: the
+     * same version and user agent it sends, so the headers match the body.
+     */
+    public static final Client WEB_PLAYER = new Client(
+            "WEB", "WEB", "2.20260907.06.00",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "www.youtube.com", "1", null, null, 1);
+
+    /**
      * TV client for authenticated requests: bearer tokens work with TV
      * clients (web clients expect SAPISIDHASH cookies). Same UA/Referer pair
      * SmartTube uses.
@@ -88,7 +97,7 @@ public final class InnerTubeClients {
             "youtubei.googleapis.com", "92", null, "iPhone16,2", 92);
 
     /** Fallback order for playback extraction (direct URL, then SABR). */
-    public static final Client[] PLAYBACK_ORDER = { IOS_PRODUCER, ANDROID, IOS, ANDROID_VR, WEB_REMIX };
+    public static final Client[] PLAYBACK_ORDER = { IOS_PRODUCER, IOS, ANDROID_VR, WEB_REMIX };
 
     /** Identity for YouTube Music data APIs (search/browse/next). */
     public static final Client MUSIC = WEB_REMIX;

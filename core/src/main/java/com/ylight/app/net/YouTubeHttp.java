@@ -1,0 +1,301 @@
+package com.ylight.app.net;
+
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+
+import com.ylight.app.innertube.CookieStore;
+import com.ylight.app.kvn.KvnOkHttp;
+
+/**
+ * The one place YouTube traffic is configured and issued.
+ *
+ * Every HTTP call to YouTube (InnerTube JSON, the /tv page, tv_config,
+ * att/get, GenerateIT, the player JS, SABR media) goes through this class:
+ * proxy, cookie jar, timeouts, HTTP/1.1 and the KVN transport are decided
+ * here and nowhere else. Call sites never build a client of their own - that
+ * is how a client once ended up without the proxy and another without the
+ * cookies.
+ */
+public final class YouTubeHttp {
+
+    /** Media sessions stream for minutes: no read timeout. */
+    public static final MediaType JSON = MediaType.parse("application/json");
+    public static final MediaType JSON_PROTOBUF =
+            MediaType.parse("application/json+protobuf");
+    public static final MediaType PROTOBUF =
+            MediaType.parse("application/x-protobuf");
+
+    private static volatile YouTubeHttp instance;
+
+    private final OkHttpClient api;
+    private final OkHttpClient stealth;
+    private final OkHttpClient stream;
+    private final boolean proxyConfigured;
+
+    private volatile boolean stealthActive;
+
+    public static YouTubeHttp get() {
+        if (instance == null) {
+            synchronized (YouTubeHttp.class) {
+                if (instance == null) {
+                    instance = new YouTubeHttp();
+                }
+            }
+        }
+        return instance;
+    }
+
+    /** Drops the clients; the next call rebuilds them (e.g. a proxy change). */
+    public static void reset() {
+        synchronized (YouTubeHttp.class) {
+            instance = null;
+        }
+    }
+
+    private YouTubeHttp() {
+        java.net.Proxy proxy = proxy();
+        proxyConfigured = proxy != null;
+
+        api = baseBuilder(proxy).build();
+        stream = baseBuilder(proxy)
+                .readTimeout(0, TimeUnit.MILLISECONDS)
+                .writeTimeout(0, TimeUnit.MILLISECONDS)
+                .build();
+
+        OkHttpClient.Builder kvn = baseBuilder(proxy);
+        // With a proxy configured the traffic is already routed elsewhere:
+        // KVN's DoH + socket factory would resolve and connect around it.
+        if (!proxyConfigured) {
+            KvnOkHttp.install(kvn, null, dpiHosts());
+        }
+        stealth = kvn.build();
+    }
+
+    /** Hosts whose TLS ClientHello KVN fragments (DPI bypass). */
+    public static java.util.Set<String> dpiHosts() {
+        return new java.util.LinkedHashSet<String>(java.util.Arrays.asList(
+                "youtube.com",
+                "www.youtube.com",
+                "music.youtube.com",
+                "*.googlevideo.com",
+                "youtubei.googleapis.com",
+                "oauth2.googleapis.com",
+                "www.googleapis.com",
+                "i.ytimg.com",
+                "lh3.googleusercontent.com",
+                "yt3.ggpht.com"));
+    }
+
+    private static OkHttpClient.Builder baseBuilder(java.net.Proxy proxy) {
+        OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .cookieJar(CookieStore.get())
+                // The reference sends cookies only with the /tv page; every
+                // JSON call goes without them. A Cookie whose visitor differs
+                // from the body's visitorData makes the session inconsistent
+                // and the attested SABR refuses it. A network interceptor is
+                // required: the cookie jar fills the header after the
+                // application interceptors have run.
+                .addNetworkInterceptor(new okhttp3.Interceptor() {
+                    @Override
+                    public Response intercept(okhttp3.Interceptor.Chain chain)
+                            throws IOException {
+                        Request request = chain.request();
+                        boolean tvPage = "GET".equals(request.method())
+                                && "/tv".equals(request.url().encodedPath());
+                        if (!tvPage && request.header("Cookie") != null) {
+                            request = request.newBuilder().removeHeader("Cookie").build();
+                        }
+                        // Only the requests that asked for "gzip, deflate"
+                        // are unpacked here; the rest keep OkHttp's own gzip
+                        // handling, as the reference does.
+                        boolean browserEncoding = "gzip, deflate"
+                                .equals(request.header("Accept-Encoding"));
+                        Response response = chain.proceed(request);
+                        String encoding = response.header("Content-Encoding", "");
+                        if (!browserEncoding || encoding.isEmpty()
+                                || response.body() == null
+                                || "identity".equalsIgnoreCase(encoding)) {
+                            return response;
+                        }
+                        byte[] plain = unpack(response.body().bytes(), encoding);
+                        okhttp3.ResponseBody body = okhttp3.ResponseBody.create(
+                                response.body().contentType(), plain);
+                        return response.newBuilder()
+                                .header("Content-Encoding", "")
+                                .body(body)
+                                .build();
+                    }
+                })
+                // SmartTube forces HTTP/1.1: YouTube's h2 path answers some
+                // attested requests differently.
+                .protocols(java.util.Collections.singletonList(
+                        okhttp3.Protocol.HTTP_1_1));
+        if (proxy != null) {
+            builder.proxy(proxy);
+            // Resolve the proxy host through the system resolver, not DoH.
+            builder.dns(okhttp3.Dns.SYSTEM);
+        }
+        return builder;
+    }
+
+    /** Proxy from the system properties the settings screen publishes. */
+    private static java.net.Proxy proxy() {
+        String host = System.getProperty("https.proxyHost");
+        String port = System.getProperty("https.proxyPort");
+        if (host == null || host.isEmpty() || port == null || port.isEmpty()) {
+            return null;
+        }
+        try {
+            return new java.net.Proxy(java.net.Proxy.Type.HTTP,
+                    java.net.InetSocketAddress.createUnresolved(host,
+                            Integer.parseInt(port)));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    public boolean isStealthActive() {
+        return stealthActive;
+    }
+
+    public boolean isProxyConfigured() {
+        return proxyConfigured;
+    }
+
+    /** API client: direct first, KVN after the first direct failure. */
+    public OkHttpClient api() {
+        return stealthActive ? stealth : api;
+    }
+
+    /** Plain API client without KVN promotion. */
+    public OkHttpClient plain() {
+        return api;
+    }
+
+    /** Media sessions: no read timeout. */
+    public OkHttpClient stream() {
+        return stream;
+    }
+
+    /** Marks the direct path as failed so KVN takes over, like Rutorushka. */
+    public void promoteStealth() {
+        stealthActive = true;
+    }
+
+    public Response execute(Request request) throws IOException {
+        return api().newCall(request).execute();
+    }
+
+    // ------------------------------------------------------------- calls
+
+    /** GET with JSON-ish headers (the page and the att/get challenge). */
+    public Response get(String url, String userAgent) throws IOException {
+        Request request = new Request.Builder()
+                .url(url)
+                .header("User-Agent", userAgent)
+                .header("Accept", "application/json")
+                .header("accept-language", "en-US,en;q=0.7")
+                .build();
+        return execute(request);
+    }
+
+    /** GET with only a user agent: tv_config, player JS, interpreter. */
+    public Response getRaw(String url, String userAgent) throws IOException {
+        Request request = new Request.Builder()
+                .url(url)
+                .header("User-Agent", userAgent)
+                .build();
+        return execute(request);
+    }
+
+    /**
+     * GET a page as text with the browser's "gzip, deflate": the network
+     * interceptor unpacks it, so this is a plain read.
+     */
+    public String getPageText(String url, String userAgent) throws IOException {
+        Request request = new Request.Builder()
+                .url(url)
+                .header("User-Agent", userAgent)
+                .header("Accept-Encoding", "gzip, deflate")
+                .build();
+        try (Response response = execute(request)) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException("HTTP " + response.code() + " for " + url);
+            }
+            return response.body().string();
+        }
+    }
+
+    private static byte[] unpack(byte[] raw, String encoding) throws IOException {
+        if (raw.length < 2 || encoding == null || encoding.isEmpty()) {
+            return raw;
+        }
+        try {
+            if (encoding.contains("gzip") || (raw[0] == (byte) 0x1f && raw[1] == (byte) 0x8b)) {
+                return gunzip(raw);
+            }
+            if (encoding.contains("deflate")) {
+                return inflate(raw);
+            }
+        } catch (IOException e) {
+            return raw;
+        }
+        return raw;
+    }
+
+    private static byte[] gunzip(byte[] raw) throws IOException {
+        java.util.zip.GZIPInputStream in =
+                new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(raw));
+        return readAll(in);
+    }
+
+    private static byte[] inflate(byte[] raw) throws IOException {
+        // "deflate" is sent as zlib by most servers; a raw stream is the
+        // fallback when the first attempt fails.
+        try {
+            return readAll(new java.util.zip.InflaterInputStream(
+                    new java.io.ByteArrayInputStream(raw),
+                    new java.util.zip.Inflater(false)));
+        } catch (IOException e) {
+            return readAll(new java.util.zip.InflaterInputStream(
+                    new java.io.ByteArrayInputStream(raw),
+                    new java.util.zip.Inflater(true)));
+        }
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws IOException {
+        try (java.io.InputStream stream = in) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = stream.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    /** POST JSON with the BotGuard service headers. */
+    public Response postJson(String url, String body, MediaType type,
+                             String userAgent, String apiKey) throws IOException {
+        Request request = new Request.Builder()
+                .url(url)
+                // Bytes, not a String: OkHttp appends "; charset=utf-8" to a
+                // String body, and the reference sends the bare media type.
+                .post(RequestBody.create(type, body.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .header("User-Agent", userAgent)
+                .header("Accept", "application/json")
+                .header("x-goog-api-key", apiKey)
+                .header("x-user-agent", "grpc-web-javascript/0.1")
+                .build();
+        return api().newCall(request).execute();
+    }
+}

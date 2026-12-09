@@ -112,7 +112,6 @@ public final class DownloadService extends Service {
         File part = new File(dir, videoId + "." + extension + ".part");
 
         if (info.sabr != null && (info.url == null || info.url.isEmpty())) {
-            // No direct URL: buffer the SABR session (WebM/Opus) to the part file.
             com.ylight.app.sabr.SabrDownloader.download(info.sabr, part);
         } else {
             OkHttpClient client = InnerTube.plainClient().newBuilder()

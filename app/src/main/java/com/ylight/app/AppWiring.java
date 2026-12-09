@@ -19,6 +19,9 @@ public final class AppWiring {
     private static final String KEY_AUDIO_QUALITY = "audio_quality";
     private static final String KEY_DOWNLOAD_FORMAT = "download_format";
     private static final String KEY_THEME_MODE = "theme_mode";
+    private static final String KEY_PROXY_ENABLED = "proxy_enabled";
+    private static final String KEY_PROXY_HOST = "proxy_host";
+    private static final String KEY_PROXY_PORT = "proxy_port";
 
     /**
      * WebView-backed BotGuard PoToken provider (isolated in potweb).
@@ -98,9 +101,14 @@ public final class AppWiring {
 
         settings = context.getApplicationContext()
                 .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
+        applyProxy();
+        installCookieStore(context.getApplicationContext());
         searchHistory = store;
         com.ylight.app.core.UserSettingsStore.set(CORE_SETTINGS);
         if (ENABLE_PO_TOKEN) {
+            // The TV player's own n transform (WebView, shipped assets).
+            com.ylight.app.innertube.TvPlayerExtras.setMediaUrlProcessor(
+                    new com.ylight.app.player.TvPlayerRuntime(context.getApplicationContext()));
             com.ylight.app.potweb.WebViewPoToken.install(context.getApplicationContext());
         }
         resetStealthOnNetworkChange(context.getApplicationContext());
@@ -108,6 +116,82 @@ public final class AppWiring {
 
     public static LibraryRepository library() {
         return library;
+    }
+
+    // ----------------------------------------------------------------- proxy
+
+    /** Cookies of the YouTube session, kept between runs (SharedPreferences). */
+    private static void installCookieStore(final Context context) {
+        final SharedPreferences prefs = context
+                .getSharedPreferences("ylight_cookies", Context.MODE_PRIVATE);
+        com.ylight.app.innertube.CookieStore.get().install(
+                new com.ylight.app.innertube.CookieStore.Persistence() {
+                    @Override
+                    public byte[] load() {
+                        String value = prefs.getString("jar", null);
+                        if (value == null || value.isEmpty()) {
+                            return null;
+                        }
+                        return android.util.Base64.decode(value, android.util.Base64.NO_WRAP);
+                    }
+
+                    @Override
+                    public void save(byte[] data) {
+                        prefs.edit().putString("jar",
+                                android.util.Base64.encodeToString(data,
+                                        android.util.Base64.NO_WRAP)).apply();
+                    }
+                });
+    }
+
+    /**
+     * HTTP proxy preference, like SmartTube's "enable web proxy": the host and
+     * port are published as Java system properties, and every OkHttp client
+     * (InnerTube and the SABR sessions) picks them up. Empty or disabled means
+     * a direct connection.
+     */
+    public static boolean isProxyEnabled() {
+        return settings != null && settings.getBoolean(KEY_PROXY_ENABLED, false);
+    }
+
+    public static String proxyHost() {
+        return settings != null ? settings.getString(KEY_PROXY_HOST, "") : "";
+    }
+
+    public static String proxyPort() {
+        return settings != null ? settings.getString(KEY_PROXY_PORT, "") : "";
+    }
+
+    public static void setProxy(boolean enabled, String host, String port) {
+        if (settings == null) {
+            return;
+        }
+        settings.edit()
+                .putBoolean(KEY_PROXY_ENABLED, enabled)
+                .putString(KEY_PROXY_HOST, host == null ? "" : host.trim())
+                .putString(KEY_PROXY_PORT, port == null ? "" : port.trim())
+                .apply();
+        applyProxy();
+        com.ylight.app.innertube.InnerTube.reset();
+        Log.i("AppWiring", "proxy enabled=" + enabled + " " + host + ":" + port);
+    }
+
+    /** Publishes or clears the proxy system properties the clients read. */
+    private static void applyProxy() {
+        boolean enabled = isProxyEnabled();
+        String host = proxyHost();
+        String port = proxyPort();
+        if (enabled && !host.isEmpty() && !port.isEmpty()) {
+            System.setProperty("http.proxyHost", host);
+            System.setProperty("http.proxyPort", port);
+            System.setProperty("https.proxyHost", host);
+            System.setProperty("https.proxyPort", port);
+        } else {
+            System.clearProperty("http.proxyHost");
+            System.clearProperty("http.proxyPort");
+            System.clearProperty("https.proxyHost");
+            System.clearProperty("https.proxyPort");
+        }
     }
 
     public static SearchHistoryRepository searchHistory() {

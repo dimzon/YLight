@@ -74,6 +74,62 @@ public final class TestDownloadActivity extends Activity {
             YtMusic.SABR_CLIENT_OVERRIDE = sabrClient;
             Log.i(TAG, "SABR client override: " + sabrClient);
         }
+        String potChallenge = getIntent().getStringExtra("potChallenge");
+        if (potChallenge != null && !potChallenge.isEmpty()) {
+            com.ylight.app.pot.PoTokenStore.invalidateCache();
+            com.ylight.app.potweb.WebViewPoToken.CHALLENGE_SOURCE = potChallenge;
+            Log.i(TAG, "PoToken challenge source: " + potChallenge);
+        }
+        String cpn = getIntent().getStringExtra("cpn");
+        if (cpn != null && !cpn.isEmpty()) {
+            YtMusic.CPN_OVERRIDE = cpn;
+            Log.i(TAG, "cpn fixed: " + cpn);
+        }
+        // Debug: run with a token captured elsewhere (the reference's kept
+        // token), to separate "our request" from "our token".
+        String fixedPot = getIntent().getStringExtra("fixedPot");
+        if (fixedPot != null && !fixedPot.isEmpty()) {
+            final String pot = fixedPot;
+            final String visitor = getIntent().getStringExtra("fixedVisitor");
+            final String room = getIntent().getStringExtra("fixedRoom");
+            com.ylight.app.pot.PoTokenStore.set(new com.ylight.app.pot.PoTokenProvider() {
+                @Override
+                public byte[] tokenFor(String identifier) {
+                    return android.util.Base64.decode(
+                            pot.replace('-', '+').replace('_', '/'),
+                            android.util.Base64.DEFAULT);
+                }
+
+                @Override
+                public String tvVisitorData() {
+                    return visitor;
+                }
+
+                @Override
+                public String livingRoomPoTokenId() {
+                    return room;
+                }
+            });
+            Log.i(TAG, "fixed PoToken in use, room=" + room);
+        }
+        if (getIntent().getBooleanExtra("egress", false)) {
+            probeEgress();
+            return;
+        }
+        String sabrUrl = getIntent().getStringExtra("sabrUrl");
+        String sabrUrlFile = getIntent().getStringExtra("sabrUrlFile");
+        if (sabrUrlFile != null && !sabrUrlFile.isEmpty()) {
+            try {
+                sabrUrl = new String(readAll(new java.io.File(getFilesDir(), sabrUrlFile)),
+                        "UTF-8").trim();
+            } catch (Exception e) {
+                Log.w(TAG, "sabr url file failed: " + e);
+            }
+        }
+        if (sabrUrl != null && !sabrUrl.isEmpty()) {
+            replaySabr(sabrUrl, getIntent().getStringExtra("sabrBodyFile"));
+            return;
+        }
         if (getIntent().getBooleanExtra("noPot", false)) {
             com.ylight.app.pot.PoTokenStore.clear();
             Log.i(TAG, "PoToken provider disabled for this run");
@@ -121,6 +177,95 @@ public final class TestDownloadActivity extends Activity {
         }
         Log.w(TAG, "no videoId/query extra");
         finish();
+    }
+
+    /** Debug: POST a captured SABR request and report what the server says. */    private void replaySabr(final String url, final String bodyName) {
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    java.io.File file = bodyName != null && bodyName.startsWith("/")
+                            ? new java.io.File(bodyName)
+                            : new java.io.File(getFilesDir(), bodyName);
+                    byte[] body = readAll(file);
+                    okhttp3.Request request = new okhttp3.Request.Builder()
+                            .url(url)
+                            .post(okhttp3.RequestBody.create(
+                                    okhttp3.MediaType.parse("application/x-protobuf"), body))
+                            .header("Accept", "application/vnd.yt-ump")
+                            .header("Content-Type", "application/x-protobuf")
+                            .build();
+                    Log.i(TAG, "sabr replay: " + url.length() + " url chars, body "
+                            + body.length + "B");
+                    try (okhttp3.Response response = com.ylight.app.sabr.SabrDownloader
+                            .sharedClient().newCall(request).execute()) {
+                        byte[] bytes = response.body() != null
+                                ? response.body().bytes() : new byte[0];
+                        Log.i(TAG, "sabr replay -> " + response.code() + " len="
+                                + bytes.length + " type="
+                                + response.header("Content-Type"));
+                        Log.i(TAG, "sabr replay headers: " + response.headers());
+                        if (bytes.length > 0 && bytes.length < 4096) {
+                            Log.i(TAG, "sabr replay body b64: "
+                                    + android.util.Base64.encodeToString(bytes,
+                                    android.util.Base64.NO_WRAP));
+                            Log.i(TAG, "sabr replay body hex: " + hexOf(bytes));
+                        }
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "sabr replay failed: " + e);
+                }
+            }
+        });
+    }
+
+    private static String hexOf(byte[] bytes) {
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            out.append(String.format("%02x", b));
+        }
+        return out.toString();
+    }
+
+    private static byte[] readAll(java.io.File file) throws java.io.IOException {
+        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    /**
+     * Debug: which address do our HTTP paths egress from? The player and the
+     * SABR requests must show the same one, or the token is rejected.
+     */
+    private void probeEgress() {
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                for (String url : new String[]{"http://api.ipify.org",
+                        "http://ifconfig.me/ip", "https://ipinfo.io/ip"}) {
+                    reportEgress("sabr", url, com.ylight.app.sabr.SabrDownloader.sharedClient());
+                    reportEgress("plain", url, com.ylight.app.innertube.InnerTube.plainClient());
+                }
+            }
+        });
+    }
+
+    private void reportEgress(String label, String url, okhttp3.OkHttpClient client) {
+        try {
+            okhttp3.Request request = new okhttp3.Request.Builder().url(url).build();
+            try (okhttp3.Response response = client.newCall(request).execute()) {
+                String body = response.body() != null ? response.body().string().trim() : "";
+                Log.i(TAG, "egress " + label + " " + url + " -> " + response.code() + " " + body);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "egress " + label + " " + url + " failed: " + e);
+        }
     }
 
     /**

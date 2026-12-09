@@ -38,6 +38,12 @@ public final class SabrBootstrap {
     public final String visitorData;
     /** BotGuard PoToken bytes for {@link #visitorData}; null = unattested. */
     public final byte[] poToken;
+    /**
+     * Music sessions are audio-only: the reference never names a video format
+     * in them (no selected or preferred video ids, no discard range), and the
+     * attested server rejects a request that does.
+     */
+    public boolean audioOnly = true;
 
     public SabrBootstrap(String videoId, String serverAbrStreamingUrl,
                          byte[] videoPlaybackUstreamerConfig, int clientNameId,

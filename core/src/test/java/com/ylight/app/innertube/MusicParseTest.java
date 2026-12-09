@@ -6,8 +6,10 @@ import org.junit.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -178,6 +180,27 @@ public class MusicParseTest {
         } finally {
             com.ylight.app.core.UserSettingsStore.set(null);
         }
+    }
+
+    @Test
+    public void keepsThePlayerMediaUrlAndOpaqueConfigUnchanged() throws Exception {
+        String url = "https://media.example/videoplayback?x=%2F&n=opaque&sig=dummy%3D";
+        byte[] config = {0x0a, 0x01, 0x7f, 0x22, 0x02, 0x11, 0x12};
+        org.json.JSONArray formats = new org.json.JSONArray()
+                .put(sabrFormat(251, "audio/webm", 160000))
+                .put(sabrFormat(160, "video/mp4", 120000).put("height", 144));
+        JSONObject response = new JSONObject()
+                .put("streamingData", new JSONObject().put("serverAbrStreamingUrl", url)
+                        .put("adaptiveFormats", formats))
+                .put("playerConfig", new JSONObject().put("mediaCommonConfig",
+                        new JSONObject().put("mediaUstreamerRequestConfig",
+                                new JSONObject().put("videoPlaybackUstreamerConfig",
+                                        Base64.getUrlEncoder().withoutPadding().encodeToString(config)))));
+
+        StreamInfo info = YtMusic.sabrAudio(response, "test", InnerTubeClients.TVHTML5, true, null);
+        assertNotNull(info);
+        assertEquals(url, info.sabr.serverAbrStreamingUrl);
+        assertArrayEquals(config, info.sabr.videoPlaybackUstreamerConfig);
     }
 
     @Test

@@ -33,9 +33,6 @@ public final class InnerTube {
     private static volatile InnerTube instance;
 
     /** Direct client first; KVN is promoted automatically on the first failure. */
-    private final OkHttpClient direct;
-    private final OkHttpClient kvn;
-    private volatile boolean stealthActive;
     private String visitorData; // best-effort, may stay null
     /** Visitor id learned from guest-only requests; never refreshed by signed-in calls. */
     private String guestVisitorData;
@@ -92,26 +89,14 @@ public final class InnerTube {
         java.net.Proxy proxy = httpProxy();
         if (proxy != null) {
             builder.proxy(proxy);
+            // Resolve the proxy host through the system resolver, not DoH.
+            builder.dns(okhttp3.Dns.SYSTEM);
             YLog.i(TAG, "HTTP proxy " + proxy.address());
         }
         return builder;
     }
 
     private InnerTube() {
-        OkHttpClient.Builder plain = withProxy(new OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                // SmartTube forces HTTP/1.1: YouTube's h2 path answers some
-                // attested requests differently (fixStreamResetError).
-                .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1)));
-        direct = plain.build();
-
-        OkHttpClient.Builder stealth = withProxy(new OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .protocols(java.util.Collections.singletonList(okhttp3.Protocol.HTTP_1_1)));
-        KvnOkHttp.install(stealth, null, dpiTargetHosts());
-        kvn = stealth.build();
     }
 
     public static InnerTube get() {
@@ -127,16 +112,16 @@ public final class InnerTube {
 
     /** Current client (direct until a failure promotes KVN, like Rutorushka). */
     public OkHttpClient httpClient() {
-        return stealthActive ? kvn : direct;
+        return com.ylight.app.net.YouTubeHttp.get().api();
     }
 
     public boolean isStealthActive() {
-        return stealthActive;
+        return com.ylight.app.net.YouTubeHttp.get().isStealthActive();
     }
 
     /** Starts over from the direct path (e.g. after a network change). */
     public void resetStealth() {
-        stealthActive = false;
+        com.ylight.app.net.YouTubeHttp.reset();
     }
 
     /**
@@ -146,50 +131,60 @@ public final class InnerTube {
      * from Rutorushka, with no user-visible switch.
      */
     public Response execute(Request request) throws IOException {
-        OkHttpClient current = stealthActive ? kvn : direct;
+        com.ylight.app.net.YouTubeHttp http = com.ylight.app.net.YouTubeHttp.get();
         try {
-            return current.newCall(request).execute();
+            return http.api().newCall(request).execute();
         } catch (IOException e) {
-            if (stealthActive) {
+            if (http.isStealthActive()) {
                 throw e;
             }
-            synchronized (this) {
-                if (!stealthActive) {
-                    stealthActive = true;
-                    YLog.i(TAG, "direct request failed, switching to KVN: " + e);
-                }
-            }
-            return kvn.newCall(request).execute();
+            http.promoteStealth();
+            YLog.i(TAG, "direct request failed, switching to KVN: " + e);
+            return http.api().newCall(request).execute();
         }
     }
 
     private static volatile OkHttpClient plainHttp;
 
     /**
-     * Plain client without KVN fragmentation/DoH. SABR sessions to
-     * googlevideo use this: their frontends tolerate the fragmented
-     * ClientHello poorly, and when a system proxy is active the
-     * fragmentation is unnecessary anyway.
+     * Plain client without KVN fragmentation/DoH: the same factory
+     * configuration as the main client, which already forces HTTP/1.1 and
+     * carries the cookie jar and the proxy. Callers that need a variant take
+     * {@code newBuilder()} of this.
      */
     public static OkHttpClient plainClient() {
         if (plainHttp == null) {
             synchronized (InnerTube.class) {
                 if (plainHttp == null) {
-                    plainHttp = withProxy(new OkHttpClient.Builder()
-                            .connectTimeout(10, TimeUnit.SECONDS)
-                            .readTimeout(20, TimeUnit.SECONDS)
-                            .protocols(java.util.Collections.singletonList(
-                                    okhttp3.Protocol.HTTP_1_1)))
-                            .build();
+                    plainHttp = com.ylight.app.net.YouTubeHttp.get().plain();
                 }
             }
         }
         return plainHttp;
     }
 
+    /** Long-lived media sessions (SABR): no read timeout, same factory. */
+    public static OkHttpClient streamClient() {
+        return com.ylight.app.net.YouTubeHttp.get().stream();
+    }
+
+    /**
+     * Drops the shared clients so a changed proxy takes effect on the next
+     * request. Called from the settings screen.
+     */
+    public static void reset() {
+        synchronized (InnerTube.class) {
+            // The clients are immutable once built: drop the instance so the
+            // next call rebuilds them from the factory with the new proxy.
+            instance = null;
+            plainHttp = null;
+            com.ylight.app.net.YouTubeHttp.reset();
+        }
+    }
+
     public JSONObject call(InnerTubeClients.Client client, String endpoint, JSONObject body)
             throws IOException, JSONException {
-        return call(client, endpoint, body, true);
+        return call(client, endpoint, body, null, true);
     }
 
     /**
@@ -198,11 +193,36 @@ public final class InnerTube {
      */
     public JSONObject callRaw(InnerTubeClients.Client client, String endpoint, JSONObject body)
             throws IOException, JSONException {
-        return call(client, endpoint, body, false);
+        return call(client, endpoint, body, null, false);
+    }
+
+    /**
+     * Raw variant with a pre-serialised body: the attested TV player request
+     * must be byte-identical to the reference (its builder writes ": " after
+     * keys), so the caller passes the exact string.
+     */
+    public JSONObject callRawJson(InnerTubeClients.Client client, String endpoint,
+                                  String body) throws IOException, JSONException {
+        return call(client, endpoint, null, body, false);
+    }
+
+    /**
+     * Raw body without the client-name/version headers: the reference's
+     * browse calls carry only the visitor header, exactly as captured.
+     */
+    public JSONObject callRawJsonPage(InnerTubeClients.Client client, String endpoint,
+                                      String body) throws IOException, JSONException {
+        return call(client, endpoint, null, body, false, false);
     }
 
     private JSONObject call(InnerTubeClients.Client client, String endpoint, JSONObject body,
-                            boolean injectContext)
+                            String rawBody, boolean injectContext)
+            throws IOException, JSONException {
+        return call(client, endpoint, body, rawBody, injectContext, true);
+    }
+
+    private JSONObject call(InnerTubeClients.Client client, String endpoint, JSONObject body,
+                            String rawBody, boolean injectContext, boolean clientHeaders)
             throws IOException, JSONException {
         boolean playback = isPlaybackEndpoint(endpoint);
         // TV playback attests with the TV session's identity (visitor from
@@ -223,13 +243,27 @@ public final class InnerTube {
         }
         String requestVisitor = tvVisitor != null ? tvVisitor
                 : playback && isAnonymousPlayback() ? guestVisitorData : visitorData;
-        if (injectContext) {
+        if (injectContext && body != null) {
             body.put("context", buildContext(client, requestVisitor, playback));
             if (requestVisitor != null && !body.has("visitorData")) {
                 body.put("visitorData", requestVisitor);
             }
         }
-        YLog.d(TAG, endpoint + " via " + client.key + " body: " + truncate(body.toString(), 500));
+        String serialized = rawBody != null ? rawBody : body.toString();
+        // The raw bodies already name their visitor; the header must match it.
+        if (requestVisitor == null && rawBody != null) {
+            try {
+                JSONObject parsed = new JSONObject(rawBody);
+                JSONObject ctx = parsed.optJSONObject("context");
+                JSONObject cl = ctx != null ? ctx.optJSONObject("client") : null;
+                if (cl != null) {
+                    requestVisitor = cl.optString("visitorData", null);
+                }
+            } catch (JSONException ignored) {
+                // keep null
+            }
+        }
+        YLog.d(TAG, endpoint + " via " + client.key + " body: " + truncate(serialized, 500));
 
         String requestUrl = "https://" + client.host + "/youtubei/v1/" + endpoint
                 + "?prettyPrint=false";
@@ -240,12 +274,15 @@ public final class InnerTube {
         Request.Builder rb = new Request.Builder()
                 .url(requestUrl)
                 .post(RequestBody.create(MediaType.parse("application/json"),
-                        body.toString().getBytes("UTF-8")))
-                .header("Content-Type", "application/json");
+                        serialized.getBytes("UTF-8")))
+                .header("Content-Type", "application/json")
+                // API calls carry the browser encoding; the BotGuard service
+                // calls keep OkHttp's plain gzip, as the reference does.
+                .header("Accept-Encoding", "gzip, deflate");
         if (client.userAgent != null) {
             rb.header("User-Agent", client.userAgent);
         }
-        if (client.clientIndex != null) {
+        if (clientHeaders && client.clientIndex != null) {
             rb.header("X-YouTube-Client-Name", client.clientIndex);
             rb.header("X-YouTube-Client-Version", client.clientVersion);
         }

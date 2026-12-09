@@ -88,6 +88,15 @@ public final class WebViewPoToken implements PoTokenProvider {
     private static final String USER_AGENT =
             InnerTubeClients.TVHTML5.userAgent;
 
+    /** OkHttpManager's own default agent, used for tv_config and the JS. */
+    private static final String OKHTTP_UA = "okhttp/3.12.13";
+
+    /**
+     * Debug: pins the challenge source ("att", "home"), null keeps the
+     * automatic order. Only the debug launcher sets it.
+     */
+    public static volatile String CHALLENGE_SOURCE;
+
     /** Longer tokens came from an untrusted BotGuard run: mint again. */
     private static final int MAX_TRUSTED_POT_LENGTH = 120;
     private static final int MAX_MINT_ATTEMPTS = 3;
@@ -115,6 +124,9 @@ public final class WebViewPoToken implements PoTokenProvider {
             Pattern.compile("\"visitorData\":\"(.*?)\"");
     private static final Pattern LIVING_ROOM_ID =
             Pattern.compile("\"LIVING_ROOM_PO_TOKEN_ID\":\"(.*?)\"");
+    /** The page script the reference fetches right after /tv. */
+    private static final Pattern KABUKI_SCRIPT =
+            Pattern.compile("/s/_/kabuki/_/js/[^\"'\\\\ ]+");
 
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -127,7 +139,19 @@ public final class WebViewPoToken implements PoTokenProvider {
     private volatile String sessionPotBase64Url;
     private volatile String tvVisitorData;
     private volatile String livingRoomId;
+    /** The /tv page, kept for the kabuki script fetch. */
+    private volatile String tvPage;
     private volatile long expirationMs = -1;
+
+    // Kept token, exactly SmartTube's KeptTokens.TvPoToken: the next run
+    // takes it while it is fresh instead of waiting for a mint, which is the
+    // only shape the attested server accepts without a fresh round trip.
+    private static final String PREFS = "ylight_kept_tokens";
+    private static final String KEY_POT = "tv_po_token";
+    private static final String KEY_VISITOR = "tv_visitor_data";
+    private static final String KEY_ROOM = "tv_living_room_id";
+    private static final String KEY_EXP = "tv_expiration_ms";
+    private static final String KEY_UA = "tv_user_agent";
 
     // Live WebView state; guarded by generationLock + main thread.
     private WebView webView;
@@ -156,6 +180,12 @@ public final class WebViewPoToken implements PoTokenProvider {
             return null;
         }
         synchronized (generationLock) {
+            // A kept token from a run before is taken while it is fresh,
+            // like SmartTube's KeptTokens: minting on every start is what
+            // makes a session look new to the attested server.
+            if (!sessionValid()) {
+                takeKeptToken();
+            }
             // BotGuard init fails about once per run ("webPoSignalOutput is
             // empty"): a whole-session retry absorbs that.
             for (int attempt = 0; attempt < 2 && !sessionValid(); attempt++) {
@@ -188,6 +218,46 @@ public final class WebViewPoToken implements PoTokenProvider {
         return pot != null && System.currentTimeMillis() < expirationMs;
     }
 
+    /**
+     * Takes the token a run before kept, when it is still fresh and was made
+     * as the same user agent - the checks of SmartTube's
+     * KeptTokens.loadTvPoToken.
+     */
+    private void takeKeptToken() {
+        android.content.SharedPreferences prefs =
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String pot = prefs.getString(KEY_POT, null);
+        String visitor = prefs.getString(KEY_VISITOR, null);
+        String room = prefs.getString(KEY_ROOM, null);
+        long exp = prefs.getLong(KEY_EXP, 0);
+        String ua = prefs.getString(KEY_UA, null);
+        if (pot == null || visitor == null || room == null) {
+            return;
+        }
+        if (System.currentTimeMillis() >= exp || !USER_AGENT.equals(ua)) {
+            Log.i(TAG, "kept TV PoToken not taken: expired or another user agent");
+            return;
+        }
+        sessionPotBase64Url = pot;
+        tvVisitorData = visitor;
+        livingRoomId = room;
+        expirationMs = exp;
+        Log.i(TAG, "kept TV PoToken taken: " + pot.length() + " chars, "
+                + ((exp - System.currentTimeMillis()) / 60000) + " min left");
+    }
+
+    /** Writes the minted token at once, so the next run can take it. */
+    private void storeKeptToken(String pot) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_POT, pot)
+                .putString(KEY_VISITOR, tvVisitorData)
+                .putString(KEY_ROOM, livingRoomId)
+                .putLong(KEY_EXP, expirationMs)
+                .putString(KEY_UA, USER_AGENT)
+                .apply();
+        Log.i(TAG, "kept TV PoToken stored");
+    }
+
     private void resetSession() {
         requestKey = null;
         sessionPotBase64Url = null;
@@ -200,8 +270,10 @@ public final class WebViewPoToken implements PoTokenProvider {
 
     /** Under generationLock. Throws when any step fails. */
     private void mintSession() throws Exception {
-        fetchChallengeRequestKey(); // sanity: tv_config carries the key
-        fetchTvSessionIdentity();   // sets tvVisitorData + livingRoomId
+        // Reference order: the /tv page first (it establishes the TV session),
+        // then tv_config for the BotGuard request key.
+        fetchTvSessionIdentity();
+        fetchChallengeRequestKey();
         String livingRoom = livingRoomId;
         if (livingRoom == null || tvVisitorData == null) {
             throw new IllegalStateException(
@@ -239,6 +311,7 @@ public final class WebViewPoToken implements PoTokenProvider {
             Log.i(TAG, "TV PoToken session ready: " + best.length()
                     + " chars, visitor " + tvVisitorData);
             sessionPotBase64Url = best;
+            storeKeptToken(best);
         } finally {
             closeWebView();
         }
@@ -246,7 +319,9 @@ public final class WebViewPoToken implements PoTokenProvider {
 
     /** GET /tv_config -> BotGuard request key and the ready TV challenge. */
     private void fetchChallengeRequestKey() throws Exception {
-        String page = get(TV_CONFIG_URL);
+        String page = com.ylight.app.net.YouTubeHttp.get()
+                .getPageText(TV_CONFIG_URL, OKHTTP_UA);
+        com.ylight.app.innertube.TvPlayerExtras.observeTvConfig(page);
         Matcher matcher = CHALLENGE_REQUEST_KEY.matcher(page);
         if (!matcher.find()) {
             throw new IllegalStateException(
@@ -279,14 +354,47 @@ public final class WebViewPoToken implements PoTokenProvider {
         }
     }
 
+    /**
+     * The reference reaches the TV page with a live cookie jar (a browse
+     * before playback sets VISITOR_INFO1_LIVE and friends). One homepage GET
+     * with the TV client does the same: the jar then carries the visitor into
+     * /tv, so the living room id and the minted token belong to a session the
+     * server has already seen.
+     */
+    private void warmCookies() {
+        try {
+            String page = get("https://www.youtube.com/");
+            Log.i(TAG, "cookie warm-up: " + page.length() + " chars, jar "
+                    + com.ylight.app.innertube.CookieStore.get()
+                    .headerFor("www.youtube.com"));
+        } catch (Exception e) {
+            Log.w(TAG, "cookie warm-up failed: " + e);
+        }
+    }
+
     /** GET /tv -> livingRoomPoTokenId + visitorData (session identity). */
     private void fetchTvSessionIdentity() throws Exception {
-        String page = get(TV_PAGE_URL);
+        // The reference fetches the TV page with only a user agent and the
+        // browser's "gzip, deflate" encoding, which is sent explicitly here.
+        String page = com.ylight.app.net.YouTubeHttp.get()
+                .getPageText(TV_PAGE_URL, USER_AGENT);
+        com.ylight.app.innertube.TvPlayerExtras.get().observeTvPage(page);
         Matcher visitor = VISITOR_DATA.matcher(page);
         Matcher room = LIVING_ROOM_ID.matcher(page);
         tvVisitorData = visitor.find() ? visitor.group(1) : null;
         livingRoomId = room.find()
                 ? room.group(1).replace("\\u003d", "=") : null;
+        // The page is kept: its kabuki script is fetched later in the order
+        // the reference uses (after the interpreter, before GenerateIT).
+        tvPage = page;
+        // Carry the visitor as a cookie from now on, as the reference's
+        // persistent store does: the player and SABR calls then follow the
+        // same visitor the /tv page gave us.
+        if (tvVisitorData != null) {
+            com.ylight.app.innertube.CookieStore.get().seedVisitor(tvVisitorData);
+            Log.i(TAG, "visitor cookie seeded: "
+                    + com.ylight.app.innertube.CookieStore.visitorIdOf(tvVisitorData));
+        }
     }
 
     /** Creates the WebView on the main thread and loads po_token2.html. */
@@ -365,6 +473,7 @@ public final class WebViewPoToken implements PoTokenProvider {
             String html = readAsset("pot/po_token2.html");
             html = html.replaceFirst("</script>",
                     "\n" + JS_INTERFACE + ".downloadAndRunBotguard()</script>");
+            dumpWebViewBody("HTML", html);
             view.loadDataWithBaseURL("https://www.youtube.com", html,
                     "text/html", "utf-8", null);
         } catch (Throwable t) {
@@ -423,6 +532,25 @@ public final class WebViewPoToken implements PoTokenProvider {
         }
     }
 
+    /**
+     * Writes exactly what is executed in the WebView (HTML body and the JS
+     * snippets), so it can be compared with the reference byte for byte.
+     */
+    private void dumpWebViewBody(String section, String body) {
+        try {
+            java.io.File file = new java.io.File(context.getFilesDir(),
+                    "st-webview-body.txt");
+            java.io.FileOutputStream out = new java.io.FileOutputStream(file, true);
+            out.write(("=== " + section + " " + body.length() + " chars ===\n")
+                    .getBytes("UTF-8"));
+            out.write(body.getBytes("UTF-8"));
+            out.write("\n".getBytes("UTF-8"));
+            out.close();
+        } catch (Exception e) {
+            Log.w(TAG, "webview dump failed: " + e);
+        }
+    }
+
     // ----------------------------------------------------- JS bridge entry
 
     /** Page is loaded: fetch the challenge and run BotGuard inside it. */
@@ -438,17 +566,29 @@ public final class WebViewPoToken implements PoTokenProvider {
             final String ytcfg = ytcfgJson;
             Log.d(TAG, "JS challenge head: "
                     + parsedChallenge.substring(0, Math.min(160, parsedChallenge.length())));
-            runOnMain(evalScript("try {\n"
-                    + (ytcfg != null ? "    yt = { config_: " + ytcfg + " };\n" : "")
-                    + "    runBotGuard(" + parsedChallenge + ").then(function (result) {\n"
-                    + "        webPoSignalOutput = result.webPoSignalOutput\n"
-                    + "        " + JS_INTERFACE + ".onRunBotguardResult(result.botguardResponse)\n"
-                    + "    }, function (error) {\n"
-                    + "        " + JS_INTERFACE + ".onJsInitializationError(error + \"\\n\" + error.stack)\n"
-                    + "    })\n"
-                    + "} catch (error) {\n"
-                    + "    " + JS_INTERFACE + ".onJsInitializationError(error + \"\\n\" + error.stack)\n"
-                    + "}"));
+            // Byte-identical to the reference's snippet: same indentation, the
+            // same always-present "if (ytcfg)" block (a no-op when null) and
+            // the same empty-signal guard.
+            String ytcfgValue = ytcfg != null ? ytcfg : "null";
+            String initJs = "try {\n"
+                    + "                    if (" + ytcfgValue + ")\n"
+                    + "                        yt = { config_: " + ytcfgValue + " }\n"
+                    + "                    runBotGuard("
+                    + parsedChallenge.replace("\\/", "/")
+                    + ").then(function (result) {\n"
+                    + "                        webPoSignalOutput = result.webPoSignalOutput\n"
+                    + "                        if (!webPoSignalOutput.length)\n"
+                    + "                            " + JS_INTERFACE + ".onJsInitializationError(\"webPoSignalOutput is empty\")\n"
+                    + "                        else\n"
+                    + "                            " + JS_INTERFACE + ".onRunBotguardResult(result.botguardResponse)\n"
+                    + "                    }, function (error) {\n"
+                    + "                        " + JS_INTERFACE + ".onJsInitializationError(error + \"\\n\" + error.stack)\n"
+                    + "                    })\n"
+                    + "                } catch (error) {\n"
+                    + "                    " + JS_INTERFACE + ".onJsInitializationError(error + \"\\n\" + error.stack)\n"
+                    + "                }";
+            dumpWebViewBody("INIT_JS", initJs);
+            runOnMain(evalScript(initJs));
         } catch (Exception e) {
             Log.w(TAG, "challenge fetch failed: " + e);
             if (initError == null) {
@@ -466,7 +606,7 @@ public final class WebViewPoToken implements PoTokenProvider {
         }
         try {
             String raw = postJson(GENERATE_IT_URL,
-                    "[\"" + escape(requestKey) + "\", \"" + escape(botguardResponse) + "\"]", true);
+                    "[ \"" + escape(requestKey) + "\", \"" + escape(botguardResponse) + "\" ]", true);
             Log.i(TAG, "GenerateIT raw: " + raw);
             JSONArray data = new JSONArray(raw);
             // Two shapes in the wild:
@@ -487,18 +627,19 @@ public final class WebViewPoToken implements PoTokenProvider {
             long seconds = data.getLong(1);
             expirationMs = System.currentTimeMillis()
                     + Math.max(0, seconds - EXPIRY_MARGIN_SECONDS) * 1000;
-            runOnMain(evalScript("try {\n"
-                    + "    " + JS_INTERFACE + ".onObtainPoTokenError('dbg', 'signalLen=' + (webPoSignalOutput ? webPoSignalOutput.length : -1))\n"
-                    + "    getMinter = webPoSignalOutput[0]\n"
-                    + "    mintCallback = getMinter(" + integrityTokenU8 + ")\n"
-                    + "    if (typeof mintCallback === 'undefined')\n"
-                    + "        " + JS_INTERFACE + ".onJsInitializationError(\"mintCallback is not defined\")\n"
-                    + "    " + JS_INTERFACE + ".onJsInitializationDone(" + seconds + ")\n"
-                    + "    webPoSignalOutput = null\n"
-                    + "    getMinter = null\n"
-                    + "} catch (error) {\n"
-                    + "    " + JS_INTERFACE + ".onJsInitializationError(error + \"\\n\" + error.stack)\n"
-                    + "}"));
+            String mintJs = "try {\n"
+                    + "                        getMinter = webPoSignalOutput[0]\n"
+                    + "                        mintCallback = getMinter(" + integrityTokenU8 + ")\n"
+                    + "                        if (typeof mintCallback === 'undefined')\n"
+                    + "                            " + JS_INTERFACE + ".onJsInitializationError(\"mintCallback is not defined\")\n"
+                    + "                        " + JS_INTERFACE + ".onJsInitializationDone(" + seconds + ")\n"
+                    + "                        webPoSignalOutput = null\n"
+                    + "                        getMinter = null\n"
+                    + "                    } catch (error) {\n"
+                    + "                        " + JS_INTERFACE + ".onJsInitializationError(error + \"\\n\" + error.stack)\n"
+                    + "                    }";
+            dumpWebViewBody("MINT_JS", mintJs);
+            runOnMain(evalScript(mintJs));
         } catch (Exception e) {
             Log.w(TAG, "integrity token failed: " + e);
             if (initError == null) {
@@ -604,6 +745,19 @@ public final class WebViewPoToken implements PoTokenProvider {
     private String fetchAttChallenge() throws Exception {
         // Measured on this box: tv_config -> SABR 200, /att/get -> SABR 403
         // with an otherwise identical request. tv_config is therefore first.
+        // CHALLENGE_SOURCE (debug only) pins one source to compare runs.
+        String forced = CHALLENGE_SOURCE;        if ("att".equals(forced)) {
+            Log.i(TAG, "challenge: /att/get (TV) [forced]");
+            return fetchAttGetChallenge();
+        }
+        if ("home".equals(forced)) {
+            HomeChallenge forcedHome = fetchHomeChallenge();
+            if (forcedHome != null) {
+                ytcfgJson = forcedHome.ytcfg;
+                Log.i(TAG, "challenge: homepage [forced]");
+                return forcedHome.parsedChallenge;
+            }
+        }
         String fromConfig = tvConfigChallenge;
         if (fromConfig != null && fromConfig.contains("bgChallenge")) {
             try {
@@ -730,6 +884,33 @@ public final class WebViewPoToken implements PoTokenProvider {
         }
     }
 
+    /**
+     * The /tv page's own script (/s/_/kabuki/...), fetched at the point the
+     * reference fetches it: after the interpreter, before GenerateIT.
+     */
+    private void fetchKabukiScript() {
+        String page = tvPage;
+        if (page == null) {
+            return;
+        }
+        Matcher kabuki = KABUKI_SCRIPT.matcher(page);
+        while (kabuki.find()) {
+            String path = kabuki.group(0);
+            if (path.contains("\\u003d")) {
+                continue;
+            }
+            try {
+                // The reference fetches it with the browser encoding too.
+                com.ylight.app.net.YouTubeHttp.get()
+                        .getPageText("https://www.youtube.com" + path, "okhttp/3.12.13");
+                Log.i(TAG, "kabuki script ok");
+            } catch (Exception e) {
+                Log.w(TAG, "kabuki script failed: " + e);
+            }
+            return;
+        }
+    }
+
     private String buildChallenge(String rawChallengeData) throws Exception {
         JSONObject bgChallenge = new JSONObject(rawChallengeData)
                 .getJSONObject("bgChallenge");
@@ -737,9 +918,12 @@ public final class WebViewPoToken implements PoTokenProvider {
                 .getString("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue");
         String absolute = interpreterUrl.startsWith("//")
                 ? "https:" + interpreterUrl : interpreterUrl;
-        String interpreter = get(absolute);
+        String interpreter = getRaw(absolute);
         Log.d(TAG, "interpreter " + absolute.substring(0, Math.min(60, absolute.length()))
                 + " -> " + interpreter.length() + " chars");
+        // Capture order: /tv, tv_config, att/get, interpreter, then the page's
+        // kabuki script, and only after that GenerateIT.
+        fetchKabukiScript();
         JSONObject wrapped = new JSONObject()
                 .put("privateDoNotAccessOrElseSafeScriptWrappedValue", interpreter)
                 .put("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue",
@@ -765,35 +949,22 @@ public final class WebViewPoToken implements PoTokenProvider {
 
     private String fetchAttGetChallenge(String clientName, String clientVersion)
             throws Exception {
-        JSONObject client = new JSONObject()
-                .put("clientName", clientName)
-                .put("clientVersion", clientVersion);
-        String body = new JSONObject()
-                .put("context", new JSONObject().put("client", client))
-                .put("engagementType", "ENGAGEMENT_TYPE_UNBOUND")
-                .toString();
+        // Byte for byte the reference's request body: unquoted keys and its
+        // own indentation, 398 bytes for the TV client.
+        String body = "\n                {\n"
+                + "                            context: {\n"
+                + "                                client: {\n"
+                + "                                    clientName: \"" + clientName + "\",\n"
+                + "                                    clientVersion: \"" + clientVersion + "\",\n"
+                + "                                },\n"
+                + "                            },\n"
+                + "                            engagementType: \"ENGAGEMENT_TYPE_UNBOUND\",\n"
+                + "                 }\n"
+                + "            ";
         String raw = postJson(ATT_URL, body, false);
-
-        JSONObject bgChallenge = new JSONObject(raw)
-                .getJSONObject("bgChallenge");
-        String interpreterUrl = bgChallenge.getJSONObject("interpreterUrl")
-                .getString("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue");
-        // Network loads are blocked in the WebView; Java fetches the script.
-        String interpreter = get("https:" + interpreterUrl);
-
-        JSONObject wrapped = new JSONObject()
-                .put("privateDoNotAccessOrElseSafeScriptWrappedValue",
-                        interpreter)
-                .put("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue",
-                        interpreterUrl);
-        return new JSONObject()
-                .put("interpreterJavascript", wrapped)
-                .put("interpreterHash", bgChallenge.getString("interpreterHash"))
-                .put("program", bgChallenge.getString("program"))
-                .put("globalName", bgChallenge.getString("globalName"))
-                .put("clientExperimentsStateBlob",
-                        bgChallenge.optString("clientExperimentsStateBlob"))
-                .toString();
+        // One construction path: buildChallenge fetches the interpreter, then
+        // the page's kabuki script, in the order the reference uses.
+        return buildChallenge(raw);
     }
 
     // ---------------------------------------------------------- helpers
@@ -827,7 +998,24 @@ public final class WebViewPoToken implements PoTokenProvider {
                 .header("Accept", "application/json")
                 .header("accept-language", "en-US,en;q=0.7")
                 .build();
-        try (Response response = InnerTube.get().httpClient().newCall(request).execute()) {
+        try (Response response = com.ylight.app.net.YouTubeHttp.get()
+                .get(url, USER_AGENT)) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IllegalStateException(
+                        "HTTP " + response.code() + " for " + url);
+            }
+            return response.body().string();
+        }
+    }
+
+    /**
+     * The reference fetches tv_config and the player/interpreter JS through
+     * its plain OkHttpManager: its default okhttp user agent and no Accept or
+     * Accept-Language headers at all. Reproduced here byte for byte.
+     */
+    private String getRaw(String url) throws Exception {
+        try (Response response = com.ylight.app.net.YouTubeHttp.get()
+                .getRaw(url, OKHTTP_UA)) {
             if (!response.isSuccessful() || response.body() == null) {
                 throw new IllegalStateException(
                         "HTTP " + response.code() + " for " + url);
@@ -838,17 +1026,13 @@ public final class WebViewPoToken implements PoTokenProvider {
 
     private String postJson(String url, String body, boolean protobuf)
             throws Exception {
-        Request request = new Request.Builder()
-                .url(url)
-                .post(RequestBody.create(protobuf ? JSON_PROTOBUF : JSON, body))
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "application/json")
-                .header("Content-Type",
-                        protobuf ? "application/json+protobuf" : "application/json")
-                .header("x-goog-api-key", JNN_API_KEY)
-                .header("x-user-agent", "grpc-web-javascript/0.1")
-                .build();
-        try (Response response = InnerTube.get().httpClient().newCall(request).execute()) {
+        // No charset: the reference sends exactly "application/json" and
+        // "application/json+protobuf".
+        MediaType type = protobuf
+                ? com.ylight.app.net.YouTubeHttp.JSON_PROTOBUF
+                : com.ylight.app.net.YouTubeHttp.JSON;
+        try (Response response = com.ylight.app.net.YouTubeHttp.get()
+                .postJson(url, body, type, USER_AGENT, JNN_API_KEY)) {
             if (!response.isSuccessful() || response.body() == null) {
                 throw new IllegalStateException(
                         "HTTP " + response.code() + " for " + url);

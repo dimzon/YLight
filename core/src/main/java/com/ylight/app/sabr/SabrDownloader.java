@@ -3,6 +3,7 @@ package com.ylight.app.sabr;
 import com.ylight.app.core.YLog;
 
 import com.ylight.app.innertube.InnerTube;
+import com.ylight.app.net.YouTubeHttp;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -11,10 +12,8 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
-import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
@@ -35,26 +34,18 @@ public final class SabrDownloader {
     private SabrDownloader() {
     }
 
-    private static volatile OkHttpClient sabrClient;
+    /**
+     * Debug: send the extra visitor/origin headers too. The reference sends
+     * only Accept and Content-Type, so this is off by default.
+     */
+    public static volatile boolean SABR_EXTRA_HEADERS;
 
     /**
-     * Dedicated client for UMP sessions. Forces HTTP/1.1: the googlevideo
-     * SABR frontends park HTTP/2 requests without a response, while the same
-     * request over HTTP/1.1 answers immediately (verified with a reference
-     * implementation against the same proxy).
+     * The media session client: the one factory configuration (proxy,
+     * cookies), no read timeout. Never a client of its own.
      */
-    static OkHttpClient sharedClient() {
-        if (sabrClient == null) {
-            synchronized (SabrDownloader.class) {
-                if (sabrClient == null) {
-                    sabrClient = InnerTube.plainClient().newBuilder()
-                            .protocols(java.util.Collections.singletonList(
-                                    okhttp3.Protocol.HTTP_1_1))
-                            .build();
-                }
-            }
-        }
-        return sabrClient;
+    public static OkHttpClient sharedClient() {
+        return InnerTube.streamClient();
     }
 
     /**
@@ -138,7 +129,8 @@ public final class SabrDownloader {
         long lastEndMs = 0;
         int endSegment = -1;
         boolean endOfTrack = false;
-        int requests = 1;
+        // The reference numbers the first SABR request from zero.
+        int requests = 0;
         final String potParam = bootstrap.poToken != null && bootstrap.poToken.length > 0
                 ? java.util.Base64.getUrlEncoder().withoutPadding()
                         .encodeToString(bootstrap.poToken)
@@ -170,10 +162,6 @@ public final class SabrDownloader {
                         firstSequence, lastSequence, 0, lastEndMs, contexts.values());
                 String requestUrl = withRequestNumber(url, requests);
                 if (potParam != null && requestUrl.indexOf("pot=") < 0) {
-                    // SmartTube appends the session PoToken to the streaming
-                    // URL itself (unpadded base64url); the URL is rewritten
-                    // through its query parser so the param survives later
-                    // rn/cver edits. Without it the front end refuses (403).
                     int rn = requestUrl.lastIndexOf("&rn=");
                     requestUrl = rn < 0
                             ? requestUrl + "&pot=" + potParam
@@ -184,37 +172,27 @@ public final class SabrDownloader {
 
                 Request.Builder requestBuilder = new Request.Builder()
                         .url(requestUrl)
-                        .post(RequestBody.create(
-                                MediaType.parse("application/x-protobuf"), body))
+                        .post(okhttp3.RequestBody.create(YouTubeHttp.PROTOBUF, body))
                         .header("Accept", "application/vnd.yt-ump")
                         .header("Accept-Encoding", "identity")
                         .header("Content-Type", "application/x-protobuf");
                 if (bootstrap.userAgent != null) {
                     requestBuilder.header("User-Agent", bootstrap.userAgent);
                 }
-                if (bootstrap.visitorData != null && !bootstrap.visitorData.isEmpty()) {
-                    requestBuilder.header("X-Goog-Visitor-Id", bootstrap.visitorData);
-                }
-                if (bootstrap.origin != null) {
-                    requestBuilder.header("Origin", bootstrap.origin);
-                    requestBuilder.header("Referer", bootstrap.origin + "/");
+                if (SABR_EXTRA_HEADERS) {
+                    if (bootstrap.visitorData != null && !bootstrap.visitorData.isEmpty()) {
+                        requestBuilder.header("X-Goog-Visitor-Id", bootstrap.visitorData);
+                    }
+                    if (bootstrap.origin != null) {
+                        requestBuilder.header("Origin", bootstrap.origin);
+                        requestBuilder.header("Referer", bootstrap.origin + "/");
+                    }
                 }
                 Request request = requestBuilder.build();
 
                 YLog.d(TAG, "sabr request #" + requests + " -> "
                         + truncateUrl(request.url().toString()) + " body="
                         + body.length + "B");
-                if (requests <= 3) {
-                    YLog.d(TAG, "sabr url full #" + requests + ": " + request.url());
-                    YLog.d(TAG, "sabr headers: ua="
-                            + (bootstrap.userAgent == null ? "none" : "set")
-                            + " visitor=" + (bootstrap.visitorData == null ? "none" : "set")
-                            + " pot=" + (bootstrap.poToken == null ? 0 : bootstrap.poToken.length)
-                            + "B client=" + bootstrap.clientNameId + " ver="
-                            + bootstrap.clientVersion);
-                    YLog.d(TAG, "sabr body b64 #" + requests + ": "
-                            + java.util.Base64.getEncoder().encodeToString(body));
-                }
                 dumpProbeRequest(request);
 
                 int sequenceBefore = lastSequence;
@@ -225,14 +203,8 @@ public final class SabrDownloader {
                         + " encoding=" + response.header("Content-Encoding"));
                 try {
                     if (!response.isSuccessful()) {
-                        // A 403 here is the server refusing this session
-                        // outright (attestation not accepted). Retrying it in
-                        // a tight loop only burns the account's egress
-                        // reputation, so fail fast and let the caller fall
-                        // back to another source.
                         String detail = readErrorDetail(response);
-                        throw new IOException("SABR HTTP " + response.code()
-                                + (detail.isEmpty() ? "" : ": " + detail));
+                        throw new SabrRejectedException(response.code(), detail);
                     }
                     String contentType = response.header("Content-Type", "");
                     if (contentType != null && !contentType.isEmpty()

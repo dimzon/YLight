@@ -154,11 +154,15 @@ final class SabrCodec {
             }
         });
 
-        // 2 (repeated): requested format ids — audio first once initialized, then the discard video
+        // 2 (repeated): selected formats. An audio-only session names the
+        // audio format (once its init arrived) and nothing else: the
+        // reference never mentions the video format there.
         if (initialized) {
             writeFormatId(writer, 2, bootstrap.audioFormat);
         }
-        writeFormatId(writer, 2, bootstrap.videoFormat);
+        if (!bootstrap.audioOnly) {
+            writeFormatId(writer, 2, bootstrap.videoFormat);
+        }
 
         // 3: buffered audio range — tells the server what is already downloaded
         if (bufferedEndSeq >= 0) {
@@ -184,9 +188,7 @@ final class SabrCodec {
                     w.message(6, new ProtoWriter.Block() {
                         @Override
                         public void write(ProtoWriter inner) {
-                            if (startMs != 0) {
-                                inner.int64(1, startMs);
-                            }
+                            inner.int64(1, startMs);
                             inner.int64(2, durationMs);
                             inner.int32(3, 1000);
                         }
@@ -195,35 +197,43 @@ final class SabrCodec {
             });
         }
 
-        // 3: discard range for the video format (sentinel values)
-        writer.message(3, new ProtoWriter.Block() {
-            @Override
-            public void write(ProtoWriter w) {
-                w.message(1, new ProtoWriter.Block() {
-                    @Override
-                    public void write(ProtoWriter inner) {
-                        writeFormatFields(inner, bootstrap.videoFormat);
-                    }
-                });
-                w.int64(3, DISCARD_SENTINEL);
-                w.int32(4, DISCARD_SENTINEL);
-                w.int32(5, DISCARD_SENTINEL);
-                w.message(6, new ProtoWriter.Block() {
-                    @Override
-                    public void write(ProtoWriter inner) {
-                        inner.int64(2, DISCARD_SENTINEL);
-                        inner.int32(3, 1000);
-                    }
-                });
-            }
-        });
+        // 3: discard range for the video format (sentinel values). Audio-only
+        // sessions carry none: the reference has no video range at all.
+        if (!bootstrap.audioOnly) {
+            writer.message(3, new ProtoWriter.Block() {
+                @Override
+                public void write(ProtoWriter w) {
+                    w.message(1, new ProtoWriter.Block() {
+                        @Override
+                        public void write(ProtoWriter inner) {
+                            writeFormatFields(inner, bootstrap.videoFormat);
+                        }
+                    });
+                    w.int64(3, DISCARD_SENTINEL);
+                    w.int32(4, DISCARD_SENTINEL);
+                    w.int32(5, DISCARD_SENTINEL);
+                    w.message(6, new ProtoWriter.Block() {
+                        @Override
+                        public void write(ProtoWriter inner) {
+                            // The reference always writes the start offset, even
+                            // as 0: proto3 optional carries presence.
+                            inner.int64(1, 0);
+                            inner.int64(2, DISCARD_SENTINEL);
+                            inner.int32(3, 1000);
+                        }
+                    });
+                }
+            });
+        }
 
         // 5: ustreamer config
         writer.bytes(5, bootstrap.videoPlaybackUstreamerConfig);
 
-        // 16: audio format, 17: video format
+        // 16: audio format, 17: video format (audio-only sessions name none)
         writeFormatId(writer, 16, bootstrap.audioFormat);
-        writeFormatId(writer, 17, bootstrap.videoFormat);
+        if (!bootstrap.audioOnly) {
+            writeFormatId(writer, 17, bootstrap.videoFormat);
+        }
 
         // 19: streamer context
         writer.message(19, new ProtoWriter.Block() {

@@ -38,6 +38,11 @@ public final class PoTokenStore {
         cache.clear();
     }
 
+    /** Drops cached tokens, keeps the provider installed (debug comparisons). */
+    public static void invalidateCache() {
+        cache.clear();
+    }
+
     public static boolean isEnabled() {
         return provider != null;
     }

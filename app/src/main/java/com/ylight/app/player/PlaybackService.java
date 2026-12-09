@@ -1,6 +1,10 @@
 package com.ylight.app.player;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -36,6 +40,14 @@ import java.util.concurrent.Executors;
 public final class PlaybackService extends MediaSessionService {
 
     public static final String TAG = "PlaybackService";
+    private static final String CHANNEL_ID = "ylight_playback";
+    /**
+     * The same id Media3's default media notification uses: starting the
+     * service in the foreground early keeps it alive while the TV session
+     * and the player script are prepared, and Media3's richer notification
+     * later replaces this one.
+     */
+    private static final int NOTIFICATION_ID = 1001;
 
     private static volatile PlaybackService instance;
 
@@ -103,6 +115,9 @@ public final class PlaybackService extends MediaSessionService {
         super.onCreate();
         instance = this;
         com.ylight.app.AppWiring.init(this);
+        // Resolution can take a minute (TV session and player script): the
+        // service must be foreground from the start or Android stops it.
+        ensureForeground();
 
         // sabr:// uris stream through live UMP sessions; http(s) through the
         // same KVN-fitted OkHttp client as the API.
@@ -167,6 +182,29 @@ public final class PlaybackService extends MediaSessionService {
         });
     }
 
+    private void ensureForeground() {
+        try {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26
+                    && manager.getNotificationChannel(CHANNEL_ID) == null) {
+                manager.createNotificationChannel(new NotificationChannel(
+                        CHANNEL_ID,
+                        getString(com.ylight.app.R.string.playback_channel),
+                        NotificationManager.IMPORTANCE_LOW));
+            }
+            Notification notification = new Notification.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.ic_media_play)
+                    .setContentTitle(getString(
+                            com.ylight.app.R.string.playback_notification_title))
+                    .setOngoing(true)
+                    .build();
+            startForeground(NOTIFICATION_ID, notification);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "startForeground failed: " + e);
+        }
+    }
+
     @Nullable
     @Override
     public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
@@ -184,6 +222,7 @@ public final class PlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         instance = null;
+        stopForeground(true);
         main.removeCallbacks(clockTicker);
         if (session != null) {
             session.getPlayer().removeListener(playerListener);

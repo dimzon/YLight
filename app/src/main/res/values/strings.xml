@@ -48,6 +48,8 @@
     <string name="library_channel_loading">Loading %1$s…</string>
     <string name="library_channel_videos">%1$s: %2$d videos</string>
     <string name="download_channel">Downloads</string>
+    <string name="playback_channel">Playback</string>
+    <string name="playback_notification_title">YLight</string>
     <string name="download_notification_title">Downloading…</string>
     <string name="download_notification_progress">Downloading… %1$d%%</string>
     <string name="download_done">Download complete</string>
@@ -91,6 +93,7 @@
     <string name="format_m4a">M4A (AAC)</string>
     <string name="format_mka">MKA (Opus)</string>
     <string name="settings_theme">Theme</string>
+    <string name="settings_proxy">Proxy</string>
     <string name="quality_high">High</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
