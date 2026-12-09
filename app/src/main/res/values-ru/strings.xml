@@ -24,6 +24,11 @@
     <string name="action_shuffle">Перемешать</string>
     <string name="action_repeat">Режим повтора</string>
     <string name="player_queue">Очередь</string>
+    <string name="queue_actions">Элемент очереди</string>
+    <string name="queue_play">Играть сейчас</string>
+    <string name="queue_play_next">Играть следующим</string>
+    <string name="queue_remove">Удалить из очереди</string>
+    <string name="queue_more">Ещё действия…</string>
     <string name="player_sleep">Таймер сна</string>
     <string name="player_sleep_off">Выкл</string>
     <string name="player_sleep_minutes">%1$d мин</string>

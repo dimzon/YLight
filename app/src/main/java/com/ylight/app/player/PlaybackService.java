@@ -55,6 +55,10 @@ public final class PlaybackService extends MediaSessionService {
     private ExoPlayer player;
     private final List<Track> queue = new ArrayList<Track>();
     private int queueIndex = -1;
+    /** Logical queue index of the player's first media item. */
+    private int playerQueueOffset;
+    /** Bumped on every queue mutation so the UI can notice reorders. */
+    private volatile int queueVersion;
     private boolean resolving;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -163,7 +167,7 @@ public final class PlaybackService extends MediaSessionService {
 
             @Override
             public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
-                queueIndex = player.getCurrentMediaItemIndex();
+                queueIndex = playerQueueOffset + player.getCurrentMediaItemIndex();
                 appendNextIfNeeded();
                 notifyChanged();
                 recordHistory(mediaItem);
@@ -337,6 +341,11 @@ public final class PlaybackService extends MediaSessionService {
         return svc != null ? svc.queueIndex : -1;
     }
 
+    public static int queueVersion() {
+        PlaybackService svc = instance;
+        return svc != null ? svc.queueVersion : 0;
+    }
+
     public static long currentPositionMs() {
         PlaybackService svc = instance;
         return svc != null && svc.player != null ? svc.player.getCurrentPosition() : 0;
@@ -373,6 +382,155 @@ public final class PlaybackService extends MediaSessionService {
                 svc.startQueue(copy, index);
             }
         });
+    }
+
+    /** Removes the queue entry; the player window follows when it holds it. */
+    public static void removeFromQueue(final int index) {
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                svc.removeOnMain(index);
+            }
+        });
+    }
+
+    /** Moves the entry right after the current track, resolving it if needed. */
+    public static void playNext(final int index) {
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                svc.playNextOnMain(index);
+            }
+        });
+    }
+
+    private void removeOnMain(int index) {
+        synchronized (queue) {
+            if (index < 0 || index >= queue.size() || player == null) {
+                return;
+            }
+            int current = playerQueueOffset + player.getCurrentMediaItemIndex();
+            int mediaIndex = index - playerQueueOffset;
+            boolean inWindow = mediaIndex >= 0 && mediaIndex < player.getMediaItemCount();
+            queue.remove(index);
+            if (index < playerQueueOffset) {
+                playerQueueOffset--;
+            } else if (inWindow) {
+                player.removeMediaItem(mediaIndex);
+            }
+            if (index < current) {
+                queueIndex = current - 1;
+            } else if (index > current) {
+                queueIndex = current;
+            } else {
+                queueIndex = Math.min(current, Math.max(0, queue.size() - 1));
+            }
+            queueVersion++;
+        }
+        notifyChanged();
+    }
+
+    private void playNextOnMain(final int index) {
+        final Track track;
+        final MediaItem existing;
+        synchronized (queue) {
+            if (index < 0 || index >= queue.size() || player == null) {
+                return;
+            }
+            int current = playerQueueOffset + player.getCurrentMediaItemIndex();
+            if (index == current) {
+                return;
+            }
+            track = queue.get(index);
+            int mediaIndex = index - playerQueueOffset;
+            existing = mediaIndex >= 0 && mediaIndex < player.getMediaItemCount()
+                    ? player.getMediaItemAt(mediaIndex) : null;
+        }
+        if (existing != null) {
+            synchronized (queue) {
+                moveAfterCurrent(track.videoId, existing);
+            }
+            notifyChanged();
+            return;
+        }
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    StreamInfo info = StreamResolver.resolve(track.videoId);
+                    final MediaItem item = toMediaItem(track, info);
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            synchronized (queue) {
+                                moveAfterCurrent(track.videoId, item);
+                            }
+                            notifyChanged();
+                        }
+                    });
+                } catch (Exception e) {
+                    Log.w(TAG, "play next resolve failed for " + track.videoId + ": " + e);
+                }
+            }
+        });
+    }
+
+    /**
+     * Main thread, under the queue lock: moves [videoId] (already in the queue)
+     * to the position right after the current track, in the queue and in the
+     * player window when that window holds it.
+     */
+    private void moveAfterCurrent(String videoId, MediaItem item) {
+        if (player == null) {
+            return;
+        }
+        int from = indexOf(videoId);
+        if (from < 0) {
+            return;
+        }
+        int current = playerQueueOffset + player.getCurrentMediaItemIndex();
+        if (from == current) {
+            return;
+        }
+        Track track = queue.remove(from);
+        int mediaIndex = from - playerQueueOffset;
+        boolean inWindow = mediaIndex >= 0 && mediaIndex < player.getMediaItemCount();
+        if (from < playerQueueOffset) {
+            playerQueueOffset--;
+            current--;
+        } else if (inWindow) {
+            player.removeMediaItem(mediaIndex);
+            if (from < current) {
+                current--;
+            }
+        }
+        int target = Math.min(queue.size(), current + 1);
+        queue.add(target, track);
+        int currentMedia = player.getCurrentMediaItemIndex();
+        if (target - playerQueueOffset <= player.getMediaItemCount()) {
+            player.addMediaItem(currentMedia + 1, item);
+        }
+        queueIndex = current;
+        queueVersion++;
+        Log.i(TAG, "queue move: " + videoId + " from=" + from + " to=" + target
+                + " current=" + current + " size=" + queue.size());
+    }
+
+    private int indexOf(String videoId) {
+        for (int i = 0; i < queue.size(); i++) {
+            if (queue.get(i).videoId.equals(videoId)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public static int repeatMode() {
@@ -462,10 +620,13 @@ public final class PlaybackService extends MediaSessionService {
         if (startIndex < 0 || startIndex >= tracks.size()) {
             startIndex = 0;
         }
-        queue.clear();
-        queue.addAll(tracks);
-        queueIndex = startIndex;
-        Track first = tracks.get(startIndex);
+        synchronized (queue) {
+            queue.clear();
+            queue.addAll(tracks);
+            queueVersion++;
+        }
+        final int start = startIndex;
+        Track first = tracks.get(start);
 
         final StreamInfoHolder holder = new StreamInfoHolder();
         try {
@@ -477,6 +638,8 @@ public final class PlaybackService extends MediaSessionService {
 
         MediaItem item = toMediaItem(first, holder.info);
         main.post(() -> {
+            queueIndex = start;
+            playerQueueOffset = start;
             player.setMediaItem(item);
             player.prepare();
             player.play();
@@ -492,6 +655,7 @@ public final class PlaybackService extends MediaSessionService {
                             queue.add(t);
                         }
                     }
+                    queueVersion++;
                 }
             } catch (Exception e) {
                 Log.w(TAG, "radio fetch failed: " + e);
@@ -517,7 +681,7 @@ public final class PlaybackService extends MediaSessionService {
         if (current < player.getMediaItemCount() - 1) {
             return; // next window already exists
         }
-        int nextQueueIndex = current + 1;
+        int nextQueueIndex = playerQueueOffset + current + 1;
         synchronized (queue) {
             if (nextQueueIndex >= queue.size()) {
                 return;

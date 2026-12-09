@@ -57,6 +57,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private boolean userSeeking;
     private int lastQueueIndex = -2;
     private int lastQueueSize = -1;
+    private int lastQueueVersion = -1;
     private String lastArtUrl;
 
     private final Runnable tick = new Runnable() {
@@ -138,11 +139,35 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         queueList.setOnItemLongClickListener(new android.widget.AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(android.widget.AdapterView<?> parent, View v,
-                                           int position, long id) {
-                if (position >= 0 && position < queueAdapter.tracks.size()) {
-                    TrackActions.show(PlayerActivity.this,
-                            queueAdapter.tracks.get(position));
+                                           final int position, long id) {
+                if (position < 0 || position >= queueAdapter.tracks.size()) {
+                    return true;
                 }
+                final Track track = queueAdapter.tracks.get(position);
+                String[] labels = {
+                        getString(R.string.queue_play),
+                        getString(R.string.queue_play_next),
+                        getString(R.string.queue_remove),
+                        getString(R.string.queue_more)
+                };
+                new AlertDialog.Builder(PlayerActivity.this)
+                        .setTitle(track.title != null ? track.title : track.videoId)
+                        .setItems(labels, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                if (which == 0) {
+                                    PlaybackService.playAtQueueIndex(position);
+                                } else if (which == 1) {
+                                    PlaybackService.playNext(position);
+                                } else if (which == 2) {
+                                    PlaybackService.removeFromQueue(position);
+                                } else {
+                                    TrackActions.show(PlayerActivity.this, track);
+                                }
+                                refresh();
+                            }
+                        })
+                        .show();
                 return true;
             }
         });
@@ -284,10 +309,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
 
         int index = PlaybackService.queueIndex();
         List<Track> snapshot = PlaybackService.queueSnapshot();
-        if (index != lastQueueIndex || snapshot.size() != lastQueueSize) {
+        int version = PlaybackService.queueVersion();
+        if (index != lastQueueIndex || snapshot.size() != lastQueueSize
+                || version != lastQueueVersion) {
             boolean indexChanged = index != lastQueueIndex;
             lastQueueIndex = index;
             lastQueueSize = snapshot.size();
+            lastQueueVersion = version;
             queueAdapter.setTracks(snapshot);
             if (indexChanged && index >= 0 && index < snapshot.size()) {
                 queueList.setSelection(index);
