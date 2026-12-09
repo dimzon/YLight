@@ -76,4 +76,7 @@ dependencies {
     implementation 'androidx.media3:media3-datasource:1.4.1'
     // Not pulled in transitively by Media3; @Nullable is used in app code.
     implementation 'androidx.annotation:annotation:1.8.1'
+
+    // Pure-Java JS engine for the TV player's n transform (no WebView).
+    implementation 'org.mozilla:rhino:1.9.2'
 }

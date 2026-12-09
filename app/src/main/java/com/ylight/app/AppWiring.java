@@ -30,6 +30,12 @@ public final class AppWiring {
      */
     private static final boolean ENABLE_PO_TOKEN = true;
 
+    /**
+     * Run the TV player's n transform in Rhino (pure Java) instead of an
+     * offscreen WebView. Rhino needs the ES5 "ias-tcl" player variant.
+     */
+    private static final boolean USE_RHINO_N_RUNTIME = false;
+
     /** The data layer reads preferences through this interface only. */
     private static final com.ylight.app.core.UserSettings CORE_SETTINGS =
             new com.ylight.app.core.UserSettings() {
@@ -106,9 +112,16 @@ public final class AppWiring {
         searchHistory = store;
         com.ylight.app.core.UserSettingsStore.set(CORE_SETTINGS);
         if (ENABLE_PO_TOKEN) {
-            // The TV player's own n transform (WebView, shipped assets).
-            com.ylight.app.innertube.TvPlayerExtras.setMediaUrlProcessor(
-                    new com.ylight.app.player.TvPlayerRuntime(context.getApplicationContext()));
+            // The TV player's own n transform.
+            if (USE_RHINO_N_RUNTIME) {
+                com.ylight.app.innertube.TvPlayerExtras.setPlayerVariant(
+                        com.ylight.app.innertube.TvPlayerExtras.VARIANT_TCL_IAS);
+                com.ylight.app.innertube.TvPlayerExtras.setMediaUrlProcessor(
+                        new com.ylight.app.player.RhinoTvPlayerRuntime(context.getApplicationContext()));
+            } else {
+                com.ylight.app.innertube.TvPlayerExtras.setMediaUrlProcessor(
+                        new com.ylight.app.player.TvPlayerRuntime(context.getApplicationContext()));
+            }
             com.ylight.app.potweb.WebViewPoToken.install(context.getApplicationContext());
         }
         resetStealthOnNetworkChange(context.getApplicationContext());

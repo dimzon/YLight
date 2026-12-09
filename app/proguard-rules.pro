@@ -17,3 +17,10 @@
 
 # Keep the reflector itself and its annotation lookups.
 -keep class com.ylight.app.core.jsonpath.PathBinder { *; }
+
+# Rhino (TV player n transform). It loads classes and message bundles by
+# name; shrinking by usage breaks it at runtime (verified with R8).
+-keep class org.mozilla.javascript.** { *; }
+-dontwarn jdk.dynalink.**
+-dontwarn java.beans.**
+-dontwarn javax.script.**

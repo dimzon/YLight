@@ -30,7 +30,26 @@ public final class TvPlayerExtras {
     private static final Pattern TIMESTAMP = Pattern.compile("signatureTimestamp\\s*:\\s*(\\d+)");
     private static final Pattern N_VALUE = Pattern.compile("[A-Za-z0-9_-]{1,256}");
     private static final String TCL = "tv-player-es6-tcl";
+    private static final String IAS_TCL = "tv-player-ias-tcl";
     private static final String WEB = "tv-player-es6";
+
+    /** TCL build in its ES6 form (the WebView runtime). */
+    public static final int VARIANT_TCL_ES6 = 0;
+    /**
+     * TCL build in its ES5 "ias" form. It computes the same n as the ES6 TCL
+     * build (verified on the box) but is parseable by Rhino.
+     */
+    public static final int VARIANT_TCL_IAS = 1;
+
+    private static volatile int playerVariant = VARIANT_TCL_ES6;
+
+    public static void setPlayerVariant(int variant) {
+        playerVariant = variant == VARIANT_TCL_IAS ? VARIANT_TCL_IAS : VARIANT_TCL_ES6;
+    }
+
+    private static String variant() {
+        return playerVariant == VARIANT_TCL_IAS ? IAS_TCL : TCL;
+    }
 
     interface Source {
         String page(String url, String userAgent) throws IOException;
@@ -157,18 +176,18 @@ public final class TvPlayerExtras {
         if (cached != null && selected.equals(cached.id)) {
             return cached;
         }
-        String js = source.script(scriptUrl(selected, TCL));
+        String js = source.script(scriptUrl(selected, variant()));
         Matcher match = TIMESTAMP.matcher(js);
         if (!match.find()) {
-            throw new IOException("Missing signatureTimestamp for TCL player " + selected);
+            throw new IOException("Missing signatureTimestamp for " + variant() + " player " + selected);
         }
         int timestamp;
         try {
             timestamp = Integer.parseInt(match.group(1));
         } catch (NumberFormatException e) {
-            throw new IOException("Invalid signatureTimestamp for TCL player " + selected, e);
+            throw new IOException("Invalid signatureTimestamp for " + variant() + " player " + selected, e);
         }
-        cached = new Build(selected, scriptUrl(selected, TCL), js, timestamp, source);
+        cached = new Build(selected, scriptUrl(selected, variant()), js, timestamp, source);
         YLog.i(TAG, "TV player " + selected + " from " + (pageBuild != null ? "/tv" : "/tv_config")
                 + ", signatureTimestamp=" + timestamp);
         return cached;
