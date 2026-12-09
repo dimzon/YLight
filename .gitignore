@@ -21,3 +21,7 @@ keystore/
 
 # Local agent notes
 .zcode/
+
+# Icon sources (large, generated) - see icons/ locally
+icons/
+icons.zip
