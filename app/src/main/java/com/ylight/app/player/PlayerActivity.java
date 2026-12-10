@@ -144,22 +144,40 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                     return true;
                 }
                 final Track track = queueAdapter.tracks.get(position);
-                String[] labels = {
-                        getString(R.string.queue_play),
-                        getString(R.string.queue_play_next),
-                        getString(R.string.queue_remove),
-                        getString(R.string.queue_more)
-                };
+                final java.util.ArrayList<String> labels = new java.util.ArrayList<String>();
+                final java.util.ArrayList<Integer> actions = new java.util.ArrayList<Integer>();
+                labels.add(getString(R.string.queue_play));
+                actions.add(0);
+                labels.add(getString(R.string.queue_play_next));
+                actions.add(1);
+                if (position > 0) {
+                    labels.add(getString(R.string.queue_move_up));
+                    actions.add(2);
+                }
+                if (position < queueAdapter.tracks.size() - 1) {
+                    labels.add(getString(R.string.queue_move_down));
+                    actions.add(3);
+                }
+                labels.add(getString(R.string.queue_remove));
+                actions.add(4);
+                labels.add(getString(R.string.queue_more));
+                actions.add(5);
                 new AlertDialog.Builder(PlayerActivity.this)
                         .setTitle(track.title != null ? track.title : track.videoId)
-                        .setItems(labels, new DialogInterface.OnClickListener() {
+                        .setItems(labels.toArray(new String[0]),
+                                new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
-                                if (which == 0) {
+                                int action = actions.get(which);
+                                if (action == 0) {
                                     PlaybackService.playAtQueueIndex(position);
-                                } else if (which == 1) {
+                                } else if (action == 1) {
                                     PlaybackService.playNext(position);
-                                } else if (which == 2) {
+                                } else if (action == 2) {
+                                    PlaybackService.moveQueueItem(position, position - 1);
+                                } else if (action == 3) {
+                                    PlaybackService.moveQueueItem(position, position + 1);
+                                } else if (action == 4) {
                                     PlaybackService.removeFromQueue(position);
                                 } else {
                                     TrackActions.show(PlayerActivity.this, track);

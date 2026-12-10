@@ -34,6 +34,9 @@
     <string name="queue_play">Играть сейчас</string>
     <string name="queue_play_next">Играть следующим</string>
     <string name="queue_remove">Удалить из очереди</string>
+    <string name="queue_move_up">Переместить выше</string>
+    <string name="queue_move_down">Переместить ниже</string>
+    <string name="queue_move_locked">Трек ещё не загружен в окно воспроизведения</string>
     <string name="queue_more">Ещё действия…</string>
     <string name="player_sleep">Таймер сна</string>
     <string name="player_sleep_off">Выкл</string>

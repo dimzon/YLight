@@ -34,6 +34,9 @@
     <string name="queue_play">Play now</string>
     <string name="queue_play_next">Play next</string>
     <string name="queue_remove">Remove from queue</string>
+    <string name="queue_move_up">Move up</string>
+    <string name="queue_move_down">Move down</string>
+    <string name="queue_move_locked">Track is not in the playback window yet</string>
     <string name="queue_more">More actions…</string>
     <string name="player_sleep">Sleep timer</string>
     <string name="player_sleep_off">Off</string>

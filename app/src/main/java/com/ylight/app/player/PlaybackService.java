@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
@@ -511,6 +512,20 @@ public final class PlaybackService extends MediaSessionService {
         });
     }
 
+    /** Swaps two adjacent queue entries, keeping the current track playing. */
+    public static void moveQueueItem(final int from, final int to) {
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                svc.moveOnMain(from, to);
+            }
+        });
+    }
+
     /** Appends a track to the end of the queue. */
     public static void enqueue(final Track track) {
         final PlaybackService svc = instance;
@@ -571,6 +586,41 @@ public final class PlaybackService extends MediaSessionService {
                 }
             }
         });
+    }
+
+    private void moveOnMain(int from, int to) {
+        synchronized (queue) {
+            if (player == null || from < 0 || to < 0
+                    || from >= queue.size() || to >= queue.size() || from == to) {
+                return;
+            }
+            int offset = playerQueueOffset;
+            int count = player.getMediaItemCount();
+            boolean fromInWindow = from >= offset && from < offset + count;
+            boolean toInWindow = to >= offset && to < offset + count;
+            if (fromInWindow && toInWindow) {
+                player.moveMediaItem(from - offset, to - offset);
+                Track moved = queue.remove(from);
+                queue.add(to, moved);
+                queueIndex = offset + player.getCurrentMediaItemIndex();
+                queueVersion++;
+                Log.i(TAG, "queue swap: " + from + " <-> " + to + " size=" + queue.size());
+            } else if (!fromInWindow && !toInWindow) {
+                // Both entries are outside the resolved window: order is logical.
+                Track moved = queue.remove(from);
+                queue.add(to, moved);
+                queueIndex = offset + player.getCurrentMediaItemIndex();
+                queueVersion++;
+                Log.i(TAG, "queue swap outside window: " + from + " <-> " + to);
+            } else {
+                // One entry would enter/leave the player window: too risky here.
+                Toast.makeText(this, com.ylight.app.R.string.queue_move_locked,
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        notifyChanged();
+        savePlaybackState(true);
     }
 
     private void enqueueOnMain(Track track) {
