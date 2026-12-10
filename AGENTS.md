@@ -17,6 +17,7 @@ JS-рантайма на WebView лежит в рабочем дереве). Н�
   (`negative.jsonl`, `reference.jsonl`).
 - Наши документы по SABR: `YLight/docs/android-session.md`; по n-рантайму:
   `YLight/docs/rhino-n-runtime.md` (WebView оставлен).
+- Внешние репозитории и их лицензии: `YLight/docs/references.md`.
 
 Правила:
 - **Не выдумывать новые способы.** Сначала снять, что делает референс в тех
