@@ -5,6 +5,7 @@
 - `C:\Work\YM\firetube-ref`
 - `C:\Work\YM\freetube-android-ref`
 - `C:\Work\YM\quietplay-ref`
+- `C:\Work\YM\reacttube-ref`
 
 ## Поведение YouTube и извлечение
 
@@ -39,6 +40,18 @@
   MIT, SwiftUI/AVPlayer + Node/Fastify/Postgres/Redis/yt-dlp. Курируемый
   детский ТВ-режим без алгоритма; Redis-кэш URL (OK 4 ч, fail 15 мин, SWR),
   лимит 2 параллельных резолва, prewarm, `tv_simply`, фильтр Shorts.
+- **ReactTube** — https://github.com/Duell10111/ReactTube
+  GPL-3.0, TypeScript/Expo/React Native (`react-native-tvos`) +
+  `@duell10111/youtubei.js` (форк YouTube.js, MIT). Apple TV/Android TV/
+  телефоны, QR-логин, YT Music с лирикой, SponsorBlock, аудио-загрузки.
+  Плейбек-лестница: VLC → SABR-HLS → generated HLS → YouTube HLS →
+  progressive; локальный Swift media-server отдаёт HLS/SABR-сегменты.
+  Важные замеры в `docs/plans/PLAYBACK_REWORK_PLAN.md`: TV `/player` мёртв и
+  анонимно, и с логином (а `/next` работает); `TV_SIMPLY`/`IOS`/`VISIONOS`/
+  `ANDROID_VR` дают прямые URL, `WEB`/`ANDROID` — SABR-only; bearer нельзя
+  вешать на не-TV клиенты (400) — нужны отдельные анонимная и signed-in
+  сессии; SABR работает без PoToken на IOS/VISIONOS/ANDROID/ANDROID_VR;
+  «Sign in to confirm you're not a bot» привязан к IP, а не к сессии.
 
 ## Правила использования
 
