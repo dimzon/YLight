@@ -272,6 +272,41 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     /**
+     * Plays a prebuilt mix, starting the service when it is not running yet.
+     */
+    public static void startMix(final Context context, final List<Track> tracks) {
+        startMix(context, tracks, 0);
+    }
+
+    private static void startMix(final Context context, final List<Track> tracks,
+                                 final int attempt) {
+        if (tracks == null || tracks.isEmpty()) {
+            return;
+        }
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            if (attempt == 0) {
+                context.startService(new Intent(context, PlaybackService.class));
+                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        startMix(context, tracks, 1);
+                    }
+                }, 1500);
+            } else {
+                Log.w(TAG, "Service not running; mix dropped");
+            }
+            return;
+        }
+        svc.executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                svc.startQueue(tracks, 0, false);
+            }
+        });
+    }
+
+    /**
      * Starts the seed track followed by its radio queue. Starts the service
      * when it is not running yet (long-press action from a list).
      */

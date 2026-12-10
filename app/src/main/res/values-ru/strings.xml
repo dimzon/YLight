@@ -10,6 +10,10 @@
     <string name="home_loading_mix">Загружаю %1$s…</string>
     <string name="home_playing_mix">Играет %1$s</string>
     <string name="home_similar_to">Похоже на %1$s</string>
+    <string name="home_daily_mix">Микс дня</string>
+    <string name="home_daily_mix_loading">Собираю микс…</string>
+    <string name="home_daily_mix_empty">Мало данных: сначала послушайте несколько треков</string>
+    <string name="home_daily_mix_started">Микс дня: %1$d треков</string>
     <string name="tab_search">Поиск</string>
     <string name="tab_library">Библиотека</string>
     <string name="tab_settings">Настройки</string>

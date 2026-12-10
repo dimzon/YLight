@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -35,16 +36,25 @@ public final class HomeTab {
     private final View view;
     private final TextView status;
     private final LinearLayout sections;
+    private final Button dailyMix;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean loaded;
     private boolean loading;
+    private boolean buildingMix;
 
     public HomeTab(Activity activity) {
         this.activity = activity;
         view = LayoutInflater.from(activity).inflate(R.layout.home_tab, null);
         status = view.findViewById(R.id.home_status);
         sections = view.findViewById(R.id.home_sections);
+        dailyMix = view.findViewById(R.id.home_daily_mix);
+        dailyMix.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                buildDailyMix();
+            }
+        });
     }
 
     public View getView() {
@@ -56,6 +66,43 @@ public final class HomeTab {
             return;
         }
         load();
+    }
+
+    /** Merges radios seeded by recent tracks into one queue and plays it. */
+    private void buildDailyMix() {
+        if (buildingMix) {
+            return;
+        }
+        final com.ylight.app.library.LibraryRepository repository =
+                com.ylight.app.library.LibraryProvider.get();
+        if (repository == null) {
+            return;
+        }
+        buildingMix = true;
+        dailyMix.setEnabled(false);
+        status.setText(R.string.home_daily_mix_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                final List<Track> mix = com.ylight.app.library.DailyMix.build(repository);
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        buildingMix = false;
+                        dailyMix.setEnabled(true);
+                        if (mix.isEmpty()) {
+                            status.setText(R.string.home_daily_mix_empty);
+                            Toast.makeText(activity, R.string.home_daily_mix_empty,
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        PlaybackService.startMix(activity, mix);
+                        status.setText(activity.getString(
+                                R.string.home_daily_mix_started, mix.size()));
+                    }
+                });
+            }
+        });
     }
 
     private void load() {
