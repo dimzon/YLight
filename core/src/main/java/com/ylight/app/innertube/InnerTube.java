@@ -231,10 +231,11 @@ public final class InnerTube {
                 ? com.ylight.app.pot.PoTokenStore.tvVisitorData() : null;
         // Empirically, only the TV client accepts the OAuth bearer token:
         // WEB_REMIX and player clients (ANDROID/IOS/...) answer HTTP 400
-        // when Authorization is attached. Matches SmartTube, which signs
-        // only its TV requests.
+        // when Authorization is attached. SmartTube signs every TV request,
+        // including /player (observed on the reference: the same token gives
+        // 200 OK there, while an unsigned TV /player answers LOGIN_REQUIRED).
         String token = null;
-        if (!playback && "TVHTML5".equals(client.clientName) && LoginManager.isLoggedIn()) {
+        if ("TVHTML5".equals(client.clientName) && LoginManager.isLoggedIn()) {
             try {
                 token = LoginManager.getAccessToken();
             } catch (IOException e) {
