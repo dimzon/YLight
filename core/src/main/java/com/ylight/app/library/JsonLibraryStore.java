@@ -26,10 +26,28 @@ public final class JsonLibraryStore implements LibraryRepository {
     private final List<Item> history = new ArrayList<Item>();
     private final List<Item> downloaded = new ArrayList<Item>();
     private final List<Playlist> playlists = new ArrayList<Playlist>();
+    private QueueSnapshot queue;
 
     public JsonLibraryStore(Storage storage) {
         this.storage = storage;
         load();
+    }
+
+    @Override
+    public synchronized void saveQueue(List<Item> items, int currentIndex,
+                                       long positionMs, boolean wasPlaying) {
+        queue = new QueueSnapshot(new ArrayList<Item>(items), currentIndex,
+                positionMs, wasPlaying, System.currentTimeMillis());
+    }
+
+    @Override
+    public synchronized QueueSnapshot queue() {
+        return queue;
+    }
+
+    @Override
+    public synchronized void clearQueue() {
+        queue = null;
     }
 
     // ------------------------------------------------------------------ liked

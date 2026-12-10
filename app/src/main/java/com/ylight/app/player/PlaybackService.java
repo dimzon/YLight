@@ -58,6 +58,11 @@ public final class PlaybackService extends MediaSessionService {
     private int queueIndex = -1;
     /** Logical queue index of the player's first media item. */
     private int playerQueueOffset;
+    /** Last time the queue was written to the library database. */
+    private long lastQueueSaveMs;
+    /** Bumped by every explicit start; a pending restore checks it. */
+    private final java.util.concurrent.atomic.AtomicInteger queueGeneration =
+            new java.util.concurrent.atomic.AtomicInteger();
     /** Bumped on every queue mutation so the UI can notice reorders. */
     private volatile int queueVersion;
     private boolean resolving;
@@ -72,6 +77,7 @@ public final class PlaybackService extends MediaSessionService {
         public void run() {
             if (player != null) {
                 playbackClockMs = player.getCurrentPosition();
+                savePlaybackState(false);
                 // Server-side watch history: one report per minute (SmartTube
                 // uses a three-minute tickle; one minute keeps progress fresher).
                 if (player.isPlaying()
@@ -150,10 +156,13 @@ public final class PlaybackService extends MediaSessionService {
 
         session = new MediaSession.Builder(this, player).build();
 
+        restoreQueue();
+
         player.addListener(new Player.Listener() {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 notifyChanged();
+                savePlaybackState(true);
                 if (!isPlaying) {
                     final float positionSec = player != null
                             ? player.getCurrentPosition() / 1000f : 0f;
@@ -171,6 +180,7 @@ public final class PlaybackService extends MediaSessionService {
                 queueIndex = playerQueueOffset + player.getCurrentMediaItemIndex();
                 appendNextIfNeeded();
                 notifyChanged();
+                savePlaybackState(true);
                 recordHistory(mediaItem);
                 lastHistoryReportMs = System.currentTimeMillis();
                 if (mediaItem != null && mediaItem.mediaId != null
@@ -226,6 +236,7 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        savePlaybackState(true);
         instance = null;
         stopForeground(true);
         main.removeCallbacks(clockTicker);
@@ -552,6 +563,7 @@ public final class PlaybackService extends MediaSessionService {
                                         + " at=" + target + " size=" + queue.size());
                             }
                             notifyChanged();
+                            savePlaybackState(true);
                         }
                     });
                 } catch (Exception e) {
@@ -572,6 +584,7 @@ public final class PlaybackService extends MediaSessionService {
         }
         appendNextIfNeeded();
         notifyChanged();
+        savePlaybackState(true);
     }
 
     private void removeOnMain(int index) {
@@ -598,6 +611,7 @@ public final class PlaybackService extends MediaSessionService {
             queueVersion++;
         }
         notifyChanged();
+        savePlaybackState(true);
     }
 
     private void playNextOnMain(final int index) {
@@ -621,6 +635,7 @@ public final class PlaybackService extends MediaSessionService {
                 moveAfterCurrent(track.videoId, existing);
             }
             notifyChanged();
+            savePlaybackState(true);
             return;
         }
         executor.execute(new Runnable() {
@@ -636,6 +651,7 @@ public final class PlaybackService extends MediaSessionService {
                                 moveAfterCurrent(track.videoId, item);
                             }
                             notifyChanged();
+                            savePlaybackState(true);
                         }
                     });
                 } catch (Exception e) {
@@ -782,6 +798,7 @@ public final class PlaybackService extends MediaSessionService {
         if (startIndex < 0 || startIndex >= tracks.size()) {
             startIndex = 0;
         }
+        queueGeneration.incrementAndGet();
         synchronized (queue) {
             queue.clear();
             queue.addAll(tracks);
@@ -805,6 +822,7 @@ public final class PlaybackService extends MediaSessionService {
             player.setMediaItem(item);
             player.prepare();
             player.play();
+            savePlaybackState(true);
         });
 
         // Seed the radio queue in the background.
@@ -985,6 +1003,141 @@ public final class PlaybackService extends MediaSessionService {
         repository.addHistory(new com.ylight.app.library.LibraryRepository.Item(
                 item.mediaId, title, author, null, thumb, null, null,
                 System.currentTimeMillis()));
+    }
+
+    // ------------------------------------------------------- queue persistence
+
+    /** Writes the logical queue and current position; throttled unless forced. */
+    private void savePlaybackState(boolean force) {
+        if (player == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!force && now - lastQueueSaveMs < 5_000) {
+            return;
+        }
+        List<Track> snapshot;
+        int index;
+        synchronized (queue) {
+            if (queue.isEmpty()) {
+                return;
+            }
+            snapshot = new ArrayList<Track>(queue);
+            index = queueIndex;
+        }
+        final List<com.ylight.app.library.LibraryRepository.Item> items =
+                new ArrayList<com.ylight.app.library.LibraryRepository.Item>();
+        for (Track track : snapshot) {
+            if (track == null || track.videoId == null || track.videoId.isEmpty()) {
+                continue;
+            }
+            items.add(new com.ylight.app.library.LibraryRepository.Item(
+                    track.videoId, track.title, track.author, track.durationText,
+                    track.thumbnailUrl, null, null, now));
+        }
+        if (items.isEmpty()) {
+            return;
+        }
+        com.ylight.app.library.LibraryRepository repository =
+                com.ylight.app.library.LibraryProvider.get();
+        if (repository == null) {
+            return;
+        }
+        final int current = Math.max(0, Math.min(index, items.size() - 1));
+        final long positionMs = Math.max(0, player.getCurrentPosition());
+        final boolean playing = player.isPlaying();
+        lastQueueSaveMs = now;
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                repository.saveQueue(items, current, positionMs, playing);
+            }
+        });
+    }
+
+    /** Restores the queue paused; any explicit start cancels the pending apply. */
+    private void restoreQueue() {
+        final int generation = queueGeneration.incrementAndGet();
+        final com.ylight.app.library.LibraryRepository repository =
+                com.ylight.app.library.LibraryProvider.get();
+        if (repository == null) {
+            return;
+        }
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                final com.ylight.app.library.LibraryRepository.QueueSnapshot snapshot;
+                try {
+                    snapshot = repository.queue();
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "queue restore read failed: " + e);
+                    return;
+                }
+                if (snapshot == null || snapshot.items.isEmpty()) {
+                    return;
+                }
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (player == null || generation != queueGeneration.get()
+                                || player.getMediaItemCount() > 0) {
+                            return;
+                        }
+                        final List<Track> tracks = new ArrayList<Track>();
+                        for (com.ylight.app.library.LibraryRepository.Item item
+                                : snapshot.items) {
+                            tracks.add(new Track(item.videoId, item.title, item.author,
+                                    item.durationText, item.thumbnailUrl));
+                        }
+                        final int current;
+                        synchronized (queue) {
+                            queue.clear();
+                            queue.addAll(tracks);
+                            current = Math.max(0,
+                                    Math.min(snapshot.currentIndex, tracks.size() - 1));
+                            queueIndex = current;
+                            playerQueueOffset = current;
+                            queueVersion++;
+                        }
+                        notifyChanged();
+                        executor.execute(new Runnable() {
+                            @Override
+                            public void run() {
+                                final Track track;
+                                synchronized (queue) {
+                                    track = queue.get(current);
+                                }
+                                try {
+                                    StreamInfo info = StreamResolver.resolve(track.videoId);
+                                    final MediaItem item = toMediaItem(track, info);
+                                    main.post(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (player == null
+                                                    || generation != queueGeneration.get()) {
+                                                return;
+                                            }
+                                            synchronized (queue) {
+                                                playerQueueOffset = current;
+                                                queueIndex = current;
+                                            }
+                                            player.setMediaItem(item,
+                                                    Math.max(0, snapshot.positionMs));
+                                            player.prepare();
+                                            player.pause();
+                                            notifyChanged();
+                                            savePlaybackState(true);
+                                        }
+                                    });
+                                } catch (Exception e) {
+                                    Log.w(TAG, "queue restore resolve failed: " + e);
+                                }
+                            }
+                        });
+                    }
+                });
+            }
+        });
     }
 
     private void toastError(Exception e) {

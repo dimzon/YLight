@@ -28,7 +28,7 @@ public final class SqliteStore extends SQLiteOpenHelper
         implements LibraryRepository, SearchHistoryRepository {
 
     private static final String DB_NAME = "ylight.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     private static final String ITEM_COLUMNS =
             "video_id,title,author,duration_text,thumbnail,file_path,mime,added_at";
@@ -72,18 +72,35 @@ public final class SqliteStore extends SQLiteOpenHelper
                 + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "playlist_id TEXT NOT NULL,video_id TEXT NOT NULL,"
                 + "title TEXT,author TEXT,duration_text TEXT,thumbnail TEXT,"
-                + "file_path TEXT,mime TEXT,added_at INTEGER NOT NULL,"
+                + "file_path TEXT,mime TEXT,position INTEGER NOT NULL DEFAULT 0,"
+                + "added_at INTEGER NOT NULL,"
                 + "UNIQUE(playlist_id, video_id))");
         db.execSQL("CREATE INDEX playlist_items_playlist ON playlist_items(playlist_id)");
         db.execSQL("CREATE TABLE search_history("
                 + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "query TEXT NOT NULL UNIQUE,added_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE queue_items("
+                + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "position INTEGER NOT NULL,video_id TEXT NOT NULL,"
+                + "title TEXT,author TEXT,duration_text TEXT,thumbnail TEXT,"
+                + "file_path TEXT,mime TEXT,added_at INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX queue_items_position ON queue_items(position)");
+        db.execSQL("CREATE TABLE queue_state("
+                + "id INTEGER PRIMARY KEY CHECK(id=1),"
+                + "current_index INTEGER NOT NULL,position_ms INTEGER NOT NULL,"
+                + "was_playing INTEGER NOT NULL,updated_at INTEGER NOT NULL)");
         migrateLegacy(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Version 1: no migrations yet.
+        // No released versions yet: recreate the store instead of migrating.
+        for (String table : new String[]{"liked", "disliked", "history", "downloads",
+                "playlists", "playlist_items", "search_history",
+                "queue_items", "queue_state"}) {
+            db.execSQL("DROP TABLE IF EXISTS " + table);
+        }
+        onCreate(db);
     }
 
     // ------------------------------------------------------------- liked
@@ -269,6 +286,7 @@ public final class SqliteStore extends SQLiteOpenHelper
                 ref != null ? ref.path : item.filePath,
                 ref != null ? ref.mime : item.mimeType);
         values.put("playlist_id", playlistId);
+        values.put("position", nextPlaylistPosition(db, playlistId));
         long row = db.insertWithOnConflict("playlist_items", null, values,
                 SQLiteDatabase.CONFLICT_IGNORE);
         return row != -1;
@@ -278,6 +296,88 @@ public final class SqliteStore extends SQLiteOpenHelper
     public synchronized void removeFromPlaylist(String playlistId, String videoId) {
         getWritableDatabase().delete("playlist_items",
                 "playlist_id=? AND video_id=?", new String[]{playlistId, videoId});
+    }
+
+    // ------------------------------------------------------------ playback queue
+
+    @Override
+    public synchronized void saveQueue(List<LibraryRepository.Item> items,
+                                       int currentIndex, long positionMs,
+                                       boolean wasPlaying) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("queue_items", null, null);
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < items.size(); i++) {
+                LibraryRepository.Item item = items.get(i);
+                ContentValues values = itemValues(item, item.filePath, item.mimeType);
+                values.put("position", i);
+                values.put("added_at", now);
+                db.insert("queue_items", null, values);
+            }
+            ContentValues state = new ContentValues();
+            state.put("id", 1);
+            state.put("current_index", currentIndex);
+            state.put("position_ms", positionMs);
+            state.put("was_playing", wasPlaying ? 1 : 0);
+            state.put("updated_at", now);
+            db.insertWithOnConflict("queue_state", null, state,
+                    SQLiteDatabase.CONFLICT_REPLACE);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    @Override
+    public synchronized LibraryRepository.QueueSnapshot queue() {
+        SQLiteDatabase db = getWritableDatabase();
+        int currentIndex;
+        long positionMs;
+        boolean wasPlaying;
+        long updatedAt;
+        try (Cursor state = db.rawQuery("SELECT current_index,position_ms,"
+                + "was_playing,updated_at FROM queue_state WHERE id=1", null)) {
+            if (!state.moveToFirst()) {
+                return null;
+            }
+            currentIndex = state.getInt(0);
+            positionMs = state.getLong(1);
+            wasPlaying = state.getInt(2) != 0;
+            updatedAt = state.getLong(3);
+        }
+        List<LibraryRepository.Item> items = new ArrayList<LibraryRepository.Item>();
+        try (Cursor cursor = db.rawQuery("SELECT " + ITEM_COLUMNS
+                        + " FROM queue_items ORDER BY position ASC, seq ASC", null)) {
+            while (cursor.moveToNext()) {
+                items.add(readItem(cursor));
+            }
+        }
+        return items.isEmpty() ? null
+                : new LibraryRepository.QueueSnapshot(items, currentIndex,
+                positionMs, wasPlaying, updatedAt);
+    }
+
+    @Override
+    public synchronized void clearQueue() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("queue_items", null, null);
+            db.delete("queue_state", null, null);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static int nextPlaylistPosition(SQLiteDatabase db, String playlistId) {
+        try (Cursor cursor = db.rawQuery(
+                "SELECT COALESCE(MAX(position), -1) FROM playlist_items"
+                        + " WHERE playlist_id=?", args(playlistId))) {
+            return cursor.moveToFirst() ? cursor.getInt(0) + 1 : 0;
+        }
     }
 
     // ------------------------------------------------------ search history
@@ -347,7 +447,8 @@ public final class SqliteStore extends SQLiteOpenHelper
     private List<Item> playlistItems(SQLiteDatabase db, String playlistId) {
         List<Item> result = new ArrayList<Item>();
         try (Cursor cursor = db.rawQuery("SELECT " + ITEM_COLUMNS
-                        + " FROM playlist_items WHERE playlist_id=? ORDER BY seq ASC",
+                        + " FROM playlist_items WHERE playlist_id=?"
+                        + " ORDER BY position ASC, seq ASC",
                 args(playlistId))) {
             while (cursor.moveToNext()) {
                 result.add(readItem(cursor));

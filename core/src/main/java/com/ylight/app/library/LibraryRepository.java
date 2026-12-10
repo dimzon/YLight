@@ -42,6 +42,24 @@ public interface LibraryRepository {
         }
     }
 
+    /** Persisted playback queue: IDs and a small display snapshot. */
+    final class QueueSnapshot {
+        public final List<Item> items;
+        public final int currentIndex;
+        public final long positionMs;
+        public final boolean wasPlaying;
+        public final long updatedAtMs;
+
+        public QueueSnapshot(List<Item> items, int currentIndex, long positionMs,
+                             boolean wasPlaying, long updatedAtMs) {
+            this.items = items;
+            this.currentIndex = currentIndex;
+            this.positionMs = positionMs;
+            this.wasPlaying = wasPlaying;
+            this.updatedAtMs = updatedAtMs;
+        }
+    }
+
     final class Playlist {
         public final String id;
         public final String name;
@@ -101,4 +119,15 @@ public interface LibraryRepository {
     boolean addToPlaylist(String playlistId, Item item);
 
     void removeFromPlaylist(String playlistId, String videoId);
+
+    // ------------------------------------------------------------- playback queue
+
+    /** Replaces the persisted queue and its playback position. */
+    void saveQueue(List<Item> items, int currentIndex, long positionMs,
+                   boolean wasPlaying);
+
+    /** Last persisted queue, or null when there is none. */
+    QueueSnapshot queue();
+
+    void clearQueue();
 }
