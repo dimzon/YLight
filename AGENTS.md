@@ -1,5 +1,32 @@
 # YLight — правила работы над проектом
 
+## Референс: как читать данные из YouTube
+
+**Единственный референс поведения** — SmartTube beta 32.93 в
+`C:\Work\smarttube-lab`, ветка `experiment/webview` (база `99ae877`, замена
+JS-рантайма на WebView лежит в рабочем дереве). На боксе пакет
+`org.smarttube.beta`.
+
+Где что описано:
+- `C:\Work\smarttube-lab\docs\player-js.md` — полный путь: TV `/player` →
+  `serverAbrStreamingUrl` → вычисление `n` через WebView → SABR POST; при
+  отказе SABR — второй TV `/player` как `TV_SAMSUNG` `5.20260707` →
+  `adaptiveFormats` → DASH/WebM по HTTP Range (GET `206`).
+- Трассы контрольных прогонов:
+  `C:\Work\YM\mitm\st-n-check-20261209-175458-zocVQM`
+  (`negative.jsonl`, `reference.jsonl`).
+- Наши документы по SABR: `YLight/docs/android-session.md`; по n-рантайму:
+  `YLight/docs/rhino-n-runtime.md` (WebView оставлен).
+
+Правила:
+- **Не выдумывать новые способы.** Сначала снять, что делает референс в тех
+  же условиях (та же сеть, аккаунт, трек), и сравнить запросы/ответы.
+- Для сравнения под тем же аккаунтом использовать бэкап токена
+  `C:\Work\YM\our-backups\ylight_auth_1796861882.xml` (`refresh_token_v3`) и
+  подсунуть его референсу. Файл чувствительный: не коммитить.
+- Утверждение доказано только по проводу или логу с обеих сторон
+  (эталон vs мы), побайтово/по заголовкам.
+
 ## Сеть: единая точка
 
 **Нельзя создавать HTTP-клиенты по месту.** Любой клиент и любой вызов к
