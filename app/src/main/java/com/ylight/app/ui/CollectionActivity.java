@@ -109,13 +109,7 @@ public final class CollectionActivity extends Activity {
                     return false;
                 }
                 if (playlistId != null) {
-                    TrackActions.show(CollectionActivity.this, tracks.get(position),
-                            playlistId, new Runnable() {
-                                @Override
-                                public void run() {
-                                    loadPlaylist();
-                                }
-                            });
+                    showPlaylistItemMenu(position);
                 } else if (downloadMode) {
                     TrackActions.show(CollectionActivity.this, tracks.get(position),
                             null, tracks.get(position).videoId, new Runnable() {
@@ -142,6 +136,72 @@ public final class CollectionActivity extends Activity {
             downloadMode = true;
             loadDownloads();
         }
+    }
+
+    /** Local playlist row: playback actions plus reorder/remove. */
+    private void showPlaylistItemMenu(final int position) {
+        if (playlistId == null || position < 0 || position >= tracks.size()) {
+            return;
+        }
+        final Track track = tracks.get(position);
+        final java.util.ArrayList<String> labels = new java.util.ArrayList<String>();
+        final java.util.ArrayList<Integer> actions = new java.util.ArrayList<Integer>();
+        labels.add(getString(R.string.queue_play));
+        actions.add(0);
+        labels.add(getString(R.string.queue_play_next));
+        actions.add(1);
+        labels.add(getString(R.string.action_enqueue));
+        actions.add(2);
+        if (position > 0) {
+            labels.add(getString(R.string.queue_move_up));
+            actions.add(3);
+        }
+        if (position < tracks.size() - 1) {
+            labels.add(getString(R.string.queue_move_down));
+            actions.add(4);
+        }
+        labels.add(getString(R.string.action_remove_from_playlist));
+        actions.add(5);
+        labels.add(getString(R.string.queue_more));
+        actions.add(6);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(track.title != null ? track.title : track.videoId)
+                .setItems(labels.toArray(new String[0]),
+                        new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        int action = actions.get(which);
+                        LibraryRepository repository = AppWiring.library();
+                        if (action == 0) {
+                            PlaybackService.playNow(new ArrayList<Track>(tracks), position);
+                        } else if (action == 1) {
+                            PlaybackService.playNext(track);
+                        } else if (action == 2) {
+                            PlaybackService.enqueue(track);
+                            android.widget.Toast.makeText(CollectionActivity.this,
+                                    R.string.queue_added, android.widget.Toast.LENGTH_SHORT).show();
+                        } else if (action == 3) {
+                            if (repository != null) {
+                                repository.movePlaylistItem(playlistId, track.videoId, -1);
+                            }
+                            loadPlaylist();
+                        } else if (action == 4) {
+                            if (repository != null) {
+                                repository.movePlaylistItem(playlistId, track.videoId, 1);
+                            }
+                            loadPlaylist();
+                        } else if (action == 5) {
+                            if (repository != null) {
+                                repository.removeFromPlaylist(playlistId, track.videoId);
+                            }
+                            loadPlaylist();
+                        } else {
+                            TrackActions.show(CollectionActivity.this, track);
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
     }
 
     private void loadDownloads() {

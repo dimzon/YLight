@@ -120,6 +120,11 @@ public interface LibraryRepository {
 
     void removeFromPlaylist(String playlistId, String videoId);
 
+    void renamePlaylist(String playlistId, String name);
+
+    /** Moves an item by delta (-1 up, +1 down), keeping the rest in order. */
+    void movePlaylistItem(String playlistId, String videoId, int delta);
+
     // ------------------------------------------------------------- playback queue
 
     /** Replaces the persisted queue and its playback position. */

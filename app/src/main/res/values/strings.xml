@@ -24,6 +24,10 @@
     <string name="queue_added">Added to queue</string>
     <string name="settings_confirm_play_title">Ask while something is playing</string>
     <string name="settings_confirm_play_summary">Tapping a track then asks: play now, play next, or add to the queue instead of replacing it.</string>
+    <string name="action_share">Share</string>
+    <string name="share_link">Link</string>
+    <string name="share_file">File (%1$s)</string>
+    <string name="share_failed">Could not share</string>
     <string name="action_previous">Previous</string>
     <string name="action_play_pause">Play or pause</string>
     <string name="action_next">Next</string>
@@ -91,6 +95,9 @@
     <string name="playlist_name_hint">Playlist name</string>
     <string name="playlist_created">Playlist created</string>
     <string name="playlist_added">Added to %1$s</string>
+    <string name="playlist_rename">Rename</string>
+    <string name="playlist_rename_title">Playlist name</string>
+    <string name="playlist_delete">Delete</string>
     <string name="playlist_delete_title">Delete playlist?</string>
     <string name="playlist_delete_confirm">Delete “%1$s”?</string>
     <string name="playlist_deleted">Playlist deleted</string>

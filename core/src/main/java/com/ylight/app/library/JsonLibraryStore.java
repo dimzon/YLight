@@ -245,6 +245,35 @@ public final class JsonLibraryStore implements LibraryRepository {
     }
 
     @Override
+    public synchronized void renamePlaylist(String playlistId, String name) {
+        for (int i = 0; i < playlists.size(); i++) {
+            Playlist playlist = playlists.get(i);
+            if (playlist.id.equals(playlistId)) {
+                playlists.set(i, new Playlist(playlist.id, name,
+                        new ArrayList<Item>(playlist.items)));
+                persist();
+                return;
+            }
+        }
+    }
+
+    @Override
+    public synchronized void movePlaylistItem(String playlistId, String videoId, int delta) {
+        Playlist playlist = findPlaylist(playlistId);
+        if (playlist == null) {
+            return;
+        }
+        int from = indexOf(playlist.items, videoId);
+        int to = from + delta;
+        if (from < 0 || to < 0 || to >= playlist.items.size()) {
+            return;
+        }
+        Item item = playlist.items.remove(from);
+        playlist.items.add(to, item);
+        persist();
+    }
+
+    @Override
     public synchronized void removeFromPlaylist(String playlistId, String videoId) {
         Playlist playlist = findPlaylist(playlistId);
         if (playlist == null) {

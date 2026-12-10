@@ -24,6 +24,10 @@
     <string name="queue_added">Добавлено в очередь</string>
     <string name="settings_confirm_play_title">Спрашивать при активном воспроизведении</string>
     <string name="settings_confirm_play_summary">При тапе по треку спросит: играть сейчас, следующим или добавить в очередь — вместо замены очереди.</string>
+    <string name="action_share">Поделиться</string>
+    <string name="share_link">Ссылка</string>
+    <string name="share_file">Файл (%1$s)</string>
+    <string name="share_failed">Не удалось поделиться</string>
     <string name="action_previous">Предыдущий</string>
     <string name="action_play_pause">Играть или пауза</string>
     <string name="action_next">Следующий</string>
@@ -91,6 +95,9 @@
     <string name="playlist_name_hint">Название плейлиста</string>
     <string name="playlist_created">Плейлист создан</string>
     <string name="playlist_added">Добавлено в %1$s</string>
+    <string name="playlist_rename">Переименовать</string>
+    <string name="playlist_rename_title">Название плейлиста</string>
+    <string name="playlist_delete">Удалить</string>
     <string name="playlist_delete_title">Удалить плейлист?</string>
     <string name="playlist_delete_confirm">Удалить «%1$s»?</string>
     <string name="playlist_deleted">Плейлист удалён</string>

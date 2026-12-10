@@ -226,7 +226,12 @@ public final class SqliteStore extends SQLiteOpenHelper
     @Override
     public synchronized Item findById(String videoId) {
         SQLiteDatabase db = getWritableDatabase();
-        for (String table : TABLES) {
+        // Downloads win: they carry the local file path, which history/likes do not.
+        Item downloaded = single(db, "downloads", videoId);
+        if (downloaded != null) {
+            return downloaded;
+        }
+        for (String table : new String[]{"liked", "disliked", "history"}) {
             Item item = single(db, table, videoId);
             if (item != null) {
                 return item;
@@ -296,6 +301,47 @@ public final class SqliteStore extends SQLiteOpenHelper
     public synchronized void removeFromPlaylist(String playlistId, String videoId) {
         getWritableDatabase().delete("playlist_items",
                 "playlist_id=? AND video_id=?", new String[]{playlistId, videoId});
+    }
+
+    @Override
+    public synchronized void renamePlaylist(String playlistId, String name) {
+        ContentValues values = new ContentValues();
+        values.put("name", name);
+        getWritableDatabase().update("playlists", values, "id=?",
+                args(playlistId));
+    }
+
+    @Override
+    public synchronized void movePlaylistItem(String playlistId, String videoId, int delta) {
+        SQLiteDatabase db = getWritableDatabase();
+        List<String> ids = new ArrayList<String>();
+        try (Cursor cursor = db.rawQuery("SELECT video_id FROM playlist_items"
+                + " WHERE playlist_id=? ORDER BY position ASC, seq ASC",
+                args(playlistId))) {
+            while (cursor.moveToNext()) {
+                ids.add(cursor.getString(0));
+            }
+        }
+        int from = ids.indexOf(videoId);
+        int to = from + delta;
+        if (from < 0 || to < 0 || to >= ids.size()) {
+            return;
+        }
+        String moved = ids.remove(from);
+        ids.add(to, moved);
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < ids.size(); i++) {
+                ContentValues values = new ContentValues();
+                values.put("position", i);
+                db.update("playlist_items", values,
+                        "playlist_id=? AND video_id=?",
+                        new String[]{playlistId, ids.get(i)});
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     // ------------------------------------------------------------ playback queue

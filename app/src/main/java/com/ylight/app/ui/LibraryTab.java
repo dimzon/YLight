@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -108,6 +109,48 @@ public final class LibraryTab implements LibraryPresenter.View {
                 presenter.createPlaylist(name, null);
             }
         });
+    }
+
+    @Override
+    public void showPlaylistMenu(final String playlistId, final String title) {
+        String[] items = {
+                activity.getString(R.string.playlist_rename),
+                activity.getString(R.string.playlist_delete)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(title)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            showRenamePlaylistDialog(playlistId, title);
+                        } else {
+                            showDeletePlaylistDialog(playlistId, title);
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    @Override
+    public void showRenamePlaylistDialog(final String playlistId, String currentName) {
+        final EditText input = new EditText(activity);
+        input.setText(currentName != null ? currentName : "");
+        input.setSelection(input.getText().length());
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.playlist_rename_title)
+                .setView(input)
+                .setPositiveButton(android.R.string.ok,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                presenter.renamePlaylist(playlistId,
+                                        input.getText().toString());
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
     }
 
     @Override

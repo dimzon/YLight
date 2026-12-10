@@ -37,6 +37,10 @@ public final class LibraryPresenter {
 
         void showDeletePlaylistDialog(String playlistId, String title);
 
+        void showPlaylistMenu(String playlistId, String title);
+
+        void showRenamePlaylistDialog(String playlistId, String currentName);
+
         void openPlaylist(String playlistId, String title);
 
         void openChannel(String channelId, String params, String title);
@@ -109,8 +113,7 @@ public final class LibraryPresenter {
         }
         String playlistId = model.playlistIdAt(position);
         if (playlistId != null) {
-            LibraryModel.Row row = model.row(position);
-            view.showDeletePlaylistDialog(playlistId, row != null ? row.title : playlistId);
+            view.showPlaylistMenu(playlistId, playlistName(playlistId));
         } else if (model.isActionable(position)) {
             view.showTrackActions(track);
         }
@@ -135,6 +138,14 @@ public final class LibraryPresenter {
 
     public void deletePlaylist(String playlistId) {
         actions.deletePlaylist(playlistId);
+        publish();
+    }
+
+    public void renamePlaylist(String playlistId, String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return;
+        }
+        actions.repository().renamePlaylist(playlistId, name.trim());
         publish();
     }
 
