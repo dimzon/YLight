@@ -61,6 +61,27 @@
   разрешения. ASM-инструментация для `URLEncoder`/`URLDecoder` на API <33 —
   цена интеграции NewPipeExtractor при низком minSdk.
 
+## Официальные клиенты (APK, для реверса)
+
+- **YouTube Music 9.35.54** — распакован в `C:\Work\YM\ytm-9.35.54`
+  (arm64 XAPK, base APK 61 МБ). Java-слой настоящий: запросы плейлистов —
+  protobuf-RPC. Найдено в `classes4.dex`:
+  `CreatePlaylistServiceRequest` (context, title, videoIds[], privacy enum,
+  description, sourcePlaylistId, доп. строка; videoIds XOR sourcePlaylistId),
+  `playlist/delete` (playlistId), `playlist/get_add_to_playlist`
+  (videoIds XOR playlistId), `browse/edit_playlist` (playlistId + actions +
+  params/bytes). Ещё эндпоинты: `get_generated_thumbnails`,
+  `get_settings_editor`, `get_suggested_playlist_videos`,
+  `poll_playlist_freshness`. Для запуска на arm32-боксе нужен armeabi-v7a
+  вариант (versionCode 93554230).
+- **YouTube for Android TV 7.12.300** — `C:\Work\YM\youtube-tv-7.12.300`
+  (armeabi-v7a, 82 МБ). Java-слой — тонкая оболочка: playlist-эндпоинтов в dex
+  нет; 68 МБ занимает `libchrobalt.so` (Cobalt/Chromium), assets —
+  `cobalt_shell.pak`, `icudtl.dat`. UI и логика плейлистов — удалённое TV-веб-
+  приложение/нативный Cobalt, статический разбор бесполезен: нужен MITM
+  (и Cobalt может не доверять пользовательскому CA). На боксе уже стоит
+  старая 2.1 (2022).
+
 ## Правила использования
 
 - Идеи и ссылки — можно; код — только с учётом лицензии. GPL-3.0 совместима с
