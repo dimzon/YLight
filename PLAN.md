@@ -71,15 +71,20 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
   как у референса. Liked videos редактируется через `like/like`, не
   `edit_playlist`.
 - **Создание/удаление/переименование серверных плейлистов — заблокировано
-  (2026-12-10)**: REST JSON `playlist/create` стабильно даёт `400`
-  (`invalid argument` для WEB, `Precondition check failed` для TV) при любом
-  теле (title/privacy/videoIds), контексте, заголовках и с уже созданным
-  каналом. Официальный YouTube Music 9.35.54 ходит в эти RPC через **gRPC**
-  (`grpc-java-cronet`, protobuf, `x-goog-api-key` + bearer), а не REST JSON;
-  `CreatePlaylistServiceRequest`/`playlist/delete` видны в его proto-классах.
-  Варианты: gRPC-клиент с proto (тяжело), YouTube Data API v3 (официальный
-  REST, квоты) или оставить только добавление/удаление треков. Python-проба:
-  `C:\Work\YM\probe\ytm_playlist_probe.py`
+  (2026-12-10)**: REST JSON `playlist/create` даёт `400 invalid argument`, а
+  protobuf-REST на `youtubei.googleapis.com` (`Content-Type:
+  application/x-protobuf`, `X-GOOG-API-FORMAT-VERSION: 2`, app key
+  `AIzaSyAOghZGza2MQSZkY_zfZ370N-PUdXEo8AI`) отвечает `Precondition check
+  failed` даже с созданным каналом. Тело уже правильное: поля
+  `title/privacyStatus/videoIds/sourcePlaylistId` (см. YouTube.js
+  `CreatePlaylistServiceEndpoint`), но OAuth-only сессия не проходит
+  precondition; YouTube.js с нашим OAuth-токеном тоже получает 400.
+  Официальный YouTube Music 9.35.54 использует REST+protobuf (не gRPC) с тем
+  же app key. Варианты: снять реальный запрос официального клиента (MITM),
+  добрать контекст/идентичность канала, YouTube Data API v3 (API выключен в
+  проекте OAuth-клиента) или оставить только добавление/удаление треков.
+  Python-пробы: `C:\Work\YM\probe\ytm_playlist_probe.py`,
+  `ytm_playlist_proto_probe.py`, `ytm_playlist_json2.py`
 - История прослушивания (watch-history, если включено)
 
 ### Контент

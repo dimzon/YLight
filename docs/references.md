@@ -7,6 +7,11 @@
 - `C:\Work\YM\quietplay-ref`
 - `C:\Work\YM\reacttube-ref`
 - `C:\Work\YM\ybmusictv-ref`
+- `C:\Work\YM\youtubejs-ref`
+- `C:\Work\YM\ytm-9.35.54` (распакованный XAPK и jadx-выгрузка)
+- `C:\Work\YM\youtube-tv-7.12.300`
+- `C:\Work\YM\probe` (HTTP/JSON/protobuf-пробы)
+- `C:\Work\YM\js-probe` (YouTube.js), `C:\Work\YM\grpc-probe` (venv с grpcio)
 
 ## Поведение YouTube и извлечение
 
@@ -53,6 +58,11 @@
   вешать на не-TV клиенты (400) — нужны отдельные анонимная и signed-in
   сессии; SABR работает без PoToken на IOS/VISIONOS/ANDROID/ANDROID_VR;
   «Sign in to confirm you're not a bot» привязан к IP, а не к сессии.
+- **YouTube.js** — https://github.com/LuanRT/YouTube.js
+  MIT, JS/TS. Публичный InnerTube-клиент: context, OAuth, endpoint builders
+  (`playlist/create`, `playlist/delete`), JSON-поля `privacyStatus`,
+  `videoIds`, `sourcePlaylistId`. С нашим OAuth-токеном create возвращает 400 —
+  то есть проблема не в нашем коде, а в precondition/идентичности.
 - **YBMusicTV** — https://github.com/mcvo1705/YBMusicTV
   Kotlin/Compose for TV, Media3, Hilt, Room, DataStore, NewPipeExtractor через
   OkHttp-адаптер. Лицензия не указана (по умолчанию все права защищены —
@@ -72,10 +82,14 @@
   (videoIds XOR playlistId), `browse/edit_playlist` (playlistId + actions +
   params/bytes). Ещё эндпоинты: `get_generated_thumbnails`,
   `get_settings_editor`, `get_suggested_playlist_videos`,
-  `poll_playlist_freshness`. Транспорт — **gRPC** (`grpc-java-cronet`,
-  protobuf, `x-goog-api-key` + `Authorization: Bearer`), не REST JSON; поэтому
-  REST `playlist/create` отвечает 400. Для запуска на arm32-боксе нужен
-  armeabi-v7a вариант (versionCode 93554230).
+  `poll_playlist_freshness`. Транспорт — REST+protobuf на
+  `youtubei.googleapis.com` (`Content-Type: application/x-protobuf`,
+  `X-GOOG-API-FORMAT-VERSION: 2`) с app key
+  `AIzaSyAOghZGza2MQSZkY_zfZ370N-PUdXEo8AI` и bearer; gRPC-библиотека в APK
+  есть, но плейлисты идут не через неё. JSON-поля — `privacyStatus`,
+  `videoIds`, `sourcePlaylistId` (см. YouTube.js). OAuth-only create всё равно
+  ловит `Precondition check failed`; YouTube.js с нашим токеном получает 400.
+  Для запуска на arm32-боксе нужен armeabi-v7a вариант (versionCode 93554230).
 - **YouTube for Android TV 7.12.300** — `C:\Work\YM\youtube-tv-7.12.300`
   (armeabi-v7a, 82 МБ). Java-слой — тонкая оболочка: playlist-эндпоинтов в dex
   нет; 68 МБ занимает `libchrobalt.so` (Cobalt/Chromium), assets —
