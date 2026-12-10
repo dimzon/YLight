@@ -69,8 +69,17 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
   `browse/edit_playlist` (ACTION_ADD_VIDEO / ACTION_REMOVE_VIDEO_BY_VIDEO_ID).
   YTM-библиотека на стенде отдаёт пустое состояние, поэтому основной путь — TV,
   как у референса. Liked videos редактируется через `like/like`, не
-  `edit_playlist`. Осталось: создание/удаление/переименование серверных
-  плейлистов, синхронизация (опц.)
+  `edit_playlist`.
+- **Создание/удаление/переименование серверных плейлистов — заблокировано
+  (2026-12-10)**: REST JSON `playlist/create` стабильно даёт `400`
+  (`invalid argument` для WEB, `Precondition check failed` для TV) при любом
+  теле (title/privacy/videoIds), контексте, заголовках и с уже созданным
+  каналом. Официальный YouTube Music 9.35.54 ходит в эти RPC через **gRPC**
+  (`grpc-java-cronet`, protobuf, `x-goog-api-key` + bearer), а не REST JSON;
+  `CreatePlaylistServiceRequest`/`playlist/delete` видны в его proto-классах.
+  Варианты: gRPC-клиент с proto (тяжело), YouTube Data API v3 (официальный
+  REST, квоты) или оставить только добавление/удаление треков. Python-проба:
+  `C:\Work\YM\probe\ytm_playlist_probe.py`
 - История прослушивания (watch-history, если включено)
 
 ### Контент

@@ -72,8 +72,10 @@
   (videoIds XOR playlistId), `browse/edit_playlist` (playlistId + actions +
   params/bytes). Ещё эндпоинты: `get_generated_thumbnails`,
   `get_settings_editor`, `get_suggested_playlist_videos`,
-  `poll_playlist_freshness`. Для запуска на arm32-боксе нужен armeabi-v7a
-  вариант (versionCode 93554230).
+  `poll_playlist_freshness`. Транспорт — **gRPC** (`grpc-java-cronet`,
+  protobuf, `x-goog-api-key` + `Authorization: Bearer`), не REST JSON; поэтому
+  REST `playlist/create` отвечает 400. Для запуска на arm32-боксе нужен
+  armeabi-v7a вариант (versionCode 93554230).
 - **YouTube for Android TV 7.12.300** — `C:\Work\YM\youtube-tv-7.12.300`
   (armeabi-v7a, 82 МБ). Java-слой — тонкая оболочка: playlist-эндпоинтов в dex
   нет; 68 МБ занимает `libchrobalt.so` (Cobalt/Chromium), assets —
