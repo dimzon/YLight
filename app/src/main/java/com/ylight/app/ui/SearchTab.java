@@ -109,7 +109,7 @@ public final class SearchTab {
                     return;
                 }
                 List<Track> snapshot = new ArrayList<Track>(adapter.tracks);
-                PlaybackService.playNow(snapshot, position);
+                PlayPrompt.play(activity, row, snapshot, position);
             }
         });
     }

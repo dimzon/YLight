@@ -263,6 +263,17 @@ public final class PlaybackService extends MediaSessionService {
         return svc != null && svc.player != null && svc.player.isPlaying();
     }
 
+    /** True once a queue exists (even while its first track is resolving). */
+    public static boolean hasQueue() {
+        PlaybackService svc = instance;
+        if (svc == null) {
+            return false;
+        }
+        synchronized (svc.queue) {
+            return !svc.queue.isEmpty();
+        }
+    }
+
     public static String currentTitle() {
         PlaybackService svc = instance;
         if (svc == null || svc.player == null) {
@@ -410,6 +421,102 @@ public final class PlaybackService extends MediaSessionService {
                 svc.playNextOnMain(index);
             }
         });
+    }
+
+    /** Inserts a track right after the current one, keeping the queue. */
+    public static void playNext(final Track track) {
+        final PlaybackService svc = instance;
+        if (svc == null || track == null || track.videoId == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                int index;
+                synchronized (svc.queue) {
+                    index = svc.indexOf(track.videoId);
+                }
+                if (index >= 0) {
+                    svc.playNextOnMain(index);
+                } else {
+                    svc.insertAfterCurrent(track);
+                }
+            }
+        });
+    }
+
+    /** Appends a track to the end of the queue. */
+    public static void enqueue(final Track track) {
+        final PlaybackService svc = instance;
+        if (svc == null || track == null || track.videoId == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                svc.enqueueOnMain(track);
+            }
+        });
+    }
+
+    private void insertAfterCurrent(final Track track) {
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    StreamInfo info = StreamResolver.resolve(track.videoId);
+                    final MediaItem item = toMediaItem(track, info);
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            synchronized (queue) {
+                                if (player == null || indexOf(track.videoId) >= 0) {
+                                    return;
+                                }
+                                if (player.getMediaItemCount() == 0) {
+                                    queue.clear();
+                                    queue.add(track);
+                                    playerQueueOffset = 0;
+                                    queueIndex = 0;
+                                    queueVersion++;
+                                    player.setMediaItem(item);
+                                    player.prepare();
+                                    player.play();
+                                    return;
+                                }
+                                int current = playerQueueOffset
+                                        + player.getCurrentMediaItemIndex();
+                                int target = Math.min(queue.size(), current + 1);
+                                queue.add(target, track);
+                                player.addMediaItem(
+                                        player.getCurrentMediaItemIndex() + 1, item);
+                                queueIndex = playerQueueOffset
+                                        + player.getCurrentMediaItemIndex();
+                                queueVersion++;
+                                Log.i(TAG, "queue insert next: " + track.videoId
+                                        + " at=" + target + " size=" + queue.size());
+                            }
+                            notifyChanged();
+                        }
+                    });
+                } catch (Exception e) {
+                    Log.w(TAG, "play next resolve failed for " + track.videoId + ": " + e);
+                }
+            }
+        });
+    }
+
+    private void enqueueOnMain(Track track) {
+        synchronized (queue) {
+            if (player == null || indexOf(track.videoId) >= 0) {
+                return;
+            }
+            queue.add(track);
+            queueVersion++;
+            Log.i(TAG, "queue append: " + track.videoId + " size=" + queue.size());
+        }
+        appendNextIfNeeded();
+        notifyChanged();
     }
 
     private void removeOnMain(int index) {

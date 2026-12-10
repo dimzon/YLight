@@ -19,6 +19,11 @@
     <string name="search_recent">Недавние запросы</string>
     <string name="search_suggestions">Подсказки</string>
     <string name="stream_failed">Не удалось получить поток</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_enqueue">В очередь</string>
+    <string name="queue_added">Добавлено в очередь</string>
+    <string name="settings_confirm_play_title">Спрашивать при активном воспроизведении</string>
+    <string name="settings_confirm_play_summary">При тапе по треку спросит: играть сейчас, следующим или добавить в очередь — вместо замены очереди.</string>
     <string name="action_previous">Предыдущий</string>
     <string name="action_play_pause">Играть или пауза</string>
     <string name="action_next">Следующий</string>

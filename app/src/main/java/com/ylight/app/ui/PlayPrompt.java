@@ -1,0 +1,70 @@
+package com.ylight.app.ui;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
+import android.widget.Toast;
+
+import com.ylight.app.R;
+import com.ylight.app.innertube.Track;
+import com.ylight.app.player.PlaybackService;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Guards a list tap while something is already playing: playing a list would
+ * replace the current queue, so the user explicitly chooses play now, play
+ * next, or enqueue. With nothing playing the tap starts immediately.
+ */
+public final class PlayPrompt {
+
+    private static final String PREFS = "ylight_settings";
+    private static final String KEY_CONFIRM = "confirm_play";
+
+    private PlayPrompt() {
+    }
+
+    public static void play(Activity activity, Track track, List<Track> tracks, int index) {
+        if (tracks == null || tracks.isEmpty() || index < 0 || index >= tracks.size()) {
+            return;
+        }
+        final Track selected = track != null ? track : tracks.get(index);
+        if (!confirmEnabled(activity) || !PlaybackService.hasQueue()) {
+            PlaybackService.playNow(new ArrayList<Track>(tracks), index);
+            return;
+        }
+        final List<Track> queue = new ArrayList<Track>(tracks);
+        final int startIndex = index;
+        String[] items = {
+                activity.getString(R.string.queue_play),
+                activity.getString(R.string.queue_play_next),
+                activity.getString(R.string.action_enqueue)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(selected.title != null ? selected.title : selected.videoId)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            PlaybackService.playNow(queue, startIndex);
+                        } else if (which == 1) {
+                            PlaybackService.playNext(selected);
+                        } else {
+                            PlaybackService.enqueue(selected);
+                            Toast.makeText(activity, R.string.queue_added,
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private static boolean confirmEnabled(Activity activity) {
+        SharedPreferences prefs = activity.getSharedPreferences(
+                PREFS, Activity.MODE_PRIVATE);
+        return prefs.getBoolean(KEY_CONFIRM, true);
+    }
+}

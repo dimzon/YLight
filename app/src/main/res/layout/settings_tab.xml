@@ -58,6 +58,21 @@
         android:text="@string/auth_sign_out"
         android:visibility="gone" />
 
+    <Switch
+        android:id="@+id/settings_confirm_play"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/settings_confirm_play_title"
+        android:textSize="16sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/settings_confirm_play_summary"
+        android:textSize="13sp" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"

@@ -97,7 +97,7 @@ public final class CollectionActivity extends Activity {
             public void onItemClick(android.widget.AdapterView<?> parent, View v,
                                     int position, long id) {
                 if (position >= 0 && position < tracks.size()) {
-                    PlaybackService.playNow(new ArrayList<Track>(tracks), position);
+                    PlayPrompt.play(CollectionActivity.this, tracks.get(position), tracks, position);
                 }
             }
         });

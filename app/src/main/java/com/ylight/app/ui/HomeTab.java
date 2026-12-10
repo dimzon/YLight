@@ -241,8 +241,7 @@ public final class HomeTab {
             @Override
             public void onClick(View v) {
                 if (source != null && !source.isEmpty()) {
-                    PlaybackService.playNow(
-                            new java.util.ArrayList<Track>(source), index);
+                    PlayPrompt.play(activity, track, source, index);
                 }
             }
         });

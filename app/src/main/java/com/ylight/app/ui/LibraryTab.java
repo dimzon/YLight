@@ -150,6 +150,9 @@ public final class LibraryTab implements LibraryPresenter.View {
 
     @Override
     public void play(List<Track> tracks, int startIndex) {
-        PlaybackService.playNow(tracks, startIndex);
+        if (tracks == null || startIndex < 0 || startIndex >= tracks.size()) {
+            return;
+        }
+        PlayPrompt.play(activity, tracks.get(startIndex), tracks, startIndex);
     }
 }

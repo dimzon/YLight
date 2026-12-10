@@ -19,6 +19,11 @@
     <string name="search_recent">Recent searches</string>
     <string name="search_suggestions">Suggestions</string>
     <string name="stream_failed">Could not resolve stream</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_enqueue">Add to queue</string>
+    <string name="queue_added">Added to queue</string>
+    <string name="settings_confirm_play_title">Ask while something is playing</string>
+    <string name="settings_confirm_play_summary">Tapping a track then asks: play now, play next, or add to the queue instead of replacing it.</string>
     <string name="action_previous">Previous</string>
     <string name="action_play_pause">Play or pause</string>
     <string name="action_next">Next</string>

@@ -7,6 +7,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -35,6 +36,7 @@ public final class SettingsTab implements LoginController.Listener {
     private String signInUrl;
     private String userCode;
     private final Switch historySwitch;
+    private final Switch confirmPlaySwitch;
     private final Button clearLocalHistory;
     private final Button clearSearchHistory;
     private final Button downloads;
@@ -57,6 +59,7 @@ public final class SettingsTab implements LoginController.Listener {
         openPage = view.findViewById(R.id.auth_open_page);
         copyCode = view.findViewById(R.id.auth_copy_code);
         historySwitch = view.findViewById(R.id.settings_history);
+        confirmPlaySwitch = view.findViewById(R.id.settings_confirm_play);
         clearLocalHistory = view.findViewById(R.id.settings_clear_history);
         clearSearchHistory = view.findViewById(R.id.settings_clear_search);
         downloads = view.findViewById(R.id.settings_downloads);
@@ -99,6 +102,18 @@ public final class SettingsTab implements LoginController.Listener {
                 }
             }
         });
+
+        final SharedPreferences playPrefs = activity.getSharedPreferences(
+                "ylight_settings", Context.MODE_PRIVATE);
+        confirmPlaySwitch.setChecked(playPrefs.getBoolean("confirm_play", true));
+        confirmPlaySwitch.setOnCheckedChangeListener(
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(android.widget.CompoundButton button,
+                                                 boolean checked) {
+                        playPrefs.edit().putBoolean("confirm_play", checked).apply();
+                    }
+                });
 
         bindingSwitch = true;
         historySwitch.setChecked(AppWiring.isYoutubeHistoryEnabled());
