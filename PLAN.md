@@ -27,16 +27,20 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
 - **Debug TestDownloadActivity**: `am start -n com.ylight.app/com.ylight.app.debug.TestDownloadActivity
   --es videoId … --es format mka` — закачка без прокликивания UI (только debug-сборка)
 
-## Открытый вопрос — блокер MKA >60s
-SABR-сервер без аттестации отдаёт ~60 с Opus, потом policy-only ответы.
-- Обычный **TVHTML5-guest**: глобально `UNPLAYABLE: The page needs to be reloaded`
-  (матрица с хоста: все шейпы запроса, с куками /tv и без)
-- **TVHTML5_SIMPLY**: `OK` + ustreamerConfig + serverAbrStreamingUrl **без POT**
-  (хост-проб) → главный кандидат, проверить, что SABR живёт >60s
-- **SmartTube 32.80** (бокс, гость): `client=TV;pot=true`, `protocol=SABR`,
-  `engine=Cronet`, буфер 39 s — играет → его TV player запрос нужно снять
-  (декомпиляция: `/c/Work/YM/st3280-src`); возможно, дело в Cronet TLS-стеке
-- Наш POT-минт 1:1 совпадает с 32.80 (120 симв., те же эндпоинты, 43200 s)
+## Закрыто 2026-12-10 — MKA >60s / LOGIN_REQUIRED
+
+Причина была не в SABR и не в PoToken: `InnerTube.call` подписывал bearer-токеном
+только не-playback TV-запросы (`!playback`), поэтому TV `/player` уходил
+анонимным и получал `LOGIN_REQUIRED`. Референс SmartTube 32.93
+(`smarttube-lab`, `experiment/webview`) с тем же токеном, треком и сетью
+подписывает `/player` и получает `200 OK` + `serverAbrStreamingUrl`
+(см. `smarttube-lab/docs/player-js.md`, `mitm/st-ref-login.log`,
+`mitm/ref-player-request.json`).
+
+Исправлено: bearer прикрепляется ко всем TVHTML5-запросам, включая `/player`.
+Проверка end-to-end: `TestDownloadActivity --es videoId WjqYTpE6Qdg --es format mka`
+→ TV `/player` 200 (attested), SABR до `seq=24`/`endMs=239221`, все ответы
+`200`, `protection=1`; файл `WjqYTpE6Qdg.mka` 4 124 618 Б (полный трек).
 
 ## Дальше (roadmap)
 1. Дожать MKA >60s (SIMPLY-путь или TV+pot как у 32.80) → проверить закачку
