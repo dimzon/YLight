@@ -6,6 +6,7 @@
 - `C:\Work\YM\freetube-android-ref`
 - `C:\Work\YM\quietplay-ref`
 - `C:\Work\YM\reacttube-ref`
+- `C:\Work\YM\ybmusictv-ref`
 
 ## Поведение YouTube и извлечение
 
@@ -52,6 +53,13 @@
   вешать на не-TV клиенты (400) — нужны отдельные анонимная и signed-in
   сессии; SABR работает без PoToken на IOS/VISIONOS/ANDROID/ANDROID_VR;
   «Sign in to confirm you're not a bot» привязан к IP, а не к сессии.
+- **YBMusicTV** — https://github.com/mcvo1705/YBMusicTV
+  Kotlin/Compose for TV, Media3, Hilt, Room, DataStore, NewPipeExtractor через
+  OkHttp-адаптер. Лицензия не указана (по умолчанию все права защищены —
+  код не переносить). Выбирает progressive audio (Opus в приоритете), кэширует
+  URL 2 ч; если audio-only нет (SABR), падает на **muxed-видео** минимального
+  разрешения. ASM-инструментация для `URLEncoder`/`URLDecoder` на API <33 —
+  цена интеграции NewPipeExtractor при низком minSdk.
 
 ## Правила использования
 
