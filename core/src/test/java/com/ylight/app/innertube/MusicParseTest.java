@@ -299,6 +299,26 @@ public class MusicParseTest {
         }
     }
 
+    @Test
+    public void parsesTvHomeShelves() throws Exception {
+        JSONObject root = new JSONObject(readResource("tv-home.json"));
+        List<YtMusic.HomeShelf> shelves = YtMusic.parseHomeShelves(root);
+
+        assertEquals("video shelves only", 3, shelves.size());
+        int total = 0;
+        java.util.Set<String> ids = new java.util.HashSet<String>();
+        for (YtMusic.HomeShelf shelf : shelves) {
+            assertNotNull("shelf title", shelf.title);
+            assertFalse("shelf title", shelf.title.isEmpty());
+            assertFalse("shelf tracks", shelf.tracks.isEmpty());
+            for (Track track : shelf.tracks) {
+                assertTrue("no duplicates across shelves", ids.add(track.videoId));
+                total++;
+            }
+        }
+        assertEquals(14, total);
+    }
+
     private static JSONObject sabrFormat(int itag, String mime, long bitrate)
             throws Exception {
         JSONObject format = format(itag, mime, bitrate);

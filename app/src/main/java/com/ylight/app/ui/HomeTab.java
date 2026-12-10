@@ -86,8 +86,18 @@ public final class HomeTab {
                         if (finalSurface.hasMusicShelves()) {
                             status.setText(activity.getString(R.string.home_recommendations));
                             renderShelves(finalSurface.music.shelves);
+                        } else if (finalSurface.fallbackShelves != null
+                                && !finalSurface.fallbackShelves.isEmpty()) {
+                            renderFallback(finalSurface.fallbackShelves,
+                                    finalSurface.fallbackVideos, finalSurface.notice);
+                        } else if (finalSurface.fallbackVideos != null
+                                && !finalSurface.fallbackVideos.isEmpty()) {
+                            renderFallback(null, finalSurface.fallbackVideos,
+                                    finalSurface.notice);
                         } else {
-                            renderFallback(finalSurface.fallbackVideos, finalSurface.notice);
+                            // TV home is empty for this session: build mixes
+                            // from the local play history instead.
+                            loadLocalMixes(finalSurface.notice);
                         }
                     }
                 });
@@ -96,30 +106,104 @@ public final class HomeTab {
     }
 
     /** Geo-blocked YTM: the notice (if any) plus the TV recommendations. */
-    private void renderFallback(List<Track> videos, String notice) {
+    private void renderFallback(List<YtMusic.HomeShelf> shelves, List<Track> videos,
+                                String notice) {
         sections.removeAllViews();
-        if (videos == null || videos.isEmpty()) {
+        boolean hasShelves = shelves != null && !shelves.isEmpty();
+        if (!hasShelves && (videos == null || videos.isEmpty())) {
             status.setText(notice != null ? notice
                     : activity.getString(R.string.home_failed));
             return;
         }
         status.setText(notice != null ? notice
                 : activity.getString(R.string.home_fallback));
+        if (hasShelves) {
+            for (YtMusic.HomeShelf shelf : shelves) {
+                addShelfHeader(shelf.title != null && !shelf.title.isEmpty()
+                        ? shelf.title : activity.getString(R.string.home_fallback));
+                for (int i = 0; i < shelf.tracks.size(); i++) {
+                    sections.addView(buildFallbackRow(shelf.tracks.get(i), i,
+                            shelf.tracks));
+                }
+            }
+            return;
+        }
+        addShelfHeader(activity.getString(R.string.home_fallback));
+        fallbackTracks = videos;
+        for (int i = 0; i < videos.size(); i++) {
+            sections.addView(buildFallbackRow(videos.get(i), i, fallbackTracks));
+        }
+    }
+
+    private void addShelfHeader(String text) {
         TextView header = new TextView(activity);
-        header.setText(R.string.home_fallback);
+        header.setText(text);
         header.setTextSize(18);
         header.setTypeface(Typeface.DEFAULT_BOLD);
         header.setPadding(8, 16, 8, 8);
         sections.addView(header);
-        fallbackTracks = videos;
-        for (int i = 0; i < videos.size(); i++) {
-            sections.addView(buildFallbackRow(videos.get(i), i));
+    }
+
+    /**
+     * Nothing came from YouTube: seed radio mixes from the store's own play
+     * history. Two most recent distinct tracks, each as its own shelf.
+     */
+    private void loadLocalMixes(final String notice) {
+        status.setText(R.string.home_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                final List<YtMusic.HomeShelf> shelves = localMixShelves();
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!shelves.isEmpty()) {
+                            renderFallback(shelves, null, notice);
+                        } else {
+                            status.setText(notice != null ? notice
+                                    : activity.getString(R.string.home_failed));
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private List<YtMusic.HomeShelf> localMixShelves() {
+        List<YtMusic.HomeShelf> shelves = new java.util.ArrayList<YtMusic.HomeShelf>();
+        com.ylight.app.library.LibraryRepository repository =
+                com.ylight.app.library.LibraryProvider.get();
+        if (repository == null) {
+            return shelves;
         }
+        java.util.Set<String> seeds = new java.util.HashSet<String>();
+        for (com.ylight.app.library.LibraryRepository.Item item : repository.history()) {
+            if (shelves.size() >= 2 || item == null || item.videoId == null
+                    || item.videoId.isEmpty() || !seeds.add(item.videoId)) {
+                continue;
+            }
+            try {
+                List<Track> tracks = YtMusic.radio(item.videoId);
+                if (tracks.isEmpty()) {
+                    continue;
+                }
+                List<Track> limited = new java.util.ArrayList<Track>(
+                        tracks.subList(0, Math.min(20, tracks.size())));
+                String title = item.title != null && !item.title.isEmpty()
+                        ? item.title : item.videoId;
+                shelves.add(new YtMusic.HomeShelf(
+                        activity.getString(R.string.home_similar_to, title), limited));
+            } catch (Exception e) {
+                // One seed failing must not hide the other shelf.
+            }
+        }
+        return shelves;
     }
 
     private List<Track> fallbackTracks = new java.util.ArrayList<Track>();
 
-    private View buildFallbackRow(final Track track, final int index) {
+    private View buildFallbackRow(final Track track, final int index,
+                                  final List<Track> source) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -156,9 +240,9 @@ public final class HomeTab {
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (fallbackTracks != null && !fallbackTracks.isEmpty()) {
+                if (source != null && !source.isEmpty()) {
                     PlaybackService.playNow(
-                            new java.util.ArrayList<Track>(fallbackTracks), index);
+                            new java.util.ArrayList<Track>(source), index);
                 }
             }
         });

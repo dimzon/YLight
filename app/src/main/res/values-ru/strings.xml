@@ -9,6 +9,7 @@
     <string name="home_empty_mix">пустой микс</string>
     <string name="home_loading_mix">Загружаю %1$s…</string>
     <string name="home_playing_mix">Играет %1$s</string>
+    <string name="home_similar_to">Похоже на %1$s</string>
     <string name="tab_search">Поиск</string>
     <string name="tab_library">Библиотека</string>
     <string name="tab_settings">Настройки</string>

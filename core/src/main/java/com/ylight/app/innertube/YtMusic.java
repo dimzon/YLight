@@ -2096,6 +2096,57 @@ public final class YtMusic {
     }
 
     /**
+     * TV home grouped by shelf. "default" is the TV home feed; YMusic-style
+     * clients use FEwhat_to_watch, which is tried when the first is empty.
+     */
+    public static List<HomeShelf> homeShelves() throws IOException {
+        IOException last = null;
+        for (String browseId : new String[]{"default", "FEwhat_to_watch"}) {
+            try {
+                List<HomeShelf> shelves = parseHomeShelves(
+                        browse(InnerTubeClients.TVHTML5, browseId, null));
+                if (!shelves.isEmpty()) {
+                    YLog.i(TAG, "home shelves from " + browseId + ": " + shelves.size());
+                    return shelves;
+                }
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        if (last != null) {
+            throw last;
+        }
+        return new ArrayList<HomeShelf>();
+    }
+
+    /** Pure shelf parser over one TV browse response. */
+    public static List<HomeShelf> parseHomeShelves(JSONObject response) {
+        List<HomeShelf> shelves = new ArrayList<HomeShelf>();
+        SectionTab tab = bindSections(response);
+        if (tab == null || tab.getSections() == null) {
+            return shelves;
+        }
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (Section section : tab.getSections()) {
+            if (section == null || section.getItemWrappers() == null) {
+                continue;
+            }
+            String title = section.getTitle();
+            List<Track> tracks = new ArrayList<Track>();
+            for (ItemWrapper wrapper : section.getItemWrappers()) {
+                Track track = trackFromItem(wrapper, title, seen);
+                if (track != null) {
+                    tracks.add(track);
+                }
+            }
+            if (!tracks.isEmpty()) {
+                shelves.add(new HomeShelf(title != null ? title : "", tracks));
+            }
+        }
+        return shelves;
+    }
+
+    /**
      * What Home should show: YTM mix carousels when reachable, otherwise the
      * TV recommendations feed as a flat list (geo-blocked YTM still leaves the
      * signed-in account's recommendations available). The notice (when any)
@@ -2104,6 +2155,8 @@ public final class YtMusic {
     public static final class HomeSurface {
         public final MusicHome music;
         public final List<Track> fallbackVideos = new ArrayList<Track>();
+        /** The TV feed grouped by its shelves (All hits, New releases, ...). */
+        public final List<HomeShelf> fallbackShelves = new ArrayList<HomeShelf>();
         public final String notice;
 
         HomeSurface(MusicHome music, String notice) {
@@ -2116,13 +2169,27 @@ public final class YtMusic {
         }
     }
 
+    /** One named TV shelf: its title and the videos it holds. */
+    public static final class HomeShelf {
+        public final String title;
+        public final List<Track> tracks;
+
+        public HomeShelf(String title, List<Track> tracks) {
+            this.title = title;
+            this.tracks = tracks;
+        }
+    }
+
     public static HomeSurface homeSurface() throws IOException {
         MusicHome music = musicHome();
         String notice = music != null ? music.notice : null;
         HomeSurface surface = new HomeSurface(music, notice);
         if (!surface.hasMusicShelves()) {
             try {
-                surface.fallbackVideos.addAll(homeFeed());
+                for (HomeShelf shelf : homeShelves()) {
+                    surface.fallbackShelves.add(shelf);
+                    surface.fallbackVideos.addAll(shelf.tracks);
+                }
             } catch (Exception e) {
                 // TV fallback is best-effort; the notice (if any) still shows.
             }
