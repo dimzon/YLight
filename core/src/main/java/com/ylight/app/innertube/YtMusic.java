@@ -35,10 +35,29 @@ public final class YtMusic {
     public static final int DOWNLOAD_M4A = com.ylight.app.core.UserSettings.DOWNLOAD_M4A;
     public static final int DOWNLOAD_MKA = com.ylight.app.core.UserSettings.DOWNLOAD_MKA;
 
+    private static final ThreadLocal<Integer> QUALITY_OVERRIDE =
+            new ThreadLocal<Integer>();
+
     public static int audioQuality() {
-        int quality = com.ylight.app.core.UserSettingsStore.get().audioQuality();
+        Integer override = QUALITY_OVERRIDE.get();
+        int quality = override != null ? override
+                : com.ylight.app.core.UserSettingsStore.get().audioQuality();
         return quality == QUALITY_MEDIUM || quality == QUALITY_LOW
                 ? quality : QUALITY_HIGH;
+    }
+
+    /**
+     * Resolves a stream at an explicit quality tier, regardless of the current
+     * network settings. Used by cache jobs so their stored quality is stable.
+     */
+    public static StreamInfo resolveAudio(String videoId, int quality)
+            throws IOException {
+        QUALITY_OVERRIDE.set(quality);
+        try {
+            return resolveAudio(videoId);
+        } finally {
+            QUALITY_OVERRIDE.remove();
+        }
     }
 
     public static int downloadFormat() {
@@ -821,6 +840,48 @@ public final class YtMusic {
     }
 
     public static StreamInfo resolveDownload(String videoId) throws IOException {
+        return resolveDownload(videoId, false);
+    }
+
+    /**
+     * Cache downloads prefer a direct googlevideo URL: it has no SABR
+     * playback-clock session, so caching can run while music is playing.
+     * SABR remains the fallback for tracks with no direct audio.
+     */
+    public static StreamInfo resolveCacheDownload(String videoId, int quality)
+            throws IOException {
+        QUALITY_OVERRIDE.set(quality);
+        try {
+            StreamInfo best = null;
+            for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
+                try {
+                    JSONObject response = playerResponse(videoId, client);
+                    StreamInfo direct = directAudio(response, videoId, client,
+                            false, true);
+                    if (direct != null && direct.url != null && !direct.url.isEmpty()
+                            && (best == null || direct.bitrate > best.bitrate)) {
+                        best = direct;
+                    }
+                } catch (IOException | JSONException ignored) {
+                    // Try the next client; SABR is the final fallback.
+                }
+            }
+            if (best != null) {
+                YLog.i(TAG, "cache download " + videoId + " via "
+                        + best.viaClient + " (direct) itag " + best.itag
+                        + " bitrate " + best.bitrate);
+                return best;
+            }
+            YLog.w(TAG, "cache download " + videoId
+                    + ": no direct audio, falling back to SABR");
+            return resolveDownload(videoId, true);
+        } finally {
+            QUALITY_OVERRIDE.remove();
+        }
+    }
+
+    public static StreamInfo resolveDownload(String videoId, boolean applyQuality)
+            throws IOException {
         IOException last = null;
         // M4A (ilst tags + cover art read everywhere) is the default; MKA
         // picks Opus/WebM, which WebmRemuxer tags the same way. The first
@@ -868,7 +929,7 @@ public final class YtMusic {
             try {
                 JSONObject response = playerResponse(videoId, client);
                 StreamInfo direct = directAudio(response, videoId, client,
-                        !wantMka, false);
+                        !wantMka, applyQuality);
                 if (direct == null) {
                     continue;
                 }
@@ -937,7 +998,8 @@ public final class YtMusic {
         for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
             try {
                 JSONObject response = playerResponse(videoId, client);
-                StreamInfo direct = directAudio(response, videoId, client, false, false);
+                StreamInfo direct = directAudio(response, videoId, client, false,
+                        applyQuality);
                 if (direct != null) {
                     YLog.i(TAG, "download " + videoId + " via " + client.key
                             + " itag " + direct.itag + " " + direct.mimeType

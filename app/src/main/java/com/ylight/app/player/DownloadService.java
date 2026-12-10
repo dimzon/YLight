@@ -12,7 +12,6 @@ import android.util.Log;
 
 import com.ylight.app.AppWiring;
 import com.ylight.app.innertube.InnerTube;
-import com.ylight.app.innertube.InnerTubeClients;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
@@ -23,13 +22,10 @@ import com.ylight.app.remux.RemuxMetadata;
 import com.ylight.app.remux.WebmRemuxer;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
@@ -111,14 +107,17 @@ public final class DownloadService extends Service {
         File target = new File(dir, videoId + "." + extension);
         File part = new File(dir, videoId + "." + extension + ".part");
 
-        if (info.sabr != null && (info.url == null || info.url.isEmpty())) {
-            com.ylight.app.sabr.SabrDownloader.download(info.sabr, part);
-        } else {
-            OkHttpClient client = InnerTube.plainClient().newBuilder()
-                    .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
-                    .build();
-            downloadToPart(client, info.url, part, title, info.viaClient);
-        }
+        MediaDownloader.download(info, part, new MediaDownloader.Listener() {
+            @Override
+            public void onProgress(long written, long total) {
+                updateProgress(title, written, total);
+            }
+
+            @Override
+            public boolean isCancelled() {
+                return false;
+            }
+        });
         if (target.exists() && !target.delete()) {
             android.util.Log.w(TAG, "cannot replace " + target);
         }
@@ -165,114 +164,6 @@ public final class DownloadService extends Service {
             repository.markDownloaded(new LibraryRepository.Item(
                     videoId, title, author, null, thumb,
                     target.getPath(), storageMime, System.currentTimeMillis()));
-        }
-    }
-
-    /** Retries with HTTP Range resume: slow proxies like to drop one connection. */
-    private void downloadToPart(OkHttpClient client, String url, File part, String title,
-                                String viaClient)
-            throws IOException {
-        InnerTubeClients.Client source = InnerTubeClients.byKey(viaClient);
-        String userAgent = source != null && source.userAgent != null
-                ? source.userAgent : "YLight/0.1";
-        String visitor = InnerTube.get().currentVisitor();
-        IOException last = null;
-        for (int attempt = 0; attempt < 3; attempt++) {
-            if (attempt > 0) {
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-            try {
-                downloadOnce(client, url, part, title, userAgent, visitor);
-                return;
-            } catch (IOException e) {
-                last = e;
-                android.util.Log.w(TAG, "download attempt " + (attempt + 1)
-                        + " failed at " + part.length() + " bytes: " + e);
-            }
-        }
-        throw last != null ? last : new IOException("download failed");
-    }
-
-    private static String uriHost(String url) {
-        try {
-            return java.net.URI.create(url).getHost();
-        } catch (RuntimeException e) {
-            return "?";
-        }
-    }
-
-    private void downloadOnce(OkHttpClient client, String url, File part, String title,
-                              String userAgent, String visitor)
-            throws IOException {
-        long existing = part.exists() ? part.length() : 0;
-        Request.Builder builder = new Request.Builder().url(url)
-                .header("User-Agent", userAgent);
-        if (visitor != null && !visitor.isEmpty()) {
-            // googlevideo URLs are bound to the player session identity.
-            builder.header("X-Goog-Visitor-Id", visitor);
-        }
-        if (existing > 0) {
-            builder.header("Range", "bytes=" + existing + "-");
-        }
-        String targetHost = uriHost(url);
-        Log.d(TAG, "media GET " + targetHost + " range=" + existing
-                + " ua=" + (userAgent == null ? "none"
-                : userAgent.substring(0, Math.min(40, userAgent.length())))
-                + " visitor=" + (visitor == null ? "none" : "yes"));
-        Response response = client.newCall(builder.build()).execute();
-        Log.d(TAG, "media response " + response.code() + " "
-                + response.header("Content-Type") + " len="
-                + response.header("Content-Length"));
-        FileOutputStream out = null;
-        try {
-            if (response.code() == 416) {
-                part.delete();
-                throw new IOException("range rejected");
-            }
-            if (!response.isSuccessful() || response.body() == null) {
-                String detail = "";
-                try {
-                    if (response.body() != null) {
-                        detail = response.body().string();
-                        if (detail.length() > 300) {
-                            detail = detail.substring(0, 300);
-                        }
-                    }
-                } catch (IOException ignored) {
-                    // diagnostic only
-                }
-                throw new IOException("HTTP " + response.code() + " " + detail);
-            }
-            boolean append = existing > 0 && response.code() == 206;
-            long base = append ? existing : 0;
-            long contentLength = response.body().contentLength();
-            long total = contentLength > 0 ? base + contentLength : -1;
-            out = new FileOutputStream(part, append);
-            InputStream in = response.body().byteStream();
-            byte[] buffer = new byte[64 * 1024];
-            long written = 0;
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                out.write(buffer, 0, read);
-                written += read;
-                updateProgress(title, base + written, total);
-            }
-            out.close();
-            out = null;
-        } finally {
-            if (out != null) {
-                try {
-                    out.close();
-                } catch (IOException ignored) {
-                    // keep the partial file for the next attempt
-                }
-            }
-            response.close();
         }
     }
 

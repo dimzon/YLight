@@ -4,6 +4,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
 
+import com.ylight.app.cache.CacheManager;
+import com.ylight.app.cache.CacheProvider;
+import com.ylight.app.cache.NetworkQuality;
 import com.ylight.app.core.Storage;
 import com.ylight.app.core.YLog;
 import com.ylight.app.data.SqliteStore;
@@ -17,11 +20,18 @@ public final class AppWiring {
 
     private static final String KEY_YOUTUBE_HISTORY = "youtube_history_enabled";
     private static final String KEY_AUDIO_QUALITY = "audio_quality";
+    private static final String KEY_QUALITY_WIFI = "quality_wifi";
+    private static final String KEY_QUALITY_MOBILE = "quality_mobile";
     private static final String KEY_DOWNLOAD_FORMAT = "download_format";
+    private static final String KEY_CACHE_LIMIT = "cache_limit_bytes";
+    private static final String KEY_AUTO_CACHE = "auto_cache";
+    private static final String KEY_CACHE_ON_MOBILE = "cache_on_mobile";
     private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_PROXY_ENABLED = "proxy_enabled";
     private static final String KEY_PROXY_HOST = "proxy_host";
     private static final String KEY_PROXY_PORT = "proxy_port";
+
+    private static final long DEFAULT_CACHE_LIMIT = 4L * 1024 * 1024 * 1024;
 
     /**
      * WebView-backed BotGuard PoToken provider (isolated in potweb).
@@ -45,8 +55,33 @@ public final class AppWiring {
                 }
 
                 @Override
+                public int qualityWifi() {
+                    return AppWiring.qualityWifi();
+                }
+
+                @Override
+                public int qualityMobile() {
+                    return AppWiring.qualityMobile();
+                }
+
+                @Override
                 public int downloadFormat() {
                     return AppWiring.downloadFormat();
+                }
+
+                @Override
+                public long cacheLimitBytes() {
+                    return AppWiring.cacheLimitBytes();
+                }
+
+                @Override
+                public boolean autoCacheEnabled() {
+                    return AppWiring.autoCacheEnabled();
+                }
+
+                @Override
+                public boolean cacheOnMobile() {
+                    return AppWiring.cacheOnMobile();
                 }
 
                 @Override
@@ -60,6 +95,7 @@ public final class AppWiring {
     private static LibraryRepository library;
     private static SharedPreferences settings;
     private static SearchHistoryRepository searchHistory;
+    private static Context appContext;
 
     private AppWiring() {
     }
@@ -101,16 +137,20 @@ public final class AppWiring {
                 context.getApplicationContext()
                         .getSharedPreferences("ylight_auth", Context.MODE_PRIVATE)));
 
-        store = new SqliteStore(context.getApplicationContext());
+        appContext = context.getApplicationContext();
+        store = new SqliteStore(appContext);
         library = store;
         LibraryProvider.set(library);
+        CacheProvider.set(store);
 
-        settings = context.getApplicationContext()
-                .getSharedPreferences("ylight_settings", Context.MODE_PRIVATE);
+        settings = appContext.getSharedPreferences("ylight_settings",
+                Context.MODE_PRIVATE);
+        migrateQualitySettings();
         applyProxy();
-        installCookieStore(context.getApplicationContext());
+        installCookieStore(appContext);
         searchHistory = store;
         com.ylight.app.core.UserSettingsStore.set(CORE_SETTINGS);
+        CacheManager.init(appContext);
         if (ENABLE_PO_TOKEN) {
             // The TV player's own n transform.
             if (USE_RHINO_N_RUNTIME) {
@@ -225,16 +265,82 @@ public final class AppWiring {
         }
     }
 
-    /** 0 = high, 1 = medium, 2 = low (playback only; downloads stay best). */
+    /** Effective quality for the active network (playback and auto cache). */
     public static int audioQuality() {
-        return settings != null ? settings.getInt(KEY_AUDIO_QUALITY, 0) : 0;
+        return NetworkQuality.tier(appContext);
     }
 
-    public static void setAudioQuality(int quality) {
-        if (settings != null) {
-            settings.edit().putInt(KEY_AUDIO_QUALITY, quality).apply();
-        }
+    /** 0 = high, 1 = medium, 2 = low. */
+    public static int qualityWifi() {
+        return cleanQuality(settings != null
+                ? settings.getInt(KEY_QUALITY_WIFI, 0) : 0);
+    }
 
+    public static void setQualityWifi(int quality) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_QUALITY_WIFI, cleanQuality(quality)).apply();
+        }
+    }
+
+    public static int qualityMobile() {
+        return cleanQuality(settings != null
+                ? settings.getInt(KEY_QUALITY_MOBILE, 0) : 0);
+    }
+
+    public static void setQualityMobile(int quality) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_QUALITY_MOBILE, cleanQuality(quality)).apply();
+        }
+    }
+
+    private static int cleanQuality(int quality) {
+        return quality == 1 || quality == 2 ? quality : 0;
+    }
+
+    /** Automatic cache limit in bytes; 0 disables the cache. */
+    public static long cacheLimitBytes() {
+        return settings != null
+                ? settings.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT)
+                : DEFAULT_CACHE_LIMIT;
+    }
+
+    public static void setCacheLimitBytes(long bytes) {
+        if (settings != null) {
+            settings.edit().putLong(KEY_CACHE_LIMIT, Math.max(0, bytes)).apply();
+        }
+    }
+
+    public static boolean autoCacheEnabled() {
+        return settings == null || settings.getBoolean(KEY_AUTO_CACHE, true);
+    }
+
+    public static void setAutoCacheEnabled(boolean enabled) {
+        if (settings != null) {
+            settings.edit().putBoolean(KEY_AUTO_CACHE, enabled).apply();
+        }
+    }
+
+    public static boolean cacheOnMobile() {
+        return settings != null && settings.getBoolean(KEY_CACHE_ON_MOBILE, false);
+    }
+
+    public static void setCacheOnMobile(boolean enabled) {
+        if (settings != null) {
+            settings.edit().putBoolean(KEY_CACHE_ON_MOBILE, enabled).apply();
+        }
+    }
+
+    /** Old builds had one quality for every network; seed both new keys. */
+    private static void migrateQualitySettings() {
+        if (settings == null || settings.contains(KEY_QUALITY_WIFI)
+                || settings.contains(KEY_QUALITY_MOBILE)) {
+            return;
+        }
+        int legacy = cleanQuality(settings.getInt(KEY_AUDIO_QUALITY, 0));
+        settings.edit()
+                .putInt(KEY_QUALITY_WIFI, legacy)
+                .putInt(KEY_QUALITY_MOBILE, legacy)
+                .apply();
     }
 
     /** 0 = M4A/AAC, 1 = MKA/Opus (Matroska with tags + cover). */

@@ -21,6 +21,14 @@
         android:layout_height="wrap_content"
         android:textSize="13sp" />
 
+    <Button
+        android:id="@+id/collection_cache"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/collection_cache_all"
+        android:visibility="gone" />
+
     <ListView
         android:id="@+id/collection_list"
         android:layout_width="match_parent"

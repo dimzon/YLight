@@ -39,8 +39,18 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
   WebM gets Matroska Tags/Attachments; media payloads are copied byte-for-byte
   and a remux failure falls back to the original file. Remuxers live in
   `core/.../remux/` and are covered by JVM tests on synthetic fixtures.
-  Local files play through `FileDataSource`; `StreamResolver` checks the index
+- Local files play through `FileDataSource`; `StreamResolver` checks the index
   before going to the network.
+- Automatic cache lives in `files/cache` (`CacheStore` in `ylight.db`, LRU
+  eviction, 2/4/8 GB or off). It fills 45 s into playback, prefers a direct
+  googlevideo URL (so it can run while SABR playback is active), falls back to
+  SABR, and is indexed with its quality tier. `CacheService` keeps a persistent
+  queue in SQLite and exposes progress, pause/resume and cancel in its
+  notification. Pinned downloads in `files/downloads` are never evicted.
+  `StreamResolver` uses a cached copy when its quality is at least the requested
+  one (Wi-Fi and mobile have separate settings); otherwise it streams and the
+  cache is replaced after the play. “Cache all” in a playlist/album queues the
+  whole list.
 - Play history is always recorded locally. Reporting to the YouTube account
   (watch time plus pause/resume/clear history, MSC-style endpoints) is opt-in
   in Settings; likes and dislikes are synced to the account when signed in.

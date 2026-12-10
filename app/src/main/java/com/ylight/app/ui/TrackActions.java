@@ -9,6 +9,7 @@ import android.widget.Toast;
 
 import com.ylight.app.AppWiring;
 import com.ylight.app.R;
+import com.ylight.app.cache.CacheManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.LibraryActions;
@@ -71,6 +72,7 @@ public final class TrackActions {
         labels.add(activity.getString(R.string.action_add_to_playlist));
         labels.add(activity.getString(R.string.action_add_to_yt_playlist));
         labels.add(activity.getString(R.string.action_download));
+        labels.add(activity.getString(R.string.action_cache));
         labels.add(activity.getString(R.string.action_radio));
         labels.add(activity.getString(R.string.action_share));
         final String[] items = labels.toArray(new String[0]);
@@ -129,6 +131,14 @@ public final class TrackActions {
                             Toast.makeText(activity, R.string.download_notification_title,
                                     Toast.LENGTH_SHORT).show();
                         } else if (action == 5) {
+                            boolean queued = CacheManager.enqueueManual(track);
+                            Toast.makeText(activity, queued
+                                            ? R.string.cache_added
+                                            : (CacheManager.isAvailable()
+                                            ? R.string.cache_up_to_date
+                                            : R.string.settings_cache_off),
+                                    Toast.LENGTH_SHORT).show();
+                        } else if (action == 6) {
                             com.ylight.app.player.PlaybackService.requestRadio(activity, track);
                         } else {
                             share(activity, track);

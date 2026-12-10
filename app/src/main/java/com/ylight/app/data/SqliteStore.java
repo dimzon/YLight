@@ -7,6 +7,9 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import com.ylight.app.cache.CacheEntry;
+import com.ylight.app.cache.CacheJob;
+import com.ylight.app.cache.CacheStore;
 import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.search.SearchHistoryRepository;
 
@@ -25,10 +28,10 @@ import java.util.UUID;
  * Legacy JSON documents are imported on first creation and then removed.
  */
 public final class SqliteStore extends SQLiteOpenHelper
-        implements LibraryRepository, SearchHistoryRepository {
+        implements LibraryRepository, SearchHistoryRepository, CacheStore {
 
     private static final String DB_NAME = "ylight.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
 
     private static final String ITEM_COLUMNS =
             "video_id,title,author,duration_text,thumbnail,file_path,mime,added_at";
@@ -89,18 +92,41 @@ public final class SqliteStore extends SQLiteOpenHelper
                 + "id INTEGER PRIMARY KEY CHECK(id=1),"
                 + "current_index INTEGER NOT NULL,position_ms INTEGER NOT NULL,"
                 + "was_playing INTEGER NOT NULL,updated_at INTEGER NOT NULL)");
+        createCacheTables(db);
         migrateLegacy(db);
+    }
+
+    private static void createCacheTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS cache("
+                + "video_id TEXT PRIMARY KEY,title TEXT,author TEXT,thumbnail TEXT,"
+                + "file_path TEXT,mime TEXT,itag INTEGER NOT NULL DEFAULT 0,"
+                + "quality INTEGER NOT NULL DEFAULT 0,"
+                + "size_bytes INTEGER NOT NULL DEFAULT 0,"
+                + "last_used INTEGER NOT NULL,added_at INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS cache_last_used ON cache(last_used)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS cache_jobs("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,thumbnail TEXT,"
+                + "quality INTEGER NOT NULL,state INTEGER NOT NULL DEFAULT 0,"
+                + "error TEXT,created_at INTEGER NOT NULL)");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // No released versions yet: recreate the store instead of migrating.
-        for (String table : new String[]{"liked", "disliked", "history", "downloads",
-                "playlists", "playlist_items", "search_history",
-                "queue_items", "queue_state"}) {
-            db.execSQL("DROP TABLE IF EXISTS " + table);
+        if (oldVersion < 2) {
+            // Pre-release schema: recreate instead of migrating.
+            for (String table : new String[]{"liked", "disliked", "history", "downloads",
+                    "playlists", "playlist_items", "search_history",
+                    "queue_items", "queue_state", "cache", "cache_jobs"}) {
+                db.execSQL("DROP TABLE IF EXISTS " + table);
+            }
+            onCreate(db);
+            return;
         }
-        onCreate(db);
+        if (oldVersion < 3) {
+            // Keep the library and downloads; only add the cache tables.
+            createCacheTables(db);
+        }
     }
 
     // ------------------------------------------------------------- liked
@@ -474,6 +500,184 @@ public final class SqliteStore extends SQLiteOpenHelper
     @Override
     public synchronized void clear() {
         getWritableDatabase().delete("search_history", null, null);
+    }
+
+    // ---------------------------------------------------------------- cache
+
+    @Override
+    public synchronized CacheEntry findEntry(String videoId) {
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT video_id,title,author,thumbnail,file_path,mime,itag,"
+                        + "quality,size_bytes,last_used,added_at FROM cache"
+                        + " WHERE video_id=? LIMIT 1", args(videoId))) {
+            return cursor.moveToFirst() ? readCacheEntry(cursor) : null;
+        }
+    }
+
+    @Override
+    public synchronized void putEntry(CacheEntry entry) {
+        ContentValues values = new ContentValues();
+        values.put("video_id", entry.videoId);
+        values.put("title", entry.title);
+        values.put("author", entry.author);
+        values.put("thumbnail", entry.thumbnailUrl);
+        values.put("file_path", entry.filePath);
+        values.put("mime", entry.mimeType);
+        values.put("itag", entry.itag);
+        values.put("quality", entry.quality);
+        values.put("size_bytes", entry.sizeBytes);
+        values.put("last_used", entry.lastUsedMs);
+        values.put("added_at", entry.addedAtMs);
+        getWritableDatabase().insertWithOnConflict("cache", null, values,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    @Override
+    public synchronized void touchEntry(String videoId, long atMs) {
+        ContentValues values = new ContentValues();
+        values.put("last_used", atMs);
+        getWritableDatabase().update("cache", values, "video_id=?",
+                args(videoId));
+    }
+
+    @Override
+    public synchronized List<CacheEntry> lruEntries() {
+        List<CacheEntry> result = new ArrayList<CacheEntry>();
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT video_id,title,author,thumbnail,file_path,mime,itag,"
+                        + "quality,size_bytes,last_used,added_at FROM cache"
+                        + " ORDER BY last_used ASC, added_at ASC", null)) {
+            while (cursor.moveToNext()) {
+                result.add(readCacheEntry(cursor));
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public synchronized void removeEntry(String videoId) {
+        getWritableDatabase().delete("cache", "video_id=?", args(videoId));
+    }
+
+    @Override
+    public synchronized void clearEntries() {
+        getWritableDatabase().delete("cache", null, null);
+    }
+
+    @Override
+    public synchronized long entryBytes() {
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT COALESCE(SUM(size_bytes),0) FROM cache", null)) {
+            return cursor.moveToFirst() ? cursor.getLong(0) : 0;
+        }
+    }
+
+    @Override
+    public synchronized void enqueueJob(CacheJob job) {
+        ContentValues values = new ContentValues();
+        values.put("video_id", job.videoId);
+        values.put("title", job.title);
+        values.put("author", job.author);
+        values.put("thumbnail", job.thumbnailUrl);
+        values.put("quality", job.quality);
+        values.put("state", CacheJob.STATE_QUEUED);
+        values.put("error", (String) null);
+        values.put("created_at", job.createdAtMs > 0
+                ? job.createdAtMs : System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("cache_jobs", null, values,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    @Override
+    public synchronized CacheJob nextJob() {
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT id,video_id,title,author,thumbnail,quality,state,error,"
+                        + "created_at FROM cache_jobs WHERE state=?"
+                        + " ORDER BY id ASC LIMIT 1",
+                args(String.valueOf(CacheJob.STATE_QUEUED)))) {
+            return cursor.moveToFirst() ? readCacheJob(cursor) : null;
+        }
+    }
+
+    @Override
+    public synchronized void setJobState(long id, int state, String error) {
+        ContentValues values = new ContentValues();
+        values.put("state", state);
+        values.put("error", error);
+        getWritableDatabase().update("cache_jobs", values, "id=?",
+                args(String.valueOf(id)));
+    }
+
+    @Override
+    public synchronized void resetRunningJobs() {
+        ContentValues values = new ContentValues();
+        values.put("state", CacheJob.STATE_QUEUED);
+        getWritableDatabase().update("cache_jobs", values, "state=?",
+                args(String.valueOf(CacheJob.STATE_RUNNING)));
+    }
+
+    @Override
+    public synchronized void pauseQueuedJobs() {
+        ContentValues values = new ContentValues();
+        values.put("state", CacheJob.STATE_PAUSED);
+        getWritableDatabase().update("cache_jobs", values, "state=?",
+                args(String.valueOf(CacheJob.STATE_QUEUED)));
+    }
+
+    @Override
+    public synchronized void resumePausedJobs() {
+        ContentValues values = new ContentValues();
+        values.put("state", CacheJob.STATE_QUEUED);
+        getWritableDatabase().update("cache_jobs", values, "state=?",
+                args(String.valueOf(CacheJob.STATE_PAUSED)));
+    }
+
+    @Override
+    public synchronized void removeJob(long id) {
+        getWritableDatabase().delete("cache_jobs", "id=?",
+                args(String.valueOf(id)));
+    }
+
+    @Override
+    public synchronized void clearJobs() {
+        getWritableDatabase().delete("cache_jobs", null, null);
+    }
+
+    @Override
+    public synchronized List<CacheJob> jobs() {
+        List<CacheJob> result = new ArrayList<CacheJob>();
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT id,video_id,title,author,thumbnail,quality,state,error,"
+                        + "created_at FROM cache_jobs ORDER BY id ASC", null)) {
+            while (cursor.moveToNext()) {
+                result.add(readCacheJob(cursor));
+            }
+        }
+        return result;
+    }
+
+    private static CacheEntry readCacheEntry(Cursor cursor) {
+        return new CacheEntry(
+                cursor.getString(0),
+                cursor.isNull(1) ? null : cursor.getString(1),
+                cursor.isNull(2) ? null : cursor.getString(2),
+                cursor.isNull(3) ? null : cursor.getString(3),
+                cursor.isNull(4) ? null : cursor.getString(4),
+                cursor.isNull(5) ? null : cursor.getString(5),
+                cursor.getInt(6), cursor.getInt(7), cursor.getLong(8),
+                cursor.getLong(9), cursor.getLong(10));
+    }
+
+    private static CacheJob readCacheJob(Cursor cursor) {
+        return new CacheJob(
+                cursor.getLong(0),
+                cursor.getString(1),
+                cursor.isNull(2) ? null : cursor.getString(2),
+                cursor.isNull(3) ? null : cursor.getString(3),
+                cursor.isNull(4) ? null : cursor.getString(4),
+                cursor.getInt(5), cursor.getInt(6),
+                cursor.isNull(7) ? null : cursor.getString(7),
+                cursor.getLong(8));
     }
 
     // ----------------------------------------------------------- helpers

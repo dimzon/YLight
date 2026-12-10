@@ -20,6 +20,9 @@ import com.ylight.app.AppWiring;
 import com.ylight.app.HistoryController;
 import com.ylight.app.LoginController;
 import com.ylight.app.R;
+import com.ylight.app.cache.CacheManager;
+
+import java.util.Locale;
 
 /** Settings view: renders account state and forwards intents to controllers. */
 public final class SettingsTab implements LoginController.Listener {
@@ -40,8 +43,14 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button clearLocalHistory;
     private final Button clearSearchHistory;
     private final Button downloads;
-    private final Button audioQuality;
+    private final Button qualityWifi;
+    private final Button qualityMobile;
     private final Button downloadFormat;
+    private final Switch cacheAuto;
+    private final Switch cacheMobile;
+    private final Button cacheLimit;
+    private final TextView cacheUsage;
+    private final Button cacheClear;
     private final Button theme;
     private final Button clearYoutubeHistory;
     private final LoginController login = new LoginController();
@@ -63,8 +72,14 @@ public final class SettingsTab implements LoginController.Listener {
         clearLocalHistory = view.findViewById(R.id.settings_clear_history);
         clearSearchHistory = view.findViewById(R.id.settings_clear_search);
         downloads = view.findViewById(R.id.settings_downloads);
-        audioQuality = view.findViewById(R.id.settings_audio_quality);
+        qualityWifi = view.findViewById(R.id.settings_quality_wifi);
+        qualityMobile = view.findViewById(R.id.settings_quality_mobile);
         downloadFormat = view.findViewById(R.id.settings_download_format);
+        cacheAuto = view.findViewById(R.id.settings_cache_auto);
+        cacheMobile = view.findViewById(R.id.settings_cache_mobile);
+        cacheLimit = view.findViewById(R.id.settings_cache_limit);
+        cacheUsage = view.findViewById(R.id.settings_cache_usage);
+        cacheClear = view.findViewById(R.id.settings_cache_clear);
         theme = view.findViewById(R.id.settings_theme);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
 
@@ -149,25 +164,51 @@ public final class SettingsTab implements LoginController.Listener {
                 activity.startActivity(CollectionActivity.downloadsIntent(activity));
             }
         });
-        updateAudioQualityLabel();
-        audioQuality.setOnClickListener(new View.OnClickListener() {
+        updateQualityLabels();
+        qualityWifi.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                String[] labels = {
-                        activity.getString(R.string.quality_high),
-                        activity.getString(R.string.quality_medium),
-                        activity.getString(R.string.quality_low)
-                };
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_audio_quality)
-                        .setItems(labels, new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                AppWiring.setAudioQuality(which);
-                                updateAudioQualityLabel();
-                            }
-                        })
-                        .show();
+                showQualityDialog(true);
+            }
+        });
+        qualityMobile.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showQualityDialog(false);
+            }
+        });
+        cacheAuto.setChecked(AppWiring.autoCacheEnabled());
+        cacheAuto.setOnCheckedChangeListener(
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(android.widget.CompoundButton button,
+                                                 boolean checked) {
+                        AppWiring.setAutoCacheEnabled(checked);
+                        cacheMobile.setEnabled(checked);
+                        updateCacheLabels();
+                    }
+                });
+        cacheMobile.setChecked(AppWiring.cacheOnMobile());
+        cacheMobile.setEnabled(AppWiring.autoCacheEnabled());
+        cacheMobile.setOnCheckedChangeListener(
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(android.widget.CompoundButton button,
+                                                 boolean checked) {
+                        AppWiring.setCacheOnMobile(checked);
+                    }
+                });
+        updateCacheLabels();
+        cacheLimit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCacheLimitDialog();
+            }
+        });
+        cacheClear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                confirmClearCache();
             }
         });
         updateDownloadFormatLabel();
@@ -395,12 +436,104 @@ public final class SettingsTab implements LoginController.Listener {
         bindingSwitch = false;
     }
 
-    private void updateAudioQualityLabel() {
-        int quality = AppWiring.audioQuality();
+    private void updateQualityLabels() {
+        qualityWifi.setText(activity.getString(R.string.settings_quality_wifi)
+                + ": " + qualityLabel(AppWiring.qualityWifi()));
+        qualityMobile.setText(activity.getString(R.string.settings_quality_mobile)
+                + ": " + qualityLabel(AppWiring.qualityMobile()));
+    }
+
+    private String qualityLabel(int quality) {
         int label = quality == 1 ? R.string.quality_medium
                 : quality == 2 ? R.string.quality_low : R.string.quality_high;
-        audioQuality.setText(activity.getString(R.string.settings_audio_quality)
-                + ": " + activity.getString(label));
+        return activity.getString(label);
+    }
+
+    private void showQualityDialog(final boolean wifi) {
+        final String[] labels = {
+                activity.getString(R.string.quality_high),
+                activity.getString(R.string.quality_medium),
+                activity.getString(R.string.quality_low)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(wifi ? R.string.settings_quality_wifi
+                        : R.string.settings_quality_mobile)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (wifi) {
+                            AppWiring.setQualityWifi(which);
+                        } else {
+                            AppWiring.setQualityMobile(which);
+                        }
+                        updateQualityLabels();
+                    }
+                })
+                .show();
+    }
+
+    private void updateCacheLabels() {
+        long limit = AppWiring.cacheLimitBytes();
+        boolean off = limit <= 0;
+        if (off) {
+            cacheUsage.setText(R.string.settings_cache_off);
+        } else {
+            cacheUsage.setText(activity.getString(R.string.settings_cache_usage,
+                    formatBytes(CacheManager.usageBytes()), formatBytes(limit)));
+        }
+        cacheLimit.setText(activity.getString(R.string.settings_cache_limit)
+                + ": " + (limit <= 0 ? activity.getString(R.string.settings_cache_limit_off)
+                : activity.getString(R.string.settings_cache_limit_value,
+                (int) (limit / (1024L * 1024 * 1024)))));
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes >= 1024L * 1024 * 1024) {
+            return String.format(Locale.US, "%.1f GB",
+                    bytes / (1024.0 * 1024 * 1024));
+        }
+        return String.format(Locale.US, "%d MB",
+                Math.max(0, bytes / (1024 * 1024)));
+    }
+
+    private void showCacheLimitDialog() {
+        final long gb = 1024L * 1024 * 1024;
+        final long[] values = {0, 2 * gb, 4 * gb, 8 * gb};
+        final String[] labels = {
+                activity.getString(R.string.settings_cache_limit_off),
+                activity.getString(R.string.settings_cache_limit_value, 2),
+                activity.getString(R.string.settings_cache_limit_value, 4),
+                activity.getString(R.string.settings_cache_limit_value, 8)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_cache_limit)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        AppWiring.setCacheLimitBytes(values[which]);
+                        CacheManager.evictIfNeeded();
+                        updateCacheLabels();
+                    }
+                })
+                .show();
+    }
+
+    private void confirmClearCache() {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_cache_clear)
+                .setMessage(R.string.settings_cache_clear_confirm)
+                .setPositiveButton(android.R.string.ok,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                CacheManager.clear();
+                                updateCacheLabels();
+                                Toast.makeText(activity, R.string.settings_cache_cleared,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
     }
 
     private void updateDownloadFormatLabel() {

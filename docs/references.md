@@ -87,8 +87,13 @@
   `X-GOOG-API-FORMAT-VERSION: 2`) с app key
   `AIzaSyAOghZGza2MQSZkY_zfZ370N-PUdXEo8AI` и bearer; gRPC-библиотека в APK
   есть, но плейлисты идут не через неё. JSON-поля — `privacyStatus`,
-  `videoIds`, `sourcePlaylistId` (см. YouTube.js). OAuth-only create всё равно
-  ловит `Precondition check failed`; YouTube.js с нашим токеном получает 400.
+  `videoIds`, `sourcePlaylistId` (см. YouTube.js). MITM 2026-12-10 снял
+  успешные `playlist/create` и `playlist/delete`: тело — context (field 1) +
+  title (field 2)/playlistId (field 2), опц. videoIds (field 3), ответ 200.
+  Официальный токен работает только со своим полным context; наш TV-OAuth-
+  токен с тем же context получает `invalid argument`, а с TV/WEB-контекстом —
+  `Precondition check failed`. То есть create/delete привязаны к OAuth-
+  клиенту/сессии, а не только к телу запроса.
   Для запуска на arm32-боксе нужен armeabi-v7a вариант (versionCode 93554230).
 - **YouTube for Android TV 7.12.300** — `C:\Work\YM\youtube-tv-7.12.300`
   (armeabi-v7a, 82 МБ). Java-слой — тонкая оболочка: playlist-эндпоинтов в dex

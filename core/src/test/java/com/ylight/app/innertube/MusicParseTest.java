@@ -151,8 +151,33 @@ public class MusicParseTest {
         }
 
         @Override
+        public int qualityWifi() {
+            return quality;
+        }
+
+        @Override
+        public int qualityMobile() {
+            return quality;
+        }
+
+        @Override
         public int downloadFormat() {
             return format;
+        }
+
+        @Override
+        public long cacheLimitBytes() {
+            return 4L * 1024 * 1024 * 1024;
+        }
+
+        @Override
+        public boolean autoCacheEnabled() {
+            return true;
+        }
+
+        @Override
+        public boolean cacheOnMobile() {
+            return false;
         }
 
         @Override

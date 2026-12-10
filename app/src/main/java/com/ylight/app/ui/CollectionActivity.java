@@ -12,6 +12,7 @@ import android.widget.TextView;
 
 import com.ylight.app.AppWiring;
 import com.ylight.app.R;
+import com.ylight.app.cache.CacheManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.LibraryRepository;
@@ -81,6 +82,7 @@ public final class CollectionActivity extends Activity {
 
     private TextView titleView;
     private TextView subtitleView;
+    private android.widget.Button cacheAll;
     private TrackAdapter adapter;
     private List<Track> tracks = new ArrayList<Track>();
     private String playlistId;
@@ -96,6 +98,18 @@ public final class CollectionActivity extends Activity {
         startService(new Intent(this, PlaybackService.class));
         titleView = findViewById(R.id.collection_title);
         subtitleView = findViewById(R.id.collection_subtitle);
+        cacheAll = findViewById(R.id.collection_cache);
+        cacheAll.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int added = CacheManager.enqueueAll(new ArrayList<Track>(tracks));
+                android.widget.Toast.makeText(CollectionActivity.this,
+                        added > 0
+                                ? getString(R.string.cache_all_added, added)
+                                : getString(R.string.cache_up_to_date),
+                        android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
         ListView list = findViewById(R.id.collection_list);
         adapter = new TrackAdapter(this);
         list.setAdapter(adapter);
@@ -442,6 +456,8 @@ public final class CollectionActivity extends Activity {
 
     private void render() {
         adapter.setTracks(tracks);
+        cacheAll.setVisibility(!downloadMode && !tracks.isEmpty()
+                ? View.VISIBLE : View.GONE);
         if (tracks.isEmpty()) {
             subtitleView.setText(R.string.collection_empty);
             return;

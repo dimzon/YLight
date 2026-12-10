@@ -1,0 +1,324 @@
+package com.ylight.app.cache;
+
+import android.content.Context;
+import android.content.Intent;
+import android.util.Log;
+
+import com.ylight.app.core.UserSettingsStore;
+import com.ylight.app.innertube.Track;
+import com.ylight.app.library.LibraryProvider;
+import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.player.CacheService;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Automatic audio cache: a volume-limited LRU store filled as tracks are
+ * played, plus the persistent download queue that feeds it. Pinned downloads
+ * live under files/downloads and are never evicted from here.
+ */
+public final class CacheManager {
+
+    private static final String TAG = "CacheManager";
+    private static final long MIN_LIMIT = 1024 * 1024;
+
+    private static Context context;
+    private static File dir;
+
+    private CacheManager() {
+    }
+
+    public static void init(Context appContext) {
+        context = appContext.getApplicationContext();
+        dir = new File(context.getFilesDir(), "cache");
+        if (!dir.exists() && !dir.mkdirs()) {
+            Log.w(TAG, "cannot create cache dir " + dir);
+        }
+        CacheStore store = CacheProvider.get();
+        if (store == null) {
+            return;
+        }
+        // Drop index rows whose files disappeared (manual cleanup, failed
+        // migration, upgraded app storage).
+        for (CacheEntry entry : store.lruEntries()) {
+            File file = entry.filePath != null ? new File(entry.filePath) : null;
+            if (file == null || !file.exists() || file.length() <= 0) {
+                store.removeEntry(entry.videoId);
+            }
+        }
+        boolean pending = false;
+        for (CacheJob job : store.jobs()) {
+            if (job.state != CacheJob.STATE_FAILED) {
+                pending = true;
+                break;
+            }
+        }
+        if (pending) {
+            // A killed process may leave queued/running jobs behind.
+            startService();
+        }
+    }
+
+    public static File cacheDir() {
+        return dir;
+    }
+
+    public static boolean isAvailable() {
+        return context != null && dir != null && CacheProvider.get() != null
+                && UserSettingsStore.get().cacheLimitBytes() >= MIN_LIMIT;
+    }
+
+    /** True when automatic caching is allowed and this track needs it. */
+    public static boolean shouldAutoCache(Track track) {
+        if (track == null || track.videoId == null || track.videoId.isEmpty()
+                || !isAvailable()) {
+            return false;
+        }
+        if (!NetworkQuality.isOnline(context)) {
+            return false;
+        }
+        if (!UserSettingsStore.get().autoCacheEnabled()) {
+            return false;
+        }
+        if (NetworkQuality.isCellular(context)
+                && !UserSettingsStore.get().cacheOnMobile()) {
+            return false;
+        }
+        if (isPinned(track.videoId)) {
+            return false;
+        }
+        CacheStore store = CacheProvider.get();
+        int requested = NetworkQuality.tier(context);
+        CacheEntry existing = store.findEntry(track.videoId);
+        if (existing != null && exists(existing.filePath)
+                && CachePolicy.sufficient(existing.quality, requested)) {
+            return false;
+        }
+        for (CacheJob job : store.jobs()) {
+            if (track.videoId.equals(job.videoId)
+                    && job.state != CacheJob.STATE_FAILED) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Queues one track at the current network's quality. */
+    public static void enqueueAuto(Track track) {
+        if (track == null || track.videoId == null || track.videoId.isEmpty()) {
+            return;
+        }
+        if (!shouldAutoCache(track)) {
+            return;
+        }
+        enqueue(track, NetworkQuality.tier(context), true);
+    }
+
+    /** Explicit "cache for offline": ignores the automatic-cache policy. */
+    public static boolean enqueueManual(Track track) {
+        if (track == null || track.videoId == null || track.videoId.isEmpty()
+                || !isAvailable() || !NetworkQuality.isOnline(context)
+                || isPinned(track.videoId)) {
+            return false;
+        }
+        int quality = NetworkQuality.tier(context);
+        CacheEntry existing = CacheProvider.get().findEntry(track.videoId);
+        if (existing != null && exists(existing.filePath)
+                && CachePolicy.sufficient(existing.quality, quality)) {
+            return false;
+        }
+        enqueue(track, quality, true);
+        return true;
+    }
+
+    /** Queues a whole playlist/album; returns how many tracks were added. */
+    public static int enqueueAll(List<Track> tracks) {
+        if (tracks == null || !isAvailable() || !NetworkQuality.isOnline(context)) {
+            return 0;
+        }
+        int quality = NetworkQuality.tier(context);
+        int added = 0;
+        for (Track track : tracks) {
+            if (track == null || track.videoId == null || track.videoId.isEmpty()
+                    || isPinned(track.videoId)) {
+                continue;
+            }
+            CacheEntry existing = CacheProvider.get().findEntry(track.videoId);
+            if (existing != null && exists(existing.filePath)
+                    && CachePolicy.sufficient(existing.quality, quality)) {
+                continue;
+            }
+            enqueue(track, quality, false);
+            added++;
+        }
+        if (added > 0) {
+            startService();
+        }
+        return added;
+    }
+
+    private static void enqueue(Track track, int quality, boolean start) {
+        CacheJob job = new CacheJob(0, track.videoId, track.title, track.author,
+                track.thumbnailUrl, quality);
+        CacheProvider.get().enqueueJob(job);
+        if (start) {
+            startService();
+        }
+    }
+
+    private static void startService() {
+        if (context == null) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(context, CacheService.class)
+                    .setAction(CacheService.ACTION_PROCESS);
+            context.startForegroundService(intent);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "cannot start cache service: " + e);
+        }
+    }
+
+    public static boolean isPinned(String videoId) {
+        LibraryRepository repository = LibraryProvider.get();
+        if (repository == null) {
+            return false;
+        }
+        LibraryRepository.Item item = repository.findById(videoId);
+        if (item == null || item.filePath == null) {
+            return false;
+        }
+        File downloads = new File(context.getFilesDir(), "downloads");
+        return new File(item.filePath).getAbsolutePath()
+                .startsWith(downloads.getAbsolutePath());
+    }
+
+    /** Called by the service after a successful download. */
+    public static void onEntryAdded(CacheEntry entry) {
+        CacheStore store = CacheProvider.get();
+        if (store == null) {
+            return;
+        }
+        long limit = UserSettingsStore.get().cacheLimitBytes();
+        if (entry.sizeBytes > limit) {
+            // A single track above the cap would be evicted immediately.
+            deleteQuiet(new File(entry.filePath));
+            return;
+        }
+        // Keep exactly one quality per track.
+        CacheEntry old = store.findEntry(entry.videoId);
+        if (old != null && old.filePath != null
+                && !old.filePath.equals(entry.filePath)) {
+            deleteQuiet(new File(old.filePath));
+        }
+        // The service writes q<quality> names; drop stale copies of the same
+        // video left by older attempts.
+        File[] files = dir != null ? dir.listFiles() : null;
+        if (files != null) {
+            for (File file : files) {
+                if (file.getName().startsWith(entry.videoId + ".q")
+                        && !file.getAbsolutePath().equals(entry.filePath)) {
+                    deleteQuiet(file);
+                }
+            }
+        }
+        store.putEntry(entry);
+        evictIfNeeded();
+    }
+
+    /** Enforces the hard volume limit, oldest/least used first. */
+    public static void evictIfNeeded() {
+        CacheStore store = CacheProvider.get();
+        if (store == null) {
+            return;
+        }
+        long limit = UserSettingsStore.get().cacheLimitBytes();
+        if (limit < MIN_LIMIT) {
+            // Cache disabled: keep what is already there for offline playback;
+            // "Clear cache" is the explicit deletion path.
+            return;
+        }
+        long total = store.entryBytes();
+        if (total <= limit) {
+            return;
+        }
+        List<CacheEntry> evicted = CachePolicy.selectForEviction(
+                store.lruEntries(), limit, 0);
+        for (CacheEntry entry : evicted) {
+            deleteQuiet(entry.filePath != null ? new File(entry.filePath) : null);
+            store.removeEntry(entry.videoId);
+        }
+        Log.i(TAG, "cache evicted " + evicted.size() + " tracks, now "
+                + store.entryBytes() + " bytes");
+    }
+
+    public static long usageBytes() {
+        CacheStore store = CacheProvider.get();
+        return store != null ? store.entryBytes() : 0;
+    }
+
+    public static void clear() {
+        if (context != null) {
+            context.stopService(new Intent(context, CacheService.class));
+        }
+        CacheStore store = CacheProvider.get();
+        if (store != null) {
+            store.clearJobs();
+            clearEntries(store);
+        }
+        if (dir != null) {
+            File[] files = dir.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    // Partial cache downloads are not indexed; remove them too.
+                    deleteQuiet(file);
+                }
+            }
+        }
+    }
+
+    private static void clearEntries(CacheStore store) {
+        for (CacheEntry entry : new ArrayList<CacheEntry>(store.lruEntries())) {
+            deleteQuiet(entry.filePath != null ? new File(entry.filePath) : null);
+            store.removeEntry(entry.videoId);
+        }
+    }
+
+    public static void remove(String videoId) {
+        CacheStore store = CacheProvider.get();
+        if (store == null) {
+            return;
+        }
+        CacheEntry entry = store.findEntry(videoId);
+        if (entry != null) {
+            deleteQuiet(entry.filePath != null ? new File(entry.filePath) : null);
+            store.removeEntry(videoId);
+        }
+    }
+
+    public static File targetFile(String videoId, int quality, String mimeType) {
+        String extension = "m4a";
+        if (mimeType != null && mimeType.contains("webm")) {
+            extension = "webm";
+        } else if (mimeType != null && mimeType.contains("mp4")) {
+            extension = "m4a";
+        }
+        return new File(dir, videoId + ".q" + quality + "." + extension);
+    }
+
+    public static void deleteQuiet(File file) {
+        if (file != null && file.exists() && !file.delete()) {
+            Log.w(TAG, "cannot delete " + file);
+        }
+    }
+
+    private static boolean exists(String path) {
+        if (path == null) {
+            return false;
+        }
+        File file = new File(path);
+        return file.exists() && file.length() > 0;
+    }
+}

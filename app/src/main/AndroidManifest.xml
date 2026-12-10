@@ -79,6 +79,11 @@
             android:foregroundServiceType="dataSync" />
 
         <service
+            android:name=".player.CacheService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
             android:name=".player.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">

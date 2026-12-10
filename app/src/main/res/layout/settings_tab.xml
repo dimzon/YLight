@@ -116,11 +116,18 @@
         android:text="@string/library_downloads" />
 
     <Button
-        android:id="@+id/settings_audio_quality"
+        android:id="@+id/settings_quality_wifi"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="@string/settings_audio_quality" />
+        android:text="@string/settings_quality_wifi" />
+
+    <Button
+        android:id="@+id/settings_quality_mobile"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_quality_mobile" />
 
     <Button
         android:id="@+id/settings_download_format"
@@ -128,6 +135,56 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="@string/settings_download_format" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="24dp"
+        android:background="#33333333" />
+
+    <Switch
+        android:id="@+id/settings_cache_auto"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/settings_cache_auto"
+        android:textSize="16sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/settings_cache_auto_summary"
+        android:textSize="13sp" />
+
+    <Switch
+        android:id="@+id/settings_cache_mobile"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_cache_mobile"
+        android:textSize="16sp" />
+
+    <Button
+        android:id="@+id/settings_cache_limit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_cache_limit" />
+
+    <TextView
+        android:id="@+id/settings_cache_usage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/settings_cache_clear"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_cache_clear" />
 
     <Button
         android:id="@+id/settings_theme"

@@ -70,19 +70,25 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
   YTM-библиотека на стенде отдаёт пустое состояние, поэтому основной путь — TV,
   как у референса. Liked videos редактируется через `like/like`, не
   `edit_playlist`.
-- **Создание/удаление/переименование серверных плейлистов — заблокировано
-  (2026-12-10)**: REST JSON `playlist/create` даёт `400 invalid argument`, а
-  protobuf-REST на `youtubei.googleapis.com` (`Content-Type:
-  application/x-protobuf`, `X-GOOG-API-FORMAT-VERSION: 2`, app key
-  `AIzaSyAOghZGza2MQSZkY_zfZ370N-PUdXEo8AI`) отвечает `Precondition check
-  failed` даже с созданным каналом. Тело уже правильное: поля
-  `title/privacyStatus/videoIds/sourcePlaylistId` (см. YouTube.js
-  `CreatePlaylistServiceEndpoint`), но OAuth-only сессия не проходит
-  precondition; YouTube.js с нашим OAuth-токеном тоже получает 400.
-  Официальный YouTube Music 9.35.54 использует REST+protobuf (не gRPC) с тем
-  же app key. Варианты: снять реальный запрос официального клиента (MITM),
-  добрать контекст/идентичность канала, YouTube Data API v3 (API выключен в
-  проекте OAuth-клиента) или оставить только добавление/удаление треков.
+- **Создание/удаление серверных плейлистов — заблокировано (2026-12-10,
+  MITM официального YTM 9.35.54)**: снят реальный запрос. `playlist/create` —
+  REST+protobuf на `youtubei.googleapis.com` (`Content-Type:
+  application/x-protobuf`, `X-GOOG-API-FORMAT-VERSION: 2`, UA
+  `com.google.android.apps.youtube.music/9.35.54…`, app key в URL нет), тело
+  `field1=context`, `field2=title`, опционально `field3=videoIds`; ответ 200,
+  `field2=playlistId`. `playlist/delete` — `field1=context`,
+  `field2=playlistId`; 200. Официальный токен + его полный context создаёт и
+  удаляет (проверено, тестовый плейлист удалён). Но тот же context с нашим
+  TV-OAuth-токеном → `400 invalid argument` (context/сессия привязаны к
+  токену), а наш TV-context (с visitor и без) → `400 Precondition check
+  failed`; WEB/ANDROID_MUSIC-контексты и шаблон SmartTube с нашим токеном —
+  тоже 400. Вывод: create/delete разрешены только токену того OAuth-
+  клиента/сессии, которым они выданы; device-code TV-токен YLight для этого
+  не годится. Rename через `browse/edit_playlist`
+  (`ACTION_SET_PLAYLIST_NAME`) не проверен: у нашего аккаунта нет своих
+  кастомных плейлистов (`FEplaylist_aggregation` отдаёт только `LL`).
+  Варианты: OAuth-вход браузерным клиентом (installed app) с включённым
+  YouTube Data API, либо оставить добавление/удаление треков и сортировку.
   Python-пробы: `C:\Work\YM\probe\ytm_playlist_probe.py`,
   `ytm_playlist_proto_probe.py`, `ytm_playlist_json2.py`
 - История прослушивания (watch-history, если включено)
@@ -98,11 +104,41 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
 
 ### Оболочка
 6. Deeplink'и + share (youtube.com / music.youtube.com / youtu.be) — сделано
-7. Офлайн: лимиты SimpleCache, airplane-mode, список загрузок (список есть,
-   кэша ещё нет)
-8. Настройки: качество аудио (есть), размер кэша — после появления кэша
+7. **Офлайн-кэш (2026-12-10)**: автоматический кэш в `files/cache`, лимит
+   2/4/8 ГБ/выкл, LRU-вытеснение, кэш-хит при проигрывании, офлайн-fallback;
+   явные загрузки в `files/downloads` не вытесняются. Проверено: играет
+   закэшированный трек при заблокированной сети (iptables для uid).
+8. Настройки: качество по Wi-Fi/моб. сети, размер кэша, очистка, авто-кэш,
+   кэш в моб. сети — сделано (см. раздел ниже)
 9. Релиз: R8-правила (есть), **release 2,16 МБ** (цель ≤3 МБ), smoke-тест
    release на боксе (SABR itag 251 играет), README/LICENSE/NOTICES есть
+
+## Сделано 2026-12-10 — кэш и качество
+
+- **Модель**: `core/cache/CacheEntry`, `CacheJob`, `CacheStore`,
+  `CachePolicy`, `CacheProvider`; SQLite v3 добавляет `cache` и `cache_jobs`
+  без потери библиотеки/загрузок/очереди.
+- **Скачивание**: `MediaDownloader` общий для загрузок и кэша; direct URL
+  через клиентов `PLAYBACK_ORDER` (IOS/ANDROID_VR/...), SABR — fallback.
+  Для кэша выбирается лучший direct-битрейт под текущий tier; при
+  необходимости — `resolveDownload(..., true)`.
+- **Очередь**: `CacheService` (foreground dataSync) последовательно качает
+  задания из SQLite; прогресс в уведомлении, пауза/продолжить/отмена,
+  `.part` для direct; после kill процесса `RUNNING` возвращаются в очередь.
+- **Авто-кэш**: через 45 с прослушивания (только играющий трек), по умолчанию
+  на Wi-Fi; на моб. сети — отдельный переключатель. Уже закэшированный
+  трек с достаточным качеством не качается; при повышении качества старый
+  файл заменяется.
+- **Плейлист/альбом**: кнопка «Кэшировать всё» в `CollectionActivity`;
+  одиночный трек — «Кэшировать офлайн» в меню.
+- **Качество**: `quality_wifi`/`quality_mobile` (0/1/2), эффективное
+  качество берётся из активной сети; кэш используется, если
+  `cachedQuality <= requested`; иначе играет сеть, а авто-кэш заменит файл.
+  Pinned-загрузка играет всегда и не вытесняется.
+- **Ограничения**: пауза SABR-загрузки начинается заново (direct
+  продолжается с `.part`); авто-кэш стартует dataSync-сервис из фона —
+  на Android 12+ это может быть запрещено, задание останется в очереди.
+  Переключение сети во время трека не подменяет уже играющий файл.
 
 ## Тестовая инфраструктура
 - Стенды: AOSP-13-5555 / **5556** (сеть через `adb reverse tcp:2080`), TVBOX-22
@@ -115,7 +151,7 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
 - Бэкап SmartTube на боксе: `/sdcard/smarttube-stable-backup-1796697280.tgz`
   (перед сбросом; восстановление: untar + chown u0_a122)
 
-## После релиза: кэш и качество
+## Кэш и качество (спецификация; реализовано 2026-12-10)
 
 - **Автоматический кэш музыки** с жёстким лимитом объёма (настройка, например
   2/4/8 ГБ). Наполняется по мере прослушивания, вытесняет самое старое/реже

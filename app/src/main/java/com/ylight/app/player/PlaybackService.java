@@ -23,6 +23,7 @@ import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
 import com.ylight.app.StreamResolver;
+import com.ylight.app.cache.CacheManager;
 import com.ylight.app.innertube.PlaybackTracking;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
@@ -72,6 +73,9 @@ public final class PlaybackService extends MediaSessionService {
     /** Playback position cached on the main thread for the SABR loader thread. */
     private volatile long playbackClockMs;
     private long lastHistoryReportMs;
+    /** Delayed automatic-cache trigger for the track that is playing. */
+    private Runnable autoCacheTask;
+    private String autoCacheVideoId;
 
     private final Runnable clockTicker = new Runnable() {
         @Override
@@ -184,6 +188,7 @@ public final class PlaybackService extends MediaSessionService {
                 savePlaybackState(true);
                 recordHistory(mediaItem);
                 lastHistoryReportMs = System.currentTimeMillis();
+                scheduleAutoCache(mediaItem);
                 if (mediaItem != null && mediaItem.mediaId != null
                         && !mediaItem.mediaId.isEmpty()) {
                     final String videoId = mediaItem.mediaId;
@@ -241,6 +246,7 @@ public final class PlaybackService extends MediaSessionService {
         instance = null;
         stopForeground(true);
         main.removeCallbacks(clockTicker);
+        cancelAutoCache();
         if (session != null) {
             session.getPlayer().removeListener(playerListener);
             session.release();
@@ -1024,6 +1030,71 @@ public final class PlaybackService extends MediaSessionService {
                 resolving = false;
             }
         });
+    }
+
+    /**
+     * Automatic cache fills after the track has been playing for a while, so
+     * skipped intros and previews do not consume volume. The queue check runs
+     * on the main thread; downloading happens in CacheService.
+     */
+    private void scheduleAutoCache(MediaItem item) {
+        cancelAutoCache();
+        if (item == null || item.mediaId == null || item.mediaId.isEmpty()) {
+            return;
+        }
+        final String videoId = item.mediaId;
+        final Track track = trackFor(item);
+        autoCacheVideoId = videoId;
+        autoCacheTask = new Runnable() {
+            private int notPlayingChecks;
+
+            @Override
+            public void run() {
+                if (autoCacheTask != this || !videoId.equals(autoCacheVideoId)) {
+                    return;
+                }
+                MediaItem now = player != null ? player.getCurrentMediaItem() : null;
+                if (now == null || !videoId.equals(now.mediaId)) {
+                    return;
+                }
+                if (player != null && !player.isPlaying()
+                        && notPlayingChecks++ < 8) {
+                    main.postDelayed(this, 15_000);
+                    return;
+                }
+                if (player == null || !player.isPlaying()) {
+                    return;
+                }
+                CacheManager.enqueueAuto(track);
+            }
+        };
+        main.postDelayed(autoCacheTask, 45_000);
+    }
+
+    private void cancelAutoCache() {
+        if (autoCacheTask != null) {
+            main.removeCallbacks(autoCacheTask);
+            autoCacheTask = null;
+        }
+        autoCacheVideoId = null;
+    }
+
+    private Track trackFor(MediaItem item) {
+        synchronized (queue) {
+            for (Track track : queue) {
+                if (track.videoId.equals(item.mediaId)) {
+                    return track;
+                }
+            }
+        }
+        String title = item.mediaMetadata != null
+                ? item.mediaMetadata.title != null
+                        ? item.mediaMetadata.title.toString() : item.mediaId
+                : item.mediaId;
+        String author = item.mediaMetadata != null
+                && item.mediaMetadata.artist != null
+                ? item.mediaMetadata.artist.toString() : null;
+        return new Track(item.mediaId, title, author, null, null);
     }
 
     private static MediaItem toMediaItem(Track track, StreamInfo info) {

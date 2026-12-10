@@ -117,7 +117,18 @@ public final class SabrDownloader {
         }
     }
 
+    public interface Progress {
+        void onProgress(long writtenBytes, long totalBytes);
+
+        boolean isCancelled();
+    }
+
     public static File download(SabrBootstrap bootstrap, File target) throws IOException {
+        return download(bootstrap, target, null);
+    }
+
+    public static File download(SabrBootstrap bootstrap, File target,
+                                Progress progress) throws IOException {
         File part = new File(target.getPath() + ".part");
         OkHttpClient client = sharedClient();
 
@@ -138,6 +149,7 @@ public final class SabrDownloader {
         int requestsWithoutProgress = 0;
         boolean success = false;
         long backoffMs = 0;
+        long writtenBytes = 0;
         final java.util.Map<Integer, SabrCodec.Context> contexts =
                 new java.util.LinkedHashMap<Integer, SabrCodec.Context>();
 
@@ -147,6 +159,9 @@ public final class SabrDownloader {
             UmpReader ump = new UmpReader();
 
             while (!endOfTrack && requests < MAX_REQUESTS) {
+                if (progress != null && progress.isCancelled()) {
+                    throw new IOException("cancelled");
+                }
                 boolean reachedEnd = endSegment >= 0 ? lastSequence >= endSegment
                         : bootstrap.durationMs > 0 && lastEndMs >= bootstrap.durationMs - 500;
                 if (reachedEnd && lastSequence >= 0) {
@@ -275,10 +290,20 @@ public final class SabrDownloader {
                                         if (header.isInitSegment) {
                                             // Init segment is written once, before media bytes.
                                             if (lastSequence < 0) {
-                                                out.write(segment.bytes.toByteArray());
+                                                byte[] bytes = segment.bytes.toByteArray();
+                                                out.write(bytes);
+                                                writtenBytes += bytes.length;
+                                                if (progress != null) {
+                                                    progress.onProgress(writtenBytes, -1);
+                                                }
                                             }
                                         } else if (header.sequenceNumber > lastSequence) {
-                                            out.write(segment.bytes.toByteArray());
+                                            byte[] bytes = segment.bytes.toByteArray();
+                                            out.write(bytes);
+                                            writtenBytes += bytes.length;
+                                            if (progress != null) {
+                                                progress.onProgress(writtenBytes, -1);
+                                            }
                                             if (firstSequence < 0) {
                                                 firstSequence = header.sequenceNumber;
                                             }
