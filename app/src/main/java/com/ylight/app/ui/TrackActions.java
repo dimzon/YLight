@@ -3,6 +3,8 @@ package com.ylight.app.ui;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
 import android.widget.Toast;
 
 import com.ylight.app.AppWiring;
@@ -11,6 +13,9 @@ import com.ylight.app.innertube.Track;
 import com.ylight.app.library.LibraryActions;
 import com.ylight.app.player.DownloadService;
 
+import androidx.core.content.FileProvider;
+
+import java.io.File;
 import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -64,6 +69,7 @@ public final class TrackActions {
         labels.add(activity.getString(R.string.action_add_to_playlist));
         labels.add(activity.getString(R.string.action_download));
         labels.add(activity.getString(R.string.action_radio));
+        labels.add(activity.getString(R.string.action_share));
         final String[] items = labels.toArray(new String[0]);
 
         new AlertDialog.Builder(activity)
@@ -117,12 +123,82 @@ public final class TrackActions {
                             DownloadService.start(activity, track);
                             Toast.makeText(activity, R.string.download_notification_title,
                                     Toast.LENGTH_SHORT).show();
-                        } else {
+                        } else if (action == 4) {
                             com.ylight.app.player.PlaybackService.requestRadio(activity, track);
+                        } else {
+                            share(activity, track);
                         }
                     }
                 })
                 .show();
+    }
+
+    /** Share the YouTube link, or the downloaded M4A/MKA file when present. */
+    private static void share(final Activity activity, final Track track) {
+        com.ylight.app.library.LibraryRepository repository = AppWiring.library();
+        com.ylight.app.library.LibraryRepository.Item item = repository != null
+                ? repository.findById(track.videoId) : null;
+        final File file = item != null && item.filePath != null
+                ? new File(item.filePath) : null;
+        if (file == null || !file.exists() || file.length() == 0) {
+            shareLink(activity, track);
+            return;
+        }
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        String extension = dot >= 0 ? name.substring(dot + 1).toUpperCase() : "FILE";
+        String[] items = {
+                activity.getString(R.string.share_link),
+                activity.getString(R.string.share_file, extension)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(track.title != null ? track.title : track.videoId)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            shareLink(activity, track);
+                        } else {
+                            shareFile(activity, track, file, item != null
+                                    ? item.mimeType : null);
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private static void shareLink(Activity activity, Track track) {
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT,
+                        "https://music.youtube.com/watch?v=" + track.videoId);
+        try {
+            activity.startActivity(Intent.createChooser(send,
+                    activity.getString(R.string.action_share)));
+        } catch (RuntimeException e) {
+            Toast.makeText(activity, R.string.share_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static void shareFile(Activity activity, Track track, File file, String mime) {
+        if (mime == null || mime.isEmpty()) {
+            mime = file.getName().endsWith(".mka") ? "audio/x-matroska" : "audio/mp4";
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(activity,
+                    activity.getPackageName() + ".files", file);
+            Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType(mime)
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_TEXT,
+                            "https://music.youtube.com/watch?v=" + track.videoId)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            activity.startActivity(Intent.createChooser(send,
+                    activity.getString(R.string.action_share)));
+        } catch (RuntimeException e) {
+            Toast.makeText(activity, R.string.share_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static void runFeedback(Runnable sync) {
