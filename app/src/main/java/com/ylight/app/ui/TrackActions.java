@@ -63,6 +63,7 @@ public final class TrackActions {
                 ? R.string.action_remove_dislike : R.string.action_dislike));
         labels.add(activity.getString(R.string.action_add_to_playlist));
         labels.add(activity.getString(R.string.action_download));
+        labels.add(activity.getString(R.string.action_radio));
         final String[] items = labels.toArray(new String[0]);
 
         new AlertDialog.Builder(activity)
@@ -112,10 +113,12 @@ public final class TrackActions {
                             runFeedback(actions.feedbackSync(track.videoId, false, nowDisliked));
                         } else if (action == 2) {
                             PlaylistActions.addToPlaylist(activity, actions, track);
-                        } else {
+                        } else if (action == 3) {
                             DownloadService.start(activity, track);
                             Toast.makeText(activity, R.string.download_notification_title,
                                     Toast.LENGTH_SHORT).show();
+                        } else {
+                            com.ylight.app.player.PlaybackService.requestRadio(activity, track);
                         }
                     }
                 })

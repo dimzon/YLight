@@ -3,6 +3,7 @@ package com.ylight.app.player;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Handler;
@@ -253,7 +254,61 @@ public final class PlaybackService extends MediaSessionService {
         svc.executor.execute(new Runnable() {
             @Override
             public void run() {
-                svc.startQueue(tracks, startIndex);
+                svc.startQueue(tracks, startIndex, true);
+            }
+        });
+    }
+
+    /**
+     * Starts the seed track followed by its radio queue. Starts the service
+     * when it is not running yet (long-press action from a list).
+     */
+    public static void requestRadio(final Context context, final Track track) {
+        requestRadio(context, track, 0);
+    }
+
+    private static void requestRadio(final Context context, final Track track,
+                                     final int attempt) {
+        if (track == null || track.videoId == null) {
+            return;
+        }
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            if (attempt == 0) {
+                context.startService(new Intent(context, PlaybackService.class));
+                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        requestRadio(context, track, 1);
+                    }
+                }, 1500);
+            } else {
+                Log.w(TAG, "Service not running; radio request dropped");
+            }
+            return;
+        }
+        svc.executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Track> queue = new ArrayList<Track>();
+                boolean seedPlayable = true;
+                try {
+                    StreamResolver.resolve(track.videoId);
+                } catch (Exception e) {
+                    seedPlayable = false;
+                    Log.w(TAG, "radio seed unplayable, starting from similar: " + e);
+                }
+                if (seedPlayable) {
+                    queue.add(track);
+                }
+                try {
+                    queue.addAll(com.ylight.app.innertube.YtMusic.radio(track.videoId));
+                } catch (Exception e) {
+                    Log.w(TAG, "radio fetch failed for " + track.videoId + ": " + e);
+                }
+                if (!queue.isEmpty()) {
+                    svc.startQueue(queue, 0, false);
+                }
             }
         });
     }
@@ -390,7 +445,7 @@ public final class PlaybackService extends MediaSessionService {
                     }
                     copy = new ArrayList<Track>(svc.queue);
                 }
-                svc.startQueue(copy, index);
+                svc.startQueue(copy, index, true);
             }
         });
     }
@@ -720,7 +775,7 @@ public final class PlaybackService extends MediaSessionService {
         }
     };
 
-    private void startQueue(List<Track> tracks, int startIndex) {
+    private void startQueue(List<Track> tracks, int startIndex, boolean seedRadio) {
         if (tracks == null || tracks.isEmpty()) {
             return;
         }
@@ -753,7 +808,7 @@ public final class PlaybackService extends MediaSessionService {
         });
 
         // Seed the radio queue in the background.
-        executor.execute(() -> {
+        if (seedRadio) executor.execute(() -> {
             try {
                 List<Track> radio = com.ylight.app.innertube.YtMusic.radio(first.videoId);
                 synchronized (queue) {
