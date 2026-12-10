@@ -20,7 +20,8 @@ public class LibraryModelTest {
 
     private static final LibraryModel.Labels LABELS =
             new LibraryModel.Labels("Downloads", "Liked", "History",
-                    "Playlists", "New playlist", "Account", "Subscriptions");
+                    "Playlists", "New playlist", "Account", "Subscriptions",
+                    "YouTube playlists");
 
     private static final class MapStorage implements Storage {
         final Map<String, String> map = new HashMap<String, String>();
@@ -52,7 +53,7 @@ public class LibraryModelTest {
         store.addHistory(item("a", "A"));
         store.addHistory(item("b", "B"));
 
-        LibraryModel model = new LibraryModel(store, null, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, null, LABELS);
         List<LibraryModel.Row> rows = model.rows();
 
         // Newest first: history header, b, a, playlists header, new-playlist row.
@@ -86,7 +87,7 @@ public class LibraryModelTest {
         store.addToPlaylist(playlist.id, item("c", "C"));
         store.addToPlaylist(playlist.id, item("d", "D"));
 
-        LibraryModel model = new LibraryModel(store, null, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, null, LABELS);
         int playlistRow = -1;
         int newRow = -1;
         for (int i = 0; i < model.rows().size(); i++) {
@@ -122,7 +123,7 @@ public class LibraryModelTest {
                 .withFile("/definitely/not/here.m4a", "audio/mp4"));
         store.markDownloaded(item("plain", "Plain"));
 
-        LibraryModel model = new LibraryModel(store, null, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, null, LABELS);
         boolean sawMissing = false;
         boolean sawPlain = false;
         for (LibraryModel.Row row : model.rows()) {
@@ -168,7 +169,7 @@ public class LibraryModelTest {
         tabs.add(new YtMusic.AccountTab("Playlists", null, false)); // separator
         tabs.add(new YtMusic.AccountTab("My playlist", "cASyBCJQTF", true));
 
-        LibraryModel model = new LibraryModel(null, null, tabs, LABELS);
+        LibraryModel model = new LibraryModel(null, null, tabs, null, LABELS);
         int header = -1;
         int historyRow = -1;
         int playlistRow = -1;

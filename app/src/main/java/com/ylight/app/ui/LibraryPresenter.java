@@ -43,6 +43,8 @@ public final class LibraryPresenter {
 
         void openPlaylist(String playlistId, String title);
 
+        void openServerPlaylist(String browseId, String params, String title);
+
         void openChannel(String channelId, String params, String title);
 
         void openAccountTab(String params, String title);
@@ -59,6 +61,7 @@ public final class LibraryPresenter {
 
     private YtMusic.SubscriptionFeed feed;
     private List<YtMusic.AccountTab> accountTabs;
+    private List<YtMusic.MixCard> serverPlaylists;
     private boolean loading;
     private LibraryModel model;
 
@@ -85,6 +88,10 @@ public final class LibraryPresenter {
         }
         if (row.kind == LibraryModel.Kind.PLAYLIST) {
             view.openPlaylist(row.id, playlistName(row.id));
+            return;
+        }
+        if (row.kind == LibraryModel.Kind.SERVER_PLAYLIST) {
+            view.openServerPlaylist(row.id, row.channelParams, row.title);
             return;
         }
         LibraryModel.Intent intent = model.resolveClick(position);
@@ -158,7 +165,7 @@ public final class LibraryPresenter {
         int videos = feed != null ? feed.videos.size() : 0;
         int channels = feed != null ? feed.channels.size() : 0;
         model = new LibraryModel(actions.repository(), feed, accountTabs,
-                view.labels(videos, channels));
+                serverPlaylists, view.labels(videos, channels));
         view.showRows(toRows(model));
         if (model.isEmpty()) {
             view.showStatusResource(com.ylight.app.R.string.library_empty);
@@ -178,6 +185,7 @@ public final class LibraryPresenter {
             public void run() {
                 YtMusic.SubscriptionFeed result = null;
                 List<YtMusic.AccountTab> tabs = null;
+                List<YtMusic.MixCard> playlists = null;
                 Exception failure = null;
                 try {
                     result = YtMusic.subscriptionsFeed();
@@ -189,8 +197,21 @@ public final class LibraryPresenter {
                 } catch (Exception e) {
                     // Account library is optional; keep subscriptions result.
                 }
+                try {
+                    playlists = YtMusic.tvLibraryPlaylists();
+                } catch (Exception e) {
+                    // TV library is the reference path; YTM is the fallback.
+                }
+                if (playlists == null || playlists.isEmpty()) {
+                    try {
+                        playlists = YtMusic.libraryPlaylists();
+                    } catch (Exception e) {
+                        // YTM library may be unavailable; local playlists still work.
+                    }
+                }
                 final YtMusic.SubscriptionFeed finalResult = result;
                 final List<YtMusic.AccountTab> finalTabs = tabs;
+                final List<YtMusic.MixCard> finalPlaylists = playlists;
                 final Exception error = failure;
                 main.post(new Runnable() {
                     @Override
@@ -200,6 +221,7 @@ public final class LibraryPresenter {
                             feed = finalResult;
                         }
                         accountTabs = finalTabs;
+                        serverPlaylists = finalPlaylists;
                         publish();
                         if (error != null) {
                             view.showLoadError(error.getMessage());
@@ -220,6 +242,10 @@ public final class LibraryPresenter {
                 case PLAYLIST:
                     rows.add(new Track("playlist:" + row.id, row.title,
                             null, null, null));
+                    break;
+                case SERVER_PLAYLIST:
+                    rows.add(new Track("server:" + row.id, row.title,
+                            row.subtitle, null, row.thumbnailUrl));
                     break;
                 case NEW_PLAYLIST:
                     rows.add(new Track("new_playlist:", row.title,

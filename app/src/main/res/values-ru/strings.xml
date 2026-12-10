@@ -94,11 +94,16 @@
     <string name="library_history">Недавно слушали</string>
     <string name="library_new_playlist">＋ Новый плейлист</string>
     <string name="library_account">Аккаунт YouTube</string>
+    <string name="library_server_playlists">Плейлисты YouTube</string>
     <string name="playlists_title">Плейлисты</string>
     <string name="playlist_new">Новый плейлист</string>
     <string name="playlist_name_hint">Название плейлиста</string>
     <string name="playlist_created">Плейлист создан</string>
     <string name="playlist_added">Добавлено в %1$s</string>
+    <string name="action_add_to_yt_playlist">В плейлист YouTube</string>
+    <string name="playlist_loading">Загружаю плейлисты…</string>
+    <string name="playlist_add_failed">Не удалось добавить в плейлист</string>
+    <string name="playlist_remove_failed">Не удалось удалить из плейлиста</string>
     <string name="playlist_rename">Переименовать</string>
     <string name="playlist_rename_title">Название плейлиста</string>
     <string name="playlist_delete">Удалить</string>

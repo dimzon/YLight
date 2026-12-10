@@ -35,6 +35,8 @@ public final class CollectionActivity extends Activity {
 
 
     private static final String EXTRA_PLAYLIST_ID = "playlistId";
+    private static final String EXTRA_SERVER_PLAYLIST_ID = "serverPlaylistId";
+    private static final String EXTRA_SERVER_PLAYLIST_PARAMS = "serverPlaylistParams";
     private static final String EXTRA_CHANNEL_ID = "channelId";
     private static final String EXTRA_CHANNEL_PARAMS = "channelParams";
     private static final String EXTRA_ACCOUNT_PARAMS = "accountParams";
@@ -43,6 +45,15 @@ public final class CollectionActivity extends Activity {
     public static Intent playlistIntent(Context context, String playlistId, String title) {
         return new Intent(context, CollectionActivity.class)
                 .putExtra(EXTRA_PLAYLIST_ID, playlistId)
+                .putExtra(EXTRA_TITLE, title);
+    }
+
+    /** Read-only YouTube Music playlist (browse id starts with VL). */
+    public static Intent serverPlaylistIntent(Context context, String browseId,
+                                              String params, String title) {
+        return new Intent(context, CollectionActivity.class)
+                .putExtra(EXTRA_SERVER_PLAYLIST_ID, browseId)
+                .putExtra(EXTRA_SERVER_PLAYLIST_PARAMS, params)
                 .putExtra(EXTRA_TITLE, title);
     }
 
@@ -73,6 +84,7 @@ public final class CollectionActivity extends Activity {
     private TrackAdapter adapter;
     private List<Track> tracks = new ArrayList<Track>();
     private String playlistId;
+    private String serverPlaylistId;
     private String title;
     private boolean downloadMode;
     private long totalBytes = -1;
@@ -89,6 +101,7 @@ public final class CollectionActivity extends Activity {
         list.setAdapter(adapter);
 
         playlistId = getIntent().getStringExtra(EXTRA_PLAYLIST_ID);
+        serverPlaylistId = getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_ID);
         title = getIntent().getStringExtra(EXTRA_TITLE);
         titleView.setText(title != null ? title : "");
 
@@ -110,6 +123,8 @@ public final class CollectionActivity extends Activity {
                 }
                 if (playlistId != null) {
                     showPlaylistItemMenu(position);
+                } else if (serverPlaylistId != null) {
+                    showServerItemMenu(position);
                 } else if (downloadMode) {
                     TrackActions.show(CollectionActivity.this, tracks.get(position),
                             null, tracks.get(position).videoId, new Runnable() {
@@ -127,6 +142,9 @@ public final class CollectionActivity extends Activity {
 
         if (playlistId != null) {
             loadPlaylist();
+        } else if (serverPlaylistId != null) {
+            loadServerPlaylist(serverPlaylistId,
+                    getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_PARAMS));
         } else if (getIntent().getStringExtra(EXTRA_CHANNEL_ID) != null) {
             loadChannel(getIntent().getStringExtra(EXTRA_CHANNEL_ID),
                     getIntent().getStringExtra(EXTRA_CHANNEL_PARAMS));
@@ -202,6 +220,72 @@ public final class CollectionActivity extends Activity {
                 })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();
+    }
+
+    /** Server playlist row: playback plus removal from the account list. */
+    private void showServerItemMenu(final int position) {
+        if (serverPlaylistId == null || position < 0 || position >= tracks.size()) {
+            return;
+        }
+        final Track track = tracks.get(position);
+        final String[] labels = {
+                getString(R.string.queue_play),
+                getString(R.string.queue_play_next),
+                getString(R.string.action_enqueue),
+                getString(R.string.action_remove_from_playlist),
+                getString(R.string.queue_more)
+        };
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(track.title != null ? track.title : track.videoId)
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            PlaybackService.playNow(new ArrayList<Track>(tracks), position);
+                        } else if (which == 1) {
+                            PlaybackService.playNext(track);
+                        } else if (which == 2) {
+                            PlaybackService.enqueue(track);
+                            android.widget.Toast.makeText(CollectionActivity.this,
+                                    R.string.queue_added, android.widget.Toast.LENGTH_SHORT).show();
+                        } else if (which == 3) {
+                            removeFromServerPlaylist(track);
+                        } else {
+                            TrackActions.show(CollectionActivity.this, track);
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void removeFromServerPlaylist(final Track track) {
+        subtitleView.setText(R.string.collection_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                try {
+                    String playlistId = serverPlaylistId.startsWith("VL")
+                            ? serverPlaylistId.substring(2) : serverPlaylistId;
+                    YtMusic.removeFromTvPlaylist(playlistId, track.videoId);
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean success = ok;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!success) {
+                            subtitleView.setText(R.string.playlist_remove_failed);
+                            return;
+                        }
+                        loadServerPlaylist(serverPlaylistId,
+                                getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_PARAMS));
+                    }
+                });
+            }
+        });
     }
 
     private void loadDownloads() {
@@ -292,6 +376,46 @@ public final class CollectionActivity extends Activity {
                     loaded = YtMusic.accountTabVideos(params);
                 } catch (Exception e) {
                     failure = e;
+                }
+                final List<Track> result = loaded;
+                final Exception error = failure;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (error != null || result == null) {
+                            subtitleView.setText(activityError(error));
+                            return;
+                        }
+                        tracks = result;
+                        render();
+                    }
+                });
+            }
+        });
+    }
+
+    private void loadServerPlaylist(final String browseId, final String params) {
+        subtitleView.setText(R.string.collection_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Track> loaded = null;
+                Exception failure = null;
+                try {
+                    if (browseId.startsWith("VL")) {
+                        loaded = YtMusic.tvPlaylistVideos(browseId.substring(2));
+                    }
+                    if (loaded == null || loaded.isEmpty()) {
+                        loaded = YtMusic.musicPlaylist(browseId, params);
+                    }
+                } catch (Exception e) {
+                    failure = e;
+                    try {
+                        loaded = YtMusic.musicPlaylist(browseId, params);
+                        failure = null;
+                    } catch (Exception ignored) {
+                        // Keep the TV error: it is the reference path.
+                    }
                 }
                 final List<Track> result = loaded;
                 final Exception error = failure;

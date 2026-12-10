@@ -17,7 +17,7 @@ import java.util.Map;
  */
 public final class LibraryModel {
 
-    public enum Kind { HEADER, TRACK, PLAYLIST, NEW_PLAYLIST, CHANNEL, ACCOUNT_TAB }
+    public enum Kind { HEADER, TRACK, PLAYLIST, SERVER_PLAYLIST, NEW_PLAYLIST, CHANNEL, ACCOUNT_TAB }
 
     public static final class Row {
         public final Kind kind;
@@ -94,10 +94,11 @@ public final class LibraryModel {
         public final String newPlaylist;
         public final String account;
         public final String subscriptions;
+        public final String serverPlaylists;
 
         public Labels(String downloads, String liked, String history,
                       String playlists, String newPlaylist, String account,
-                      String subscriptions) {
+                      String subscriptions, String serverPlaylists) {
             this.downloads = downloads;
             this.liked = liked;
             this.history = history;
@@ -105,6 +106,7 @@ public final class LibraryModel {
             this.newPlaylist = newPlaylist;
             this.account = account;
             this.subscriptions = subscriptions;
+            this.serverPlaylists = serverPlaylists;
         }
     }
 
@@ -114,7 +116,8 @@ public final class LibraryModel {
     private final List<YtMusic.AccountTab> accountTabs;
 
     public LibraryModel(LibraryRepository repository, YtMusic.SubscriptionFeed feed,
-                        List<YtMusic.AccountTab> accountTabs, Labels labels) {
+                        List<YtMusic.AccountTab> accountTabs,
+                        List<YtMusic.MixCard> serverPlaylists, Labels labels) {
         this.feed = feed;
         this.accountTabs = accountTabs;
         if (repository != null) {
@@ -133,6 +136,14 @@ public final class LibraryModel {
             }
             rows.add(new Row(Kind.NEW_PLAYLIST, null, labels.newPlaylist,
                     null, null, null, null));
+        }
+        if (serverPlaylists != null && !serverPlaylists.isEmpty()) {
+            rows.add(new Row(Kind.HEADER, null, labels.serverPlaylists,
+                    null, null, null, null));
+            for (YtMusic.MixCard card : serverPlaylists) {
+                rows.add(new Row(Kind.SERVER_PLAYLIST, card.browseId, card.title,
+                        card.subtitle, card.thumbnailUrl, null, card.params));
+            }
         }
         if (accountTabs != null && !accountTabs.isEmpty()) {
             rows.add(new Row(Kind.HEADER, null, labels.account, null, null, null, null));

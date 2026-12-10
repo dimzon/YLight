@@ -10,6 +10,7 @@ import android.widget.Toast;
 import com.ylight.app.AppWiring;
 import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.LibraryActions;
 import com.ylight.app.player.DownloadService;
 
@@ -17,6 +18,7 @@ import androidx.core.content.FileProvider;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -67,6 +69,7 @@ public final class TrackActions {
         labels.add(activity.getString(disliked
                 ? R.string.action_remove_dislike : R.string.action_dislike));
         labels.add(activity.getString(R.string.action_add_to_playlist));
+        labels.add(activity.getString(R.string.action_add_to_yt_playlist));
         labels.add(activity.getString(R.string.action_download));
         labels.add(activity.getString(R.string.action_radio));
         labels.add(activity.getString(R.string.action_share));
@@ -120,10 +123,12 @@ public final class TrackActions {
                         } else if (action == 2) {
                             PlaylistActions.addToPlaylist(activity, actions, track);
                         } else if (action == 3) {
+                            addToYtPlaylist(activity, track);
+                        } else if (action == 4) {
                             DownloadService.start(activity, track);
                             Toast.makeText(activity, R.string.download_notification_title,
                                     Toast.LENGTH_SHORT).show();
-                        } else if (action == 4) {
+                        } else if (action == 5) {
                             com.ylight.app.player.PlaybackService.requestRadio(activity, track);
                         } else {
                             share(activity, track);
@@ -131,6 +136,89 @@ public final class TrackActions {
                     }
                 })
                 .show();
+    }
+
+    /** Picks one of the account's YouTube playlists and adds the track. */
+    private static void addToYtPlaylist(final Activity activity, final Track track) {
+        Toast.makeText(activity, R.string.playlist_loading, Toast.LENGTH_SHORT).show();
+        IO.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<YtMusic.MixCard> loaded = null;
+                Exception failure = null;
+                try {
+                    loaded = YtMusic.tvLibraryPlaylists();
+                } catch (Exception e) {
+                    failure = e;
+                }
+                final List<YtMusic.MixCard> playlists = loaded;
+                final Exception error = failure;
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        List<YtMusic.MixCard> selectable = new ArrayList<YtMusic.MixCard>();
+                        if (playlists != null) {
+                            for (YtMusic.MixCard card : playlists) {
+                                // Liked videos is edited through the like API.
+                                if (!"VLLL".equals(card.browseId)) {
+                                    selectable.add(card);
+                                }
+                            }
+                        }
+                        if (error != null || selectable.isEmpty()) {
+                            Toast.makeText(activity, R.string.playlist_add_failed,
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        final List<YtMusic.MixCard> choices = selectable;
+                        final String[] names = new String[choices.size()];
+                        for (int i = 0; i < choices.size(); i++) {
+                            YtMusic.MixCard card = choices.get(i);
+                            names[i] = card.title != null && !card.title.isEmpty()
+                                    ? card.title : card.browseId;
+                        }
+                        new AlertDialog.Builder(activity)
+                                .setTitle(R.string.action_add_to_yt_playlist)
+                                .setItems(names, new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface dialog, int which) {
+                                        final YtMusic.MixCard card = choices.get(which);
+                                        final String title = names[which];
+                                        IO.execute(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                boolean ok = true;
+                                                try {
+                                                    String playlistId = card.browseId.startsWith("VL")
+                                                            ? card.browseId.substring(2)
+                                                            : card.browseId;
+                                                    YtMusic.addToTvPlaylist(playlistId,
+                                                            track.videoId);
+                                                } catch (Exception e) {
+                                                    ok = false;
+                                                }
+                                                final boolean success = ok;
+                                                activity.runOnUiThread(new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        Toast.makeText(activity, success
+                                                                ? activity.getString(
+                                                                R.string.playlist_added, title)
+                                                                : activity.getString(
+                                                                R.string.playlist_add_failed),
+                                                                Toast.LENGTH_SHORT).show();
+                                                    }
+                                                });
+                                            }
+                                        });
+                                    }
+                                })
+                                .setNegativeButton(R.string.action_cancel, null)
+                                .show();
+                    }
+                });
+            }
+        });
     }
 
     /** Share the YouTube link, or the downloaded M4A/MKA file when present. */

@@ -1763,6 +1763,342 @@ public final class YtMusic {
                 browse.optString("params", null));
     }
 
+    /**
+     * Playlists of the signed-in YTM library. Tries the dedicated playlists
+     * tab first, then the library landing page (its carousels also carry
+     * playlist cards). Only VL* browse ids are kept.
+     */
+    public static List<MixCard> libraryPlaylists() throws IOException {
+        List<MixCard> cards = new ArrayList<MixCard>();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (String browseId : new String[]{"FEmusic_liked_playlists",
+                "FEmusic_library_landing"}) {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("browseId", browseId);
+                JSONObject response = InnerTube.get()
+                        .call(InnerTubeClients.MUSIC, "browse", body);
+                collectPlaylistCards(response, cards, seen, 0);
+                YLog.i(TAG, "library " + browseId + " -> " + cards.size() + " cards");
+                if (cards.isEmpty()) {
+                    YLog.i(TAG, "library " + browseId + " notice: "
+                            + musicNotice(response));
+                }
+            } catch (Exception e) {
+                YLog.w(TAG, "library " + browseId + " failed: " + e);
+            }
+            if (!cards.isEmpty()) {
+                break;
+            }
+        }
+        return cards;
+    }
+
+    private static void collectPlaylistCards(JSONObject node, List<MixCard> cards,
+                                             java.util.Set<String> seen, int depth) {
+        if (node == null || depth > 16) {
+            return;
+        }
+        JSONObject twoRow = node.optJSONObject("musicTwoRowItemRenderer");
+        if (twoRow != null) {
+            MixCard card = parseMixCard(twoRow);
+            if (card != null && card.browseId.startsWith("VL")
+                    && seen.add(card.browseId)) {
+                cards.add(card);
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                collectPlaylistCards((JSONObject) child, cards, seen, depth + 1);
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    collectPlaylistCards(array.optJSONObject(i), cards, seen, depth + 1);
+                }
+            }
+        }
+    }
+
+    /**
+     * Playlists of the signed-in TV library (FEplaylist_aggregation), the
+     * path the reference uses. Items are gridPlaylistRenderer entries.
+     */
+    public static List<MixCard> tvLibraryPlaylists() throws IOException {
+        List<MixCard> cards = new ArrayList<MixCard>();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        try {
+            JSONObject response = browse(InnerTubeClients.TVHTML5,
+                    "FEplaylist_aggregation", null);
+            collectTvPlaylistCards(response, cards, seen, 0);
+            YLog.i(TAG, "tv playlists -> " + cards.size());
+            return cards;
+        } catch (JSONException e) {
+            throw new IOException("TV playlists parse failed", e);
+        }
+    }
+
+    private static void collectTvPlaylistCards(JSONObject node, List<MixCard> cards,
+                                               java.util.Set<String> seen, int depth) {
+        if (node == null || depth > 16) {
+            return;
+        }
+        JSONObject item = firstObject(node, "gridPlaylistRenderer", "playlistRenderer",
+                "compactPlaylistRenderer", "pivotPlaylistRenderer");
+        if (item != null) {
+            String playlistId = item.optString("playlistId", null);
+            if (playlistId != null && !playlistId.isEmpty() && seen.add("VL" + playlistId)) {
+                String title = textOf(item.optJSONObject("title"));
+                String count = textOf(item.optJSONObject("videoCountText"));
+                if (count == null) {
+                    count = textOf(item.optJSONObject("videoCountShortText"));
+                }
+                cards.add(new MixCard(title != null ? title : playlistId, count,
+                        tvThumb(item), "VL" + playlistId, null));
+            }
+        }
+        JSONObject tile = node.optJSONObject("tileRenderer");
+        if (tile != null) {
+            MixCard card = tilePlaylistCard(tile);
+            if (card != null && seen.add(card.browseId)) {
+                cards.add(card);
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                collectTvPlaylistCards((JSONObject) child, cards, seen, depth + 1);
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    collectTvPlaylistCards(array.optJSONObject(i), cards, seen, depth + 1);
+                }
+            }
+        }
+    }
+
+    /** A YT TV tile: Watch later / Liked videos and other library playlists. */
+    private static MixCard tilePlaylistCard(JSONObject tile) {
+        JSONObject command = tile.optJSONObject("onSelectCommand");
+        JSONObject browse = command != null
+                ? command.optJSONObject("browseEndpoint") : null;
+        if (browse == null) {
+            return null;
+        }
+        String browseId = browse.optString("browseId", null);
+        if (browseId == null || !browseId.startsWith("VL")) {
+            return null;
+        }
+        JSONObject metadata = tile.optJSONObject("metadata");
+        JSONObject md = metadata != null
+                ? metadata.optJSONObject("tileMetadataRenderer") : null;
+        String title = md != null ? textOf(md.optJSONObject("title")) : null;
+        StringBuilder subtitle = new StringBuilder();
+        JSONArray lines = md != null ? md.optJSONArray("lines") : null;
+        if (lines != null) {
+            for (int i = 0; i < lines.length(); i++) {
+                JSONObject line = lines.optJSONObject(i);
+                JSONObject lineRenderer = line != null
+                        ? line.optJSONObject("lineRenderer") : null;
+                JSONArray items = lineRenderer != null
+                        ? lineRenderer.optJSONArray("items") : null;
+                if (items == null) {
+                    continue;
+                }
+                for (int j = 0; j < items.length(); j++) {
+                    JSONObject item = items.optJSONObject(j);
+                    JSONObject lineItem = item != null
+                            ? item.optJSONObject("lineItemRenderer") : null;
+                    String text = lineItem != null
+                            ? textOf(lineItem.optJSONObject("text")) : null;
+                    if (text == null || text.trim().length() < 2) {
+                        continue;
+                    }
+                    if (subtitle.length() > 0) {
+                        subtitle.append(" · ");
+                    }
+                    subtitle.append(text.trim());
+                }
+            }
+        }
+        JSONObject header = tile.optJSONObject("header");
+        JSONObject tileHeader = header != null
+                ? header.optJSONObject("tileHeaderRenderer") : null;
+        String thumb = tileHeader != null
+                ? largestThumb(tileHeader.optJSONObject("thumbnail")) : null;
+        return new MixCard(title != null ? title : browseId,
+                subtitle.length() > 0 ? subtitle.toString() : null,
+                thumb, browseId, null);
+    }
+
+    private static JSONObject firstObject(JSONObject node, String... keys) {
+        for (String key : keys) {
+            JSONObject value = node.optJSONObject(key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static String tvThumb(JSONObject item) {
+        String thumb = largestThumb(item.optJSONObject("thumbnail"));
+        if (thumb != null) {
+            return thumb;
+        }
+        JSONArray direct = item.optJSONArray("thumbnails");
+        if (direct != null && direct.length() > 0) {
+            return direct.optJSONObject(direct.length() - 1).optString("url", null);
+        }
+        JSONObject renderer = item.optJSONObject("thumbnailRenderer");
+        JSONObject music = renderer != null
+                ? renderer.optJSONObject("musicThumbnailRenderer") : null;
+        return music != null ? largestThumb(music.optJSONObject("thumbnail")) : null;
+    }
+
+    /** Videos of one TV playlist page (browse "VL" + playlistId). */
+    public static List<Track> tvPlaylistVideos(String playlistId) throws IOException {
+        try {
+            JSONObject response = browse(InnerTubeClients.TVHTML5,
+                    "VL" + playlistId, null);
+            List<Track> tracks = new ArrayList<Track>();
+            java.util.Set<String> seen = new java.util.HashSet<String>();
+            collectPlaylistVideos(response, tracks, seen, 0);
+            if (tracks.isEmpty()) {
+                // Some layouts answer with the account-tab grid instead.
+                tracks = parseAccountTab(response);
+            }
+            YLog.i(TAG, "tv playlist " + playlistId + " -> " + tracks.size() + " tracks");
+            return tracks;
+        } catch (JSONException e) {
+            throw new IOException("TV playlist parse failed", e);
+        }
+    }
+
+    private static void collectPlaylistVideos(JSONObject node, List<Track> tracks,
+                                              java.util.Set<String> seen, int depth) {
+        if (node == null || depth > 16) {
+            return;
+        }
+        JSONObject video = node.optJSONObject("playlistVideoRenderer");
+        if (video != null) {
+            String videoId = video.optString("videoId", null);
+            if (videoId != null && !videoId.isEmpty() && seen.add(videoId)) {
+                String author = textOf(video.optJSONObject("shortBylineText"));
+                if (author == null) {
+                    author = textOf(video.optJSONObject("longBylineText"));
+                }
+                tracks.add(new Track(videoId, textOf(video.optJSONObject("title")),
+                        author, textOf(video.optJSONObject("lengthText")),
+                        tvThumb(video)));
+            }
+        }
+        JSONObject tile = node.optJSONObject("tileRenderer");
+        if (tile != null) {
+            Track track = playlistVideoFromTile(tile, seen);
+            if (track != null) {
+                tracks.add(track);
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                collectPlaylistVideos((JSONObject) child, tracks, seen, depth + 1);
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    collectPlaylistVideos(array.optJSONObject(i), tracks, seen, depth + 1);
+                }
+            }
+        }
+    }
+
+    /** One playlist row in the new TV vertical-list layout. */
+    private static Track playlistVideoFromTile(JSONObject tile,
+                                               java.util.Set<String> seen) {
+        JSONObject command = tile.optJSONObject("onSelectCommand");
+        JSONObject watch = command != null
+                ? command.optJSONObject("watchEndpoint") : null;
+        if (watch == null) {
+            return null;
+        }
+        String videoId = watch.optString("videoId", null);
+        if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
+            return null;
+        }
+        JSONObject metadata = tile.optJSONObject("metadata");
+        JSONObject md = metadata != null
+                ? metadata.optJSONObject("tileMetadataRenderer") : null;
+        String title = md != null ? textOf(md.optJSONObject("title")) : null;
+        String author = null;
+        JSONArray lines = md != null ? md.optJSONArray("lines") : null;
+        if (lines != null && lines.length() > 0) {
+            JSONObject line = lines.optJSONObject(0);
+            JSONObject lineRenderer = line != null
+                    ? line.optJSONObject("lineRenderer") : null;
+            JSONArray items = lineRenderer != null
+                    ? lineRenderer.optJSONArray("items") : null;
+            if (items != null && items.length() > 0) {
+                JSONObject item = items.optJSONObject(0);
+                JSONObject lineItem = item != null
+                        ? item.optJSONObject("lineItemRenderer") : null;
+                author = lineItem != null ? textOf(lineItem.optJSONObject("text")) : null;
+            }
+        }
+        String duration = null;
+        JSONObject header = tile.optJSONObject("header");
+        JSONObject tileHeader = header != null
+                ? header.optJSONObject("tileHeaderRenderer") : null;
+        if (tileHeader != null) {
+            JSONArray overlays = tileHeader.optJSONArray("thumbnailOverlays");
+            if (overlays != null) {
+                for (int i = 0; i < overlays.length(); i++) {
+                    JSONObject overlay = overlays.optJSONObject(i);
+                    JSONObject time = overlay != null
+                            ? overlay.optJSONObject("thumbnailOverlayTimeStatusRenderer") : null;
+                    if (time != null) {
+                        duration = textOf(time.optJSONObject("text"));
+                        break;
+                    }
+                }
+            }
+        }
+        String thumb = tileHeader != null
+                ? largestThumb(tileHeader.optJSONObject("thumbnail")) : null;
+        return new Track(videoId, title, author, duration, thumb);
+    }
+
+    /** Adds a video to a TV playlist (Watch later, Liked videos, user lists). */
+    public static void addToTvPlaylist(String playlistId, String videoId)
+            throws IOException {
+        editTvPlaylist(playlistId, "addedVideoId", videoId, "ACTION_ADD_VIDEO");
+    }
+
+    /** Removes a video from a TV playlist by its video id. */
+    public static void removeFromTvPlaylist(String playlistId, String videoId)
+            throws IOException {
+        editTvPlaylist(playlistId, "removedVideoId", videoId,
+                "ACTION_REMOVE_VIDEO_BY_VIDEO_ID");
+    }
+
+    private static void editTvPlaylist(String playlistId, String field, String videoId,
+                                       String action) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("playlistId", playlistId);
+            JSONArray actions = new JSONArray();
+            actions.put(new JSONObject().put(field, videoId).put("action", action));
+            body.put("actions", actions);
+            InnerTube.get().call(InnerTubeClients.TVHTML5, "browse/edit_playlist", body);
+            YLog.i(TAG, action + " " + videoId + " -> " + playlistId);
+        } catch (JSONException e) {
+            throw new IOException("playlist edit failed", e);
+        }
+    }
+
     /** Fetches one mix/playlist page and returns its songs. */
     public static List<Track> musicPlaylist(String browseId, String params)
             throws IOException {
