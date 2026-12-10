@@ -32,11 +32,19 @@ public final class SearchTab {
     private final ListView list;
     private final TrackAdapter adapter;
     private final EditText queryField;
+    private final View filters;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean showingHistory;
     private boolean showingSuggestions;
     private int suggestionGeneration;
+    private YtMusic.SearchResult result;
+    private int filterMode;
+
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_TRACKS = 1;
+    private static final int FILTER_CHANNELS = 2;
+    private static final int FILTER_PLAYLISTS = 3;
 
     public SearchTab(Activity activity) {
         this.activity = activity;
@@ -44,14 +52,23 @@ public final class SearchTab {
         queryField = view.findViewById(R.id.search_query);
         View go = view.findViewById(R.id.search_go);
         list = view.findViewById(R.id.search_results);
+        filters = view.findViewById(R.id.search_filters);
         adapter = new TrackAdapter(activity);
         adapter.setOnTrackLongClick(new TrackAdapter.OnTrackLongClick() {
             @Override
             public void onLongClick(Track track, int position) {
+                if (isCardRow(track)) {
+                    return;
+                }
                 TrackActions.show(activity, track);
             }
         });
         list.setAdapter(adapter);
+
+        setFilterButton(R.id.search_filter_all, FILTER_ALL);
+        setFilterButton(R.id.search_filter_tracks, FILTER_TRACKS);
+        setFilterButton(R.id.search_filter_channels, FILTER_CHANNELS);
+        setFilterButton(R.id.search_filter_playlists, FILTER_PLAYLISTS);
 
         go.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -108,6 +125,16 @@ public final class SearchTab {
                     }
                     return;
                 }
+                if (row.videoId != null && row.videoId.startsWith("channel:")) {
+                    activity.startActivity(CollectionActivity.channelIntent(activity,
+                            row.videoId.substring("channel:".length()), null, row.title));
+                    return;
+                }
+                if (row.videoId != null && row.videoId.startsWith("server:")) {
+                    activity.startActivity(CollectionActivity.serverPlaylistIntent(activity,
+                            row.videoId.substring("server:".length()), null, row.title));
+                    return;
+                }
                 List<Track> snapshot = new ArrayList<Track>(adapter.tracks);
                 PlayPrompt.play(activity, row, snapshot, position);
             }
@@ -127,6 +154,8 @@ public final class SearchTab {
     }
 
     private void showHistory(String filter) {
+        filters.setVisibility(View.GONE);
+        result = null;
         List<String> queries = AppWiring.searchHistory() != null
                 ? AppWiring.searchHistory().queries() : new ArrayList<String>();
         String needle = filter != null ? filter.trim().toLowerCase() : "";
@@ -187,6 +216,8 @@ public final class SearchTab {
 
     /** Suggestion/history merge lives in core ({@link SuggestionRows}). */
     private void showSuggestions(String prefix, List<String> server) {
+        filters.setVisibility(View.GONE);
+        result = null;
         List<String> history = AppWiring.searchHistory() != null
                 ? AppWiring.searchHistory().queries() : new ArrayList<String>();
         List<SuggestionRows.Row> merged = SuggestionRows.merge(
@@ -220,15 +251,15 @@ public final class SearchTab {
         io.execute(new Runnable() {
             @Override
             public void run() {
-                List<Track> found = null;
+                YtMusic.SearchResult found = null;
                 Exception failure = null;
                 try {
-                    found = YtMusic.search(q.trim());
+                    found = YtMusic.searchResult(q.trim());
                 } catch (Exception e) {
                     android.util.Log.w("SearchTab", "search failed: " + e, e);
                     failure = e;
                 }
-                final List<Track> result = found;
+                final YtMusic.SearchResult loaded = found;
                 final Exception error = failure;
                 main.post(new Runnable() {
                     @Override
@@ -243,11 +274,58 @@ public final class SearchTab {
                         if (AppWiring.searchHistory() != null) {
                             AppWiring.searchHistory().add(q.trim());
                         }
-                        adapter.setTracks(result);
+                        result = loaded;
+                        filterMode = FILTER_ALL;
+                        applyFilter();
+                        filters.setVisibility(View.VISIBLE);
                     }
                 });
             }
         });
+    }
+
+    private void setFilterButton(int id, final int mode) {
+        view.findViewById(id).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                filterMode = mode;
+                applyFilter();
+            }
+        });
+    }
+
+    private static boolean isCardRow(Track row) {
+        return row != null && row.videoId != null
+                && (row.videoId.startsWith("channel:")
+                || row.videoId.startsWith("server:"));
+    }
+
+    private void applyFilter() {
+        if (result == null) {
+            return;
+        }
+        List<Track> rows = new ArrayList<Track>();
+        if (filterMode == FILTER_ALL || filterMode == FILTER_CHANNELS) {
+            addCards(rows, result.channels, "channel:");
+        }
+        if (filterMode == FILTER_ALL || filterMode == FILTER_PLAYLISTS) {
+            addCards(rows, result.playlists, "server:");
+        }
+        if (filterMode == FILTER_ALL || filterMode == FILTER_TRACKS) {
+            rows.addAll(result.tracks);
+        }
+        adapter.setTracks(rows);
+    }
+
+    private static void addCards(List<Track> rows, List<YtMusic.MixCard> cards,
+                                 String prefix) {
+        if (cards == null) {
+            return;
+        }
+        for (YtMusic.MixCard card : cards) {
+            rows.add(new Track(prefix + card.browseId, card.title, card.subtitle,
+                    null, card.thumbnailUrl));
+        }
     }
 
     private void goBusy(boolean busy) {

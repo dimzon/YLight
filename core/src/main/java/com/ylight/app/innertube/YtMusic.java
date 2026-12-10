@@ -62,8 +62,26 @@ public final class YtMusic {
 
     // ---------------------------------------------------------------- search
 
+    /** Search result: video rows plus channel and playlist cards. */
+    public static final class SearchResult {
+        public final List<Track> tracks;
+        public final List<MixCard> channels;
+        public final List<MixCard> playlists;
+
+        SearchResult(List<Track> tracks, List<MixCard> channels,
+                     List<MixCard> playlists) {
+            this.tracks = tracks;
+            this.channels = channels;
+            this.playlists = playlists;
+        }
+    }
+
     /** General YTM search; shelf order already groups Songs/Videos/Albums/Artists. */
     public static List<Track> search(String query) throws IOException {
+        return searchResult(query).tracks;
+    }
+
+    public static SearchResult searchResult(String query) throws IOException {
         try {
             JSONObject body = new JSONObject();
             body.put("query", query);
@@ -71,17 +89,110 @@ public final class YtMusic {
             JSONObject response = InnerTube.get()
                     .call(InnerTubeClients.MUSIC, "search", body);
             List<Track> tracks = parseSearchShelves(response);
-            if (tracks.isEmpty()) {
-                // YTM is unavailable in some countries (messageRenderer instead
-                // of results). Regular YouTube search still works there.
-                YLog.w(TAG, "music search empty, falling back to TV search");
-                tracks = tvSearch(query);
+            if (!tracks.isEmpty()) {
+                List<MixCard> cards = new ArrayList<MixCard>();
+                collectSearchCards(response, cards,
+                        new java.util.HashSet<String>(), 0);
+                List<MixCard> channels = new ArrayList<MixCard>();
+                List<MixCard> playlists = new ArrayList<MixCard>();
+                for (MixCard card : cards) {
+                    if (card.browseId.startsWith("UC")) {
+                        channels.add(card);
+                    } else if (card.browseId.startsWith("VL")) {
+                        playlists.add(card);
+                    }
+                }
+                YLog.i(TAG, "search '" + query + "' -> " + tracks.size()
+                        + " tracks, " + channels.size() + " channels, "
+                        + playlists.size() + " playlists");
+                return new SearchResult(tracks, channels, playlists);
             }
-            YLog.i(TAG, "search '" + query + "' -> " + tracks.size() + " tracks");
-            return tracks;
+            // YTM is unavailable in some countries (messageRenderer instead
+            // of results). Regular YouTube search still works there.
+            YLog.w(TAG, "music search empty, falling back to TV search");
+            TvSearchResult tv = tvSearchResult(query);
+            YLog.i(TAG, "search '" + query + "' -> " + tv.tracks.size()
+                    + " tracks, " + tv.channels.size() + " channels, "
+                    + tv.playlists.size() + " playlists");
+            return new SearchResult(tv.tracks, tv.channels, tv.playlists);
         } catch (JSONException e) {
             throw new IOException("Search parse failed", e);
         }
+    }
+
+    private static void collectSearchCards(JSONObject node, List<MixCard> cards,
+                                           java.util.Set<String> seen, int depth) {
+        if (node == null || depth > 16) {
+            return;
+        }
+        JSONObject twoRow = node.optJSONObject("musicTwoRowItemRenderer");
+        if (twoRow != null) {
+            MixCard card = parseMixCard(twoRow);
+            if (card != null && seen.add(card.browseId)) {
+                cards.add(card);
+            }
+        }
+        JSONObject shelf = node.optJSONObject("musicCardShelfRenderer");
+        if (shelf != null) {
+            MixCard card = parseCardShelf(shelf);
+            if (card != null && seen.add(card.browseId)) {
+                cards.add(card);
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                collectSearchCards((JSONObject) child, cards, seen, depth + 1);
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    collectSearchCards(array.optJSONObject(i), cards, seen, depth + 1);
+                }
+            }
+        }
+    }
+
+    private static MixCard parseCardShelf(JSONObject shelf) {
+        String browseId = browseIdFromText(shelf.optJSONObject("title"));
+        if (browseId == null) {
+            browseId = browseIdFromText(shelf.optJSONObject("subtitle"));
+        }
+        if (browseId == null) {
+            return null;
+        }
+        String title = textOf(shelf.optJSONObject("title"));
+        String subtitle = textOf(shelf.optJSONObject("subtitle"));
+        String thumb = null;
+        JSONObject thumbnail = shelf.optJSONObject("thumbnail");
+        JSONObject musicThumb = thumbnail != null
+                ? thumbnail.optJSONObject("musicThumbnailRenderer") : null;
+        if (musicThumb != null) {
+            thumb = largestThumb(musicThumb.optJSONObject("thumbnail"));
+        }
+        return new MixCard(title != null ? title : browseId, subtitle, thumb,
+                browseId, null);
+    }
+
+    private static String browseIdFromText(JSONObject text) {
+        JSONArray runs = text != null ? text.optJSONArray("runs") : null;
+        if (runs == null) {
+            return null;
+        }
+        for (int i = 0; i < runs.length(); i++) {
+            JSONObject run = runs.optJSONObject(i);
+            JSONObject navigation = run != null
+                    ? run.optJSONObject("navigationEndpoint") : null;
+            JSONObject browse = navigation != null
+                    ? navigation.optJSONObject("browseEndpoint") : null;
+            if (browse != null) {
+                String browseId = browse.optString("browseId", null);
+                if (browseId != null && !browseId.isEmpty()) {
+                    return browseId;
+                }
+            }
+        }
+        return null;
     }
 
     static List<Track> parseSearchShelves(JSONObject response) {
@@ -174,24 +285,34 @@ public final class YtMusic {
      * YouTube Music web client answers with the geo "not available" message.
      */
     public static List<Track> tvSearch(String query) throws IOException {
+        return tvSearchResult(query).tracks;
+    }
+
+    /** TV search: videos plus channel and playlist cards (TV has no albums). */
+    public static final class TvSearchResult {
+        public final List<Track> tracks = new ArrayList<Track>();
+        public final List<MixCard> channels = new ArrayList<MixCard>();
+        public final List<MixCard> playlists = new ArrayList<MixCard>();
+    }
+
+    public static TvSearchResult tvSearchResult(String query) throws IOException {
         try {
             JSONObject body = new JSONObject();
             body.put("query", query);
             JSONObject response = InnerTube.get()
                     .call(InnerTubeClients.TVHTML5, "search", body);
-            return parseTvSearch(response);
+            return parseTvSearchFull(response);
         } catch (JSONException e) {
             throw new IOException("TV search parse failed", e);
         }
     }
 
-    /**
-     * TV search response: contents.sectionListRenderer.contents[*].shelfRenderer
-     * with tileRenderer/videoRenderer items. The vendored SectionTab expects a
-     * tvSurfaceContentRenderer wrapper, so one is synthesized here.
-     */
     static List<Track> parseTvSearch(JSONObject response) {
-        List<Track> result = new ArrayList<Track>();
+        return parseTvSearchFull(response).tracks;
+    }
+
+    static TvSearchResult parseTvSearchFull(JSONObject response) {
+        TvSearchResult result = new TvSearchResult();
         JSONObject contents = response.optJSONObject("contents");
         JSONObject sectionList = contents != null
                 ? contents.optJSONObject("sectionListRenderer") : null;
@@ -213,14 +334,16 @@ public final class YtMusic {
                 SubscriptionFeed feed = new SubscriptionFeed();
                 java.util.Set<String> seen = new java.util.HashSet<String>();
                 for (Section section : tab.getSections()) {
-                    parseSection(section, feed, seen);
+                    parseSection(section, feed, seen, result);
                 }
-                result.addAll(feed.videos);
+                result.tracks.addAll(feed.videos);
             }
         } catch (JSONException e) {
             YLog.w(TAG, "tv search parse: " + e);
         }
-        YLog.i(TAG, "tv search -> " + result.size() + " videos");
+        YLog.i(TAG, "tv search -> " + result.tracks.size() + " videos, "
+                + result.channels.size() + " channels, "
+                + result.playlists.size() + " playlists");
         return result;
     }
 
@@ -2376,6 +2499,12 @@ public final class YtMusic {
 
     private static void parseSection(Section section, SubscriptionFeed feed,
                                      java.util.Set<String> seen) {
+        parseSection(section, feed, seen, null);
+    }
+
+    private static void parseSection(Section section, SubscriptionFeed feed,
+                                     java.util.Set<String> seen,
+                                     TvSearchResult search) {
         if (section == null || section.getItemWrappers() == null) {
             return;
         }
@@ -2384,8 +2513,56 @@ public final class YtMusic {
             Track track = trackFromItem(wrapper, sectionTitle, seen);
             if (track != null) {
                 feed.videos.add(track);
+            } else if (search != null) {
+                MixCard card = cardFromItem(wrapper);
+                if (card != null) {
+                    if (card.browseId.startsWith("UC")) {
+                        if (!containsCard(search.channels, card.browseId)) {
+                            search.channels.add(card);
+                        }
+                    } else if (!containsCard(search.playlists, card.browseId)) {
+                        search.playlists.add(card);
+                    }
+                }
             }
         }
+    }
+
+    private static boolean containsCard(List<MixCard> cards, String browseId) {
+        for (MixCard card : cards) {
+            if (card.browseId.equals(browseId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Channel or playlist lockup from the TV search response. */
+    private static MixCard cardFromItem(ItemWrapper wrapper) {
+        if (wrapper == null) {
+            return null;
+        }
+        LockupItem lockup = wrapper.getLockupItem();
+        if (lockup == null || lockup.isVideo()) {
+            return null;
+        }
+        String id = lockup.getContentId();
+        if (id == null || id.isEmpty()) {
+            return null;
+        }
+        String type = lockup.getContentType() != null ? lockup.getContentType() : "";
+        String title = lockup.getTitle();
+        String subtitle = lockup.getAuthor();
+        String thumb = lockup.getThumbnailUrl();
+        YLog.d(TAG, "search card: type=" + type + " id=" + id + " title=" + title);
+        if (id.startsWith("UC") || type.contains("CHANNEL")) {
+            return new MixCard(title, subtitle, thumb, id, null);
+        }
+        if (type.contains("PLAYLIST") || id.startsWith("VL") || id.startsWith("PL")) {
+            String browseId = id.startsWith("VL") ? id : "VL" + id;
+            return new MixCard(title, subtitle, thumb, browseId, null);
+        }
+        return null;
     }
 
     /** Converts one grid/shelf item into a Track, or null when not a video. */
@@ -2497,8 +2674,11 @@ public final class YtMusic {
     public static List<Track> channelVideos(String channelId, String params)
             throws IOException {
         try {
+            // TV channel page: browse the channel id itself (UC...). The
+            // params select a tab when present.
             JSONObject response = browse(InnerTubeClients.TVHTML5,
-                    "FEsubscriptions", params);
+                    channelId != null && !channelId.isEmpty()
+                            ? channelId : "FEsubscriptions", params);
             return parseChannelFeed(response);
         } catch (JSONException e) {
             throw new IOException("Channel parse failed", e);

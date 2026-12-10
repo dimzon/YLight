@@ -19,6 +19,10 @@
     <string name="tab_settings">Настройки</string>
     <string name="search_hint">Песни, исполнители, плейлисты…</string>
     <string name="search_go">Найти</string>
+    <string name="search_filter_all">Все</string>
+    <string name="search_filter_tracks">Треки</string>
+    <string name="search_filter_channels">Каналы</string>
+    <string name="search_filter_playlists">Плейлисты</string>
     <string name="search_failed">Ошибка поиска</string>
     <string name="search_recent">Недавние запросы</string>
     <string name="search_suggestions">Подсказки</string>
