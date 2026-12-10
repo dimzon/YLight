@@ -2,7 +2,12 @@ package com.ylight.app.ui;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
@@ -24,6 +29,11 @@ public final class SettingsTab implements LoginController.Listener {
     private final TextView codeView;
     private final Button signIn;
     private final Button signOut;
+    private final Button openPage;
+    private final Button copyCode;
+    private String verificationUrl;
+    private String signInUrl;
+    private String userCode;
     private final Switch historySwitch;
     private final Button clearLocalHistory;
     private final Button clearSearchHistory;
@@ -44,6 +54,8 @@ public final class SettingsTab implements LoginController.Listener {
         codeView = view.findViewById(R.id.auth_code);
         signIn = view.findViewById(R.id.auth_sign_in);
         signOut = view.findViewById(R.id.auth_sign_out);
+        openPage = view.findViewById(R.id.auth_open_page);
+        copyCode = view.findViewById(R.id.auth_copy_code);
         historySwitch = view.findViewById(R.id.settings_history);
         clearLocalHistory = view.findViewById(R.id.settings_clear_history);
         clearSearchHistory = view.findViewById(R.id.settings_clear_search);
@@ -64,6 +76,27 @@ public final class SettingsTab implements LoginController.Listener {
             public void onClick(View v) {
                 signingOut = true;
                 login.signOut(SettingsTab.this);
+            }
+        });
+        copyCode.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                copyToClipboard(userCode);
+            }
+        });
+        openPage.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String url = signInUrl != null && !signInUrl.isEmpty()
+                        ? signInUrl : "https://www.google.com/device";
+                try {
+                    activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (RuntimeException e) {
+                    Toast.makeText(activity,
+                            activity.getString(R.string.auth_failed)
+                                    + ": " + e.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                }
             }
         });
 
@@ -184,15 +217,49 @@ public final class SettingsTab implements LoginController.Listener {
     @Override
     public void onRequestingCode() {
         signIn.setEnabled(false);
+        openPage.setVisibility(View.GONE);
+        copyCode.setVisibility(View.GONE);
         status.setText(R.string.auth_requesting_code);
     }
 
     @Override
     public void onCodeReady(String userCode, String verificationUrl) {
+        this.userCode = userCode;
+        this.verificationUrl = verificationUrl;
+        this.signInUrl = withUserCode(verificationUrl, userCode);
         codeView.setVisibility(View.VISIBLE);
         codeView.setText(activity.getString(R.string.auth_enter_code,
                 userCode, verificationUrl));
+        openPage.setVisibility(View.VISIBLE);
+        copyCode.setVisibility(View.VISIBLE);
         status.setText(R.string.auth_waiting_confirmation);
+        copyToClipboard(userCode);
+    }
+
+    /** Google's device page pre-fills the code from ?user_code= (verified on the box). */
+    private static String withUserCode(String url, String code) {
+        if (url == null || url.isEmpty()) {
+            url = "https://www.google.com/device";
+        }
+        if (url.contains("user_code=") || code == null || code.isEmpty()) {
+            return url;
+        }
+        return url + (url.indexOf('?') < 0 ? "?" : "&")
+                + "user_code=" + Uri.encode(code);
+    }
+
+    private void copyToClipboard(String code) {
+        if (code == null || code.isEmpty()) {
+            return;
+        }
+        try {
+            ClipboardManager clipboard = (ClipboardManager)
+                    activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("device code", code));
+            Toast.makeText(activity, R.string.auth_code_copied, Toast.LENGTH_SHORT).show();
+        } catch (RuntimeException ignored) {
+            // The code is still on screen; copying is a convenience.
+        }
     }
 
     @Override
@@ -213,6 +280,8 @@ public final class SettingsTab implements LoginController.Listener {
         signIn.setVisibility(View.VISIBLE);
         signOut.setVisibility(View.GONE);
         codeView.setVisibility(View.GONE);
+        openPage.setVisibility(View.GONE);
+        copyCode.setVisibility(View.GONE);
         status.setText(R.string.auth_not_signed_in);
         if (signingOut) {
             signingOut = false;
@@ -223,6 +292,8 @@ public final class SettingsTab implements LoginController.Listener {
     @Override
     public void onError(String message) {
         signIn.setEnabled(true);
+        openPage.setVisibility(View.GONE);
+        copyCode.setVisibility(View.GONE);
         status.setText(R.string.auth_not_signed_in);
         Toast.makeText(activity,
                 activity.getString(R.string.auth_failed)
@@ -234,6 +305,8 @@ public final class SettingsTab implements LoginController.Listener {
         signIn.setVisibility(View.GONE);
         signOut.setVisibility(View.VISIBLE);
         codeView.setVisibility(View.GONE);
+        openPage.setVisibility(View.GONE);
+        copyCode.setVisibility(View.GONE);
         status.setText(channelTitle != null
                 ? activity.getString(R.string.auth_signed_in_as, channelTitle)
                 : activity.getString(R.string.auth_signed_in));

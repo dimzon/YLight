@@ -37,6 +37,9 @@
     <string name="auth_not_signed_in">Вы не вошли</string>
     <string name="auth_signed_in">Вы вошли</string>
     <string name="auth_signed_in_as">Вы вошли как %1$s</string>
+    <string name="auth_copy_code">Скопировать код</string>
+    <string name="auth_open_page">Открыть google.com/device</string>
+    <string name="auth_code_copied">Код скопирован</string>
     <string name="auth_sign_in">Войти по коду</string>
     <string name="auth_sign_out">Выйти</string>
     <string name="auth_requesting_code">Запрашиваю код…</string>
