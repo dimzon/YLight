@@ -1457,24 +1457,66 @@ public final class YtMusic {
 
     /** Radio queue for a seed video (RD playlist), excluding the seed itself. */
     public static List<Track> radio(String videoId) throws IOException {
+        return radio(videoId, null);
+    }
+
+    /**
+     * Radio queue with the exact RD playlist id from a mix card. Genre mixes
+     * use ids like RDGMEM... that are not "RD" + videoId, so the id must be
+     * passed through unchanged (the reference plays that watch endpoint).
+     */
+    public static List<Track> radio(String videoId, String playlistId)
+            throws IOException {
+        String queueId = playlistId != null && playlistId.startsWith("RD")
+                ? playlistId : "RD" + videoId;
+        boolean explicit = playlistId != null && playlistId.startsWith("RD");
+        // The reference loads watch-next for RD mixes with the TV client.
+        if (explicit) {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("videoId", videoId);
+                body.put("playlistId", queueId);
+                JSONObject response = InnerTube.get()
+                        .call(InnerTubeClients.TVHTML5, "next", body);
+                List<Track> tracks = parseQueue(response, videoId);
+                if (tracks.isEmpty()) {
+                    tracks = parseWebQueue(response, videoId);
+                }
+                if (!tracks.isEmpty()) {
+                    YLog.i(TAG, "radio for " + videoId + " (" + queueId + ") -> "
+                            + tracks.size() + " tracks (tv)");
+                    return tracks;
+                }
+            } catch (Exception e) {
+                YLog.w(TAG, "TV next for " + queueId + " failed: " + e);
+            }
+        }
         try {
             JSONObject body = new JSONObject();
             body.put("videoId", videoId);
-            body.put("playlistId", "RD" + videoId);
+            body.put("playlistId", queueId);
             JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "next", body);
             List<Track> tracks = parseQueue(response, videoId);
-            if (tracks.isEmpty()) {
-                // YTM unavailable (geo) or empty panel: the WEB watch-next
-                // surface still returns the RD queue under twoColumnWatchNext.
-                YLog.w(TAG, "music radio empty, falling back to WEB next");
-                JSONObject webBody = new JSONObject();
-                webBody.put("videoId", videoId);
-                webBody.put("playlistId", "RD" + videoId);
-                JSONObject web = InnerTube.get()
-                        .call(InnerTubeClients.WEB, "next", webBody);
-                tracks = parseWebQueue(web, videoId);
+            if (!tracks.isEmpty()) {
+                YLog.i(TAG, "radio for " + videoId + " (" + queueId + ") -> "
+                        + tracks.size() + " tracks");
+                return tracks;
             }
-            YLog.i(TAG, "radio for " + videoId + " -> " + tracks.size() + " tracks");
+            YLog.w(TAG, "music radio empty, falling back to WEB next");
+        } catch (Exception e) {
+            YLog.w(TAG, "music next for " + queueId + " failed: " + e);
+        }
+        try {
+            // YTM unavailable (geo) or empty panel: the WEB watch-next
+            // surface still returns the RD queue under twoColumnWatchNext.
+            JSONObject webBody = new JSONObject();
+            webBody.put("videoId", videoId);
+            webBody.put("playlistId", queueId);
+            JSONObject web = InnerTube.get()
+                    .call(InnerTubeClients.WEB, "next", webBody);
+            List<Track> tracks = parseWebQueue(web, videoId);
+            YLog.i(TAG, "radio for " + videoId + " (" + queueId + ") -> "
+                    + tracks.size() + " tracks (web)");
             return tracks;
         } catch (JSONException e) {
             throw new IOException("Radio parse failed", e);
@@ -2069,6 +2111,96 @@ public final class YtMusic {
         String thumb = tileHeader != null
                 ? largestThumb(tileHeader.optJSONObject("thumbnail")) : null;
         return new Track(videoId, title, author, duration, thumb);
+    }
+
+    /** One account music mix: a watch endpoint with an RD playlist. */
+    public static final class MusicMix {
+        public final String title;
+        public final String subtitle;
+        public final String thumbnailUrl;
+        public final String videoId;
+        public final String playlistId;
+
+        MusicMix(String title, String subtitle, String thumbnailUrl,
+                 String videoId, String playlistId) {
+            this.title = title;
+            this.subtitle = subtitle;
+            this.thumbnailUrl = thumbnailUrl;
+            this.videoId = videoId;
+            this.playlistId = playlistId;
+        }
+    }
+
+    /** Account mixes from the TV Music section (FEtopics_music). */
+    public static List<MusicMix> musicMixes() throws IOException {
+        try {
+            JSONObject response = browse(InnerTubeClients.TVHTML5,
+                    "FEtopics_music", null);
+            List<MusicMix> mixes = new ArrayList<MusicMix>();
+            collectMusicMixes(response, mixes, 0);
+            YLog.i(TAG, "music mixes -> " + mixes.size());
+            return mixes;
+        } catch (JSONException e) {
+            throw new IOException("music mixes parse failed", e);
+        }
+    }
+
+    private static void collectMusicMixes(JSONObject node, List<MusicMix> mixes,
+                                          int depth) {
+        if (node == null || depth > 16) {
+            return;
+        }
+        JSONObject tile = node.optJSONObject("tileRenderer");
+        if (tile != null) {
+            JSONObject command = tile.optJSONObject("onSelectCommand");
+            JSONObject watch = command != null
+                    ? command.optJSONObject("watchEndpoint") : null;
+            String videoId = watch != null ? watch.optString("videoId", null) : null;
+            String playlistId = watch != null
+                    ? watch.optString("playlistId", null) : null;
+            if (videoId != null && !videoId.isEmpty() && playlistId != null
+                    && playlistId.startsWith("RD")) {
+                JSONObject metadata = tile.optJSONObject("metadata");
+                JSONObject md = metadata != null
+                        ? metadata.optJSONObject("tileMetadataRenderer") : null;
+                String title = md != null ? textOf(md.optJSONObject("title")) : null;
+                String subtitle = null;
+                JSONArray lines = md != null ? md.optJSONArray("lines") : null;
+                if (lines != null && lines.length() > 0) {
+                    JSONObject line = lines.optJSONObject(0);
+                    JSONObject lineRenderer = line != null
+                            ? line.optJSONObject("lineRenderer") : null;
+                    JSONArray items = lineRenderer != null
+                            ? lineRenderer.optJSONArray("items") : null;
+                    if (items != null && items.length() > 0) {
+                        JSONObject item = items.optJSONObject(0);
+                        JSONObject lineItem = item != null
+                                ? item.optJSONObject("lineItemRenderer") : null;
+                        subtitle = lineItem != null
+                                ? textOf(lineItem.optJSONObject("text")) : null;
+                    }
+                }
+                JSONObject header = tile.optJSONObject("header");
+                JSONObject tileHeader = header != null
+                        ? header.optJSONObject("tileHeaderRenderer") : null;
+                String thumb = tileHeader != null
+                        ? largestThumb(tileHeader.optJSONObject("thumbnail")) : null;
+                mixes.add(new MusicMix(title != null ? title : playlistId,
+                        subtitle, thumb, videoId, playlistId));
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                collectMusicMixes((JSONObject) child, mixes, depth + 1);
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    collectMusicMixes(array.optJSONObject(i), mixes, depth + 1);
+                }
+            }
+        }
     }
 
     /** Adds a video to a TV playlist (Watch later, Liked videos, user lists). */

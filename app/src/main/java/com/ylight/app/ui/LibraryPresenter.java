@@ -45,6 +45,8 @@ public final class LibraryPresenter {
 
         void openServerPlaylist(String browseId, String params, String title);
 
+        void playMusicMix(Track track, String playlistId);
+
         void openChannel(String channelId, String params, String title);
 
         void openAccountTab(String params, String title);
@@ -62,6 +64,7 @@ public final class LibraryPresenter {
     private YtMusic.SubscriptionFeed feed;
     private List<YtMusic.AccountTab> accountTabs;
     private List<YtMusic.MixCard> serverPlaylists;
+    private List<YtMusic.MusicMix> musicMixes;
     private boolean loading;
     private LibraryModel model;
 
@@ -92,6 +95,11 @@ public final class LibraryPresenter {
         }
         if (row.kind == LibraryModel.Kind.SERVER_PLAYLIST) {
             view.openServerPlaylist(row.id, row.channelParams, row.title);
+            return;
+        }
+        if (row.kind == LibraryModel.Kind.MUSIC_MIX) {
+            view.playMusicMix(new Track(row.id, row.title, row.subtitle, null,
+                    row.thumbnailUrl), row.channelParams);
             return;
         }
         LibraryModel.Intent intent = model.resolveClick(position);
@@ -165,7 +173,7 @@ public final class LibraryPresenter {
         int videos = feed != null ? feed.videos.size() : 0;
         int channels = feed != null ? feed.channels.size() : 0;
         model = new LibraryModel(actions.repository(), feed, accountTabs,
-                serverPlaylists, view.labels(videos, channels));
+                serverPlaylists, musicMixes, view.labels(videos, channels));
         view.showRows(toRows(model));
         if (model.isEmpty()) {
             view.showStatusResource(com.ylight.app.R.string.library_empty);
@@ -209,9 +217,16 @@ public final class LibraryPresenter {
                         // YTM library may be unavailable; local playlists still work.
                     }
                 }
+                List<YtMusic.MusicMix> mixes = null;
+                try {
+                    mixes = YtMusic.musicMixes();
+                } catch (Exception e) {
+                    // The Music section is optional.
+                }
                 final YtMusic.SubscriptionFeed finalResult = result;
                 final List<YtMusic.AccountTab> finalTabs = tabs;
                 final List<YtMusic.MixCard> finalPlaylists = playlists;
+                final List<YtMusic.MusicMix> finalMixes = mixes;
                 final Exception error = failure;
                 main.post(new Runnable() {
                     @Override
@@ -222,6 +237,7 @@ public final class LibraryPresenter {
                         }
                         accountTabs = finalTabs;
                         serverPlaylists = finalPlaylists;
+                        musicMixes = finalMixes;
                         publish();
                         if (error != null) {
                             view.showLoadError(error.getMessage());
@@ -245,6 +261,10 @@ public final class LibraryPresenter {
                     break;
                 case SERVER_PLAYLIST:
                     rows.add(new Track("server:" + row.id, row.title,
+                            row.subtitle, null, row.thumbnailUrl));
+                    break;
+                case MUSIC_MIX:
+                    rows.add(new Track("mix:" + row.id, row.title,
                             row.subtitle, null, row.thumbnailUrl));
                     break;
                 case NEW_PLAYLIST:

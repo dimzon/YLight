@@ -95,6 +95,7 @@
     <string name="library_new_playlist">＋ Новый плейлист</string>
     <string name="library_account">Аккаунт YouTube</string>
     <string name="library_server_playlists">Плейлисты YouTube</string>
+    <string name="library_music">Музыка</string>
     <string name="playlists_title">Плейлисты</string>
     <string name="playlist_new">Новый плейлист</string>
     <string name="playlist_name_hint">Название плейлиста</string>

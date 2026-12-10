@@ -95,6 +95,7 @@
     <string name="library_new_playlist">＋ New playlist</string>
     <string name="library_account">YouTube account</string>
     <string name="library_server_playlists">YouTube playlists</string>
+    <string name="library_music">Music</string>
     <string name="playlists_title">Playlists</string>
     <string name="playlist_new">New playlist</string>
     <string name="playlist_name_hint">Playlist name</string>

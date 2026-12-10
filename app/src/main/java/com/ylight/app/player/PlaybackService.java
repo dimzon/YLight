@@ -314,6 +314,58 @@ public final class PlaybackService extends MediaSessionService {
         requestRadio(context, track, 0);
     }
 
+    /**
+     * Plays an account music mix. The exact RD playlist id from the card is
+     * used (genre mixes are RDGMEM..., not RD + videoId).
+     */
+    public static void requestMusicMix(final Context context, final Track track,
+                                       final String playlistId) {
+        requestMusicMix(context, track, playlistId, 0);
+    }
+
+    private static void requestMusicMix(final Context context, final Track track,
+                                        final String playlistId, final int attempt) {
+        if (track == null || track.videoId == null) {
+            return;
+        }
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            if (attempt == 0) {
+                context.startService(new Intent(context, PlaybackService.class));
+                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        requestMusicMix(context, track, playlistId, 1);
+                    }
+                }, 1500);
+            } else {
+                Log.w(TAG, "Service not running; mix request dropped");
+            }
+            return;
+        }
+        svc.executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Track> queue = new ArrayList<Track>();
+                try {
+                    StreamResolver.resolve(track.videoId);
+                    queue.add(track);
+                } catch (Exception e) {
+                    Log.w(TAG, "mix seed unplayable, starting from similar: " + e);
+                }
+                try {
+                    queue.addAll(com.ylight.app.innertube.YtMusic.radio(
+                            track.videoId, playlistId));
+                } catch (Exception e) {
+                    Log.w(TAG, "mix fetch failed for " + track.videoId + ": " + e);
+                }
+                if (!queue.isEmpty()) {
+                    svc.startQueue(queue, 0, false);
+                }
+            }
+        });
+    }
+
     private static void requestRadio(final Context context, final Track track,
                                      final int attempt) {
         if (track == null || track.videoId == null) {

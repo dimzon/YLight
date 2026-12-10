@@ -50,6 +50,48 @@ public final class TestDownloadActivity extends Activity {
         super.onCreate(savedInstanceState);
         AppWiring.init(getApplicationContext());
 
+        if (getIntent().hasExtra("mixVideo")) {
+            final String videoId = getIntent().getStringExtra("mixVideo");
+            final String playlistId = getIntent().getStringExtra("mixPlaylist");
+            final String title = getIntent().getStringExtra("mixTitle");
+            io.execute(new Runnable() {
+                @Override
+                public void run() {
+                    com.ylight.app.player.PlaybackService.requestMusicMix(
+                            TestDownloadActivity.this,
+                            new Track(videoId, title, null, null, null), playlistId);
+                }
+            });
+            finish();
+            return;
+        }
+
+        if (getIntent().getBooleanExtra("musicMixes", false)) {
+            io.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        java.util.List<YtMusic.MusicMix> mixes = YtMusic.musicMixes();
+                        for (YtMusic.MusicMix mix : mixes) {
+                            Log.i(TAG, "mix: " + mix.title + " | " + mix.subtitle
+                                    + " | video=" + mix.videoId
+                                    + " | playlist=" + mix.playlistId);
+                        }
+                        Log.i(TAG, "musicMixes ok: " + mixes.size());
+                    } catch (Exception e) {
+                        Log.w(TAG, "musicMixes failed: " + e);
+                    }
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            finish();
+                        }
+                    });
+                }
+            });
+            return;
+        }
+
         String format = getIntent().getStringExtra(EXTRA_FORMAT);
         if ("mka".equalsIgnoreCase(format)) {
             AppWiring.setDownloadFormat(1);

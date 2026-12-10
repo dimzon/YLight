@@ -17,7 +17,8 @@ import java.util.Map;
  */
 public final class LibraryModel {
 
-    public enum Kind { HEADER, TRACK, PLAYLIST, SERVER_PLAYLIST, NEW_PLAYLIST, CHANNEL, ACCOUNT_TAB }
+    public enum Kind { HEADER, TRACK, PLAYLIST, SERVER_PLAYLIST, NEW_PLAYLIST,
+        CHANNEL, ACCOUNT_TAB, MUSIC_MIX }
 
     public static final class Row {
         public final Kind kind;
@@ -95,10 +96,11 @@ public final class LibraryModel {
         public final String account;
         public final String subscriptions;
         public final String serverPlaylists;
+        public final String music;
 
         public Labels(String downloads, String liked, String history,
                       String playlists, String newPlaylist, String account,
-                      String subscriptions, String serverPlaylists) {
+                      String subscriptions, String serverPlaylists, String music) {
             this.downloads = downloads;
             this.liked = liked;
             this.history = history;
@@ -107,6 +109,7 @@ public final class LibraryModel {
             this.account = account;
             this.subscriptions = subscriptions;
             this.serverPlaylists = serverPlaylists;
+            this.music = music;
         }
     }
 
@@ -117,7 +120,8 @@ public final class LibraryModel {
 
     public LibraryModel(LibraryRepository repository, YtMusic.SubscriptionFeed feed,
                         List<YtMusic.AccountTab> accountTabs,
-                        List<YtMusic.MixCard> serverPlaylists, Labels labels) {
+                        List<YtMusic.MixCard> serverPlaylists,
+                        List<YtMusic.MusicMix> musicMixes, Labels labels) {
         this.feed = feed;
         this.accountTabs = accountTabs;
         if (repository != null) {
@@ -136,6 +140,13 @@ public final class LibraryModel {
             }
             rows.add(new Row(Kind.NEW_PLAYLIST, null, labels.newPlaylist,
                     null, null, null, null));
+        }
+        if (musicMixes != null && !musicMixes.isEmpty()) {
+            rows.add(new Row(Kind.HEADER, null, labels.music, null, null, null, null));
+            for (YtMusic.MusicMix mix : musicMixes) {
+                rows.add(new Row(Kind.MUSIC_MIX, mix.videoId, mix.title,
+                        mix.subtitle, mix.thumbnailUrl, null, mix.playlistId));
+            }
         }
         if (serverPlaylists != null && !serverPlaylists.isEmpty()) {
             rows.add(new Row(Kind.HEADER, null, labels.serverPlaylists,
@@ -250,6 +261,7 @@ public final class LibraryModel {
     private boolean isBoundary(Row row) {
         return row.kind == Kind.HEADER || row.kind == Kind.CHANNEL
                 || row.kind == Kind.PLAYLIST || row.kind == Kind.NEW_PLAYLIST
+                || row.kind == Kind.SERVER_PLAYLIST || row.kind == Kind.MUSIC_MIX
                 || row.kind == Kind.ACCOUNT_TAB;
     }
 

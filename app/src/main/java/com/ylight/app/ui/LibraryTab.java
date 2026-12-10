@@ -74,7 +74,8 @@ public final class LibraryTab implements LibraryPresenter.View {
                 activity.getString(R.string.library_new_playlist),
                 activity.getString(R.string.library_account),
                 activity.getString(R.string.library_feed_count, videoCount, channelCount),
-                activity.getString(R.string.library_server_playlists));
+                activity.getString(R.string.library_server_playlists),
+                activity.getString(R.string.library_music));
     }
 
     @Override
@@ -180,6 +181,11 @@ public final class LibraryTab implements LibraryPresenter.View {
     public void openServerPlaylist(String browseId, String params, String title) {
         activity.startActivity(CollectionActivity.serverPlaylistIntent(
                 activity, browseId, params, title));
+    }
+
+    @Override
+    public void playMusicMix(Track track, String playlistId) {
+        PlaybackService.requestMusicMix(activity, track, playlistId);
     }
 
     @Override
