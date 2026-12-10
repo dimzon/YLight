@@ -225,7 +225,7 @@ public final class LoginManager {
             }
             throw new IOException("Token refresh failed: " + error);
         }
-        AuthToken refreshed = parseToken(response, false);
+        AuthToken refreshed = parseToken(response, true);
         if (refreshed == null) {
             throw new IOException("Token refresh returned no access token");
         }
