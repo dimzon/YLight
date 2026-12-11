@@ -213,3 +213,195 @@ TVHTML5, Opus `itag=251`.
 - Локальные доказательства контрольного прогона эталона:
   `C:/Work/YM/mitm/st-n-check-20261209-175458-zocVQM/`
   (`reference.jsonl`, `negative.jsonl`).
+
+## 7. Зависание SABR около 60 секунд
+
+Сравнение от 2026-12-11. Эталон — SmartTube beta 32.93, рабочее дерево
+`C:/Work/smarttube-lab`, ветка `experiment/webview`, база `99ae877`.
+Строки YLight относятся к рабочему дереву поверх `e9e5762`, включая
+незакоммиченные эксперименты с ротацией SABR и обновлением `/player`.
+
+### Наблюдение на боксе 21
+
+Для `hLQl3WQQoQ0` в режиме «Обход DPI» YLight остановился в `BUFFERING` на
+`59 993` мс при буфере до `59 981` мс. После `seq 6` запросы на `60 001` мс
+возвращались без медиа при `STREAM_PROTECTION_STATUS = 2`
+(`ATTESTATION_PENDING`). В ответах на этой границе зафиксированы части UMP
+`35`, `47`, `52`, `53` и `58`. Часть `46` (`ReloadPlayerResponse`) в этих ответах
+отсутствовала. Скачивание того же видео дошло до той же точки после записи
+`SABR n prepared by TV player`. В отдельном контрольном запуске после
+перезапуска SmartTube 32.93 на том же боксе журнал подтвердил получение
+сегмента 17 для этого `videoId` без сброса PoToken или перезагрузки видео.
+Причина устойчивого `PENDING` на стенде остаётся открытой.
+[TvPlayerRuntime.java:77][yl-solver] · [SabrSession.java:684][yl-status]
+
+### Когда исполняется солвер
+
+- SmartTube запускает солвер `n` при обработке свежего TV-ответа `/player`.
+  Медиаслой использует подготовленный URL для запросов сегментов и напрямую
+  принимает URL из `SABR_REDIRECT`. Вызов привязан к подготовке форматов.
+  [VideoInfoServiceBase.java:73][st-solver] · [SabrManifest.java:522][st-url] ·
+  [SabrStream.java:612][st-redirect]
+- TV PoToken запрашивается отдельно при подготовке `/player` и форматов.
+  Провайдер переиспользует действующий токен. Интервал 60 с в `PoTokenGate`
+  ограничивает частоту сбросов кэша по запросу. В `SabrManifest` отдельные 60 с
+  задают минимальный возраст сессии перед повторным inline-обновлением.
+  [PoTokenGate.kt:54][st-pot] · [PoTokenGate.kt:25][st-cooldown] ·
+  [PoTokenGate.kt:136][st-reset] · [SabrManifest.java:392][st-session-age]
+
+### Восстановление в SmartTube
+
+1. `SabrExtractorInput` проверяет завершённые медиаответы. Ответы на init-запрос
+   пропускаются. `SabrStream` для VOD считает подряд идущие ответы без медиа
+   при `PENDING` или `PENDING_MISSING` и сбрасывает счётчик при получении медиа
+   или выходе из этих статусов. Третий такой ответ приводит к `PoTokenError`.
+   [SabrExtractorInput.java:448][st-response-end] ·
+   [SabrStream.java:64][st-threshold] · [SabrStream.java:598][st-pending]
+2. Политика загрузки передаёт `PoTokenError` на уровень приложения.
+   `ErrorFixerController` вызывает `switchNextClient()` и перезагружает текущее
+   видео. У этой ветки одна специализированная попытка в серии ошибок,
+   счётчик сбрасывается при возобновлении воспроизведения.
+   [SabrDefaultLoadErrorHandlingPolicy.java:44][st-load-policy] ·
+   [ErrorFixerController.java:197][st-error] ·
+   [ErrorFixerController.java:209][st-attempts] ·
+   [ErrorFixerController.java:131][st-on-play]
+3. `switchNextClient()` инвалидирует кэш форматов. `FormatInfoWrapper` сначала
+   пробует сбросить кэш PoToken текущего клиента, если предыдущий ответ был
+   пригоден для воспроизведения. При успешном сбросе сохраняется текущий
+   клиент. Иначе выбирается следующий клиент. Перезагрузка текущего видео
+   снова запрашивает форматы. Позицию сохраняет и восстанавливает штатный
+   `VideoStateController`. [YouTubeServiceManager.java:108][st-switch] ·
+   [FormatInfoWrapper.kt:76][st-switch-choice] ·
+   [VideoLoaderController.java:248][st-format-load] ·
+   [VideoLoaderController.java:394][st-reload-video] ·
+   [VideoStateController.java:207][st-position-save] ·
+   [VideoStateController.java:219][st-position-restore]
+
+`ReloadPlayerResponse` (часть UMP `46`) запускает отдельную ветку.
+`SabrExtractorInput` поднимает `SabrReloadPlayerError`. В обработчике приложения
+`YouTubeServiceManager.reloadPlayerResponse()` сбрасывает кэш форматов и
+сохраняет параметры для следующего `/player` этого видео. После этого видео
+загружается заново. [SabrExtractorInput.java:423][st-reload-signal] ·
+[ErrorFixerController.java:188][st-reload-error] ·
+[YouTubeServiceManager.java:130][st-reload-params]
+
+### Восстановление внутри SABR-сессии YLight
+
+Раньше ответы со статусом `2` попадали в общий счётчик запросов без прогресса.
+Теперь `SabrSession` считает для VOD три завершённых медиаответа без аудио при
+`ATTESTATION_PENDING`. Классификация VOD берётся из метаданных `/player`.
+Init-запросы, редиректы, сигналы перезагрузки и конца трека, неполные ответы
+и сетевые ошибки в счётчик не входят. Подходящий аудиосегмент, включая
+повтор уже буферизованного, или смена статуса сбрасывают серию.
+[YtMusic.java:1292][yl-vod] · [SabrSession.java:624][yl-media] ·
+[SabrSession.java:721][yl-streak]
+
+После третьего пустого ответа сессия один раз запрашивает новый bootstrap
+через резолвер, переданный адаптером `SabrStreamDataSource`. Резолвер использует
+штатное получение источника и подготовку TV SABR URL. Сессия принимает
+совместимый ответ для того же видео, клиента и версии аудиоформата. Она
+сохраняет буфер, cookie, номера сегментов и позицию. Новые чанки должны
+продолжать существующий байтовый диапазон. Совпадающие байты из буфера
+пропускаются как дубликаты.
+[SabrStreamDataSource.java:67][yl-datasource] · [YtMusic.java:1246][yl-url] ·
+[SabrSession.java:409][yl-recovery] · [SabrSession.java:454][yl-bootstrap] ·
+[SabrSession.java:785][yl-continuity]
+
+При несовместимом bootstrap, разрыве байтового диапазона или второй серии
+пустых ответов чтение завершается с `ContinuationException`. Media3 завершает
+загрузку для этой ошибки, и в очереди остаётся текущий трек.
+`ReloadPlayerResponse` (часть `46`) сохраняет отдельную ветку обработки.
+[SabrSession.java:433][yl-budget] · [SabrSession.java:671][yl-reload] ·
+[PlaybackService.java:152][yl-load-policy] · [PlaybackService.java:947][yl-player-error]
+
+### Проверка на боксе 21 2026-12-12
+
+В двух прогонах `hLQl3WQQoQ0` с выбранным режимом «Обход DPI» плеер дошёл до
+`59 993` мс. В журнале второго прогона последний полученный аудиосегмент —
+`seq 6` на запросе к `50 001` мс. Затем три запроса к `60 001` мс завершились
+без медиа. При обновлении источника журнал снова показал `SABR n prepared by
+TV player`, затем появилась единственная запись `SABR source refreshed after
+three pending responses without media`. Обновлённый bootstrap прошёл проверку
+совместимости. На следующие три запроса к той же позиции сервер снова ответил
+без аудио при статусе `2`. Плеер перешёл в состояние ошибки с
+`ContinuationException` (`SABR attestation still pending after source refresh`).
+В выборке TCP-сокетов процесса YLight наблюдались только подключения к порту
+443. На боксе был задан системный HTTP-прокси `127.0.0.1:21000`.
+[TvPlayerRuntime.java:77][yl-solver] · [SabrSession.java:433][yl-budget]
+
+В первом прогоне YLight упал в потоке автокэша. `SabrDownloader` выбросил
+`SabrException` с сообщением `SABR stalled without progress`. Очередь
+обрабатывала только `IOException`. Теперь `MediaDownloader` передаёт ошибку
+как `IOException` с исходным исключением в качестве причины.
+Проверка с 30 локальными UMP-ответами без медиа подтвердила преобразование
+ошибки и удаление временного файла. Во втором прогоне автокэш получил HTTP
+403, приложение продолжило работать с тем же PID.
+[SabrDownloader.java:171][yl-cache-stall] · [MediaDownloader.java:58][yl-cache-io] ·
+[CacheService.java:129][yl-cache-failed]
+
+### Сравнение с тем же аккаунтом после сброса кэшей
+
+На боксе 21 у обоих приложений был один и тот же YouTube-аккаунт. Остальная
+сессия скрыта в отдельных файлах: сохранённый TV PoToken YLight удалён;
+сессионные данные и кэши SmartTube удалены; аккаунт не тронут. Один и тот же
+трек `hLQl3WQQoQ0` запускался через прокси `127.0.0.1:21000` последовательно.
+
+- SmartTube после сброса создал новую сессию и воспроизвёл тот же трек.
+  Журнал подтвердил части UMP `MEDIA` и `MEDIA_END` (21 и 22) после
+  инициализации. Плеер играл и позиция прошла за 60 с.
+- YLight после холодного сброса создал новый SABR источник и дошёл до
+  `seq 6` на запрос к `50 001` мс. Затем три запроса к `60 001` мс снова
+  вернулись без медиа при статусе `2`. Одна попытка обновления источника
+  прошла. Обновлённый источник снова за три запроса не прислал аудио, и
+  воспроизведение завершилось на `59 993` мс с
+  `SABR attestation still pending after source refresh`.
+  [SabrSession.java:433][yl-budget]
+
+Вывод ограничен: с одинаковыми аккаунтом, боксом, прокси и треком поведение
+различается. Значит сервер видит разные клиентские сессии и SABR-запросы,
+а не «один трек или прокси сломан везде». Причина расхождения внутри серверной
+проверки attestации открыта. Сохранённый дамп MITM от 9 декабря дополнительно
+показывает то же расхождение на уровне первой пары SABR-запросов: длина
+тела, поле 5 и путь повторов различались; причины не определяли.
+[/C:/Work/YM/mitm/pair-20261209-155557-4yo0rU/ylight.jsonl:31]
+
+[st-solver]: /C:/Work/smarttube-lab/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/videoinfo/VideoInfoServiceBase.java:73
+[st-url]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/manifest/SabrManifest.java:522
+[st-redirect]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/parser/SabrStream.java:612
+[st-pot]: /C:/Work/smarttube-lab/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/app/PoTokenGate.kt:54
+[st-cooldown]: /C:/Work/smarttube-lab/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/app/PoTokenGate.kt:25
+[st-reset]: /C:/Work/smarttube-lab/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/app/PoTokenGate.kt:136
+[st-session-age]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/manifest/SabrManifest.java:392
+[st-response-end]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/parser/misc/SabrExtractorInput.java:448
+[st-threshold]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/parser/SabrStream.java:64
+[st-pending]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/parser/SabrStream.java:598
+[st-load-policy]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/errors/SabrDefaultLoadErrorHandlingPolicy.java:44
+[st-error]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/ErrorFixerController.java:197
+[st-attempts]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/ErrorFixerController.java:209
+[st-on-play]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/ErrorFixerController.java:131
+[st-switch]: /C:/Work/smarttube-lab/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/YouTubeServiceManager.java:108
+[st-switch-choice]: /C:/Work/smarttube-lab/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt:76
+[st-format-load]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/VideoLoaderController.java:248
+[st-reload-video]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/VideoLoaderController.java:394
+[st-position-save]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/VideoStateController.java:207
+[st-position-restore]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/VideoStateController.java:219
+[st-reload-signal]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/parser/misc/SabrExtractorInput.java:423
+[st-reload-error]: /C:/Work/smarttube-lab/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/ErrorFixerController.java:188
+[st-reload-params]: /C:/Work/smarttube-lab/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/YouTubeServiceManager.java:130
+[yl-solver]: ../app/src/main/java/com/ylight/app/player/TvPlayerRuntime.java#L77
+[yl-url]: ../core/src/main/java/com/ylight/app/innertube/YtMusic.java#L1246
+[yl-vod]: ../core/src/main/java/com/ylight/app/innertube/YtMusic.java#L1292
+[yl-media]: ../core/src/main/java/com/ylight/app/sabr/SabrSession.java#L624
+[yl-streak]: ../core/src/main/java/com/ylight/app/sabr/SabrSession.java#L721
+[yl-datasource]: ../app/src/main/java/com/ylight/app/sabr/SabrStreamDataSource.java#L67
+[yl-recovery]: ../core/src/main/java/com/ylight/app/sabr/SabrSession.java#L409
+[yl-bootstrap]: ../core/src/main/java/com/ylight/app/sabr/SabrSession.java#L454
+[yl-continuity]: ../core/src/main/java/com/ylight/app/sabr/SabrSession.java#L785
+[yl-budget]: ../core/src/main/java/com/ylight/app/sabr/SabrSession.java#L433
+[yl-reload]: ../core/src/main/java/com/ylight/app/sabr/SabrSession.java#L671
+[yl-status]: ../core/src/main/java/com/ylight/app/sabr/SabrSession.java#L684
+[yl-cache-stall]: ../core/src/main/java/com/ylight/app/sabr/SabrDownloader.java#L171
+[yl-cache-io]: ../app/src/main/java/com/ylight/app/player/MediaDownloader.java#L58
+[yl-cache-failed]: ../app/src/main/java/com/ylight/app/player/CacheService.java#L129
+[yl-load-policy]: ../app/src/main/java/com/ylight/app/player/PlaybackService.java#L152
+[yl-player-error]: ../app/src/main/java/com/ylight/app/player/PlaybackService.java#L947

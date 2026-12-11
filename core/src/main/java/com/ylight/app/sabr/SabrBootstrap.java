@@ -31,6 +31,8 @@ public final class SabrBootstrap {
     /** Audio bitrate: the bandwidth estimate of the ABR request. */
     public final long audioBitrate;
     public final long durationMs;
+    /** The player response explicitly identifies this as on-demand media. */
+    public final boolean knownVod;
     public final String mimeType;
     /** File extension for the buffered track ("webm" for Opus, "m4a" otherwise). */
     public final String fileExtension;
@@ -52,6 +54,19 @@ public final class SabrBootstrap {
                          String audioTrackId, boolean isDrc, long audioBitrate,
                          long durationMs,
                          String mimeType, String visitorData, byte[] poToken) {
+        this(videoId, serverAbrStreamingUrl, videoPlaybackUstreamerConfig, clientNameId,
+                clientVersion, userAgent, origin, audioFormat, videoFormat, videoHeight,
+                audioTrackId, isDrc, audioBitrate, durationMs, mimeType, visitorData, poToken,
+                false);
+    }
+
+    public SabrBootstrap(String videoId, String serverAbrStreamingUrl,
+                         byte[] videoPlaybackUstreamerConfig, int clientNameId,
+                         String clientVersion, String userAgent, String origin,
+                         FormatId audioFormat, FormatId videoFormat, int videoHeight,
+                         String audioTrackId, boolean isDrc, long audioBitrate,
+                         long durationMs, String mimeType, String visitorData, byte[] poToken,
+                         boolean knownVod) {
         this.videoId = videoId;
         this.serverAbrStreamingUrl = serverAbrStreamingUrl;
         this.videoPlaybackUstreamerConfig = videoPlaybackUstreamerConfig;
@@ -66,6 +81,7 @@ public final class SabrBootstrap {
         this.isDrc = isDrc;
         this.audioBitrate = audioBitrate;
         this.durationMs = durationMs;
+        this.knownVod = knownVod;
         this.mimeType = mimeType;
         this.fileExtension = mimeType != null && mimeType.contains("webm") ? "webm" : "m4a";
         this.visitorData = visitorData != null ? visitorData : "";

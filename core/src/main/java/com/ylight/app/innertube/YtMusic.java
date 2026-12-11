@@ -640,11 +640,22 @@ public final class YtMusic {
      */
     public static StreamInfo resolveAudio(String videoId)
             throws IOException {
+        return resolveAudio(videoId, null);
+    }
+
+    /**
+     * @param reloadToken from a SABR ReloadPlayerResponse; the next player
+     *                    request carries it in
+     *                    playbackContext.reloadPlaybackContext, and the server
+     *                    answers with a fresh session for the same position.
+     */
+    public static StreamInfo resolveAudio(String videoId, String reloadToken)
+            throws IOException {
         if (com.ylight.app.pot.PoTokenStore.isEnabled()) {
             // Playback uses the same attested TV session as downloads; the
             // legacy ladder below stays as a fallback.
             try {
-                return resolveTvAudio(videoId, false, false);
+                return resolveTvAudio(videoId, false, false, reloadToken);
             } catch (IOException e) {
                 YLog.w(TAG, "TV playback path failed for " + videoId + ": " + e);
             }
@@ -679,6 +690,12 @@ public final class YtMusic {
 
     private static StreamInfo resolveTvAudio(String videoId, boolean webmOnly, boolean mp4Only)
             throws IOException {
+        return resolveTvAudio(videoId, webmOnly, mp4Only, null);
+    }
+
+    private static StreamInfo resolveTvAudio(String videoId, boolean webmOnly, boolean mp4Only,
+                                             String reloadToken)
+            throws IOException {
         byte[] tvPot = com.ylight.app.pot.PoTokenStore.tvSessionToken();
         if (tvPot == null || com.ylight.app.pot.PoTokenStore.tvVisitorData() == null
                 || com.ylight.app.pot.PoTokenStore.livingRoomPoTokenId() == null) {
@@ -688,7 +705,8 @@ public final class YtMusic {
             TvPlayerExtras.Build player = TvPlayerExtras.get().load();
             browsePreamble(videoId);
             player.fetchTclJs();
-            JSONObject response = playerResponseTv(videoId, base64Url(tvPot), player.signatureTimestamp);
+            JSONObject response = playerResponseTv(videoId, base64Url(tvPot),
+                    player.signatureTimestamp, reloadToken);
             player.fetchWebJs();
             player.fetchWebJs();
             webPlayerStep(videoId);
@@ -710,6 +728,12 @@ public final class YtMusic {
      */
     private static JSONObject playerResponseTv(String videoId, String poTokenBase64Url,
                                                int signatureTimestamp)
+            throws IOException, JSONException {
+        return playerResponseTv(videoId, poTokenBase64Url, signatureTimestamp, null);
+    }
+
+    private static JSONObject playerResponseTv(String videoId, String poTokenBase64Url,
+                                               int signatureTimestamp, String reloadToken)
             throws IOException, JSONException {
         JSONObject client = new JSONObject();
         client.put("clientName", InnerTubeClients.TVHTML5.clientName);
@@ -742,7 +766,7 @@ public final class YtMusic {
         // without it the TV frontend answers "The page needs to be reloaded".
         // Field order matters as well: the reference writes playbackContext
         // before serviceIntegrityDimensions.
-        body.put("playbackContext", new JSONObject()
+        JSONObject playbackContext = new JSONObject()
                 .put("contentPlaybackContext", new JSONObject()
                         .put("html5Preference", "HTML5_PREF_WANTS")
                         .put("lactMilliseconds", 60000)
@@ -750,7 +774,15 @@ public final class YtMusic {
                         .put("signatureTimestamp", signatureTimestamp))
                 .put("devicePlaybackCapabilities", new JSONObject()
                         .put("supportsVp9Encoding", true)
-                        .put("supportXhr", false)));
+                        .put("supportXhr", false));
+        if (reloadToken != null && !reloadToken.isEmpty()) {
+            // The server's ReloadPlayerResponse token, exactly where the
+            // reference puts it (QueryBuilder in SmartTube).
+            playbackContext.put("reloadPlaybackContext", new JSONObject()
+                    .put("reloadPlaybackParams", new JSONObject()
+                            .put("token", reloadToken)));
+        }
+        body.put("playbackContext", playbackContext);
         if (poTokenBase64Url != null && !poTokenBase64Url.isEmpty()) {
             body.put("serviceIntegrityDimensions",
                     new JSONObject().put("poToken", poTokenBase64Url));
@@ -1251,12 +1283,18 @@ public final class YtMusic {
             return null;
         }
 
+        JSONObject details = response.optJSONObject("videoDetails");
         long durationMs = audio.optLong("approxDurationMs", 0);
         if (durationMs <= 0) {
-            JSONObject details = response.optJSONObject("videoDetails");
             long seconds = details != null ? details.optLong("lengthSeconds", 0) : 0;
             durationMs = seconds * 1000L;
         }
+        boolean knownVod = details != null
+                && (Boolean.FALSE.equals(details.opt("isLiveContent"))
+                || Boolean.FALSE.equals(details.opt("isLive")))
+                && !details.optBoolean("isLiveContent") && !details.optBoolean("isLive")
+                && !details.optBoolean("isLiveNow") && !details.optBoolean("isUpcoming")
+                && !details.optBoolean("isPostLiveDvr");
         String audioTrackId = null;
         JSONObject audioTrack = audio.optJSONObject("audioTrack");
         if (audioTrack != null) {
@@ -1329,7 +1367,8 @@ public final class YtMusic {
                         durationMs,
                         mime,
                         visitorData,
-                        poToken);
+                        poToken,
+                        knownVod);
 
         return new StreamInfo(videoId, null, null, bootstrap,
                 audioFormat.itag, mime, audio.optLong("bitrate", 0),

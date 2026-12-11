@@ -64,7 +64,11 @@ public final class SabrStreamDataSource implements DataSource {
             throw new IOException("No SABR bootstrap for " + videoId);
         }
         closeSession();
-        session = new SabrSession(bootstrap, clock);
+        session = new SabrSession(bootstrap, clock, reloadToken -> {
+            com.ylight.app.innertube.StreamInfo info =
+                    com.ylight.app.innertube.YtMusic.resolveAudio(videoId, reloadToken);
+            return info.sabr;
+        });
         position = dataSpec.position;
         return dataSpec.length != C.LENGTH_UNSET ? dataSpec.length : C.LENGTH_UNSET;
     }

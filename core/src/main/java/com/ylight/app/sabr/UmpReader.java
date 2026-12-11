@@ -14,8 +14,9 @@ final class UmpReader {
     static final int MEDIA = 21;
     static final int MEDIA_END = 22;
     static final int NEXT_REQUEST_POLICY = 35;
-    static final int FORMAT_INITIALIZATION_METADATA = 42;
+    /** Redirect to a new SABR URL (sabr_redirect.proto, field 1). */
     static final int SABR_REDIRECT = 43;
+    static final int FORMAT_INITIALIZATION_METADATA = 42;
     static final int SABR_ERROR = 44;
     static final int RELOAD_PLAYER_RESPONSE = 46;
     static final int SABR_CONTEXT_UPDATE = 57;
@@ -34,6 +35,10 @@ final class UmpReader {
         if (buffer.length > 256 * 1024) {
             buffer = new byte[16 * 1024];
         }
+    }
+
+    boolean hasPartialPart() {
+        return start != end;
     }
 
     /** Complete UMP part. */

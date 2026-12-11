@@ -19,6 +19,8 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
@@ -27,6 +29,7 @@ import com.ylight.app.cache.CacheManager;
 import com.ylight.app.innertube.PlaybackTracking;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.sabr.SabrSession;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -145,8 +148,16 @@ public final class PlaybackService extends MediaSessionService {
                     }
                 };
 
+        DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(dataSourceFactory)
+                .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy() {
+                    @Override
+                    public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo error) {
+                        return isSabrContinuationFailure(error.exception)
+                                ? C.TIME_UNSET : super.getRetryDelayMsFor(error);
+                    }
+                });
         player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory))
+                .setMediaSourceFactory(mediaSourceFactory)
                 .setAudioAttributes(
                         new AudioAttributes.Builder()
                                 .setUsage(C.USAGE_MEDIA)
@@ -921,10 +932,26 @@ public final class PlaybackService extends MediaSessionService {
         }
     }
 
+    private static boolean isSabrContinuationFailure(Throwable error) {
+        while (error != null) {
+            if (error instanceof SabrSession.ContinuationException) {
+                return true;
+            }
+            error = error.getCause();
+        }
+        return false;
+    }
+
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onPlayerError(androidx.media3.common.PlaybackException error) {
             Log.w(TAG, "playback error: " + error);
+            if (isSabrContinuationFailure(error)) {
+                Toast.makeText(PlaybackService.this, com.ylight.app.R.string.stream_failed,
+                        Toast.LENGTH_SHORT).show();
+                notifyChanged();
+                return;
+            }
             // Skip to the next resolvable item instead of dying silently.
             if (player.getNextMediaItemIndex() != C.INDEX_UNSET) {
                 player.seekToNextMediaItem();

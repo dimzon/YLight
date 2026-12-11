@@ -4,6 +4,7 @@ import com.ylight.app.innertube.InnerTube;
 import com.ylight.app.innertube.InnerTubeClients;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.sabr.SabrDownloader;
+import com.ylight.app.sabr.SabrException;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -39,20 +40,24 @@ public final class MediaDownloader {
             throw new IOException("no stream info");
         }
         if (info.sabr != null && (info.url == null || info.url.isEmpty())) {
-            SabrDownloader.download(info.sabr, part,
-                    new SabrDownloader.Progress() {
-                        @Override
-                        public void onProgress(long writtenBytes, long totalBytes) {
-                            if (listener != null) {
-                                listener.onProgress(writtenBytes, totalBytes);
+            try {
+                SabrDownloader.download(info.sabr, part,
+                        new SabrDownloader.Progress() {
+                            @Override
+                            public void onProgress(long writtenBytes, long totalBytes) {
+                                if (listener != null) {
+                                    listener.onProgress(writtenBytes, totalBytes);
+                                }
                             }
-                        }
 
-                        @Override
-                        public boolean isCancelled() {
-                            return listener != null && listener.isCancelled();
-                        }
-                    });
+                            @Override
+                            public boolean isCancelled() {
+                                return listener != null && listener.isCancelled();
+                            }
+                        });
+            } catch (SabrException e) {
+                throw new IOException(e.getMessage(), e);
+            }
             return;
         }
         if (info.url == null || info.url.isEmpty()) {

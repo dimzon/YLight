@@ -295,6 +295,48 @@ final class SabrCodec {
 
     // ---------------------------------------------------------------- decode
 
+    /** Decodes a SABR redirect part: field 1 is the new streaming URL. */
+    static String decodeRedirect(byte[] payload) {
+        ProtoReader reader = new ProtoReader(payload);
+        String url = null;
+        while (reader.hasRemaining()) {
+            long tag = reader.readTag();
+            if (ProtoReader.fieldOf(tag) == 1) {
+                url = reader.string();
+            } else {
+                reader.skip(tag);
+            }
+        }
+        return url;
+    }
+
+    /**
+     * Decodes a ReloadPlayerResponse part:
+     * field 1 ReloadPlaybackParams { field 1 token }.
+     */
+    static String decodeReloadToken(byte[] payload) {
+        try {
+            ProtoReader reader = new ProtoReader(payload);
+            while (reader.hasRemaining()) {
+                long tag = reader.readTag();
+                if (ProtoReader.fieldOf(tag) == 1) {
+                    ProtoReader params = new ProtoReader(reader.bytes());
+                    while (params.hasRemaining()) {
+                        long inner = params.readTag();
+                        if (ProtoReader.fieldOf(inner) == 1) {
+                            return params.string();
+                        }
+                        params.skip(inner);
+                    }
+                } else {
+                    reader.skip(tag);
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return null;
+    }
+
     static MediaHeader decodeMediaHeader(byte[] payload) {
         ProtoReader reader = new ProtoReader(payload);
         MediaHeader header = new MediaHeader();
@@ -475,18 +517,6 @@ final class SabrCodec {
             result.durationMs = ticksToMs(durationUnits, durationTimescale);
         }
         return result;
-    }
-
-    static String decodeRedirect(byte[] payload) {
-        ProtoReader reader = new ProtoReader(payload);
-        while (reader.hasRemaining()) {
-            long tag = reader.readTag();
-            if (ProtoReader.fieldOf(tag) == 1) {
-                return reader.string();
-            }
-            reader.skip(tag);
-        }
-        return null;
     }
 
     static String decodeErrorText(byte[] payload) {

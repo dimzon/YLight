@@ -175,6 +175,9 @@ public final class SabrDownloader {
                 byte[] body = SabrCodec.encodeRequest(
                         bootstrap, requestPlayerTimeMs, initialized, playbackCookie, bootstrap.poToken,
                         firstSequence, lastSequence, 0, lastEndMs, contexts.values());
+                YLog.d(TAG, "req init=" + initialized + " first=" + firstSequence
+                        + " last=" + lastSequence + " end=" + endSegment
+                        + " t=" + requestPlayerTimeMs + " buffered=" + lastEndMs);
                 String requestUrl = withRequestNumber(url, requests);
                 if (potParam != null && requestUrl.indexOf("pot=") < 0) {
                     int rn = requestUrl.lastIndexOf("&rn=");
