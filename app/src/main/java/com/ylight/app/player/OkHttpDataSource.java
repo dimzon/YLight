@@ -26,9 +26,9 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 
 /**
- * Minimal Media3 HttpDataSource over the shared KVN-fitted OkHttp client,
- * so audio streams to googlevideo get the same DoH + ClientHello
- * fragmentation as InnerTube API traffic. Range requests are supported.
+ * Minimal Media3 HttpDataSource over the shared YouTubeHttp client, so audio
+ * streams to googlevideo use the same network mode and transport (DoH plus a
+ * decoy SNI in tricks mode). Range requests are supported.
  */
 @UnstableApi
 public final class OkHttpDataSource implements HttpDataSource {
@@ -191,7 +191,7 @@ public final class OkHttpDataSource implements HttpDataSource {
 
     // ------------------------------------------------------------- factory
 
-    /** Factory producing OkHttpDataSource instances on the shared KVN client. */
+    /** Factory producing OkHttpDataSource instances on the shared client. */
     public static final class Factory implements HttpDataSource.Factory {
 
         @Nullable
@@ -200,7 +200,7 @@ public final class OkHttpDataSource implements HttpDataSource {
                 new HttpDataSource.RequestProperties();
 
         public Factory() {
-            this.client = null; // resolved lazily so a KVN toggle applies
+            this.client = null; // resolved lazily so a network-mode change applies
         }
 
         public Factory(OkHttpClient client) {

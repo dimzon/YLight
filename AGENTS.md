@@ -35,11 +35,13 @@ YouTube идёт только через один класс:
 
 `core/src/main/java/com/ylight/app/net/YouTubeHttp.java`
 
-- Конфигурация (прокси из системных свойств, cookie jar, таймауты, HTTP/1.1,
-  KVN) задаётся **только** в `YouTubeHttp.baseBuilder()`.
-- Варианты берутся у фабрики: `YouTubeHttp.get().api()` (API, с KVN),
-  `.plain()` (без KVN), `.stream()` (медиа, без read timeout). Для
-  модификации — `.newBuilder()` от одного из них.
+- Конфигурация (сетевой режим, прокси, cookie jar, таймауты, HTTP/1.1)
+  задаётся **только** в `YouTubeHttp` (`baseBuilder`/`tricks`).
+- Режимы: `network_mode` 0 system / 1 tricks (fake-SNI: DoH + decoy SNI) /
+  2 HTTP proxy / 3 SOCKS proxy.
+- Варианты берутся у фабрики: `YouTubeHttp.get().api()` (API, режим
+  применяется), `.plain()` (без tricks-транспорта), `.stream()` (медиа, без
+  read timeout). Для модификации — `.newBuilder()` от одного из них.
 - `new OkHttpClient.Builder()` вне `YouTubeHttp` запрещено. Именно из-за
   этого один клиент однажды остался без прокси, а другой без кук.
 - Вызовы (GET страницы, GET без заголовков, POST JSON BotGuard) также живут

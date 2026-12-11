@@ -37,8 +37,8 @@ import java.util.concurrent.Executors;
 /**
  * Foreground playback service. Owns the ExoPlayer instance and the track
  * queue; resolves googlevideo URLs lazily (one item ahead) on a worker
- * thread. Media streams go through the local KVN CONNECT proxy, so TLS to
- * googlevideo is fragmented the same way as API traffic.
+ * thread. Media streams go through the same YouTubeHttp client as API
+ * traffic, so the selected network mode and transport apply.
  */
 public final class PlaybackService extends MediaSessionService {
 
@@ -136,7 +136,7 @@ public final class PlaybackService extends MediaSessionService {
         ensureForeground();
 
         // sabr:// uris stream through live UMP sessions; http(s) through the
-        // same KVN-fitted OkHttp client as the API.
+        // same YouTubeHttp client as the API.
         androidx.media3.datasource.DataSource.Factory dataSourceFactory =
                 new androidx.media3.datasource.DataSource.Factory() {
                     @Override

@@ -116,21 +116,6 @@ public final class YouTubeHttp {
         throw new IllegalStateException("platform trust manager unavailable");
     }
 
-    /** @deprecated KVN is no longer used by the tricks mode. */
-    public static java.util.Set<String> dpiHosts() {
-        return new java.util.LinkedHashSet<String>(java.util.Arrays.asList(
-                "youtube.com",
-                "www.youtube.com",
-                "music.youtube.com",
-                "*.googlevideo.com",
-                "youtubei.googleapis.com",
-                "oauth2.googleapis.com",
-                "www.googleapis.com",
-                "i.ytimg.com",
-                "lh3.googleusercontent.com",
-                "yt3.ggpht.com"));
-    }
-
     private static OkHttpClient.Builder baseBuilder(java.net.Proxy proxy) {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
@@ -234,7 +219,7 @@ public final class YouTubeHttp {
         return isStealthActive() ? stealth : api;
     }
 
-    /** Plain API client without KVN fragmentation/DoH. */
+    /** Plain API client without the DPI-bypass transport. */
     public OkHttpClient plain() {
         return api;
     }
@@ -246,7 +231,7 @@ public final class YouTubeHttp {
 
     /**
      * Kept for source compatibility: the network mode is explicit now, so
-     * there is no automatic promotion from direct to KVN any more.
+     * there is no automatic promotion between transports.
      */
     public void promoteStealth() {
         // The mode is chosen by the user; nothing to promote.

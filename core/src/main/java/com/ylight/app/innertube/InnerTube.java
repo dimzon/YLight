@@ -20,8 +20,9 @@ import okhttp3.Response;
 
 /**
  * Minimal InnerTube (youtubei/v1) client: plain HTTP POST + org.json.
- * Every request goes through the KVN-fitted OkHttp client (DoH resolution
- * plus ClientHello fragmentation for YouTube hosts).
+ * Every request goes through the shared client built by YouTubeHttp, so the
+ * selected network mode (system, DPI-bypass tricks, HTTP or SOCKS proxy)
+ * applies to all API traffic.
  */
 public final class InnerTube {
 
@@ -31,7 +32,7 @@ public final class InnerTube {
 
     private static volatile InnerTube instance;
 
-    /** Direct client first; KVN is promoted automatically on the first failure. */
+    /** Visitor data learned from responseContext; may stay null until the first call. */
     private String visitorData; // best-effort, may stay null
     /** Visitor id learned from guest-only requests; never refreshed by signed-in calls. */
     private String guestVisitorData;
@@ -109,7 +110,7 @@ public final class InnerTube {
         return instance;
     }
 
-    /** Current client (direct until a failure promotes KVN, like Rutorushka). */
+    /** Current API client for the selected network mode. */
     public OkHttpClient httpClient() {
         return com.ylight.app.net.YouTubeHttp.get().api();
     }
@@ -137,9 +138,9 @@ public final class InnerTube {
     private static volatile OkHttpClient plainHttp;
 
     /**
-     * Plain client without KVN fragmentation/DoH: the same factory
+     * Plain client without the DPI-bypass transport: the same factory
      * configuration as the main client, which already forces HTTP/1.1 and
-     * carries the cookie jar and the proxy. Callers that need a variant take
+     * carries the cookie jar and the network mode. Callers that need a variant take
      * {@code newBuilder()} of this.
      */
     public static OkHttpClient plainClient() {

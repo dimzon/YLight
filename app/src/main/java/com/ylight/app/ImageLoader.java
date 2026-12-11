@@ -21,7 +21,8 @@ import okhttp3.Response;
 
 /**
  * Tiny thumbnail loader: memory LruCache + three worker threads + the shared
- * InnerTube client (so KVN promotion applies). No image library in the APK.
+ * InnerTube client (so the selected network mode applies). No image library
+ * in the APK.
  */
 public final class ImageLoader {
 
