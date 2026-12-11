@@ -1,6 +1,5 @@
 package com.ylight.app.lyrics;
 
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -37,14 +36,20 @@ public final class TitleSplit {
         String track = title != null ? title.trim() : "";
         String artist = author != null ? author.trim() : "";
 
-        // "Artist - Song": the artist is the prefix when the author field is
-        // empty or a channel handle we cannot trust.
+        // "Artist - Song": split on the FIRST " - " only when the prefix
+        // could be the artist, i.e. the author field is empty, or the prefix
+        // matches the author (modulo the VEVO/-Topic suffixes stripped
+        // below). Splitting unconditionally broke titles that contain a
+        // dash themselves ("Earth - Song" by Adele became track "Song").
         int dash = track.indexOf(" - ");
         if (dash > 0) {
+            String prefix = track.substring(0, dash).trim();
             if (artist.isEmpty()) {
-                artist = track.substring(0, dash).trim();
+                artist = prefix;
+                track = track.substring(dash + 3).trim();
+            } else if (sameArtist(prefix, artist)) {
+                track = track.substring(dash + 3).trim();
             }
-            track = track.substring(dash + 3).trim();
         }
 
         track = VIDEO_SUFFIX.matcher(track).replaceAll("");
@@ -66,6 +71,13 @@ public final class TitleSplit {
             track = title != null ? title.trim() : "";
         }
         return new TitleSplit(track, artist);
+    }
+
+    /** Prefix-vs-author match ignoring case and the VEVO/-Topic suffixes. */
+    private static boolean sameArtist(String prefix, String author) {
+        String a = AUTHOR_SUFFIX.matcher(author.trim()).replaceAll("").trim();
+        String p = AUTHOR_SUFFIX.matcher(prefix).replaceAll("").trim();
+        return p.equalsIgnoreCase(a);
     }
 
     private static int indexOfIgnoreCase(String text, String needle) {

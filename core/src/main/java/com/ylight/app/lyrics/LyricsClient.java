@@ -1,8 +1,6 @@
 package com.ylight.app.lyrics;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import okhttp3.HttpUrl;
@@ -122,10 +120,5 @@ public final class LyricsClient {
                 .header("Accept", "application/json")
                 .build();
         return YouTubeHttp.get().execute(request);
-    }
-
-    /** Query escaping kept for callers that log URLs; OkHttp does its own. */
-    static String escape(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

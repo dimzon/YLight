@@ -169,6 +169,7 @@ public final class SearchTab {
 
     private void showHistory(String filter) {
         filters.setVisibility(View.GONE);
+        sourceRow.setVisibility(View.GONE);
         result = null;
         List<String> queries = AppWiring.searchHistory() != null
                 ? AppWiring.searchHistory().queries() : new ArrayList<String>();
@@ -231,6 +232,7 @@ public final class SearchTab {
     /** Suggestion/history merge lives in core ({@link SuggestionRows}). */
     private void showSuggestions(String prefix, List<String> server) {
         filters.setVisibility(View.GONE);
+        sourceRow.setVisibility(View.GONE);
         result = null;
         List<String> history = AppWiring.searchHistory() != null
                 ? AppWiring.searchHistory().queries() : new ArrayList<String>();

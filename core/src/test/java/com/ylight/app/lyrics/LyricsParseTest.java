@@ -62,6 +62,26 @@ public class LyricsParseTest {
     }
 
     @Test
+    public void titleSplitKeepsDashWhenPrefixIsNotTheArtist() {
+        // Regression: an unconditional " - " split turned
+        // "Earth - Song" by Adele into track "Song".
+        TitleSplit split = TitleSplit.from("Earth - Song", "Adele");
+        assertEquals("Earth - Song", split.track);
+        assertEquals("Adele", split.artist);
+
+        // Same when the author carries the - Topic suffix.
+        TitleSplit topic = TitleSplit.from("Song - Part 2",
+                "Some Artist - Topic");
+        assertEquals("Song - Part 2", topic.track);
+        assertEquals("Some Artist", topic.artist);
+
+        // ...but a prefix that IS the author still splits.
+        TitleSplit match = TitleSplit.from("Adele - Hello", "AdeleVEVO");
+        assertEquals("Hello", match.track);
+        assertEquals("Adele", match.artist);
+    }
+
+    @Test
     public void cacheRoundTrip() throws Exception {
         File dir = Files.createTempDirectory("lyrics-cache").toFile();
         LyricsCache cache = new LyricsCache(dir);

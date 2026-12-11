@@ -20,8 +20,9 @@ import com.ylight.app.lyrics.LyricsClient;
 import com.ylight.app.lyrics.TitleSplit;
 import com.ylight.app.player.PlaybackService;
 
+import java.io.IOException;
+
 import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -95,7 +96,14 @@ public final class LyricsActivity extends Activity {
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                if (synced != null && position >= 0 && position < synced.size()) {
+                if (synced == null || position < 0 || position >= synced.size()) {
+                    return;
+                }
+                // Seeking while another track plays would jump that track;
+                // only the track these lyrics belong to may be seeked.
+                Track playing = PlaybackService.currentTrack();
+                if (playing != null && videoId != null
+                        && videoId.equals(playing.videoId)) {
                     PlaybackService.seekToMs(synced.get(position).timeMs);
                 }
             }
@@ -131,12 +139,17 @@ public final class LyricsActivity extends Activity {
                 LyricsClient.Document doc = cache != null ? cache.load(videoId) : null;
                 if (doc == null) {
                     TitleSplit split = TitleSplit.from(title, author);
+                    boolean fetched = false;
                     try {
                         doc = new LyricsClient().fetch(split.track, split.artist);
+                        fetched = true;
                     } catch (Exception e) {
                         doc = null;
                     }
-                    if (cache != null) {
+                    // Only a completed lookup may be cached as a miss: a
+                    // network failure must retry next time, not stick as
+                    // "no lyrics" forever (the whole point of the cache).
+                    if (cache != null && fetched) {
                         cache.save(videoId, doc);
                     }
                 }
