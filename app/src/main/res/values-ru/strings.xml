@@ -23,6 +23,7 @@
     <string name="search_filter_tracks">Треки</string>
     <string name="search_filter_channels">Каналы</string>
     <string name="search_filter_playlists">Плейлисты</string>
+    <string name="search_filter_albums">Альбомы</string>
     <string name="search_failed">Ошибка поиска</string>
     <string name="search_recent">Недавние запросы</string>
     <string name="search_suggestions">Подсказки</string>
@@ -136,6 +137,7 @@
     <string name="playlist_remove_failed">Не удалось удалить из плейлиста</string>
     <string name="playlist_rename">Переименовать</string>
     <string name="playlist_rename_title">Название плейлиста</string>
+    <string name="playlist_rename_failed">Не удалось переименовать плейлист</string>
     <string name="playlist_delete">Удалить</string>
     <string name="playlist_delete_title">Удалить плейлист?</string>
     <string name="playlist_delete_confirm">Удалить «%1$s»?</string>
@@ -158,6 +160,10 @@
     <string name="format_mka">MKA (Opus)</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_proxy">Прокси</string>
+    <string name="settings_proxy_enabled">Использовать HTTP-прокси</string>
+    <string name="settings_proxy_host">Хост, например 127.0.0.1</string>
+    <string name="settings_proxy_port">Порт, например 21000</string>
+    <string name="settings_proxy_saved">Прокси: %1$s</string>
     <string name="quality_high">Высокое</string>
     <string name="theme_system">Системная</string>
     <string name="theme_light">Светлая</string>

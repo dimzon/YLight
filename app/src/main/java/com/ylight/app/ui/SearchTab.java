@@ -45,6 +45,7 @@ public final class SearchTab {
     private static final int FILTER_TRACKS = 1;
     private static final int FILTER_CHANNELS = 2;
     private static final int FILTER_PLAYLISTS = 3;
+    private static final int FILTER_ALBUMS = 4;
 
     public SearchTab(Activity activity) {
         this.activity = activity;
@@ -69,6 +70,7 @@ public final class SearchTab {
         setFilterButton(R.id.search_filter_tracks, FILTER_TRACKS);
         setFilterButton(R.id.search_filter_channels, FILTER_CHANNELS);
         setFilterButton(R.id.search_filter_playlists, FILTER_PLAYLISTS);
+        setFilterButton(R.id.search_filter_albums, FILTER_ALBUMS);
 
         go.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -133,6 +135,11 @@ public final class SearchTab {
                 if (row.videoId != null && row.videoId.startsWith("server:")) {
                     activity.startActivity(CollectionActivity.serverPlaylistIntent(activity,
                             row.videoId.substring("server:".length()), null, row.title));
+                    return;
+                }
+                if (row.videoId != null && row.videoId.startsWith("album:")) {
+                    activity.startActivity(CollectionActivity.albumIntent(activity,
+                            row.videoId.substring("album:".length()), row.title));
                     return;
                 }
                 List<Track> snapshot = new ArrayList<Track>(adapter.tracks);
@@ -297,7 +304,8 @@ public final class SearchTab {
     private static boolean isCardRow(Track row) {
         return row != null && row.videoId != null
                 && (row.videoId.startsWith("channel:")
-                || row.videoId.startsWith("server:"));
+                || row.videoId.startsWith("server:")
+                || row.videoId.startsWith("album:"));
     }
 
     private void applyFilter() {
@@ -310,6 +318,9 @@ public final class SearchTab {
         }
         if (filterMode == FILTER_ALL || filterMode == FILTER_PLAYLISTS) {
             addCards(rows, result.playlists, "server:");
+        }
+        if (filterMode == FILTER_ALL || filterMode == FILTER_ALBUMS) {
+            addCards(rows, result.albums, "album:");
         }
         if (filterMode == FILTER_ALL || filterMode == FILTER_TRACKS) {
             rows.addAll(result.tracks);

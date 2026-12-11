@@ -12,6 +12,8 @@ import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -53,6 +55,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button cacheClear;
     private final Button theme;
     private final Button clearYoutubeHistory;
+    private final Button proxyButton;
     private final LoginController login = new LoginController();
     private final HistoryController history = new HistoryController();
     private boolean bindingSwitch;
@@ -82,6 +85,7 @@ public final class SettingsTab implements LoginController.Listener {
         cacheClear = view.findViewById(R.id.settings_cache_clear);
         theme = view.findViewById(R.id.settings_theme);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
+        proxyButton = view.findViewById(R.id.settings_proxy);
 
         signIn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -259,6 +263,13 @@ public final class SettingsTab implements LoginController.Listener {
             @Override
             public void onClick(View v) {
                 confirmClearYoutubeHistory();
+            }
+        });
+        updateProxyLabel();
+        proxyButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showProxyDialog();
             }
         });
         login.refresh(this);
@@ -541,6 +552,61 @@ public final class SettingsTab implements LoginController.Listener {
         int label = format == 1 ? R.string.format_mka : R.string.format_m4a;
         downloadFormat.setText(activity.getString(R.string.settings_download_format)
                 + ": " + activity.getString(label));
+    }
+
+    private void updateProxyLabel() {
+        String suffix = "";
+        if (AppWiring.isProxyEnabled() && !AppWiring.proxyHost().isEmpty()
+                && !AppWiring.proxyPort().isEmpty()) {
+            suffix = ": " + AppWiring.proxyHost() + ":" + AppWiring.proxyPort();
+        }
+        proxyButton.setText(activity.getString(R.string.settings_proxy) + suffix);
+    }
+
+    private void showProxyDialog() {
+        LinearLayout form = new LinearLayout(activity);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(48, 32, 48, 0);
+
+        final Switch enabled = new Switch(activity);
+        enabled.setText(activity.getString(R.string.settings_proxy_enabled));
+        enabled.setChecked(AppWiring.isProxyEnabled());
+        form.addView(enabled);
+
+        final EditText host = new EditText(activity);
+        host.setHint(R.string.settings_proxy_host);
+        host.setSingleLine(true);
+        host.setText(AppWiring.proxyHost());
+        form.addView(host);
+
+        final EditText port = new EditText(activity);
+        port.setHint(R.string.settings_proxy_port);
+        port.setSingleLine(true);
+        port.setText(AppWiring.proxyPort());
+        form.addView(port);
+
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_proxy)
+                .setView(form)
+                .setPositiveButton(android.R.string.ok,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                String h = host.getText().toString().trim();
+                                String p = port.getText().toString().trim();
+                                boolean use = enabled.isChecked()
+                                        && !h.isEmpty() && !p.isEmpty();
+                                AppWiring.setProxy(use, h, p);
+                                updateProxyLabel();
+                                Toast.makeText(activity,
+                                        activity.getString(
+                                                R.string.settings_proxy_saved,
+                                                use ? h + ":" + p : "off"),
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
     }
 
     private void updateThemeLabel() {

@@ -78,17 +78,18 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
   `field1=context`, `field2=title`, опционально `field3=videoIds`; ответ 200,
   `field2=playlistId`. `playlist/delete` — `field1=context`,
   `field2=playlistId`; 200. Официальный токен + его полный context создаёт и
-  удаляет (проверено, тестовый плейлист удалён). Но тот же context с нашим
-  TV-OAuth-токеном → `400 invalid argument` (context/сессия привязаны к
-  токену), а наш TV-context (с visitor и без) → `400 Precondition check
-  failed`; WEB/ANDROID_MUSIC-контексты и шаблон SmartTube с нашим токеном —
-  тоже 400. Вывод: create/delete разрешены только токену того OAuth-
+  удаляет (проверено, тестовый плейлист `YLightGBCreate1щ` создан и удалён).
+  Но тот же context с нашим TV-OAuth-токеном → `400 invalid argument`
+  (context/сессия привязаны к токену), а наш TV-context (с visitor и без) →
+  `400 Precondition check failed`; WEB/ANDROID_MUSIC-контексты и шаблон
+  SmartTube с нашим токеном — тоже 400, в том числе через GB-exit (гео тут
+  ни при чём). Вывод: create/delete разрешены только токену того OAuth-
   клиента/сессии, которым они выданы; device-code TV-токен YLight для этого
-  не годится. Rename через `browse/edit_playlist`
-  (`ACTION_SET_PLAYLIST_NAME`) не проверен: у нашего аккаунта нет своих
-  кастомных плейлистов (`FEplaylist_aggregation` отдаёт только `LL`).
-  Варианты: OAuth-вход браузерным клиентом (installed app) с включённым
-  YouTube Data API, либо оставить добавление/удаление треков и сортировку.
+  не годится. Rename работает: TV `browse/edit_playlist`
+  (`ACTION_SET_PLAYLIST_NAME`, поле `playlistName`) проверен на живом
+  `PLRRQ-1N181dA` и через приложение (123→124→123), add/remove там же — 200.
+  Варианты для create/delete: OAuth-вход браузерным клиентом (installed app)
+  с включённым YouTube Data API, либо оставить add/remove/rename/сортировку.
   Python-пробы: `C:\Work\YM\probe\ytm_playlist_probe.py`,
   `ytm_playlist_proto_probe.py`, `ytm_playlist_json2.py`
 - История прослушивания (watch-history, если включено)
@@ -97,10 +98,15 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
 - **Фильтры поиска (d684058)**: чипы Все/Треки/Каналы/Плейлисты поверх одного
   TV-ответа; карточки каналов и плейлистов в результатах
 - **Каналы/артисты**: карточка канала открывает его страницу; исправлен
-  `channelVideos()` — browse по `UC…`, а не `FEsubscriptions` (Adele: 48 видео)
-- 4. Экраны альбомов/синглов — на стенде недоступны: YTM search отдаёт пусто
-  (geo), TV-поиск альбомов не имеет. Вернуться, когда поймаем YTM
-- 5. Артисты: топ-треки/альбомы через YTM — там же
+  `channelVideos()` — browse по `UC…`, а не `FEsubscriptions` (Adele: 48 видео).
+  Артисты YTM (`UC…`) теперь открываются через `channelVideos()` с fallback
+  на `musicPlaylist()` (страница артиста — singleColumn с shelf).
+- **Альбомы (2026-12-11)**: поиск YTM отдаёт альбомные строки
+  (`musicResponsiveListItemRenderer` с `navigationEndpoint.browseEndpoint` =
+  `MPRE…`); они собираются в `SearchResult.albums`, есть фильтр «Альбомы»,
+  открытие — `CollectionActivity.albumIntent()`; треки альбома лежат в
+  `twoColumnBrowseResultsRenderer.secondaryContents` (`musicShelfRenderer`),
+  что теперь разбирает `parseMusicPlaylist()`.
 
 ### Оболочка
 6. Deeplink'и + share (youtube.com / music.youtube.com / youtu.be) — сделано

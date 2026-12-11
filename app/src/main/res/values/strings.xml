@@ -23,6 +23,7 @@
     <string name="search_filter_tracks">Tracks</string>
     <string name="search_filter_channels">Channels</string>
     <string name="search_filter_playlists">Playlists</string>
+    <string name="search_filter_albums">Albums</string>
     <string name="search_failed">Search failed</string>
     <string name="search_recent">Recent searches</string>
     <string name="search_suggestions">Suggestions</string>
@@ -137,6 +138,7 @@
     <string name="playlist_remove_failed">Could not remove from the playlist</string>
     <string name="playlist_rename">Rename</string>
     <string name="playlist_rename_title">Playlist name</string>
+    <string name="playlist_rename_failed">Could not rename the playlist</string>
     <string name="playlist_delete">Delete</string>
     <string name="playlist_delete_title">Delete playlist?</string>
     <string name="playlist_delete_confirm">Delete “%1$s”?</string>
@@ -159,6 +161,10 @@
     <string name="format_mka">MKA (Opus)</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_proxy">Proxy</string>
+    <string name="settings_proxy_enabled">Use HTTP proxy</string>
+    <string name="settings_proxy_host">Host, e.g. 127.0.0.1</string>
+    <string name="settings_proxy_port">Port, e.g. 21000</string>
+    <string name="settings_proxy_saved">Proxy: %1$s</string>
     <string name="quality_high">High</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>

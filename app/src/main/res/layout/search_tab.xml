@@ -66,6 +66,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/search_filter_playlists" />
+
+            <Button
+                android:id="@+id/search_filter_albums"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/search_filter_albums" />
         </LinearLayout>
     </HorizontalScrollView>
 

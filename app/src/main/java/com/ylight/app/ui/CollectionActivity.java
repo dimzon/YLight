@@ -38,6 +38,7 @@ public final class CollectionActivity extends Activity {
     private static final String EXTRA_PLAYLIST_ID = "playlistId";
     private static final String EXTRA_SERVER_PLAYLIST_ID = "serverPlaylistId";
     private static final String EXTRA_SERVER_PLAYLIST_PARAMS = "serverPlaylistParams";
+    private static final String EXTRA_ALBUM_ID = "albumId";
     private static final String EXTRA_CHANNEL_ID = "channelId";
     private static final String EXTRA_CHANNEL_PARAMS = "channelParams";
     private static final String EXTRA_ACCOUNT_PARAMS = "accountParams";
@@ -66,6 +67,13 @@ public final class CollectionActivity extends Activity {
                 .putExtra(EXTRA_TITLE, title);
     }
 
+    /** YouTube Music album (MPRE... browse id). */
+    public static Intent albumIntent(Context context, String browseId, String title) {
+        return new Intent(context, CollectionActivity.class)
+                .putExtra(EXTRA_ALBUM_ID, browseId)
+                .putExtra(EXTRA_TITLE, title);
+    }
+
     /** YouTube account tab (FEmy_youtube + params): History, Watch later, ... */
     public static Intent accountTabIntent(Context context, String params, String title) {
         return new Intent(context, CollectionActivity.class)
@@ -83,10 +91,12 @@ public final class CollectionActivity extends Activity {
     private TextView titleView;
     private TextView subtitleView;
     private android.widget.Button cacheAll;
+    private android.widget.Button renameButton;
     private TrackAdapter adapter;
     private List<Track> tracks = new ArrayList<Track>();
     private String playlistId;
     private String serverPlaylistId;
+    private String albumId;
     private String title;
     private boolean downloadMode;
     private long totalBytes = -1;
@@ -99,6 +109,13 @@ public final class CollectionActivity extends Activity {
         titleView = findViewById(R.id.collection_title);
         subtitleView = findViewById(R.id.collection_subtitle);
         cacheAll = findViewById(R.id.collection_cache);
+        renameButton = findViewById(R.id.collection_rename);
+        renameButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showRenameServerPlaylistDialog();
+            }
+        });
         cacheAll.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -116,6 +133,7 @@ public final class CollectionActivity extends Activity {
 
         playlistId = getIntent().getStringExtra(EXTRA_PLAYLIST_ID);
         serverPlaylistId = getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_ID);
+        albumId = getIntent().getStringExtra(EXTRA_ALBUM_ID);
         title = getIntent().getStringExtra(EXTRA_TITLE);
         titleView.setText(title != null ? title : "");
 
@@ -159,6 +177,8 @@ public final class CollectionActivity extends Activity {
         } else if (serverPlaylistId != null) {
             loadServerPlaylist(serverPlaylistId,
                     getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_PARAMS));
+        } else if (albumId != null) {
+            loadAlbum(albumId);
         } else if (getIntent().getStringExtra(EXTRA_CHANNEL_ID) != null) {
             loadChannel(getIntent().getStringExtra(EXTRA_CHANNEL_ID),
                     getIntent().getStringExtra(EXTRA_CHANNEL_PARAMS));
@@ -271,6 +291,62 @@ public final class CollectionActivity extends Activity {
                 })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();
+    }
+
+    private void showRenameServerPlaylistDialog() {
+        if (serverPlaylistId == null) {
+            return;
+        }
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setText(title != null ? title : "");
+        input.setSelection(input.getText().length());
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.playlist_rename_title)
+                .setView(input)
+                .setPositiveButton(android.R.string.ok,
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface dialog,
+                                                int which) {
+                                renameServerPlaylist(input.getText().toString().trim());
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void renameServerPlaylist(final String name) {
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        subtitleView.setText(R.string.collection_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                try {
+                    String playlistId = serverPlaylistId.startsWith("VL")
+                            ? serverPlaylistId.substring(2) : serverPlaylistId;
+                    YtMusic.renameTvPlaylist(playlistId, name);
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean success = ok;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!success) {
+                            subtitleView.setText(R.string.playlist_rename_failed);
+                            return;
+                        }
+                        title = name;
+                        titleView.setText(title);
+                        loadServerPlaylist(serverPlaylistId,
+                                getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_PARAMS));
+                    }
+                });
+            }
+        });
     }
 
     private void removeFromServerPlaylist(final Track track) {
@@ -408,6 +484,35 @@ public final class CollectionActivity extends Activity {
         });
     }
 
+    private void loadAlbum(final String browseId) {
+        subtitleView.setText(R.string.collection_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Track> loaded = null;
+                Exception failure = null;
+                try {
+                    loaded = YtMusic.musicPlaylist(browseId, null);
+                } catch (Exception e) {
+                    failure = e;
+                }
+                final List<Track> result = loaded;
+                final Exception error = failure;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (error != null || result == null) {
+                            subtitleView.setText(activityError(error));
+                            return;
+                        }
+                        tracks = result;
+                        render();
+                    }
+                });
+            }
+        });
+    }
+
     private void loadServerPlaylist(final String browseId, final String params) {
         subtitleView.setText(R.string.collection_loading);
         io.execute(new Runnable() {
@@ -458,6 +563,8 @@ public final class CollectionActivity extends Activity {
         adapter.setTracks(tracks);
         cacheAll.setVisibility(!downloadMode && !tracks.isEmpty()
                 ? View.VISIBLE : View.GONE);
+        renameButton.setVisibility(serverPlaylistId != null
+                && !serverPlaylistId.startsWith("VLLL") ? View.VISIBLE : View.GONE);
         if (tracks.isEmpty()) {
             subtitleView.setText(R.string.collection_empty);
             return;

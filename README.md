@@ -82,9 +82,17 @@ R8-minified release APK: **~1.3 MB** (about 2.1 MB uncompressed, mostly
   Music is geo-blocked ("isn't available in your country"), search falls back
   to the TV search surface (including the new `lockupViewModel` items), radio
   falls back to the WEB watch-next playlist, and Home shows the YTM notice.
-  YouTube Music's own library (YTM playlists/albums) still needs WEB_REMIX,
-  which rejects the OAuth bearer; the regular YouTube account library
-  (`FEmy_youtube`) covers server playlists, history and likes instead.
+  With an exit outside the blocked country the WEB_REMIX surface answers
+  normally: Home shelves, search with album cards (`MPRE…`) and a dedicated
+  Albums filter, artist pages via `channelVideos()` (TV page first, YTM
+  fallback), and album tracklists from the two-column browse response
+  (`secondaryContents` shelf) are all exercised in the app. HTTP proxy
+  settings (Settings → Proxy) route the OkHttp clients through the chosen
+  exit; YouTube Music's own signed-in library still needs WEB_REMIX auth
+  (which rejects the TV bearer), so the regular YouTube account library
+  (`FEmy_youtube`) covers server playlists, history and likes. Server
+  playlist rename goes through TV `browse/edit_playlist`; create/delete stay
+  blocked for the TV OAuth token (see PLAN).
 - Direct `IOS_PRODUCER` URLs are the primary audio source; SABR/UMP remains a
   fallback for clients that only return a manifest. PoToken/attestation
   hardening can break SABR first — direct URLs are unaffected.

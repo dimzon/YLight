@@ -81,16 +81,18 @@ public final class YtMusic {
 
     // ---------------------------------------------------------------- search
 
-    /** Search result: video rows plus channel and playlist cards. */
+    /** Search result: video rows plus channel, album and playlist cards. */
     public static final class SearchResult {
         public final List<Track> tracks;
         public final List<MixCard> channels;
+        public final List<MixCard> albums;
         public final List<MixCard> playlists;
 
         SearchResult(List<Track> tracks, List<MixCard> channels,
-                     List<MixCard> playlists) {
+                     List<MixCard> albums, List<MixCard> playlists) {
             this.tracks = tracks;
             this.channels = channels;
+            this.albums = albums;
             this.playlists = playlists;
         }
     }
@@ -113,18 +115,22 @@ public final class YtMusic {
                 collectSearchCards(response, cards,
                         new java.util.HashSet<String>(), 0);
                 List<MixCard> channels = new ArrayList<MixCard>();
+                List<MixCard> albums = new ArrayList<MixCard>();
                 List<MixCard> playlists = new ArrayList<MixCard>();
                 for (MixCard card : cards) {
                     if (card.browseId.startsWith("UC")) {
                         channels.add(card);
+                    } else if (card.browseId.startsWith("MPRE")) {
+                        albums.add(card);
                     } else if (card.browseId.startsWith("VL")) {
                         playlists.add(card);
                     }
                 }
                 YLog.i(TAG, "search '" + query + "' -> " + tracks.size()
                         + " tracks, " + channels.size() + " channels, "
+                        + albums.size() + " albums, "
                         + playlists.size() + " playlists");
-                return new SearchResult(tracks, channels, playlists);
+                return new SearchResult(tracks, channels, albums, playlists);
             }
             // YTM is unavailable in some countries (messageRenderer instead
             // of results). Regular YouTube search still works there.
@@ -133,7 +139,8 @@ public final class YtMusic {
             YLog.i(TAG, "search '" + query + "' -> " + tv.tracks.size()
                     + " tracks, " + tv.channels.size() + " channels, "
                     + tv.playlists.size() + " playlists");
-            return new SearchResult(tv.tracks, tv.channels, tv.playlists);
+            return new SearchResult(tv.tracks, tv.channels,
+                    new ArrayList<MixCard>(), tv.playlists);
         } catch (JSONException e) {
             throw new IOException("Search parse failed", e);
         }
@@ -158,6 +165,13 @@ public final class YtMusic {
                 cards.add(card);
             }
         }
+        JSONObject responsiveItem = node.optJSONObject("musicResponsiveListItemRenderer");
+        if (responsiveItem != null) {
+            MixCard card = parseResponsiveCard(responsiveItem);
+            if (card != null && seen.add(card.browseId)) {
+                cards.add(card);
+            }
+        }
         java.util.Iterator<String> keys = node.keys();
         while (keys.hasNext()) {
             Object child = node.opt(keys.next());
@@ -170,6 +184,54 @@ public final class YtMusic {
                 }
             }
         }
+    }
+
+    /**
+     * Album/artist/playlist rows in YTM search are responsive list items whose
+     * own navigationEndpoint carries the browse id (e.g. MPRE...). Songs and
+     * videos have no browse endpoint here and are returned as tracks instead.
+     */
+    private static MixCard parseResponsiveCard(JSONObject item) {
+        JSONObject nav = item.optJSONObject("navigationEndpoint");
+        JSONObject browse = nav != null ? nav.optJSONObject("browseEndpoint") : null;
+        if (browse == null) {
+            return null;
+        }
+        String browseId = browse.optString("browseId", null);
+        if (browseId == null || browseId.isEmpty()
+                || !(browseId.startsWith("UC") || browseId.startsWith("MPRE")
+                || browseId.startsWith("VL"))) {
+            return null;
+        }
+        String title = null;
+        String subtitle = null;
+        JSONArray columns = item.optJSONArray("flexColumns");
+        if (columns != null) {
+            for (int c = 0; c < columns.length(); c++) {
+                JSONObject column = columns.optJSONObject(c);
+                JSONObject renderer = column != null
+                        ? column.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                        : null;
+                if (renderer == null) {
+                    continue;
+                }
+                String text = textOf(renderer.optJSONObject("text"));
+                if (title == null) {
+                    title = text;
+                } else if (subtitle == null) {
+                    subtitle = text;
+                }
+            }
+        }
+        String thumb = null;
+        JSONObject thumbRenderer = item.optJSONObject("thumbnail");
+        JSONObject musicThumb = thumbRenderer != null
+                ? thumbRenderer.optJSONObject("musicThumbnailRenderer") : null;
+        if (musicThumb != null) {
+            thumb = largestThumb(musicThumb.optJSONObject("thumbnail"));
+        }
+        return new MixCard(title != null ? title : browseId, subtitle, thumb,
+                browseId, browse.optString("params", null));
     }
 
     private static MixCard parseCardShelf(JSONObject shelf) {
@@ -2401,6 +2463,13 @@ public final class YtMusic {
                 "ACTION_REMOVE_VIDEO_BY_VIDEO_ID");
     }
 
+    /** Renames a TV playlist (ACTION_SET_PLAYLIST_NAME, field playlistName). */
+    public static void renameTvPlaylist(String playlistId, String name)
+            throws IOException {
+        editTvPlaylist(playlistId, "playlistName", name,
+                "ACTION_SET_PLAYLIST_NAME");
+    }
+
     private static void editTvPlaylist(String playlistId, String field, String videoId,
                                        String action) throws IOException {
         try {
@@ -2434,20 +2503,28 @@ public final class YtMusic {
 
     /**
      * Pure mix parser: finds musicPlaylistShelfRenderer and turns its
-     * musicResponsiveListItemRenderer entries into tracks.
+     * musicResponsiveListItemRenderer entries into tracks. Album pages use a
+     * plain musicShelfRenderer instead, so both shapes are collected here.
      */
     public static List<Track> parseMusicPlaylist(JSONObject response) {
         List<Track> tracks = new ArrayList<Track>();
-        JSONObject shelf = findMusicPlaylistShelf(response, 0);
-        if (shelf == null) {
-            YLog.w(TAG, "music playlist: shelf not found");
-            return tracks;
-        }
-        JSONArray items = shelf.optJSONArray("contents");
-        if (items == null) {
-            return tracks;
-        }
         java.util.Set<String> seen = new java.util.HashSet<String>();
+        JSONObject shelf = findMusicPlaylistShelf(response, 0);
+        collectResponsiveTracks(shelf != null ? shelf.optJSONArray("contents") : null,
+                tracks, seen);
+        if (tracks.isEmpty()) {
+            collectResponsiveTracksFromShelf(response, tracks, seen);
+        }
+        YLog.i(TAG, "music playlist -> " + tracks.size() + " tracks");
+        return tracks;
+    }
+
+    private static void collectResponsiveTracks(JSONArray items,
+                                                List<Track> tracks,
+                                                java.util.Set<String> seen) {
+        if (items == null) {
+            return;
+        }
         for (int i = 0; i < items.length(); i++) {
             JSONObject wrapper = items.optJSONObject(i);
             JSONObject renderer = wrapper != null
@@ -2460,8 +2537,40 @@ public final class YtMusic {
                 tracks.add(track);
             }
         }
-        YLog.i(TAG, "music playlist -> " + tracks.size() + " tracks");
-        return tracks;
+    }
+
+    /**
+     * Album pages (MPRE...) nest the playlist tracks under
+     * twoColumnBrowseResultsRenderer.secondaryContents.
+     */
+    private static void collectResponsiveTracksFromShelf(JSONObject response,
+                                                         List<Track> tracks,
+                                                         java.util.Set<String> seen) {
+        try {
+            JSONObject contents = response.getJSONObject("contents");
+            JSONObject twoColumn = contents.optJSONObject("twoColumnBrowseResultsRenderer");
+            JSONObject secondary = twoColumn != null
+                    ? twoColumn.optJSONObject("secondaryContents")
+                    : null;
+            JSONObject sectionList = secondary != null
+                    ? secondary.optJSONObject("sectionListRenderer") : null;
+            JSONArray sections = sectionList != null
+                    ? sectionList.optJSONArray("contents") : null;
+            if (sections == null) {
+                return;
+            }
+            for (int s = 0; s < sections.length(); s++) {
+                JSONObject section = sections.optJSONObject(s);
+                JSONObject shelf = section != null
+                        ? section.optJSONObject("musicShelfRenderer") : null;
+                if (shelf != null) {
+                    collectResponsiveTracks(shelf.optJSONArray("contents"),
+                            tracks, seen);
+                }
+            }
+        } catch (JSONException e) {
+            YLog.w(TAG, "music album parse: " + e);
+        }
     }
 
     private static JSONObject findMusicPlaylistShelf(Object node, int depth) {
@@ -2732,7 +2841,12 @@ public final class YtMusic {
         return section != null ? section.optJSONArray("tabs") : null;
     }
 
-    /** Videos of one channel tab (browse FEsubscriptions with the tab params). */
+    /**
+     * Videos of one channel or artist. The TV page is the reference path;
+     * when it returns no playable rows (artist pages carry browse ids that
+     * the TV surface does not render the same way), fall back to the YTM
+     * page whose headers and shelves CollectionActivity can already play.
+     */
     public static List<Track> channelVideos(String channelId, String params)
             throws IOException {
         try {
@@ -2741,10 +2855,17 @@ public final class YtMusic {
             JSONObject response = browse(InnerTubeClients.TVHTML5,
                     channelId != null && !channelId.isEmpty()
                             ? channelId : "FEsubscriptions", params);
-            return parseChannelFeed(response);
+            List<Track> videos = parseChannelFeed(response);
+            if (!videos.isEmpty()) {
+                return videos;
+            }
         } catch (JSONException e) {
-            throw new IOException("Channel parse failed", e);
+            YLog.w(TAG, "channel TV page failed, trying YTM: " + e);
         }
+        if (channelId != null && !channelId.isEmpty()) {
+            return musicPlaylist(channelId, params);
+        }
+        return new ArrayList<Track>();
     }
 
     /**
