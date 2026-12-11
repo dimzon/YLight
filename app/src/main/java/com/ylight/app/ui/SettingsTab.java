@@ -55,7 +55,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button cacheClear;
     private final Button theme;
     private final Button clearYoutubeHistory;
-    private final Button proxyButton;
+    private final Button networkButton;
     private final LoginController login = new LoginController();
     private final HistoryController history = new HistoryController();
     private boolean bindingSwitch;
@@ -85,7 +85,7 @@ public final class SettingsTab implements LoginController.Listener {
         cacheClear = view.findViewById(R.id.settings_cache_clear);
         theme = view.findViewById(R.id.settings_theme);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
-        proxyButton = view.findViewById(R.id.settings_proxy);
+        networkButton = view.findViewById(R.id.settings_network);
 
         signIn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -265,11 +265,11 @@ public final class SettingsTab implements LoginController.Listener {
                 confirmClearYoutubeHistory();
             }
         });
-        updateProxyLabel();
-        proxyButton.setOnClickListener(new View.OnClickListener() {
+        updateNetworkLabel();
+        networkButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showProxyDialog();
+                showNetworkDialog();
             }
         });
         login.refresh(this);
@@ -554,24 +554,63 @@ public final class SettingsTab implements LoginController.Listener {
                 + ": " + activity.getString(label));
     }
 
-    private void updateProxyLabel() {
+    private void updateNetworkLabel() {
+        int mode = AppWiring.networkMode();
+        int label = mode == com.ylight.app.core.UserSettings.NETWORK_TRICKS
+                ? R.string.settings_network_tricks
+                : mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
+                ? R.string.settings_network_http
+                : mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS
+                ? R.string.settings_network_socks
+                : R.string.settings_network_system;
         String suffix = "";
-        if (AppWiring.isProxyEnabled() && !AppWiring.proxyHost().isEmpty()
+        if (AppWiring.isProxyMode() && !AppWiring.proxyHost().isEmpty()
                 && !AppWiring.proxyPort().isEmpty()) {
             suffix = ": " + AppWiring.proxyHost() + ":" + AppWiring.proxyPort();
         }
-        proxyButton.setText(activity.getString(R.string.settings_proxy) + suffix);
+        networkButton.setText(activity.getString(R.string.settings_network)
+                + ": " + activity.getString(label) + suffix);
     }
 
-    private void showProxyDialog() {
+    private void showNetworkDialog() {
+        final String[] labels = {
+                activity.getString(R.string.settings_network_system),
+                activity.getString(R.string.settings_network_tricks),
+                activity.getString(R.string.settings_network_http),
+                activity.getString(R.string.settings_network_socks)
+        };
+        final int[] modes = {
+                com.ylight.app.core.UserSettings.NETWORK_SYSTEM,
+                com.ylight.app.core.UserSettings.NETWORK_TRICKS,
+                com.ylight.app.core.UserSettings.NETWORK_HTTP,
+                com.ylight.app.core.UserSettings.NETWORK_SOCKS
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_network)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        int mode = modes[which];
+                        if (mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
+                                || mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS) {
+                            showProxyEndpointDialog(mode);
+                            return;
+                        }
+                        AppWiring.setNetworkMode(mode, null, null);
+                        updateNetworkLabel();
+                        Toast.makeText(activity, labels[which],
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    /** Host/port form for the HTTP and SOCKS proxy modes. */
+    private void showProxyEndpointDialog(final int mode) {
         LinearLayout form = new LinearLayout(activity);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(48, 32, 48, 0);
-
-        final Switch enabled = new Switch(activity);
-        enabled.setText(activity.getString(R.string.settings_proxy_enabled));
-        enabled.setChecked(AppWiring.isProxyEnabled());
-        form.addView(enabled);
 
         final EditText host = new EditText(activity);
         host.setHint(R.string.settings_proxy_host);
@@ -585,8 +624,10 @@ public final class SettingsTab implements LoginController.Listener {
         port.setText(AppWiring.proxyPort());
         form.addView(port);
 
+        int title = mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS
+                ? R.string.settings_network_socks : R.string.settings_network_http;
         new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_proxy)
+                .setTitle(title)
                 .setView(form)
                 .setPositiveButton(android.R.string.ok,
                         new DialogInterface.OnClickListener() {
@@ -594,14 +635,18 @@ public final class SettingsTab implements LoginController.Listener {
                             public void onClick(DialogInterface dialog, int which) {
                                 String h = host.getText().toString().trim();
                                 String p = port.getText().toString().trim();
-                                boolean use = enabled.isChecked()
-                                        && !h.isEmpty() && !p.isEmpty();
-                                AppWiring.setProxy(use, h, p);
-                                updateProxyLabel();
+                                if (h.isEmpty() || p.isEmpty()) {
+                                    Toast.makeText(activity,
+                                            R.string.settings_proxy_incomplete,
+                                            Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                AppWiring.setNetworkMode(mode, h, p);
+                                updateNetworkLabel();
                                 Toast.makeText(activity,
                                         activity.getString(
                                                 R.string.settings_proxy_saved,
-                                                use ? h + ":" + p : "off"),
+                                                h + ":" + p),
                                         Toast.LENGTH_SHORT).show();
                             }
                         })

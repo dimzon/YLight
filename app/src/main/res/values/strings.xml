@@ -171,6 +171,12 @@
     <string name="settings_proxy_host">Host, e.g. 127.0.0.1</string>
     <string name="settings_proxy_port">Port, e.g. 21000</string>
     <string name="settings_proxy_saved">Proxy: %1$s</string>
+    <string name="settings_network">Network</string>
+    <string name="settings_network_system">System (direct)</string>
+    <string name="settings_network_tricks">DPI bypass</string>
+    <string name="settings_network_http">HTTP proxy</string>
+    <string name="settings_network_socks">SOCKS proxy</string>
+    <string name="settings_proxy_incomplete">Host and port are required</string>
     <string name="quality_high">High</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>

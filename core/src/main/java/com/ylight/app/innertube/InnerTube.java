@@ -125,23 +125,14 @@ public final class InnerTube {
     }
 
     /**
-     * Executes a request over the current strategy. The first IOException on
-     * the direct path silently promotes KVN and retries the same request;
-     * every later call keeps using KVN. This is the automatic "stealth" mode
-     * from Rutorushka, with no user-visible switch.
+     * Executes a request over the client selected by the network mode: plain
+     * system networking, the DPI-bypass tricks, or the configured proxy.
+     * There is no automatic silent promotion any more - the user picks the
+     * mode in Settings.
      */
     public Response execute(Request request) throws IOException {
-        com.ylight.app.net.YouTubeHttp http = com.ylight.app.net.YouTubeHttp.get();
-        try {
-            return http.api().newCall(request).execute();
-        } catch (IOException e) {
-            if (http.isStealthActive()) {
-                throw e;
-            }
-            http.promoteStealth();
-            YLog.i(TAG, "direct request failed, switching to KVN: " + e);
-            return http.api().newCall(request).execute();
-        }
+        return com.ylight.app.net.YouTubeHttp.get().api()
+                .newCall(request).execute();
     }
 
     private static volatile OkHttpClient plainHttp;

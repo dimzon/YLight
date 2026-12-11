@@ -36,9 +36,8 @@ public final class YouTubeHttp {
     private final OkHttpClient api;
     private final OkHttpClient stealth;
     private final OkHttpClient stream;
+    private final int networkMode;
     private final boolean proxyConfigured;
-
-    private volatile boolean stealthActive;
 
     public static YouTubeHttp get() {
         if (instance == null) {
@@ -59,7 +58,8 @@ public final class YouTubeHttp {
     }
 
     private YouTubeHttp() {
-        java.net.Proxy proxy = proxy();
+        networkMode = com.ylight.app.core.UserSettingsStore.get().networkMode();
+        java.net.Proxy proxy = proxy(networkMode);
         proxyConfigured = proxy != null;
 
         api = baseBuilder(proxy).build();
@@ -69,9 +69,11 @@ public final class YouTubeHttp {
                 .build();
 
         OkHttpClient.Builder kvn = baseBuilder(proxy);
-        // With a proxy configured the traffic is already routed elsewhere:
-        // KVN's DoH + socket factory would resolve and connect around it.
-        if (!proxyConfigured) {
+        // Only the explicit "tricks" mode installs KVN's DoH + fragmenting
+        // socket factory. System mode is plain system networking; proxy modes
+        // already route the traffic elsewhere and must not be bypassed.
+        if (networkMode == com.ylight.app.core.UserSettings.NETWORK_TRICKS
+                && !proxyConfigured) {
             KvnOkHttp.install(kvn, null, dpiHosts());
         }
         stealth = kvn.build();
@@ -146,15 +148,29 @@ public final class YouTubeHttp {
         return builder;
     }
 
-    /** Proxy from the system properties the settings screen publishes. */
-    private static java.net.Proxy proxy() {
-        String host = System.getProperty("https.proxyHost");
-        String port = System.getProperty("https.proxyPort");
+    /**
+     * Proxy endpoint for the explicit proxy modes. The settings screen is the
+     * source of truth; the Java system properties remain a fallback for the
+     * debug download activity, which has no settings UI.
+     */
+    private static java.net.Proxy proxy(int networkMode) {
+        boolean socks = networkMode == com.ylight.app.core.UserSettings.NETWORK_SOCKS;
+        boolean http = networkMode == com.ylight.app.core.UserSettings.NETWORK_HTTP;
+        if (!socks && !http) {
+            return null;
+        }
+        String host = com.ylight.app.core.UserSettingsStore.get().proxyHost();
+        String port = com.ylight.app.core.UserSettingsStore.get().proxyPort();
+        if (host == null || host.isEmpty() || port == null || port.isEmpty()) {
+            host = System.getProperty("https.proxyHost");
+            port = System.getProperty("https.proxyPort");
+        }
         if (host == null || host.isEmpty() || port == null || port.isEmpty()) {
             return null;
         }
         try {
-            return new java.net.Proxy(java.net.Proxy.Type.HTTP,
+            return new java.net.Proxy(
+                    socks ? java.net.Proxy.Type.SOCKS : java.net.Proxy.Type.HTTP,
                     java.net.InetSocketAddress.createUnresolved(host,
                             Integer.parseInt(port)));
         } catch (NumberFormatException e) {
@@ -162,20 +178,26 @@ public final class YouTubeHttp {
         }
     }
 
+    /** The mode this instance was built for (one of UserSettings.NETWORK_*). */
+    public int networkMode() {
+        return networkMode;
+    }
+
+    /** True when the explicit "tricks" (DPI bypass) mode is selected. */
     public boolean isStealthActive() {
-        return stealthActive;
+        return networkMode == com.ylight.app.core.UserSettings.NETWORK_TRICKS;
     }
 
     public boolean isProxyConfigured() {
         return proxyConfigured;
     }
 
-    /** API client: direct first, KVN after the first direct failure. */
+    /** API client: the tricks client only in tricks mode, plain otherwise. */
     public OkHttpClient api() {
-        return stealthActive ? stealth : api;
+        return isStealthActive() ? stealth : api;
     }
 
-    /** Plain API client without KVN promotion. */
+    /** Plain API client without KVN fragmentation/DoH. */
     public OkHttpClient plain() {
         return api;
     }
@@ -185,9 +207,12 @@ public final class YouTubeHttp {
         return stream;
     }
 
-    /** Marks the direct path as failed so KVN takes over, like Rutorushka. */
+    /**
+     * Kept for source compatibility: the network mode is explicit now, so
+     * there is no automatic promotion from direct to KVN any more.
+     */
     public void promoteStealth() {
-        stealthActive = true;
+        // The mode is chosen by the user; nothing to promote.
     }
 
     public Response execute(Request request) throws IOException {

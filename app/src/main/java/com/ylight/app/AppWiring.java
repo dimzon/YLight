@@ -27,6 +27,7 @@ public final class AppWiring {
     private static final String KEY_AUTO_CACHE = "auto_cache";
     private static final String KEY_CACHE_ON_MOBILE = "cache_on_mobile";
     private static final String KEY_THEME_MODE = "theme_mode";
+    private static final String KEY_NETWORK_MODE = "network_mode";
     private static final String KEY_PROXY_ENABLED = "proxy_enabled";
     private static final String KEY_PROXY_HOST = "proxy_host";
     private static final String KEY_PROXY_PORT = "proxy_port";
@@ -87,6 +88,21 @@ public final class AppWiring {
                 @Override
                 public boolean watchHistoryEnabled() {
                     return AppWiring.isYoutubeHistoryEnabled();
+                }
+
+                @Override
+                public int networkMode() {
+                    return AppWiring.networkMode();
+                }
+
+                @Override
+                public String proxyHost() {
+                    return AppWiring.proxyHost();
+                }
+
+                @Override
+                public String proxyPort() {
+                    return AppWiring.proxyPort();
                 }
             };
 
@@ -198,13 +214,33 @@ public final class AppWiring {
     }
 
     /**
-     * HTTP proxy preference, like SmartTube's "enable web proxy": the host and
-     * port are published as Java system properties, and every OkHttp client
-     * (InnerTube and the SABR sessions) picks them up. Empty or disabled means
-     * a direct connection.
+     * Network mode: 0 system (plain networking, no proxy, no bypass),
+     * 1 tricks (DPI bypass), 2 HTTP proxy, 3 SOCKS proxy. Older builds only
+     * had the boolean proxy switch; the first read migrates it.
      */
+    public static int networkMode() {
+        if (settings == null) {
+            return com.ylight.app.core.UserSettings.NETWORK_SYSTEM;
+        }
+        if (!settings.contains(KEY_NETWORK_MODE)) {
+            int migrated = settings.getBoolean(KEY_PROXY_ENABLED, false)
+                    ? com.ylight.app.core.UserSettings.NETWORK_HTTP
+                    : com.ylight.app.core.UserSettings.NETWORK_SYSTEM;
+            settings.edit().putInt(KEY_NETWORK_MODE, migrated).apply();
+        }
+        return settings.getInt(KEY_NETWORK_MODE,
+                com.ylight.app.core.UserSettings.NETWORK_SYSTEM);
+    }
+
+    public static boolean isProxyMode() {
+        int mode = networkMode();
+        return mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
+                || mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS;
+    }
+
+    /** Kept for callers that only care whether some proxy is selected. */
     public static boolean isProxyEnabled() {
-        return settings != null && settings.getBoolean(KEY_PROXY_ENABLED, false);
+        return isProxyMode();
     }
 
     public static String proxyHost() {
@@ -215,35 +251,77 @@ public final class AppWiring {
         return settings != null ? settings.getString(KEY_PROXY_PORT, "") : "";
     }
 
-    public static void setProxy(boolean enabled, String host, String port) {
+    /**
+     * Selects the network mode; host/port are only meaningful for the proxy
+     * modes and are kept when switching to them. Clients are dropped so the
+     * next request rebuilds them with the new mode.
+     */
+    public static void setNetworkMode(int mode, String host, String port) {
         if (settings == null) {
             return;
         }
-        settings.edit()
-                .putBoolean(KEY_PROXY_ENABLED, enabled)
-                .putString(KEY_PROXY_HOST, host == null ? "" : host.trim())
-                .putString(KEY_PROXY_PORT, port == null ? "" : port.trim())
-                .apply();
+        android.content.SharedPreferences.Editor editor = settings.edit()
+                .putInt(KEY_NETWORK_MODE, mode)
+                .putBoolean(KEY_PROXY_ENABLED, mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
+                        || mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS);
+        if (host != null) {
+            editor.putString(KEY_PROXY_HOST, host.trim());
+        }
+        if (port != null) {
+            editor.putString(KEY_PROXY_PORT, port.trim());
+        }
+        editor.apply();
         applyProxy();
+        com.ylight.app.net.YouTubeHttp.reset();
         com.ylight.app.innertube.InnerTube.reset();
-        Log.i("AppWiring", "proxy enabled=" + enabled + " " + host + ":" + port);
+        Log.i("AppWiring", "network mode=" + mode + " " + proxyHost() + ":" + proxyPort());
     }
 
-    /** Publishes or clears the proxy system properties the clients read. */
+    /** Legacy entry point kept for the old proxy dialog. */
+    public static void setProxy(boolean enabled, String host, String port) {
+        setNetworkMode(enabled
+                        ? com.ylight.app.core.UserSettings.NETWORK_HTTP
+                        : com.ylight.app.core.UserSettings.NETWORK_SYSTEM,
+                host, port);
+    }
+
+    /**
+     * Mirrors the selection into the Java system properties for legacy code
+     * paths (the debug download activity). The app clients read the settings
+     * directly, not these properties.
+     */
     private static void applyProxy() {
-        boolean enabled = isProxyEnabled();
+        int mode = networkMode();
+        boolean http = mode == com.ylight.app.core.UserSettings.NETWORK_HTTP;
+        boolean socks = mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS;
         String host = proxyHost();
         String port = proxyPort();
-        if (enabled && !host.isEmpty() && !port.isEmpty()) {
-            System.setProperty("http.proxyHost", host);
-            System.setProperty("http.proxyPort", port);
-            System.setProperty("https.proxyHost", host);
-            System.setProperty("https.proxyPort", port);
+        if ((http || socks) && !host.isEmpty() && !port.isEmpty()) {
+            if (http) {
+                System.setProperty("http.proxyHost", host);
+                System.setProperty("http.proxyPort", port);
+                System.setProperty("https.proxyHost", host);
+                System.setProperty("https.proxyPort", port);
+            } else {
+                System.clearProperty("http.proxyHost");
+                System.clearProperty("http.proxyPort");
+                System.clearProperty("https.proxyHost");
+                System.clearProperty("https.proxyPort");
+            }
+            if (socks) {
+                System.setProperty("socksProxyHost", host);
+                System.setProperty("socksProxyPort", port);
+            } else {
+                System.clearProperty("socksProxyHost");
+                System.clearProperty("socksProxyPort");
+            }
         } else {
             System.clearProperty("http.proxyHost");
             System.clearProperty("http.proxyPort");
             System.clearProperty("https.proxyHost");
             System.clearProperty("https.proxyPort");
+            System.clearProperty("socksProxyHost");
+            System.clearProperty("socksProxyPort");
         }
     }
 

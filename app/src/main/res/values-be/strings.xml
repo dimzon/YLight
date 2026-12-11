@@ -184,4 +184,10 @@
     <string name="settings_proxy_host">Хост, напр. 127.0.0.1</string>
     <string name="settings_proxy_port">Порт, напр. 21000</string>
     <string name="settings_proxy_saved">Проксі: %1$s</string>
+    <string name="settings_network">Сетка</string>
+    <string name="settings_network_system">Сістэмна (напрамую)</string>
+    <string name="settings_network_tricks">Абход DPI</string>
+    <string name="settings_network_http">HTTP-проксі</string>
+    <string name="settings_network_socks">SOCKS-проксі</string>
+    <string name="settings_proxy_incomplete">Пазначце хост і порт</string>
 </resources>

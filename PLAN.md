@@ -116,8 +116,33 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
    закэшированный трек при заблокированной сети (iptables для uid).
 8. Настройки: качество по Wi-Fi/моб. сети, размер кэша, очистка, авто-кэш,
    кэш в моб. сети — сделано (см. раздел ниже)
-9. Релиз: R8-правила (есть), **release 2,16 МБ** (цель ≤3 МБ), smoke-тест
-   release на боксе (SABR itag 251 играет), README/LICENSE/NOTICES есть
+9. **Сетевые режимы (2026-12-11)**: вместо булева «прокси» — явный выбор:
+   `Системно (напрямую)` / `Обход DPI` / `HTTP-прокси` / `SOCKS-прокси`
+   (`network_mode` 0..3; старый `proxy_enabled=true` миграцией становится
+   HTTP-режимом). System — чистый OkHttp: системный DNS, настоящий SNI,
+   штатная проверка сертов, без KVN/DoH; tricks — KVN (пока), прокси-режимы —
+   HTTP CONNECT или SOCKS. Проверено на боксе 21: system грузит данные и
+   отдаёт гео-фолбэк, HTTP прокси 21000 — нативный Music, SOCKS через
+   тестовую цепочку SOCKS5→HTTP(2080) — данные идут.
+10. **Fake-SNI исследования (2026-12-11)**: DPI режет TLS по SNI, но Google/
+    Cloudflare маршрутизируют по `Host`/`:authority`, поэтому запрос с левым
+    SNI проходит: `music.youtube.com` 200, `youtubei.googleapis.com` 405/400,
+    `googlevideo` 206 с реальным стримом (2 МБ за 0.31 с, ~6.6 МБ/с; URL,
+    выданный другому IP, Googlevideo сам редиректит с `ipbypass=yes`).
+    DoH с левым SNI: Cloudflare (1.1.1.1/1.0.0.1/104.16.x/162.159.x) и
+    Google только 8.8.8.8/8.8.4.4 (на GFE-IP `Host: dns.google` → 404).
+    Серты под левым SNI: `cloudflare-dns.com`, `dns.google`, `*.google.com`
+    (покрывает `music.youtube.com`, `*.ytimg.com`), `*.googleapis.com`
+    (`youtubei`) — проверка по домену из URL проходит; исключение —
+    googlevideo (отдаётся `*.google.com` без `*.googlevideo.com`, настоящий
+    SNI режется DPI) → для медиа нужна проверка цепочки с пином GTS.
+    Правило SNI: `<rand>.google.com` для YouTube/ytimg/dns.google,
+    `<rand>.io` для Cloudflare-youtubei (не-google SNI даёт googleapis-серт).
+    Внедрение fake-SNI транспорта в `YouTubeHttp` — следующий шаг, после него
+    KVN-фрагментатор можно удалить (при IP-blackhole остаётся прокси).
+11. Релиз: R8-правила (есть), **release 2,16 МБ** (цель ≤3 МБ), smoke-тест
+    release на боксе (SABR itag 251 играет), README/LICENSE/NOTICES есть,
+    CI-релиз (`.github/workflows/release.yml`, Rutorushka-конвенция).
 
 ## Сделано 2026-12-10 — кэш и качество
 
