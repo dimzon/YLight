@@ -215,7 +215,8 @@ public final class WebViewPoToken implements PoTokenProvider {
 
     private boolean sessionValid() {
         String pot = sessionPotBase64Url;
-        return pot != null && System.currentTimeMillis() < expirationMs;
+        return pot != null && pot.length() <= MAX_TRUSTED_POT_LENGTH
+                && System.currentTimeMillis() < expirationMs;
     }
 
     /**
@@ -234,8 +235,9 @@ public final class WebViewPoToken implements PoTokenProvider {
         if (pot == null || visitor == null || room == null) {
             return;
         }
-        if (System.currentTimeMillis() >= exp || !USER_AGENT.equals(ua)) {
-            Log.i(TAG, "kept TV PoToken not taken: expired or another user agent");
+        if (System.currentTimeMillis() >= exp || !USER_AGENT.equals(ua)
+                || pot.length() > MAX_TRUSTED_POT_LENGTH) {
+            Log.i(TAG, "kept TV PoToken not taken: expired, another user agent, or untrusted length");
             return;
         }
         sessionPotBase64Url = pot;
@@ -246,8 +248,12 @@ public final class WebViewPoToken implements PoTokenProvider {
                 + ((exp - System.currentTimeMillis()) / 60000) + " min left");
     }
 
-    /** Writes the minted token at once, so the next run can take it. */
+    /** Writes a trusted minted token at once, so the next run can take it. */
     private void storeKeptToken(String pot) {
+        if (pot.length() > MAX_TRUSTED_POT_LENGTH) {
+            Log.i(TAG, "untrusted TV PoToken not kept: " + pot.length() + " chars");
+            return;
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString(KEY_POT, pot)
                 .putString(KEY_VISITOR, tvVisitorData)
@@ -302,8 +308,10 @@ public final class WebViewPoToken implements PoTokenProvider {
                         + (best == null ? -1 : best.length())
                         + " chars), attempt " + attempt + "/" + MAX_MINT_ATTEMPTS);
             }
-            if (best == null) {
-                throw new IllegalStateException("no poToken minted");
+            if (best == null || best.length() > MAX_TRUSTED_POT_LENGTH) {
+                throw new IllegalStateException(
+                        "no trusted poToken minted: "
+                                + (best == null ? -1 : best.length()) + " chars");
             }
             if (expirationMs <= System.currentTimeMillis()) {
                 throw new IllegalStateException("no integrity token expiry");
@@ -743,10 +751,11 @@ public final class WebViewPoToken implements PoTokenProvider {
      * and build the challenge object runBotGuard expects.
      */
     private String fetchAttChallenge() throws Exception {
-        // Measured on this box: tv_config -> SABR 200, /att/get -> SABR 403
-        // with an otherwise identical request. tv_config is therefore first.
+        // The reference forces the TV /att/get challenge for the TV session
+        // token; tv_config supplies only the BotGuard request key.
         // CHALLENGE_SOURCE (debug only) pins one source to compare runs.
-        String forced = CHALLENGE_SOURCE;        if ("att".equals(forced)) {
+        String forced = CHALLENGE_SOURCE;
+        if ("att".equals(forced)) {
             Log.i(TAG, "challenge: /att/get (TV) [forced]");
             return fetchAttGetChallenge();
         }
@@ -758,28 +767,16 @@ public final class WebViewPoToken implements PoTokenProvider {
                 return forcedHome.parsedChallenge;
             }
         }
-        String fromConfig = tvConfigChallenge;
-        if (fromConfig != null && fromConfig.contains("bgChallenge")) {
-            try {
-                Log.i(TAG, "challenge: tv_config");
+        if ("tvconfig".equals(forced)) {
+            String fromConfig = tvConfigChallenge;
+            if (fromConfig != null && fromConfig.contains("bgChallenge")) {
+                Log.i(TAG, "challenge: tv_config [forced]");
                 return buildChallenge(fromConfig);
-            } catch (Exception e) {
-                Log.w(TAG, "tv_config challenge failed: " + e);
             }
+            throw new IllegalStateException("tv_config challenge unavailable");
         }
-        try {
-            Log.i(TAG, "challenge: /att/get (TV)");
-            return fetchAttGetChallenge();
-        } catch (Exception e) {
-            Log.w(TAG, "/att/get (TV) failed: " + e);
-        }
-        HomeChallenge home = fetchHomeChallenge();
-        if (home != null) {
-            ytcfgJson = home.ytcfg;
-            Log.i(TAG, "challenge: homepage (ytcfg=" + (home.ytcfg != null) + ")");
-            return home.parsedChallenge;
-        }
-        throw new IllegalStateException("no BotGuard challenge available");
+        Log.i(TAG, "challenge: /att/get (TV)");
+        return fetchAttGetChallenge();
     }
 
     /** ytcfg of the homepage challenge; injected into BotGuard's global. */
