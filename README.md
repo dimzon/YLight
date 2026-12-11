@@ -77,6 +77,20 @@ R8-minified release APK: **~1.3 MB** (about 2.1 MB uncompressed, mostly
 `proguard-rules.pro` keeps the reflectively bound MediaServiceCore DTOs
 (fields, generic signatures, no-arg constructors) intact.
 
+## Icons and 3D model
+
+The launcher icon is rendered from the procedural Three.js gramophone in
+`tools/gramophone/` (446,764 triangles, 12-petal horn). The same source
+builds an offline interactive viewer.
+
+- `npm ci && npm run build` — standalone `index.html` viewer.
+- `npm run render:icon` — transparent 768×768 icon master.
+- `python build_launcher_icons.py` — adaptive icon resources.
+
+The foreground exists only at `mipmap-xxxhdpi`; the adaptive XML always wins,
+so no screen density can fall back to a stale bitmap. Details:
+`tools/gramophone/README.md`.
+
 ## Status and known limitations
 
 - Music home/search/radio use the guest WEB_REMIX surface. Where YouTube

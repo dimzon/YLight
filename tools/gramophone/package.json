@@ -1,0 +1,17 @@
+{
+  "name": "ylight-gramophone",
+  "private": true,
+  "type": "module",
+  "description": "Procedural Three.js gramophone for YLight's launcher icon and interactive viewer.",
+  "scripts": {
+    "build": "node build.mjs",
+    "render:icon": "node render-icon-master.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "playwright": "1.65.2"
+  }
+}

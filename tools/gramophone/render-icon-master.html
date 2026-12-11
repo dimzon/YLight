@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Gramophone icon master render</title>
+<style>
+  html, body { margin: 0; background: transparent; }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./node_modules/three/build/three.module.js",
+    "three/addons/": "./node_modules/three/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as T from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createGramophone, setHornFinish, countGramophone } from './gramophone.js';
+
+const SIZE = 768;
+
+const renderer = new T.WebGLRenderer({
+  alpha: true,
+  antialias: true,
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(1);
+renderer.setSize(SIZE, SIZE);
+renderer.setClearColor(0x000000, 0);
+renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+document.body.append(renderer.domElement);
+
+const scene = new T.Scene();
+const model = createGramophone();
+scene.add(model);
+
+const room = new RoomEnvironment();
+const pmrem = new T.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(room, 0.038).texture;
+room.dispose();
+pmrem.dispose();
+scene.environmentIntensity = 1.04;
+scene.environmentRotation.y = 0.86;
+
+function light(color, power, [x, y, z]) {
+  const lamp = new T.DirectionalLight(color, power);
+  lamp.position.set(x, y, z);
+  lamp.target.position.set(0, 2, 0);
+  scene.add(lamp, lamp.target);
+  return lamp;
+}
+
+light(0xffead6, 3.4, [-3, 6, 7]);
+light(0xe6f7ff, 1.25, [6, 4, 4]);
+light(0xffd5a0, 2.5, [0, 6, -5]);
+scene.add(new T.HemisphereLight(0xfff5e2, 0x8e7554, 1.48));
+
+// Orthographic framing keeps the silhouette predictable for the icon fitter.
+const camera = new T.OrthographicCamera(-3.6, 3.6, 3.6, -3.6, 0.1, 45);
+const target = new T.Vector3(0.03, 2.47, 0.37);
+
+function draw({ finish = 'gold', x = -1.55, y = 2.67, exposure = 1.24 } = {}) {
+  setHornFinish(model, finish);
+  camera.position.copy(target).add(new T.Vector3(x, y, 11));
+  camera.lookAt(target);
+  renderer.toneMappingExposure = exposure;
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/png');
+}
+
+window.draw = draw;
+window.counts = countGramophone(model);
+window.__ready = true;
+draw();
+</script>
+</html>
