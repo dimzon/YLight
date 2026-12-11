@@ -8,6 +8,7 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -33,6 +34,9 @@ public final class SearchTab {
     private final TrackAdapter adapter;
     private final EditText queryField;
     private final View filters;
+    private final View sourceRow;
+    private final TextView sourceLabel;
+    private final ImageView sourceIcon;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean showingHistory;
@@ -54,6 +58,9 @@ public final class SearchTab {
         View go = view.findViewById(R.id.search_go);
         list = view.findViewById(R.id.search_results);
         filters = view.findViewById(R.id.search_filters);
+        sourceRow = view.findViewById(R.id.search_source_row);
+        sourceLabel = view.findViewById(R.id.search_source);
+        sourceIcon = view.findViewById(R.id.search_source_icon);
         adapter = new TrackAdapter(activity);
         adapter.setOnTrackLongClick(new TrackAdapter.OnTrackLongClick() {
             @Override
@@ -284,11 +291,19 @@ public final class SearchTab {
                         result = loaded;
                         filterMode = FILTER_ALL;
                         applyFilter();
+                        setSource(result.fromMusic);
                         filters.setVisibility(View.VISIBLE);
                     }
                 });
             }
         });
+    }
+
+    private void setSource(boolean music) {
+        sourceLabel.setText(music ? R.string.source_music : R.string.source_youtube);
+        sourceIcon.setImageResource(music
+                ? R.drawable.ic_source_music : R.drawable.ic_source_youtube);
+        sourceRow.setVisibility(View.VISIBLE);
     }
 
     private void setFilterButton(int id, final int mode) {

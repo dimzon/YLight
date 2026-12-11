@@ -87,13 +87,22 @@ public final class YtMusic {
         public final List<MixCard> channels;
         public final List<MixCard> albums;
         public final List<MixCard> playlists;
+        /** True when the results came from the native YTM (WEB_REMIX) surface. */
+        public final boolean fromMusic;
 
         SearchResult(List<Track> tracks, List<MixCard> channels,
                      List<MixCard> albums, List<MixCard> playlists) {
+            this(tracks, channels, albums, playlists, true);
+        }
+
+        SearchResult(List<Track> tracks, List<MixCard> channels,
+                     List<MixCard> albums, List<MixCard> playlists,
+                     boolean fromMusic) {
             this.tracks = tracks;
             this.channels = channels;
             this.albums = albums;
             this.playlists = playlists;
+            this.fromMusic = fromMusic;
         }
     }
 
@@ -140,7 +149,7 @@ public final class YtMusic {
                     + " tracks, " + tv.channels.size() + " channels, "
                     + tv.playlists.size() + " playlists");
             return new SearchResult(tv.tracks, tv.channels,
-                    new ArrayList<MixCard>(), tv.playlists);
+                    new ArrayList<MixCard>(), tv.playlists, false);
         } catch (JSONException e) {
             throw new IOException("Search parse failed", e);
         }

@@ -35,6 +35,8 @@ public final class HomeTab {
     private final Activity activity;
     private final View view;
     private final TextView status;
+    private final TextView sourceLabel;
+    private final ImageView sourceIcon;
     private final LinearLayout sections;
     private final Button dailyMix;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -47,6 +49,8 @@ public final class HomeTab {
         this.activity = activity;
         view = LayoutInflater.from(activity).inflate(R.layout.home_tab, null);
         status = view.findViewById(R.id.home_status);
+        sourceLabel = view.findViewById(R.id.home_source);
+        sourceIcon = view.findViewById(R.id.home_source_icon);
         sections = view.findViewById(R.id.home_sections);
         dailyMix = view.findViewById(R.id.home_daily_mix);
         dailyMix.setOnClickListener(new View.OnClickListener() {
@@ -131,17 +135,21 @@ public final class HomeTab {
                         }
                         loaded = true;
                         if (finalSurface.hasMusicShelves()) {
+                            setSource(true);
                             status.setText(activity.getString(R.string.home_recommendations));
                             renderShelves(finalSurface.music.shelves);
                         } else if (finalSurface.fallbackShelves != null
                                 && !finalSurface.fallbackShelves.isEmpty()) {
+                            setSource(false);
                             renderFallback(finalSurface.fallbackShelves,
                                     finalSurface.fallbackVideos, finalSurface.notice);
                         } else if (finalSurface.fallbackVideos != null
                                 && !finalSurface.fallbackVideos.isEmpty()) {
+                            setSource(false);
                             renderFallback(null, finalSurface.fallbackVideos,
                                     finalSurface.notice);
                         } else {
+                            setSource(false);
                             // TV home is empty for this session: build mixes
                             // from the local play history instead.
                             loadLocalMixes(finalSurface.notice);
@@ -150,6 +158,14 @@ public final class HomeTab {
                 });
             }
         });
+    }
+
+    private void setSource(boolean music) {
+        sourceLabel.setText(music ? R.string.source_music : R.string.source_youtube);
+        sourceIcon.setImageResource(music
+                ? R.drawable.ic_source_music : R.drawable.ic_source_youtube);
+        sourceLabel.setVisibility(View.VISIBLE);
+        sourceIcon.setVisibility(View.VISIBLE);
     }
 
     /** Geo-blocked YTM: the notice (if any) plus the TV recommendations. */

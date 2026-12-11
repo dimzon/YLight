@@ -3,6 +3,8 @@
     <string name="app_name">Граммофонъ</string>
     <string name="tab_home">Home</string>
     <string name="home_loading">Loading recommendations…</string>
+    <string name="source_music">Music</string>
+    <string name="source_youtube">YouTube fallback</string>
     <string name="home_recommendations">For you</string>
     <string name="home_fallback">Recommended for you</string>
     <string name="home_failed">Failed to load</string>
