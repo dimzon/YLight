@@ -1,0 +1,239 @@
+package com.ylight.app.ui;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import com.ylight.app.R;
+import com.ylight.app.innertube.Track;
+import com.ylight.app.lyrics.Lyrics;
+import com.ylight.app.lyrics.LyricsCache;
+import com.ylight.app.lyrics.LyricsClient;
+import com.ylight.app.lyrics.TitleSplit;
+import com.ylight.app.player.PlaybackService;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Synced lyrics for the invoked track (LRCLIB via core). The active line is
+ * highlighted and auto-scrolled to the playback position; tapping a line
+ * seeks there. Plain lyrics (no timestamps) have no highlight or seek.
+ */
+public final class LyricsActivity extends Activity {
+
+    private static final String EXTRA_VIDEO_ID = "videoId";
+    private static final String EXTRA_TITLE = "title";
+    private static final String EXTRA_AUTHOR = "author";
+    private static final long TICK_MS = 300;
+
+    public static Intent intent(Activity activity, Track track) {
+        Intent intent = new Intent(activity, LyricsActivity.class);
+        intent.putExtra(EXTRA_VIDEO_ID, track.videoId);
+        intent.putExtra(EXTRA_TITLE, track.title);
+        intent.putExtra(EXTRA_AUTHOR, track.author);
+        return intent;
+    }
+
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    private TextView titleView;
+    private TextView artistView;
+    private TextView sourceView;
+    private TextView statusView;
+    private ListView list;
+    private LinesAdapter adapter;
+    private String videoId;
+    private List<Lyrics> synced;
+    private List<String> plain;
+    private int activeIndex = -2;
+
+    private final Runnable ticker = new Runnable() {
+        @Override
+        public void run() {
+            tick();
+            main.postDelayed(this, TICK_MS);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_lyrics);
+
+        titleView = findViewById(R.id.lyrics_title);
+        artistView = findViewById(R.id.lyrics_artist);
+        sourceView = findViewById(R.id.lyrics_source);
+        statusView = findViewById(R.id.lyrics_status);
+        list = findViewById(R.id.lyrics_lines);
+
+        videoId = getIntent().getStringExtra(EXTRA_VIDEO_ID);
+        String title = getIntent().getStringExtra(EXTRA_TITLE);
+        String author = getIntent().getStringExtra(EXTRA_AUTHOR);
+        titleView.setText(title != null ? title : "");
+        artistView.setText(author != null ? author : "");
+        setTitle(R.string.action_lyrics);
+
+        adapter = new LinesAdapter();
+        list.setAdapter(adapter);
+        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                if (synced != null && position >= 0 && position < synced.size()) {
+                    PlaybackService.seekToMs(synced.get(position).timeMs);
+                }
+            }
+        });
+
+        load(title, author);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        main.post(ticker);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        main.removeCallbacks(ticker);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        io.shutdownNow();
+    }
+
+    private void load(final String title, final String author) {
+        showStatus(R.string.lyrics_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                final LyricsCache cache = cache();
+                LyricsClient.Document doc = cache != null ? cache.load(videoId) : null;
+                if (doc == null) {
+                    TitleSplit split = TitleSplit.from(title, author);
+                    try {
+                        doc = new LyricsClient().fetch(split.track, split.artist);
+                    } catch (Exception e) {
+                        doc = null;
+                    }
+                    if (cache != null) {
+                        cache.save(videoId, doc);
+                    }
+                }
+                final LyricsClient.Document loaded = doc;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        show(loaded);
+                    }
+                });
+            }
+        });
+    }
+
+    private void show(LyricsClient.Document doc) {
+        if (doc == null || doc.isEmpty()) {
+            showStatus(R.string.lyrics_none);
+            return;
+        }
+        statusView.setVisibility(View.GONE);
+        sourceView.setVisibility(View.VISIBLE);
+        list.setVisibility(View.VISIBLE);
+        if (doc.isSynced()) {
+            synced = doc.synced;
+            plain = null;
+        } else {
+            synced = null;
+            plain = doc.plain;
+        }
+        adapter.notifyDataSetChanged();
+        tick();
+    }
+
+    private void showStatus(int resId) {
+        statusView.setText(resId);
+        statusView.setVisibility(View.VISIBLE);
+        list.setVisibility(View.GONE);
+    }
+
+    private void tick() {
+        if (synced == null || synced.isEmpty()) {
+            return;
+        }
+        // Only follow playback while the invoking track is the playing one.
+        Track playing = PlaybackService.currentTrack();
+        if (playing == null || videoId == null
+                || !videoId.equals(playing.videoId)) {
+            return;
+        }
+        int index = Lyrics.indexAt(synced, PlaybackService.currentPositionMs());
+        if (index != activeIndex) {
+            activeIndex = index;
+            adapter.notifyDataSetChanged();
+            if (index >= 0) {
+                list.smoothScrollToPositionFromTop(index, list.getHeight() / 3, 250);
+            }
+        }
+    }
+
+    private LyricsCache cache() {
+        try {
+            return new LyricsCache(new File(getFilesDir(), "lyrics"));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private final class LinesAdapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            if (synced != null) {
+                return synced.size();
+            }
+            return plain != null ? plain.size() : 0;
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return position;
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            TextView row;
+            if (convertView instanceof TextView) {
+                row = (TextView) convertView;
+            } else {
+                row = new TextView(LyricsActivity.this);
+                row.setPadding(4, 10, 4, 10);
+                row.setTextSize(17);
+            }
+            boolean active = synced != null && position == activeIndex;
+            row.setText(synced != null ? synced.get(position).text : plain.get(position));
+            row.setTypeface(active ? android.graphics.Typeface.DEFAULT_BOLD : null);
+            row.setTextColor(active ? 0xFFFF5252 : 0xFFE8E8E8);
+            return row;
+        }
+    }
+}

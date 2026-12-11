@@ -63,6 +63,12 @@
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:label="@string/app_name" />
 
+        <activity
+            android:name=".ui.LyricsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:label="@string/action_lyrics" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

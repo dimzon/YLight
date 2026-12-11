@@ -74,6 +74,7 @@ public final class TrackActions {
         labels.add(activity.getString(R.string.action_download));
         labels.add(activity.getString(R.string.action_cache));
         labels.add(activity.getString(R.string.action_radio));
+        labels.add(activity.getString(R.string.action_lyrics));
         labels.add(activity.getString(R.string.action_share));
         final String[] items = labels.toArray(new String[0]);
 
@@ -140,6 +141,8 @@ public final class TrackActions {
                                     Toast.LENGTH_SHORT).show();
                         } else if (action == 6) {
                             com.ylight.app.player.PlaybackService.requestRadio(activity, track);
+                        } else if (action == 7) {
+                            activity.startActivity(LyricsActivity.intent(activity, track));
                         } else {
                             share(activity, track);
                         }

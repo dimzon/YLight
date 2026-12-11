@@ -36,6 +36,10 @@
     <string name="settings_confirm_play_title">Спрашивать при активном воспроизведении</string>
     <string name="settings_confirm_play_summary">При тапе по треку спросит: играть сейчас, следующим или добавить в очередь — вместо замены очереди.</string>
     <string name="action_share">Поделиться</string>
+    <string name="action_lyrics">Текст песни</string>
+    <string name="lyrics_loading">Загрузка текста…</string>
+    <string name="lyrics_none">Текст не найден</string>
+    <string name="lyrics_source">Текст: LRCLIB</string>
     <string name="share_link">Ссылка</string>
     <string name="share_file">Файл (%1$s)</string>
     <string name="share_failed">Не удалось поделиться</string>

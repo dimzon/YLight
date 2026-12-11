@@ -36,6 +36,10 @@
     <string name="settings_confirm_play_title">Ask while something is playing</string>
     <string name="settings_confirm_play_summary">Tapping a track then asks: play now, play next, or add to the queue instead of replacing it.</string>
     <string name="action_share">Share</string>
+    <string name="action_lyrics">Lyrics</string>
+    <string name="lyrics_loading">Loading lyrics…</string>
+    <string name="lyrics_none">No lyrics found</string>
+    <string name="lyrics_source">Lyrics via LRCLIB</string>
     <string name="share_link">Link</string>
     <string name="share_file">File (%1$s)</string>
     <string name="share_failed">Could not share</string>
