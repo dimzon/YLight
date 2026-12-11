@@ -32,6 +32,10 @@ import java.util.concurrent.Executors;
  * seeks there. Plain lyrics (no timestamps) have no highlight or seek.
  */
 public final class LyricsActivity extends Activity {
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(com.ylight.app.Themes.wrap(base));
+    }
 
     private static final String EXTRA_VIDEO_ID = "videoId";
     private static final String EXTRA_TITLE = "title";
@@ -232,7 +236,7 @@ public final class LyricsActivity extends Activity {
             boolean active = synced != null && position == activeIndex;
             row.setText(synced != null ? synced.get(position).text : plain.get(position));
             row.setTypeface(active ? android.graphics.Typeface.DEFAULT_BOLD : null);
-            row.setTextColor(active ? 0xFFFF5252 : 0xFFE8E8E8);
+            row.setTextColor(getColor(active ? R.color.lyrics_active : R.color.text_primary));
             return row;
         }
     }

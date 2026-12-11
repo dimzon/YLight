@@ -1,7 +1,6 @@
 package com.ylight.app.ui;
 
 import android.app.Activity;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
@@ -347,7 +346,7 @@ public final class HomeTab {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(12, 10, 12, 10);
         layout.setGravity(Gravity.CENTER_VERTICAL);
-        layout.setBackgroundColor(Color.rgb(32, 32, 36));
+        layout.setBackgroundColor(activity.getColor(R.color.card_bg));
 
         if (card.thumbnailUrl != null && !card.thumbnailUrl.isEmpty()) {
             ImageView cover = new ImageView(activity);
@@ -361,7 +360,7 @@ public final class HomeTab {
         title.setText(card.title != null ? card.title : card.browseId);
         title.setTextSize(15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.WHITE);
+        title.setTextColor(activity.getColor(R.color.card_title));
         title.setMaxLines(2);
         layout.addView(title);
 
@@ -369,7 +368,7 @@ public final class HomeTab {
             TextView subtitle = new TextView(activity);
             subtitle.setText(card.subtitle);
             subtitle.setTextSize(12);
-            subtitle.setTextColor(Color.LTGRAY);
+            subtitle.setTextColor(activity.getColor(R.color.card_subtitle));
             subtitle.setMaxLines(1);
             layout.addView(subtitle);
         }

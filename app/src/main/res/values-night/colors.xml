@@ -4,4 +4,11 @@
     <color name="tab_bg">#1C1C1C</color>
     <color name="tab_inactive">#9A9A9A</color>
     <color name="player_icon">#FFFFFF</color>
+    <color name="text_primary">#F2F2F2</color>
+    <color name="text_secondary">#AAAAAA</color>
+    <color name="card_bg">#202024</color>
+    <color name="card_title">#FFFFFF</color>
+    <color name="card_subtitle">#CCCCCC</color>
+    <color name="divider">#33FFFFFF</color>
+    <color name="lyrics_active">#FF5252</color>
 </resources>

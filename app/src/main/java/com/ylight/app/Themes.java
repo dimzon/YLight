@@ -19,7 +19,10 @@ public final class Themes {
     }
 
     public static Context wrap(Context base) {
-        int mode = AppWiring.themeMode();
+        // attachBaseContext runs before onCreate (AppWiring.init), so the
+        // in-memory settings handle is still null on the first launch after
+        // an install; read the persisted mode directly instead.
+        int mode = AppWiring.themeModeFromDisk(base);
         if (mode == MODE_SYSTEM) {
             return base;
         }

@@ -77,7 +77,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="24dp"
-        android:background="#33333333" />
+        android:background="@color/divider" />
 
     <Switch
         android:id="@+id/settings_history"
@@ -140,7 +140,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="24dp"
-        android:background="#33333333" />
+        android:background="@color/divider" />
 
     <Switch
         android:id="@+id/settings_cache_auto"

@@ -360,6 +360,22 @@ public final class AppWiring {
         return settings != null ? settings.getInt(KEY_THEME_MODE, 0) : 0;
     }
 
+    /**
+     * Theme mode read straight from the persisted prefs, for
+     * {@code attachBaseContext} — which runs before {@link #init} has
+     * opened the settings handle, so {@link #themeMode()} still returns
+     * the system default there (the reason a chosen light theme silently
+     * rendered dark whenever the box itself was in night mode).
+     */
+    public static int themeModeFromDisk(Context context) {
+        try {
+            return context.getSharedPreferences("ylight_settings",
+                    Context.MODE_PRIVATE).getInt(KEY_THEME_MODE, 0);
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
     public static void setThemeMode(int mode) {
         if (settings != null) {
             settings.edit().putInt(KEY_THEME_MODE, mode).apply();
