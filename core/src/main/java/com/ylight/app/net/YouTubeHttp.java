@@ -10,17 +10,15 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 import com.ylight.app.innertube.CookieStore;
-import com.ylight.app.kvn.KvnOkHttp;
 
 /**
  * The one place YouTube traffic is configured and issued.
  *
  * Every HTTP call to YouTube (InnerTube JSON, the /tv page, tv_config,
  * att/get, GenerateIT, the player JS, SABR media) goes through this class:
- * proxy, cookie jar, timeouts, HTTP/1.1 and the KVN transport are decided
- * here and nowhere else. Call sites never build a client of their own - that
- * is how a client once ended up without the proxy and another without the
- * cookies.
+ * network mode, proxy, cookie jar, timeouts and HTTP/1.1 are decided here and
+ * nowhere else. Call sites never build a client of their own - that is how a
+ * client once ended up without the proxy and another without the cookies.
  */
 public final class YouTubeHttp {
 
@@ -30,6 +28,13 @@ public final class YouTubeHttp {
             MediaType.parse("application/json+protobuf");
     public static final MediaType PROTOBUF =
             MediaType.parse("application/x-protobuf");
+
+    private static final FakeSniDns TRICKS_DNS = new FakeSniDns();
+    private static final FakeSniSocketFactory TRICKS_SOCKETS = new FakeSniSocketFactory();
+    private static final FakeSniHostnameVerifier TRICKS_VERIFIER =
+            new FakeSniHostnameVerifier();
+    private static final javax.net.ssl.X509TrustManager TRICKS_TRUST =
+            platformTrustManager();
 
     private static volatile YouTubeHttp instance;
 
@@ -61,25 +66,57 @@ public final class YouTubeHttp {
         networkMode = com.ylight.app.core.UserSettingsStore.get().networkMode();
         java.net.Proxy proxy = proxy(networkMode);
         proxyConfigured = proxy != null;
+        boolean tricks = networkMode == com.ylight.app.core.UserSettings.NETWORK_TRICKS
+                && !proxyConfigured;
 
-        api = baseBuilder(proxy).build();
-        stream = baseBuilder(proxy)
+        api = tricks(baseBuilder(proxy), tricks).build();
+        stream = tricks(baseBuilder(proxy)
                 .readTimeout(0, TimeUnit.MILLISECONDS)
-                .writeTimeout(0, TimeUnit.MILLISECONDS)
+                .writeTimeout(0, TimeUnit.MILLISECONDS), tricks)
                 .build();
-
-        OkHttpClient.Builder kvn = baseBuilder(proxy);
-        // Only the explicit "tricks" mode installs KVN's DoH + fragmenting
-        // socket factory. System mode is plain system networking; proxy modes
-        // already route the traffic elsewhere and must not be bypassed.
-        if (networkMode == com.ylight.app.core.UserSettings.NETWORK_TRICKS
-                && !proxyConfigured) {
-            KvnOkHttp.install(kvn, null, dpiHosts());
-        }
-        stealth = kvn.build();
+        // The decoy-SNI client is the primary (and only) client in tricks
+        // mode; there is no separate "stealth" variant any more.
+        stealth = api;
     }
 
-    /** Hosts whose TLS ClientHello KVN fragments (DPI bypass). */
+    /**
+     * Applies the decoy-SNI transport: DoH resolution, a socket factory that
+     * rewrites the ClientHello SNI, and the hostname verifier that tolerates
+     * the related Google certificates for media/avatar frontends.
+     */
+    private static OkHttpClient.Builder tricks(OkHttpClient.Builder builder,
+                                               boolean tricks) {
+        if (!tricks) {
+            return builder;
+        }
+        return builder
+                .dns(TRICKS_DNS)
+                // OkHttp 3 refuses an SSLSocketFactory through socketFactory();
+                // the pair variant keeps the platform trust manager for the
+                // chain check while our factory only rewrites the SNI.
+                .sslSocketFactory(TRICKS_SOCKETS, TRICKS_TRUST)
+                .hostnameVerifier(TRICKS_VERIFIER);
+    }
+
+    /** The platform X509 trust manager (same roots the system uses). */
+    private static javax.net.ssl.X509TrustManager platformTrustManager() {
+        try {
+            javax.net.ssl.TrustManagerFactory factory =
+                    javax.net.ssl.TrustManagerFactory.getInstance(
+                            javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            factory.init((java.security.KeyStore) null);
+            for (javax.net.ssl.TrustManager manager : factory.getTrustManagers()) {
+                if (manager instanceof javax.net.ssl.X509TrustManager) {
+                    return (javax.net.ssl.X509TrustManager) manager;
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("platform trust manager unavailable", e);
+        }
+        throw new IllegalStateException("platform trust manager unavailable");
+    }
+
+    /** @deprecated KVN is no longer used by the tricks mode. */
     public static java.util.Set<String> dpiHosts() {
         return new java.util.LinkedHashSet<String>(java.util.Arrays.asList(
                 "youtube.com",

@@ -1,10 +1,10 @@
 # YLight — статус и план (2026-12-08)
 
 Минимальный GPL-3.0 клиент YouTube Music: чистая Java, без натив-кода и WebView в UI,
-Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-кэш без транскодинга.
+Classic Views, minSdk 26, device-code логин, fake-SNI DPI-bypass, офлайн-кэш без транскодинга.
 
 ## Сделано (коммиты)
-- Скелет, плеер + SABR-ядро, KVN DPI-bypass
+- Скелет, плеер + SABR-ядро, fake-SNI DPI-bypass (KVN удалён)
 - Логин device-code, аккаунт-библиотека, подсказки поиска, тема (system/light/dark)
 - Home fallback: ТВ-рекомендации при geo-блоке Music
 - Иконка (adaptive vinyl), опция скачивания M4A/MKA
@@ -120,8 +120,8 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
    `Системно (напрямую)` / `Обход DPI` / `HTTP-прокси` / `SOCKS-прокси`
    (`network_mode` 0..3; старый `proxy_enabled=true` миграцией становится
    HTTP-режимом). System — чистый OkHttp: системный DNS, настоящий SNI,
-   штатная проверка сертов, без KVN/DoH; tricks — KVN (пока), прокси-режимы —
-   HTTP CONNECT или SOCKS. Проверено на боксе 21: system грузит данные и
+   штатная проверка сертов, без DoH/подмены SNI; tricks — fake-SNI транспорт
+   (DoH + decoy SNI), прокси-режимы — HTTP CONNECT или SOCKS. Проверено на боксе 21: system грузит данные и
    отдаёт гео-фолбэк, HTTP прокси 21000 — нативный Music, SOCKS через
    тестовую цепочку SOCKS5→HTTP(2080) — данные идут.
 10. **Fake-SNI исследования (2026-12-11)**: DPI режет TLS по SNI, но Google/
@@ -138,8 +138,13 @@ Classic Views, minSdk 26, device-code логин, KVN DPI-bypass, офлайн-�
     SNI режется DPI) → для медиа нужна проверка цепочки с пином GTS.
     Правило SNI: `<rand>.google.com` для YouTube/ytimg/dns.google,
     `<rand>.io` для Cloudflare-youtubei (не-google SNI даёт googleapis-серт).
-    Внедрение fake-SNI транспорта в `YouTubeHttp` — следующий шаг, после него
-    KVN-фрагментатор можно удалить (при IP-blackhole остаётся прокси).
+    **Транспорт внедрён (2026-12-11)**: `FakeSni` (выбор decoy), `DohClient`
+    (wire-DoH через CF/Google с кэшем), `FakeSniDns`, `FakeSniSocketFactory`
+    (sslSocketFactory с платформенным trust manager), `FakeSniHostnameVerifier`
+    (медиа/аватары принимают related Google-серт). KVN-фрагментатор удалён.
+    Проверено на боксе 21 в режиме «Обход DPI» без прокси: Home грузится,
+    обложки i.ytimg.com идут, TV/WEB player 200, player JS 2.6 МБ скачан,
+    SABR-сессии качают сегменты с googlevideo (seq 1/2), трек играет.
 11. Релиз: R8-правила (есть), **release 2,16 МБ** (цель ≤3 МБ), smoke-тест
     release на боксе (SABR itag 251 играет), README/LICENSE/NOTICES есть,
     CI-релиз (`.github/workflows/release.yml`, Rutorushka-конвенция).

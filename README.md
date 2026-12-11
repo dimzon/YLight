@@ -15,13 +15,14 @@ No ads, no premium gating, no WebView, no native code beyond the platform.
 - `core/` — pure Java data layer (InnerTube client, YouTube Music parsers,
   vendored MediaServiceCore DTOs with @JsonPath binding, SABR/UMP port,
   device-code login with pluggable Storage). No Android APIs.
-- `app/` — Classic Views UI, Media3 playback service, DPI-bypass ("KVN")
-  networking glue. Tabs use presenters/controllers (`LibraryPresenter`,
-  `LoginController`, `HistoryController`); views only render and show dialogs.
-- KVN runs automatically, Rutorushka-style: requests go direct first, the
-  first connection failure silently promotes DoH + ClientHello fragmentation
-  and retries, and every later request stays on KVN. The strategy resets when
-  the network changes, so there is no manual switch.
+- `app/` — Classic Views UI, Media3 playback service, networking glue. Tabs
+  use presenters/controllers (`LibraryPresenter`, `LoginController`,
+  `HistoryController`); views only render and show dialogs.
+- Networking has four explicit modes in Settings: System (plain networking,
+  for normal networks or an OS-level tunnel), DPI bypass (DoH plus a decoy
+  SNI per connection: the blocked name never appears in the ClientHello while
+  the real Host/:authority still selects the site), HTTP proxy and SOCKS
+  proxy. The bypass transport lives in `core/net/FakeSni*` and `DohClient`.
 
 ## Library and offline
 

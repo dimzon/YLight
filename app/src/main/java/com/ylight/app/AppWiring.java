@@ -461,8 +461,8 @@ public final class AppWiring {
     }
 
     /**
-     * Automatic stealth (Rutorushka-style): start each network on the direct
-     * path and let InnerTube promote KVN after the first failure.
+     * Drops the clients on a network change so the next request rebuilds them
+     * for the currently selected network mode.
      */
     private static void resetStealthOnNetworkChange(Context context) {
         try {
