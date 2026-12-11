@@ -365,6 +365,49 @@ three pending responses without media`. Обновлённый bootstrap про�
 тела, поле 5 и путь повторов различались; причины не определяли.
 [/C:/Work/YM/mitm/pair-20261209-155557-4yo0rU/ylight.jsonl:31]
 
+### Свежие MITM-трассы с тем же аккаунтом
+
+Свежая пара снята на боксе 21 через цепочку системный/MITM `8899` →
+upstream `127.0.0.1:21000`, один аккаунт, один трек. Перед окнами удалялись
+только сохранённые PoToken/сессии и кэши; аккаунт не трогался. Сравнение
+выполнено офлайн по длинам, именам полей, хэшам и структуре protobuf,
+без значений токенов и подписанных URL.
+
+- `/player`: у SmartTube два запроса — TV `1600` B и WEB `1231` B.
+  У YLight девять запросов: предварительный ANDROID, основной TV `1609` B,
+  WEB `1233` B, а затем повторы TV/WEB при обновлении источника.
+  Основной TV-запрос YLight длиннее на 9 B; в нём `serviceIntegrityDimensions.poToken`
+  имеет длину 127 символов против 120 у SmartTube. `livingRoomPoTokenId`,
+  `visitorData`, `signatureTimestamp` и `cpn` в паре различаются как
+  сессионные значения. Ответы по составу форматов в основной паре совпадают:
+  22 адаптивных формата, тот же набор `itag`, тот же SABR-хост и тот же
+  набор имён query-параметров.
+- SABR: первый запрос выходит на один и тот же googlevideo-хост,
+  с одинаковым набором query-имён и одинаковыми заголовками по именам.
+  Длина тела YLight `1340` B против `1336` B у SmartTube. Разница целиком
+  внутри поля 5 (`ustreamer config`, −1 B у YLight) и поля 19
+  (`streamerContext`, +5 B у YLight). В поле 19 `clientInfo` совпадает
+  побайтно; разница — длина байтов PoToken внутри контекста: у YLight
+  95 B, у SmartTube 90 B, что соответствует длинам 127 и 120 символов
+  в base64url. Остальные подполя 5 и 19 совпадают по структуре и хэшам.
+- Ответы SABR: первые шесть ответов YLight и SmartTube побайтно совпадают
+  по длинам и составу UMP-частей. На седьмом запросе YLight сервер отвечает
+  `403` с пустым телом, далее чередуются `403` и короткие UMP-ответы
+  без медиа при статусе `2`. SmartTube на тех же позициях продолжает
+  получать медиа-ответы `200`.
+- `att/get`: у SmartTube есть отдельный запрос `398` B; у YLight его нет,
+  челлендж берётся из `tv_config`. Это оставшееся структурное отличие
+  преамбулы; само по себе оно ещё не доказано как причина отказа.
+
+Вывод шага: расхождение воспроизводится не форматом и не хостом, а сессией.
+Единственные воспроизводимые различия в паре — источник челленджа PoToken
+(`att/get` против `tv_config`) и длина PoToken (127 против 120).
+Следующий шаг — привести получение PoToken к эталонному пути и повторить
+живой прогон до и после 60 с.
+
+[yl-potlen]: ../app/src/main/java/com/ylight/app/potweb/WebViewPoToken.java#L101
+[yl-challenge]: ../app/src/main/java/com/ylight/app/potweb/WebViewPoToken.java#L745
+
 [st-solver]: /C:/Work/smarttube-lab/MediaServiceCore/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/videoinfo/VideoInfoServiceBase.java:73
 [st-url]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/manifest/SabrManifest.java:522
 [st-redirect]: /C:/Work/smarttube-lab/exoplayer-amzn-2.10.6/library/sabr/src/main/java/com/google/android/exoplayer2/source/sabr/parser/SabrStream.java:612
