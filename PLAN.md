@@ -10,7 +10,7 @@ Classic Views, minSdk 26, device-code логин, fake-SNI DPI-bypass, офла�
 - Иконка (adaptive vinyl), опция скачивания M4A/MKA
 - SABR: next-request-policy backoff (350b6bb)
 
-## В работе (незакоммичено)
+## Сделано ранее (2026-12-07..10, всё в коммитах)
 - **POT-инфраструктура (core)**: `PoTokenProvider`/`PoTokenStore` — кэш по identifier,
   TV-identity геттеры (`tvVisitorData()`, `livingRoomPoTokenId()`), JVM-тесты
 - **SabrBootstrap**: `visitorData` + `poToken` в стример-контексте (поле 2),
