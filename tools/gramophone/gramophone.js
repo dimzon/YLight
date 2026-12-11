@@ -66,8 +66,8 @@ function lettering(kind) {
       g.fillStyle = `rgba(224,182,109,${c * c * .18})`; g.fillRect(a * w, b * h, 1 + 3 * c, .8 + c * 2);
     }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = record ? '#d1b479' : '#d6b98a';
-    g.font = record ? 'italic 77px Georgia' : 'italic 143px Georgia';
-    g.fillText('Грамофонъ', w / 2, record ? 168 : 160, record ? 383 : 668);
+    g.font = record ? 'italic 70px Georgia' : 'italic 125px Georgia';
+    g.fillText('Граммофонъ', w / 2, record ? 168 : 160, record ? 383 : 668);
     g.font = record ? '19px Georgia' : '32px Georgia';
     g.fillText(record ? 'HIS MASTER’S VOICE' : 'T A L K I N G   M A C H I N E', w / 2, record ? 220 : 274);
     g.font = record ? '17px Georgia' : '23px Georgia';
@@ -211,7 +211,7 @@ export function setHornFinish(root, id) {
 }
 
 export function createGramophone() {
-  const root = new T.Group(); root.name = 'Грамофонъ · реконструкция по фотографии';
+  const root = new T.Group(); root.name = 'Граммофонъ · реконструкция по фотографии';
   const woodBase = woodMap(1.1, 1), woodPanel = woodMap(6.4, 1.24), woodTop = woodMap(2.7, .98);
   woodTop.wrapS = woodTop.wrapT = T.RepeatWrapping; woodTop.repeat.set(1.22, 1.45);
   const wood = phys(0xffe2b4, .38, 0, { map: woodBase, bumpMap: woodBase, bumpScale: .021, clearcoat: .32, clearcoatRoughness: .32 });
@@ -255,7 +255,7 @@ export function createGramophone() {
       tube(post, 'Oak reed carving', seq.map((yy, i) => v(s * (.088 + .006 * Math.sin(i / 7 * Math.PI)), yy, pos)), .011, wood, 18, 7);
     }
   }
-  const plate = group(cabinet, 'Эмалевая табличка «Грамофонъ»'); plate.position.set(.03, .674, .98);
+  const plate = group(cabinet, 'Эмалевая табличка «Граммофонъ»'); plate.position.set(.03, .674, .98);
   box(plate, 'Thin oxidized brass backing', .636, .341, .019, 0, 0, 0, brass);
   mesh(plate, 'Printed enamel face', new T.PlaneGeometry(.621, .325), phys(0xffffff, .51, .27, { map: lettering('plaque'), clearcoat: .2 })).position.z = .0105;
   for (const x of [-.283,.283]) for (const y of [-.128,.128]) screw(plate, v(x,y,.014), v(0,0,1), .014, brassLight, slot);
