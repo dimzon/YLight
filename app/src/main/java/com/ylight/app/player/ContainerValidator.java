@@ -10,7 +10,7 @@ import androidx.media3.extractor.PositionHolder;
 import androidx.media3.extractor.SeekMap;
 import androidx.media3.extractor.TrackOutput;
 import androidx.media3.extractor.DefaultExtractorInput;
-import androidx.media3.extractor.matroska.MatroskaExtractor;
+import androidx.media3.extractor.mkv.MatroskaExtractor;
 import androidx.media3.extractor.mp4.Mp4Extractor;
 
 import java.io.File;

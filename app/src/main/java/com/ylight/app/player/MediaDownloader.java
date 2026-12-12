@@ -93,7 +93,7 @@ public final class MediaDownloader {
                 }
             }
             try {
-                once(client, info.url, part, userAgent, visitor, listener);
+                once(client, info.url, part, info.mimeType, userAgent, visitor, listener);
                 return;
             } catch (IOException e) {
                 last = e;
@@ -122,7 +122,7 @@ public final class MediaDownloader {
         }
     }
 
-    private static void once(OkHttpClient client, String url, File part,
+    private static void once(OkHttpClient client, String url, File part, String mimeType,
                              String userAgent, String visitor, Listener listener)
             throws IOException {
         long existing = part.exists() ? part.length() : 0;
@@ -132,7 +132,7 @@ public final class MediaDownloader {
             // googlevideo URLs are bound to the player session identity.
             builder.header("X-Goog-Visitor-Id", visitor);
         }
-        if (existing > 0 && !looksLikeContainer(part, info.mimeType)) {
+        if (existing > 0 && !looksLikeContainer(part, mimeType)) {
             // Stale partial from another stream/format: appending would
             // produce a franken-file no extractor can read. Start fresh.
             part.delete();
