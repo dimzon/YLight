@@ -1122,7 +1122,7 @@ public final class PlaybackService extends MediaSessionService {
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onPlayerError(androidx.media3.common.PlaybackException error) {
-            Log.w(TAG, "playback error: " + error.errorCodeName + ": " + error, error);
+            Log.w(TAG, "playback error code=" + error.errorCode + ": " + error, error);
             // Broken local download (corrupt/truncated file): evict the
             // download entry once and re-resolve this track from cache/stream.
             Track cur = currentTrack();
