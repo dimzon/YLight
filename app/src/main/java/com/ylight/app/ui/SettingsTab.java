@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -22,6 +23,7 @@ import com.ylight.app.AppWiring;
 import com.ylight.app.HistoryController;
 import com.ylight.app.LoginController;
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 import com.ylight.app.cache.CacheManager;
 
 import java.util.Locale;
@@ -54,6 +56,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final TextView cacheUsage;
     private final Button cacheClear;
     private final Button theme;
+    private final Button accent;
     private final Button clearYoutubeHistory;
     private final Button networkButton;
     private final LoginController login = new LoginController();
@@ -84,6 +87,7 @@ public final class SettingsTab implements LoginController.Listener {
         cacheUsage = view.findViewById(R.id.settings_cache_usage);
         cacheClear = view.findViewById(R.id.settings_cache_clear);
         theme = view.findViewById(R.id.settings_theme);
+        accent = view.findViewById(R.id.settings_accent_color);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
         networkButton = view.findViewById(R.id.settings_network);
 
@@ -236,6 +240,31 @@ public final class SettingsTab implements LoginController.Listener {
             }
         });
         updateThemeLabel();
+        updateAccentLabel();
+        accent.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String[] labels = {
+                        activity.getString(R.string.accent_teal),
+                        activity.getString(R.string.accent_gold),
+                        activity.getString(R.string.accent_red),
+                        activity.getString(R.string.accent_copper)
+                };
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.settings_accent_color)
+                        .setItems(labels, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                if (AppWiring.accentIndex() != which) {
+                                    AppWiring.setAccentIndex(which);
+                                    updateAccentLabel();
+                                    activity.recreate();
+                                }
+                            }
+                        })
+                        .show();
+            }
+        });
         theme.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -660,5 +689,19 @@ public final class SettingsTab implements LoginController.Listener {
                 : mode == 2 ? R.string.theme_dark : R.string.theme_system;
         theme.setText(activity.getString(R.string.settings_theme)
                 + ": " + activity.getString(label));
+    }
+
+    private void updateAccentLabel() {
+        int[] labels = {
+                R.string.accent_teal, R.string.accent_gold,
+                R.string.accent_red, R.string.accent_copper};
+        int index = AppWiring.accentIndex();
+        accent.setText(activity.getString(R.string.settings_accent_color)
+                + ": " + activity.getString(labels[index]));
+        ColorStateList tint = ColorStateList.valueOf(Themes.accentColor(activity));
+        historySwitch.setThumbTintList(tint);
+        confirmPlaySwitch.setThumbTintList(tint);
+        cacheAuto.setThumbTintList(tint);
+        cacheMobile.setThumbTintList(tint);
     }
 }

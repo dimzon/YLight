@@ -192,6 +192,11 @@
     <string name="theme_system">Системная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
+    <string name="settings_accent_color">Акцентный цвет</string>
+    <string name="accent_teal">Бирюза</string>
+    <string name="accent_gold">Золото</string>
+    <string name="accent_red">Красный</string>
+    <string name="accent_copper">Медь</string>
     <string name="quality_medium">Среднее</string>
     <string name="quality_low">Низкое</string>
     <string name="settings_clear_youtube_history">Очистить историю YouTube</string>

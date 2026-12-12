@@ -192,6 +192,11 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="settings_accent_color">Accent color</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_copper">Copper</string>
     <string name="quality_medium">Medium</string>
     <string name="quality_low">Low</string>
     <string name="settings_clear_youtube_history">Clear YouTube watch history</string>
