@@ -2,6 +2,12 @@ package com.ylight.app.player;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ComponentName;
+
+import androidx.media3.session.MediaController;
+import androidx.media3.session.SessionToken;
+
+import com.google.common.util.concurrent.ListenableFuture;
 import android.content.DialogInterface;
 import android.content.pm.ActivityInfo;
 import android.content.res.ColorStateList;
@@ -62,6 +68,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private SpectrumRenderer vizRenderer;
     private final SpectrumSource vizSource = new SpectrumSource();
     private boolean vizOverlayOn;
+    private ListenableFuture<MediaController> controllerFuture;
     private boolean showInfo;
     private int dragFromPosition = -1;
     private float dragStartRawY;
@@ -336,6 +343,14 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     @Override
     protected void onStart() {
         super.onStart();
+        // Revive the service if it stopped at a queue end; its
+        // onCreate restores the persisted queue this screen reads.
+        startService(new android.content.Intent(this, PlaybackService.class));
+        // A live controller keeps the session/service from stopping
+        // itself when playback reaches the end of the timeline.
+        SessionToken token = new SessionToken(this,
+                new ComponentName(this, PlaybackService.class));
+        controllerFuture = MediaController.Builder(this, token).buildAsync();
         PlaybackService.addListener(this);
         main.post(tick);
     }
@@ -344,6 +359,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     protected void onStop() {
         PlaybackService.removeListener(this);
         main.removeCallbacks(tick);
+        if (controllerFuture != null) {
+            MediaController.releaseFuture(controllerFuture);
+            controllerFuture = null;
+        }
         super.onStop();
     }
 

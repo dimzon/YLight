@@ -539,6 +539,11 @@ public final class PlaybackService extends MediaSessionService {
             playAtQueueIndex(svc.queueIndex);
             return;
         }
+        if (svc.player.getPlaybackState() == Player.STATE_ENDED) {
+            svc.player.seekTo(0);
+            svc.player.play();
+            return;
+        }
         if (svc.player.isPlaying()) {
             svc.player.pause();
         } else {
@@ -1119,7 +1124,65 @@ public final class PlaybackService extends MediaSessionService {
         return false;
     }
 
+    /** Timeline exhausted: move to the next logical queue item (or radio). */
+    private void advanceAfterEnd() {
+        final int next;
+        synchronized (queue) {
+            if (queue.isEmpty()) {
+                return;
+            }
+            if (player.getRepeatMode() == Player.REPEAT_MODE_ALL) {
+                next = 0;
+            } else if (queueIndex + 1 < queue.size()) {
+                next = queueIndex + 1;
+            } else {
+                next = -1;
+            }
+        }
+        if (next >= 0) {
+            playAtQueueIndex(next);
+            return;
+        }
+        if (UserSettingsStore.get().radioSeedEnabled()) {
+            final Track last;
+            synchronized (queue) {
+                last = queue.get(queue.size() - 1);
+            }
+            executor.execute(() -> {
+                try {
+                    java.util.List<Track> radio =
+                            com.ylight.app.innertube.YtMusic.radio(last.videoId);
+                    int firstNew = -1;
+                    synchronized (queue) {
+                        for (Track t : radio) {
+                            if (!containsVideo(t.videoId)) {
+                                if (firstNew < 0) {
+                                    firstNew = queue.size();
+                                }
+                                queue.add(t);
+                            }
+                        }
+                        if (firstNew >= 0) {
+                            queueVersion++;
+                        }
+                    }
+                    if (firstNew >= 0) {
+                        playAtQueueIndex(firstNew);
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "radio continuation failed: " + e);
+                }
+            });
+        }
+    }
+
     private final Player.Listener playerListener = new Player.Listener() {
+        @Override
+        public void onPlaybackStateChanged(int state) {
+            if (state == Player.STATE_ENDED) {
+                advanceAfterEnd();
+            }
+        }
         @Override
         public void onPlayerError(androidx.media3.common.PlaybackException error) {
             Log.w(TAG, "playback error code=" + error.errorCode + ": " + error, error);
@@ -1266,6 +1329,7 @@ public final class PlaybackService extends MediaSessionService {
             player.setMediaItem(item);
             player.prepare();
             player.play();
+            appendNextIfNeeded();
             savePlaybackState(true);
         });
 
