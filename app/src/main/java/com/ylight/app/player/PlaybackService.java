@@ -783,9 +783,11 @@ public final class PlaybackService extends MediaSessionService {
                 queueIndex = newCurrent;
                 if ((fromInWindow || toInWindow) && currentItem != null) {
                     // The move crosses the resolved window: rebuild it around the current track.
+                    // Offset first: transition callbacks fire synchronously during
+                    // clear/set and recompute queueIndex from it.
+                    playerQueueOffset = newCurrent;
                     player.clearMediaItems();
                     player.setMediaItem(currentItem, positionMs);
-                    playerQueueOffset = newCurrent;
                     player.prepare();
                     player.setPlayWhenReady(wasPlaying);
                 } else {
