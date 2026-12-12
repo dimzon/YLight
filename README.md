@@ -13,6 +13,11 @@
   <img src="docs/assets/screens/settings.png" width="240" alt="Настройки">
 </p>
 
+<p align="center">
+  <img src="docs/assets/screens/visualizer-overlay.png" width="240" alt="Визуализатор поверх обложки">
+  <img src="docs/assets/screens/visualizer-spectro.png" width="240" alt="Спектрограмма">
+</p>
+
 ## Возможности
 
 - **Мгновенное воспроизведение** — тап по другому треку
