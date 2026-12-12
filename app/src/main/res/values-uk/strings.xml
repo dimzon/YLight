@@ -27,6 +27,7 @@
     <string name="player_sleep">Таймер сну</string>
     <string name="player_radio">Радіо</string>
     <string name="player_info_toggle">Інформація про потік</string>
+    <string name="player_drag_handle">Перетягнути для сортування</string>
     <string name="player_info_bitrate">Бітрейт: %1$s</string>
     <string name="player_info_codec">Кодек: %1$s</string>
     <string name="player_info_itag">Itag: %1$d</string>

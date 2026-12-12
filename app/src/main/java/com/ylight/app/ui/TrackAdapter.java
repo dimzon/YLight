@@ -2,6 +2,7 @@ package com.ylight.app.ui;
 
 import android.app.Activity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -26,10 +27,24 @@ public final class TrackAdapter extends BaseAdapter {
         void onLongClick(Track track, int position);
     }
 
+    public interface OnDragHandleTouch {
+        boolean onDragTouch(View handle, MotionEvent event, int position);
+    }
+
     private OnTrackLongClick longClick;
+    private OnDragHandleTouch dragTouch;
+    private boolean dragHandleEnabled;
 
     public void setOnTrackLongClick(OnTrackLongClick listener) {
         this.longClick = listener;
+    }
+
+    public void setDragHandleEnabled(boolean enabled) {
+        this.dragHandleEnabled = enabled;
+    }
+
+    public void setOnDragHandleTouch(OnDragHandleTouch listener) {
+        this.dragTouch = listener;
     }
 
     public TrackAdapter(Activity activity) {
@@ -109,6 +124,26 @@ public final class TrackAdapter extends BaseAdapter {
                 return false;
             }
         });
+        ImageView drag = row.findViewById(R.id.track_drag);
+        drag.setVisibility(dragHandleEnabled ? View.VISIBLE : View.GONE);
+        if (dragHandleEnabled) {
+            drag.setOnTouchListener(new View.OnTouchListener() {
+                @Override
+                public boolean onTouch(View v, MotionEvent event) {
+                    return dragTouch != null && dragTouch.onDragTouch(v, event, itemPosition);
+                }
+            });
+            // The handle's own gestures never open the row menu.
+            drag.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    return true;
+                }
+            });
+        } else {
+            drag.setOnTouchListener(null);
+            drag.setOnLongClickListener(null);
+        }
         return row;
     }
 }

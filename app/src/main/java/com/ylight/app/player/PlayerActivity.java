@@ -7,6 +7,7 @@ import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.ListView;
@@ -53,6 +54,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private TextView infoOverlay;
     private ImageView infoToggle;
     private boolean showInfo;
+    private int dragFromPosition = -1;
+    private float dragStartRawY;
+    private int dragRowHeightPx;
+    private View dragRowView;
     private SeekBar seekBar;
     private ListView queueList;
     private TrackAdapter queueAdapter;
@@ -95,6 +100,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         seekBar = findViewById(R.id.player_seek);
         queueList = findViewById(R.id.player_queue);
         queueAdapter = new TrackAdapter(this);
+        queueAdapter.setDragHandleEnabled(true);
+        queueAdapter.setOnDragHandleTouch(new TrackAdapter.OnDragHandleTouch() {
+            @Override
+            public boolean onDragTouch(View handle, MotionEvent event, int position) {
+                return onQueueDragTouch(handle, event, position);
+            }
+        });
         queueList.setAdapter(queueAdapter);
 
         prev.setOnClickListener(new View.OnClickListener() {
@@ -410,6 +422,55 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             return getString(R.string.player_info_sabr);
         }
         return getString(R.string.player_info_network);
+    }
+
+    private boolean onQueueDragTouch(View handle, MotionEvent event, int position) {
+        View row = (View) handle.getParent();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                dragFromPosition = position;
+                dragStartRawY = event.getRawY();
+                dragRowView = row;
+                dragRowHeightPx = row.getHeight() > 0 ? row.getHeight()
+                        : (int) (56 * getResources().getDisplayMetrics().density);
+                row.setTranslationZ(16 * getResources().getDisplayMetrics().density);
+                handle.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (dragRowView != null) {
+                    dragRowView.setTranslationY(event.getRawY() - dragStartRawY);
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (dragFromPosition >= 0) {
+                    int dy = (int) Math.round(event.getRawY() - dragStartRawY);
+                    int target = dragFromPosition + (dragRowHeightPx > 0
+                            ? Math.round((float) dy / dragRowHeightPx) : 0);
+                    target = Math.max(0, Math.min(target, queueAdapter.tracks.size() - 1));
+                    int from = dragFromPosition;
+                    endQueueDrag();
+                    dragFromPosition = -1;
+                    if (target != from) {
+                        PlaybackService.moveQueueItem(from, target);
+                    }
+                    refresh();
+                }
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                endQueueDrag();
+                dragFromPosition = -1;
+                return true;
+            default:
+                return dragFromPosition >= 0;
+        }
+    }
+
+    private void endQueueDrag() {
+        if (dragRowView != null) {
+            dragRowView.setTranslationY(0);
+            dragRowView.setTranslationZ(0);
+            dragRowView = null;
+        }
     }
 
     private static void tint(ImageView view, int color) {
