@@ -1,6 +1,9 @@
 package com.ylight.app.library;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Local library index: liked tracks, play history and playlists.
@@ -107,6 +110,24 @@ public interface LibraryRepository {
     void removeDownloaded(String videoId);
 
     Item findById(String videoId);
+
+    /**
+     * Ids from the given set that have a downloaded local file.
+     * Default impl probes one by one; stores override with a batch query.
+     */
+    default Set<String> downloadedIds(Collection<String> videoIds) {
+        Set<String> out = new HashSet<>();
+        if (videoIds != null) {
+            for (String id : videoIds) {
+                Item item = id != null ? findById(id) : null;
+                if (item != null && item.filePath != null
+                        && new java.io.File(item.filePath).length() > 0) {
+                    out.add(id);
+                }
+            }
+        }
+        return out;
+    }
 
     // --------------------------------------------------------------- playlists
 

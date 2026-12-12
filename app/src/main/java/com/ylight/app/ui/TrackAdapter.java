@@ -15,16 +15,25 @@ import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.cache.CacheProvider;
+import com.ylight.app.cache.CacheStore;
+import com.ylight.app.library.LibraryProvider;
+import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.PlaybackService;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Minimal two-line list adapter over framework ListView. */
 public final class TrackAdapter extends BaseAdapter {
 
     private final Activity activity;
     public final List<Track> tracks = new ArrayList<Track>();
+    private final Set<String> downloadedIds = new HashSet<>();
+    private final Set<String> cachedIds = new HashSet<>();
+    private android.graphics.drawable.Drawable rippleBackground;
 
     public interface OnTrackLongClick {
         void onLongClick(Track track, int position);
@@ -57,7 +66,51 @@ public final class TrackAdapter extends BaseAdapter {
     public void setTracks(List<Track> tracks) {
         this.tracks.clear();
         this.tracks.addAll(tracks);
+        refreshBadges();
         notifyDataSetChanged();
+    }
+
+    /** Rebuilds downloaded/cached badge sets with two IN queries. */
+    public void refreshBadges() {
+        downloadedIds.clear();
+        cachedIds.clear();
+        if (tracks.isEmpty()) {
+            return;
+        }
+        List<String> ids = new ArrayList<>(tracks.size());
+        for (Track t : tracks) {
+            if (t.videoId != null) {
+                ids.add(t.videoId);
+            }
+        }
+        try {
+            LibraryRepository repo = LibraryProvider.get();
+            if (repo != null) {
+                downloadedIds.addAll(repo.downloadedIds(ids));
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            CacheStore cache = CacheProvider.get();
+            if (cache != null) {
+                cachedIds.addAll(cache.cachedIds(ids));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private android.graphics.drawable.Drawable rippleBackground() {
+        if (rippleBackground == null) {
+            android.content.res.TypedArray ta = activity.getTheme()
+                    .obtainStyledAttributes(
+                            new int[]{android.R.attr.selectableItemBackground});
+            try {
+                rippleBackground = ta.getDrawable(0);
+            } finally {
+                ta.recycle();
+            }
+        }
+        return rippleBackground;
     }
 
     @Override
@@ -118,15 +171,28 @@ public final class TrackAdapter extends BaseAdapter {
                     && track.videoId.equals(now.videoId);
         } catch (Exception ignored) {
         }
+        int accent = Themes.accentColor(activity);
         if (current) {
-            int accent = Themes.accentColor(activity);
-            row.setBackgroundColor((accent & 0x00FFFFFF) | (0x33 << 24));
+            row.setBackground(new android.graphics.drawable.ColorDrawable(
+                    (accent & 0x00FFFFFF) | (0x33 << 24)));
             title.setTextColor(accent);
             title.setTypeface(Typeface.DEFAULT_BOLD);
         } else {
-            row.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            row.setBackground(rippleBackground());
             title.setTextColor(activity.getColor(R.color.text_primary));
             title.setTypeface(Typeface.DEFAULT);
+        }
+        boolean downloaded = downloadedIds.contains(track.videoId);
+        boolean cached = !downloaded && cachedIds.contains(track.videoId);
+        ImageView dlBadge = row.findViewById(R.id.track_badge_downloaded);
+        dlBadge.setVisibility(downloaded ? View.VISIBLE : View.GONE);
+        if (downloaded) {
+            dlBadge.setColorFilter(accent);
+        }
+        ImageView cacheBadge = row.findViewById(R.id.track_badge_cached);
+        cacheBadge.setVisibility(cached ? View.VISIBLE : View.GONE);
+        if (cached) {
+            cacheBadge.setColorFilter(activity.getColor(R.color.text_secondary));
         }
         String thumbUrl = thumbUrlFor(track, "mqdefault");
         boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();

@@ -1,6 +1,9 @@
 package com.ylight.app.cache;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Persistent index of automatic cache entries and their download queue.
@@ -10,6 +13,21 @@ import java.util.List;
 public interface CacheStore {
 
     CacheEntry findEntry(String videoId);
+
+    /** Ids from the given set that have a usable cache file on disk. */
+    default Set<String> cachedIds(Collection<String> videoIds) {
+        Set<String> out = new HashSet<>();
+        if (videoIds != null) {
+            for (String id : videoIds) {
+                CacheEntry e = id != null ? findEntry(id) : null;
+                if (e != null && e.filePath != null
+                        && new java.io.File(e.filePath).length() > 0) {
+                    out.add(id);
+                }
+            }
+        }
+        return out;
+    }
 
     /** Inserts or replaces the entry for its video id. */
     void putEntry(CacheEntry entry);
