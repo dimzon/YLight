@@ -24,11 +24,12 @@ import javax.microedition.khronos.opengles.GL10;
 public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     public static final int MODE_BARS = 0;
-    public static final int MODE_CURVE = 1;
-    public static final int MODE_SPECTRO = 2;
-    public static final int MODE_WATERFALL = 3;
-    public static final int MODE_WAVEFORM = 4;
-    public static final int MODE_VU = 5;
+    public static final int MODE_FLAME = 1;
+    public static final int MODE_CURVE = 2;
+    public static final int MODE_SPECTRO = 3;
+    public static final int MODE_WATERFALL = 4;
+    public static final int MODE_WAVEFORM = 5;
+    public static final int MODE_VU = 6;
 
     public static final String[] THEME_NAMES = {
             "MIDNIGHT", "PHOSPHOR", "EMBER", "VAPOR", "ARCTIC"};
@@ -99,6 +100,20 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private final float[] vuDispPeak = {-60f, -60f};
     private final float[] vuDispRms = {-60f, -60f};
     private final float[] vuTarget = new float[4];
+
+    // Flame particle simulation (bars as tongues of flame).
+    private static final int FLAME_MAX = 1400;
+    private final float[] fX = new float[FLAME_MAX];
+    private final float[] fY = new float[FLAME_MAX];
+    private final float[] fVx = new float[FLAME_MAX];
+    private final float[] fVy = new float[FLAME_MAX];
+    private final float[] fLife = new float[FLAME_MAX];
+    private final float[] fMaxLife = new float[FLAME_MAX];
+    private final float[] fSize = new float[FLAME_MAX];
+    private final float[] emitAcc = new float[BARS];
+    private int flameAlive;
+    private long lastFlameMs;
+    private final java.util.Random flameRand = new java.util.Random(1234);
 
     private final float[] verts = new float[MAX_VERTS * STRIDE];
     private final FloatBuffer buffer = ByteBuffer
@@ -464,6 +479,9 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             case MODE_BARS:
                 drawBars();
                 break;
+            case MODE_FLAME:
+                drawFlame();
+                break;
             default:
                 drawCurve();
                 break;
@@ -531,6 +549,102 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             float py = baseY + peaks[i] * maxH;
             vi = quad(vi, x0, py, x1, py + 0.014f,
                     1f, 1f, 1f, 0.85f, 1f, 1f, 1f, 0.85f);
+        }
+        drawColored(vi, -1);
+    }
+
+    private void drawFlame() {
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastFlameMs == 0 ? 0.016f
+                : Math.min((nowMs - lastFlameMs) / 1000f, 0.05f);
+        lastFlameMs = nowMs;
+        float baseY = -0.78f;
+        float maxH = 1.42f;
+        float step = 1.88f / BARS;
+        // Spawn from bar tops, rate proportional to level.
+        for (int i = 0; i < BARS; i++) {
+            emitAcc[i] += smooth[i] * dt * 7f;
+            while (emitAcc[i] >= 1f && flameAlive < FLAME_MAX) {
+                emitAcc[i] -= 1f;
+                int p = flameAlive++;
+                float cx = -0.94f + (i + 0.5f) * step;
+                float top = baseY + smooth[i] * maxH;
+                fX[p] = cx + (flameRand.nextFloat() - 0.5f) * step * 0.7f;
+                fY[p] = top;
+                fVx[p] = (flameRand.nextFloat() - 0.5f) * 0.06f;
+                fVy[p] = 0.38f + flameRand.nextFloat() * 0.30f + smooth[i] * 0.25f;
+                fMaxLife[p] = 0.55f + flameRand.nextFloat() * 0.85f;
+                fLife[p] = fMaxLife[p];
+                fSize[p] = 0.013f + flameRand.nextFloat() * 0.017f;
+            }
+            if (emitAcc[i] > 4f) {
+                emitAcc[i] = 4f;
+            }
+        }
+        // Simulate: rise, buoyant acceleration, sinusoidal wander, drag.
+        for (int p = flameAlive - 1; p >= 0; p--) {
+            fLife[p] -= dt;
+            if (fLife[p] <= 0f) {
+                int last = --flameAlive;
+                fX[p] = fX[last];
+                fY[p] = fY[last];
+                fVx[p] = fVx[last];
+                fVy[p] = fVy[last];
+                fLife[p] = fLife[last];
+                fMaxLife[p] = fMaxLife[last];
+                fSize[p] = fSize[last];
+                continue;
+            }
+            fVy[p] += 0.55f * dt;
+            fVx[p] += (float) Math.sin(nowMs * 0.004 + p * 1.7) * 0.35f * dt;
+            fVx[p] *= Math.max(0f, 1f - 1.8f * dt);
+            fX[p] += fVx[p] * dt;
+            fY[p] += fVy[p] * dt;
+        }
+        int vi = 0;
+        // Dim bars under the flames for structure.
+        for (int i = 0; i < BARS; i++) {
+            float h = Math.max(smooth[i] * maxH, 0.012f);
+            float x0 = -0.94f + i * step + step * 0.09f;
+            float x1 = -0.94f + (i + 1) * step - step * 0.09f;
+            vi = quad(vi, x0, baseY, x1, baseY + h,
+                    colLow[0], colLow[1], colLow[2], 0.35f,
+                    colHigh[0], colHigh[1], colHigh[2], 0.35f);
+        }
+        // Particles: glow pass, then core pass. Fire ramp by age:
+        // white -> yellow -> orange -> deep red.
+        for (int pass = 0; pass < 2; pass++) {
+            float scalePass = pass == 0 ? 2.6f : 1f;
+            float alphaPass = pass == 0 ? 0.16f : 0.95f;
+            for (int p = 0; p < flameAlive; p++) {
+                float ageFrac = 1f - fLife[p] / fMaxLife[p];
+                float lifeCurve = (float) Math.sin(Math.PI * clamp01(ageFrac * 1.05f));
+                float sizeGrow = (float) Math.pow(Math.sin(Math.PI
+                        * clamp01(ageFrac * 1.1f)), 0.7);
+                float s = fSize[p] * (0.4f + sizeGrow) * scalePass;
+                float r;
+                float g;
+                float b;
+                if (ageFrac < 0.35f) {
+                    float t = ageFrac / 0.35f;
+                    r = 1f;
+                    g = 0.96f - 0.18f * t;
+                    b = 0.85f - 0.60f * t;
+                } else if (ageFrac < 0.7f) {
+                    float t = (ageFrac - 0.35f) / 0.35f;
+                    r = 1f;
+                    g = 0.78f - 0.36f * t;
+                    b = 0.25f - 0.17f * t;
+                } else {
+                    float t = (ageFrac - 0.7f) / 0.3f;
+                    r = 1f - 0.45f * t;
+                    g = 0.42f - 0.34f * t;
+                    b = 0.08f - 0.06f * t;
+                }
+                float a = alphaPass * lifeCurve;
+                vi = quad(vi, fX[p] - s, fY[p] - s, fX[p] + s, fY[p] + s,
+                        r, g, b, a, r, g, b, a);
+            }
         }
         drawColored(vi, -1);
     }

@@ -32,7 +32,7 @@ public final class VisualizerActivity extends Activity
     private TextView titleView;
     private SpectrumRenderer spectrumRenderer;
     private final SpectrumSource spectrumSource = new SpectrumSource();
-    private final TextView[] modeButtons = new TextView[6];
+    private final TextView[] modeButtons = new TextView[7];
     private TextView themeButton;
 
     @Override
@@ -84,7 +84,7 @@ public final class VisualizerActivity extends Activity
         modes.setOrientation(LinearLayout.VERTICAL);
         modes.setGravity(Gravity.CENTER_VERTICAL);
         int[] labelRes = {
-                R.string.viz_mode_bars,
+                R.string.viz_mode_bars, R.string.viz_mode_flame,
                 R.string.viz_mode_spectrum, R.string.viz_mode_spectro,
                 R.string.viz_mode_waterfall, R.string.viz_mode_waveform,
                 R.string.viz_mode_vu};

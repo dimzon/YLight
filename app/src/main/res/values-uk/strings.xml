@@ -31,6 +31,7 @@
     <string name="player_visualizer_fullscreen">На весь екран</string>
     <string name="player_visualizer_hint">Натисніть будь-де, щоб вийти</string>
     <string name="viz_mode_bars">Бары</string>
+    <string name="viz_mode_flame">Полум'я</string>
     <string name="viz_mode_spectrum">Спектр</string>
     <string name="viz_mode_spectro">Спектрограмма</string>
     <string name="viz_mode_waterfall">Водоспад</string>
