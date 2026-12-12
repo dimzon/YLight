@@ -28,6 +28,7 @@
     <string name="player_radio">Радіо</string>
     <string name="player_info_toggle">Інформація про потік</string>
     <string name="player_visualizer">Візуалізатор</string>
+    <string name="player_visualizer_fullscreen">На весь екран</string>
     <string name="player_visualizer_hint">Натисніть будь-де, щоб вийти</string>
     <string name="viz_mode_bars">Бары</string>
     <string name="viz_mode_spectrum">Спектр</string>

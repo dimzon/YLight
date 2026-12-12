@@ -61,6 +61,7 @@
     <string name="player_radio">Radio</string>
     <string name="player_info_toggle">Source info</string>
     <string name="player_visualizer">Visualizer</string>
+    <string name="player_visualizer_fullscreen">Fullscreen</string>
     <string name="player_visualizer_hint">Tap anywhere to exit</string>
     <string name="viz_mode_bars">Bars</string>
     <string name="viz_mode_spectrum">Spectrum</string>

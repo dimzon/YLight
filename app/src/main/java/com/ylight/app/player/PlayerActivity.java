@@ -55,6 +55,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private TextView infoOverlay;
     private ImageView infoToggle;
     private ImageView visualizerToggle;
+    private ImageView vizFullscreen;
+    private android.opengl.GLSurfaceView glPlayerViz;
+    private final SpectrumSource vizSource = new SpectrumSource();
+    private boolean vizOverlayOn;
     private boolean showInfo;
     private int dragFromPosition = -1;
     private float dragStartRawY;
@@ -89,6 +93,15 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         infoOverlay = findViewById(R.id.player_info_overlay);
         infoToggle = findViewById(R.id.player_info_toggle);
         visualizerToggle = findViewById(R.id.player_visualizer);
+        vizFullscreen = findViewById(R.id.player_viz_fullscreen);
+        glPlayerViz = findViewById(R.id.player_viz_gl);
+        glPlayerViz.setEGLContextClientVersion(2);
+        glPlayerViz.setEGLConfigChooser(8, 8, 8, 8, 0, 0);
+        glPlayerViz.setZOrderOnTop(true);
+        glPlayerViz.setRenderer(new SpectrumRenderer(
+                Themes.accentColor(this), true, vizSource));
+        glPlayerViz.setRenderMode(
+                android.opengl.GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         showInfo = AppWiring.playerInfoEnabled();
         shuffle = findViewById(R.id.player_shuffle);
         prev = findViewById(R.id.player_prev);
@@ -292,10 +305,32 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         visualizerToggle.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                setVizOverlay(!vizOverlayOn);
+            }
+        });
+        vizFullscreen.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
                 startActivity(new android.content.Intent(
                         PlayerActivity.this, VisualizerActivity.class));
             }
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        glPlayerViz.onResume();
+        if (vizOverlayOn) {
+            vizSource.ensure();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        glPlayerViz.onPause();
+        vizSource.release();
+        super.onPause();
     }
 
     @Override
@@ -314,6 +349,26 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
 
     @Override
     public void onChanged() {
+        refresh();
+    }
+
+    /** Toggles the visualizer overlay on the (dimmed) artwork. */
+    private void setVizOverlay(boolean on) {
+        vizOverlayOn = on;
+        if (on) {
+            ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0xFF000000);
+            art.setAlpha(0.32f);
+            glPlayerViz.setVisibility(View.VISIBLE);
+            glPlayerViz.onResume();
+            vizFullscreen.setVisibility(View.VISIBLE);
+            vizSource.ensure();
+        } else {
+            glPlayerViz.setVisibility(View.GONE);
+            glPlayerViz.onPause();
+            ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0x00000000);
+            art.setAlpha(1f);
+            vizFullscreen.setVisibility(View.GONE);
+        }
         refresh();
     }
 
@@ -363,7 +418,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             infoOverlay.setVisibility(View.GONE);
         }
         tint(infoToggle, showInfo ? accent : icon);
-        tint(visualizerToggle, icon);
+        tint(visualizerToggle, vizOverlayOn ? accent : icon);
+        if (vizOverlayOn) {
+            vizSource.ensure();
+        }
 
         long duration = PlaybackService.durationMs();
         long position = PlaybackService.currentPositionMs();
