@@ -169,6 +169,9 @@ public final class PlaybackService extends MediaSessionService {
                         true /* handleAudioFocus */)
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
+                .setLoadControl(new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(2_500, 120_000, 2_500, 5_000)
+                        .build())
                 .build();
         player.addListener(playerListener);
         main.post(clockTicker);
