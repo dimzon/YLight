@@ -3,6 +3,7 @@ package com.ylight.app.player;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.pm.ActivityInfo;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.os.Handler;
@@ -375,6 +376,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private void setVizOverlay(boolean on) {
         vizOverlayOn = on;
         if (on) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
             ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0xFF000000);
             art.setAlpha(0.32f);
             glPlayerViz.setVisibility(View.VISIBLE);
@@ -388,6 +390,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0x00000000);
             art.setAlpha(1f);
             vizFullscreen.setVisibility(View.GONE);
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         }
         refresh();
     }
