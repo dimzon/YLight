@@ -72,6 +72,8 @@ public final class PlaybackService extends MediaSessionService {
     /** Bumped on every queue mutation so the UI can notice reorders. */
     private volatile int queueVersion;
     private boolean resolving;
+    /** True between the instant UI claim and the resolved item landing. */
+    private volatile boolean loadingItem;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Playback position cached on the main thread for the SABR loader thread. */
@@ -281,7 +283,11 @@ public final class PlaybackService extends MediaSessionService {
             Log.w(TAG, "Service not running; start it first");
             return;
         }
-        startQueueAsync(svc, tracks, startIndex, UserSettingsStore.get().radioSeedEnabled());
+        int generation = -1;
+        if (tracks != null && !tracks.isEmpty() && isOnMainThread()) {
+            generation = svc.claimPlayback(tracks, clampStartIndex(tracks, startIndex));
+        }
+        startQueueAsync(svc, tracks, startIndex, UserSettingsStore.get().radioSeedEnabled(), generation);
     }
 
     /**
@@ -311,7 +317,7 @@ public final class PlaybackService extends MediaSessionService {
             }
             return;
         }
-        startQueueAsync(svc, tracks, 0, false);
+        startQueueAsync(svc, tracks, 0, false, -1);
     }
 
     /**
@@ -368,7 +374,7 @@ public final class PlaybackService extends MediaSessionService {
                     Log.w(TAG, "mix fetch failed for " + track.videoId + ": " + e);
                 }
                 if (!queue.isEmpty()) {
-                    startQueueAsync(svc, queue, 0, false);
+                    startQueueAsync(svc, queue, 0, false, -1);
                 }
             }
         });
@@ -394,6 +400,8 @@ public final class PlaybackService extends MediaSessionService {
             }
             return;
         }
+        final int generation = isOnMainThread()
+                ? svc.claimPlayback(java.util.Collections.singletonList(track), 0) : -1;
         svc.executor.execute(new Runnable() {
             @Override
             public void run() {
@@ -414,7 +422,7 @@ public final class PlaybackService extends MediaSessionService {
                     Log.w(TAG, "radio fetch failed for " + track.videoId + ": " + e);
                 }
                 if (!queue.isEmpty()) {
-                    startQueueAsync(svc, queue, 0, false);
+                    startQueueAsync(svc, queue, 0, false, generation);
                 }
             }
         });
@@ -611,7 +619,11 @@ public final class PlaybackService extends MediaSessionService {
             }
             copy = new ArrayList<Track>(svc.queue);
         }
-        startQueueAsync(svc, copy, index, UserSettingsStore.get().radioSeedEnabled());
+        int generation = -1;
+        if (isOnMainThread()) {
+            generation = svc.claimPlayback(copy, index);
+        }
+        startQueueAsync(svc, copy, index, UserSettingsStore.get().radioSeedEnabled(), generation);
     }
 
     /** Removes the queue entry; the player window follows when it holds it. */
@@ -1036,29 +1048,74 @@ public final class PlaybackService extends MediaSessionService {
         }
     };
 
+    /**
+     * Instant tap feedback (main thread only): claim a new generation, swap
+     * the logical queue to the tapped track and stop the old playback now.
+     * The resolve still happens in the background; its result is dropped if
+     * a newer claim superseded it.
+     */
+    private int claimPlayback(List<Track> tracks, int startIndex) {
+        final int generation = queueGeneration.incrementAndGet();
+        synchronized (queue) {
+            queue.clear();
+            queue.addAll(tracks);
+            queueVersion++;
+            queueIndex = startIndex;
+            playerQueueOffset = startIndex;
+        }
+        loadingItem = true;
+        if (player != null) {
+            player.pause();
+            player.clearMediaItems();
+        }
+        notifyChanged();
+        savePlaybackState(true);
+        return generation;
+    }
+
+    public static boolean isLoadingItem() {
+        PlaybackService svc = instance;
+        return svc != null && svc.loadingItem;
+    }
+
+    private static int clampStartIndex(List<Track> tracks, int startIndex) {
+        return tracks == null || tracks.isEmpty() || startIndex < 0 || startIndex >= tracks.size()
+                ? 0 : startIndex;
+    }
+
+    private static boolean isOnMainThread() {
+        return Looper.myLooper() == Looper.getMainLooper();
+    }
+
     /** Resolves off the shared executor so rapid taps resolve in parallel; stale results are dropped by generation. */
     private static void startQueueAsync(final PlaybackService svc, final List<Track> tracks,
-                                        final int startIndex, final boolean seedRadio) {
+                                        final int startIndex, final boolean seedRadio,
+                                        final int claimedGeneration) {
         if (svc == null) {
             return;
         }
         new Thread(new Runnable() {
             @Override
             public void run() {
-                svc.startQueue(tracks, startIndex, seedRadio);
+                svc.startQueue(tracks, startIndex, seedRadio, claimedGeneration);
             }
         }, "start-queue").start();
     }
 
-    private void startQueue(List<Track> tracks, int startIndex, boolean seedRadio) {
+    private void startQueue(List<Track> tracks, int startIndex, boolean seedRadio, int claimedGeneration) {
         if (tracks == null || tracks.isEmpty()) {
             return;
         }
         if (startIndex < 0 || startIndex >= tracks.size()) {
             startIndex = 0;
         }
-        final int generation = queueGeneration.incrementAndGet();
+        final int generation = claimedGeneration >= 0
+                ? claimedGeneration : queueGeneration.incrementAndGet();
         synchronized (queue) {
+            if (generation != queueGeneration.get()) {
+                return; // superseded before this start began
+            }
+            loadingItem = true;
             queue.clear();
             queue.addAll(tracks);
             queueVersion++;
@@ -1071,6 +1128,7 @@ public final class PlaybackService extends MediaSessionService {
             holder.info = StreamResolver.resolve(first.videoId);
         } catch (Exception e) {
             if (generation == queueGeneration.get()) {
+                loadingItem = false;
                 main.post(() -> toastError(e));
             }
             return;
@@ -1084,6 +1142,7 @@ public final class PlaybackService extends MediaSessionService {
             if (generation != queueGeneration.get()) {
                 return;
             }
+            loadingItem = false;
             queueIndex = start;
             playerQueueOffset = start;
             player.setMediaItem(item);

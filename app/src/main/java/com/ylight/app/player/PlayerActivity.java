@@ -335,7 +335,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 : repeatMode == Player.REPEAT_MODE_ONE ? R.drawable.ic_repeat_one
                 : R.drawable.ic_repeat_off);
         tint(repeat, repeatMode == Player.REPEAT_MODE_OFF ? icon : accent);
-        toggle.setImageResource(PlaybackService.isPlaying()
+        toggle.setImageResource(PlaybackService.isPlaying() || PlaybackService.isLoadingItem()
                 ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
         speedView.setText(PlaybackService.playbackSpeed() + "x");
         sleepView.setText(sleepMinutes > 0
