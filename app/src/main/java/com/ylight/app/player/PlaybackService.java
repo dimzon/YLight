@@ -548,6 +548,16 @@ public final class PlaybackService extends MediaSessionService {
             }
             break;
         }
+        if (extras.getLong("ylight_bitrate", 0) == 0) {
+            String path = extras.getString("ylight_path", null);
+            long durationMs = player.getDuration();
+            if (path != null && durationMs > 0) {
+                long bytes = new java.io.File(path).length();
+                if (bytes > 0) {
+                    extras.putLong("ylight_bitrate", bytes * 8 * 1000 / durationMs);
+                }
+            }
+        }
     }
 
     public static List<Track> queueSnapshot() {
@@ -1182,6 +1192,9 @@ public final class PlaybackService extends MediaSessionService {
             extras.putString("ylight_via", info.viaClient);
         }
         extras.putString("ylight_source", sourceKind(info));
+        if (info.localPath != null) {
+            extras.putString("ylight_path", info.localPath);
+        }
         meta.setExtras(extras);
         android.net.Uri uri;
         if (info.sabr != null) {

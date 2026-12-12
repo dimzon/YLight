@@ -413,11 +413,19 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             return "\u2014";
         }
         int from = mime.indexOf("codecs=\"");
-        if (from < 0) {
-            return "\u2014";
+        if (from >= 0) {
+            int to = mime.indexOf('"', from + 8);
+            if (to > from) {
+                return mime.substring(from + 8, to);
+            }
         }
-        int to = mime.indexOf('"', from + 8);
-        return to > from ? mime.substring(from + 8, to) : "\u2014";
+        if (mime.contains("audio/mp4")) {
+            return "AAC";
+        }
+        if (mime.contains("audio/webm")) {
+            return "Opus";
+        }
+        return "\u2014";
     }
 
     private String sourceLabel(String kind) {
