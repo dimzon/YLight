@@ -442,13 +442,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     }
 
     private boolean onQueueDragTouch(View handle, MotionEvent event, int position) {
-        View row = (View) handle.getParent();
+        android.view.ViewGroup row = (android.view.ViewGroup) handle.getParent();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 dragFromPosition = position;
                 dragStartRawY = event.getRawY();
                 dragRowView = row;
-                handle.requestDisallowInterceptTouchEvent(true);
+                row.requestDisallowInterceptTouchEvent(true);
                 dragRowHeightPx = row.getHeight() > 0 ? row.getHeight()
                         : (int) (56 * getResources().getDisplayMetrics().density);
                 row.setTranslationZ(16 * getResources().getDisplayMetrics().density);
@@ -467,7 +467,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                     target = Math.max(0, Math.min(target, queueAdapter.tracks.size() - 1));
                     int from = dragFromPosition;
                     endQueueDrag();
-                    handle.requestDisallowInterceptTouchEvent(false);
+                    row.requestDisallowInterceptTouchEvent(false);
                     dragFromPosition = -1;
                     if (target != from) {
                         PlaybackService.moveQueueItem(from, target);
@@ -477,7 +477,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 endQueueDrag();
-                handle.requestDisallowInterceptTouchEvent(false);
+                row.requestDisallowInterceptTouchEvent(false);
                 dragFromPosition = -1;
                 return true;
             default:
