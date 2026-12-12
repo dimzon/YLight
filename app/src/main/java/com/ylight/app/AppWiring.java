@@ -32,6 +32,7 @@ public final class AppWiring {
     private static final String KEY_PROXY_HOST = "proxy_host";
     private static final String KEY_PROXY_PORT = "proxy_port";
     private static final String KEY_RADIO_SEED = "radio_seed_enabled";
+    private static final String KEY_PLAYER_INFO = "player_info_overlay";
 
     private static final long DEFAULT_CACHE_LIMIT = 4L * 1024 * 1024 * 1024;
 
@@ -421,6 +422,16 @@ public final class AppWiring {
     public static void setRadioSeedEnabled(boolean enabled) {
         if (settings != null) {
             settings.edit().putBoolean(KEY_RADIO_SEED, enabled).apply();
+        }
+    }
+
+    public static boolean playerInfoEnabled() {
+        return settings != null && settings.getBoolean(KEY_PLAYER_INFO, false);
+    }
+
+    public static void setPlayerInfoEnabled(boolean enabled) {
+        if (settings != null) {
+            settings.edit().putBoolean(KEY_PLAYER_INFO, enabled).apply();
         }
     }
 

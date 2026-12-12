@@ -85,6 +85,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         art = findViewById(R.id.player_art);
         infoOverlay = findViewById(R.id.player_info_overlay);
         infoToggle = findViewById(R.id.player_info_toggle);
+        showInfo = AppWiring.playerInfoEnabled();
         shuffle = findViewById(R.id.player_shuffle);
         prev = findViewById(R.id.player_prev);
         toggle = findViewById(R.id.player_toggle);
@@ -280,6 +281,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             @Override
             public void onClick(View v) {
                 showInfo = !showInfo;
+                AppWiring.setPlayerInfoEnabled(showInfo);
                 refresh();
             }
         });
@@ -312,7 +314,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         if (track != null) {
             title.setText(track.title != null ? track.title : track.videoId);
             artist.setText(track.author != null ? track.author : "");
-            String artUrl = track.thumbnailUrl;
+            String artUrl = TrackAdapter.thumbUrlFor(track);
             if (artUrl != null ? !artUrl.equals(lastArtUrl) : lastArtUrl != null) {
                 lastArtUrl = artUrl;
                 if (artUrl != null && !artUrl.isEmpty()) {

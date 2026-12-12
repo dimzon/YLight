@@ -72,6 +72,20 @@ public final class TrackAdapter extends BaseAdapter {
         return position;
     }
 
+    private static final java.util.regex.Pattern VIDEO_ID_PATTERN =
+            java.util.regex.Pattern.compile("[A-Za-z0-9_-]{11}");
+
+    /** Thumbnail URL: the track's own, or the standard video thumbnail by id. */
+    public static String thumbUrlFor(Track track) {
+        if (track.thumbnailUrl != null && !track.thumbnailUrl.isEmpty()) {
+            return track.thumbnailUrl;
+        }
+        if (track.videoId != null && VIDEO_ID_PATTERN.matcher(track.videoId).matches()) {
+            return "https://i.ytimg.com/vi/" + track.videoId + "/hqdefault.jpg";
+        }
+        return null;
+    }
+
     @Override
     public View getView(int position, View convertView, ViewGroup parent) {
         View row = convertView;
@@ -89,14 +103,15 @@ public final class TrackAdapter extends BaseAdapter {
             sub = sub.isEmpty() ? track.durationText : sub + " · " + track.durationText;
         }
         subtitle.setText(sub);
-        boolean hasThumb = track.thumbnailUrl != null && !track.thumbnailUrl.isEmpty();
+        String thumbUrl = thumbUrlFor(track);
+        boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();
         thumb.setVisibility(hasThumb ? View.VISIBLE : View.GONE);
         View text = row.findViewById(R.id.track_text);
         int textStart = hasThumb
                 ? (int) (12 * row.getResources().getDisplayMetrics().density) : 0;
         text.setPaddingRelative(textStart, 0, 0, 0);
         if (hasThumb) {
-            ImageLoader.load(track.thumbnailUrl, thumb);
+            ImageLoader.load(thumbUrl, thumb);
         } else {
             ImageLoader.load(null, thumb);
         }
