@@ -106,6 +106,10 @@ public final class WebViewPoToken implements PoTokenProvider {
     private static final long MINT_TIMEOUT_SECONDS = 10;
     /** Stop serving a token 10 minutes before the server-side expiry. */
     private static final long EXPIRY_MARGIN_SECONDS = 600;
+    /** Re-mint in the background this long before expiry (SmartTube refreshPoToken). */
+    private static final long REFRESH_BEFORE_MS = 60 * 60 * 1000L;
+    /** A failed background refresh is not retried sooner than this. */
+    private static final long REFRESH_RETRY_MS = 10 * 60 * 1000L;
 
     private static final MediaType JSON =
             MediaType.parse("application/json; charset=utf-8");
@@ -142,6 +146,11 @@ public final class WebViewPoToken implements PoTokenProvider {
     /** The /tv page, kept for the kabuki script fetch. */
     private volatile String tvPage;
     private volatile long expirationMs = -1;
+    /** When the current token was minted; -1 for a kept token (unknown). */
+    private volatile long issuedMs = -1;
+    private volatile long refreshFailedMs = -1;
+    private final Object refreshLock = new Object();
+    private boolean refreshInProgress; // guarded by refreshLock
 
     // Kept token, exactly SmartTube's KeptTokens.TvPoToken: the next run
     // takes it while it is fresh instead of waiting for a mint, which is the
@@ -179,6 +188,14 @@ public final class WebViewPoToken implements PoTokenProvider {
         if (identifier == null || identifier.isEmpty()) {
             return null;
         }
+        long nowMs = System.currentTimeMillis();
+        String fastPot = currentValidPot(nowMs);
+        if (fastPot != null) {
+            if (isExpiring(nowMs)) {
+                startBackgroundRefresh();
+            }
+            return decodeBase64Url(fastPot);
+        }
         synchronized (generationLock) {
             // A kept token from a run before is taken while it is fresh,
             // like SmartTube's KeptTokens: minting on every start is what
@@ -213,10 +230,74 @@ public final class WebViewPoToken implements PoTokenProvider {
         return livingRoomId;
     }
 
-    private boolean sessionValid() {
+    private String currentValidPot(long nowMs) {
         String pot = sessionPotBase64Url;
         return pot != null && pot.length() <= MAX_TRUSTED_POT_LENGTH
-                && System.currentTimeMillis() < expirationMs;
+                && nowMs < expirationMs ? pot : null;
+    }
+
+    private boolean sessionValid() {
+        return currentValidPot(System.currentTimeMillis()) != null;
+    }
+
+    /** Valid, but close to expiring: re-mint in the background while it is used. */
+    private boolean isExpiring(long nowMs) {
+        long exp = expirationMs;
+        if (exp < 0 || nowMs >= exp) {
+            return false;
+        }
+        long issued = issuedMs;
+        long lifeMs = issued >= 0 ? exp - issued : Long.MAX_VALUE;
+        long refreshAtMs = exp - Math.min(REFRESH_BEFORE_MS, lifeMs / 2);
+        return nowMs >= refreshAtMs
+                && (refreshFailedMs < 0 || nowMs - refreshFailedMs >= REFRESH_RETRY_MS);
+    }
+
+    /** One background re-mint at a time; the current token stays in use until the new one is ready. */
+    private void startBackgroundRefresh() {
+        synchronized (refreshLock) {
+            long nowMs = System.currentTimeMillis();
+            if (refreshInProgress
+                    || (refreshFailedMs >= 0 && nowMs - refreshFailedMs < REFRESH_RETRY_MS)) {
+                return;
+            }
+            refreshInProgress = true;
+        }
+        Thread thread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    synchronized (generationLock) {
+                        if (currentValidPot(System.currentTimeMillis()) != null
+                                && !isExpiring(System.currentTimeMillis())) {
+                            return;
+                        }
+                        String oldPot = sessionPotBase64Url;
+                        String oldVisitor = tvVisitorData;
+                        String oldRoom = livingRoomId;
+                        long oldExp = expirationMs;
+                        long oldIssued = issuedMs;
+                        try {
+                            mintSession();
+                        } catch (Exception e) {
+                            Log.w(TAG, "background PoToken refresh failed, keeping current token: " + e);
+                            sessionPotBase64Url = oldPot;
+                            tvVisitorData = oldVisitor;
+                            livingRoomId = oldRoom;
+                            expirationMs = oldExp;
+                            issuedMs = oldIssued;
+                            refreshFailedMs = System.currentTimeMillis();
+                        }
+                    }
+                } finally {
+                    synchronized (refreshLock) {
+                        refreshInProgress = false;
+                    }
+                }
+            }
+        }, "pot-refresh");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /**
@@ -244,6 +325,7 @@ public final class WebViewPoToken implements PoTokenProvider {
         tvVisitorData = visitor;
         livingRoomId = room;
         expirationMs = exp;
+        issuedMs = -1;
         Log.i(TAG, "kept TV PoToken taken: " + pot.length() + " chars, "
                 + ((exp - System.currentTimeMillis()) / 60000) + " min left");
     }
@@ -270,6 +352,7 @@ public final class WebViewPoToken implements PoTokenProvider {
         tvVisitorData = null;
         livingRoomId = null;
         expirationMs = -1;
+        issuedMs = -1;
     }
 
     // ---------------------------------------------------------- mint session
@@ -318,6 +401,7 @@ public final class WebViewPoToken implements PoTokenProvider {
             }
             Log.i(TAG, "TV PoToken session ready: " + best.length()
                     + " chars, visitor " + tvVisitorData);
+            issuedMs = System.currentTimeMillis();
             sessionPotBase64Url = best;
             storeKeptToken(best);
         } finally {
