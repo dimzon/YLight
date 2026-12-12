@@ -1,6 +1,6 @@
-![YLight](docs/assets/banner-readme.png)
+![Граммофонъ](docs/assets/banner-readme.png)
 
-# YLight
+# Граммофонъ
 
 A small, fast YouTube Music client for Android — just the music.
 Search, home mixes, your library, offline cache and background
@@ -46,7 +46,7 @@ Play services are needed to start listening.
 1. Get the APK from [Releases](https://github.com/dimzon/YLight/releases).
 2. Open the downloaded file and allow installation from your
    browser or file manager when Android asks.
-3. Launch YLight from the home screen — the gramophone icon.
+3. Launch Граммофонъ from the home screen — the gramophone icon.
 
 To update later, just install the newer APK over the old one;
 your library, cache and settings stay put.
