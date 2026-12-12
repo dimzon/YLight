@@ -2,9 +2,134 @@
 
 # YLight
 
-Minimal GPL-3.0 YouTube Music client for Android: search, home
-recommendations/mixes, playlists, offline cache, background playback.
-No ads, no premium gating, no WebView, no native code beyond the platform.
+A small, fast YouTube Music client for Android — just the music.
+Search, home mixes, your library, offline cache and background
+playback, with no ads and no premium walls. The release APK is
+about 1.3 MB.
+
+<p align="center">
+  <img src="docs/assets/screens/home.png" width="240" alt="Home">
+  <img src="docs/assets/screens/player.png" width="240" alt="Player">
+  <img src="docs/assets/screens/settings.png" width="240" alt="Settings">
+</p>
+
+## Features
+
+- **Instant playback** — tapping another track switches immediately;
+  the title, artwork and queue update in the same moment. Shuffle,
+  repeat, playback speed (0.75x–2x) and a sleep timer included.
+- **A queue you control** — reorder with the drag handle, play next,
+  move, remove, or download any track from its long-press menu.
+  A **Radio** toggle keeps similar tracks coming after the queue ends.
+- **Lyrics** — synced lyrics where available (tap a line to jump
+  there); plain lyrics otherwise.
+- **Offline, two ways** — tracks you listen to are cached
+  automatically (2/4/8 GB or off, pinned downloads never evicted),
+  and explicit downloads keep the original audio bytes with embedded
+  tags and cover art in M4A or MKA. No transcoding, no quality loss.
+- **Your account (optional)** — sign in with a device code to browse
+  Liked videos, history, Watch later, your movies and playlists.
+- **Controls everywhere** — a mini-player on every screen and a
+  media card with artwork in the notification shade.
+- **Looks like yours** — system/light/dark theme plus four accent
+  colors (teal, gold, red, copper) that restyle the whole app,
+  dialogs and switches included.
+- **Works on restricted networks** — four network modes, including
+  a built-in DPI bypass that gets YouTube through ISP filtering
+  with no VPN or external proxy.
+
+## Installation
+
+Requirements: **Android 8.0 or newer**. No Google account and no
+Play services are needed to start listening.
+
+1. Get the APK from [Releases](https://github.com/dimzon/YLight/releases).
+2. Open the downloaded file and allow installation from your
+   browser or file manager when Android asks.
+3. Launch YLight from the home screen — the gramophone icon.
+
+To update later, just install the newer APK over the old one;
+your library, cache and settings stay put.
+
+## Quick start
+
+- **Home** shows your daily mix and shelves. **Search** finds
+  tracks, albums and artists. **Library** holds likes, history,
+  downloads and (once signed in) your YouTube playlists.
+- Tap a track to play it right away. The mini-player along the
+  bottom opens the full player: artwork, seek bar with buffered
+  progress, transport, speed, sleep timer and the queue.
+- Links from your browser (`youtube.com`, `music.youtube.com`,
+  `youtu.be`) and shares open in YLight and start playback directly.
+- Background playback keeps going with the screen off; pause or
+  skip from the notification shade media card.
+
+## Settings, in plain words
+
+### Appearance
+
+- **Theme** — follow the system, always light, or always dark.
+- **Accent color** — teal (default), gold, red or copper, in both
+  light and dark variants. Tabs, seek bar, switches, dialogs and
+  the highlighted lyric line all follow it.
+
+### Network
+
+| Mode        | When to use it |
+| ----------- | -------------- |
+| System      | A normal direct connection. |
+| DPI bypass  | Your provider blocks YouTube by hostname filtering. The app resolves addresses over DoH and connects with a decoy TLS hostname — no VPN or proxy needed. |
+| HTTP proxy  | Route everything through your own HTTP proxy (host and port in Settings). |
+| SOCKS proxy | Same, with a SOCKS proxy. |
+
+### Quality, cache and downloads
+
+- **Audio quality** can differ on Wi-Fi and mobile data.
+- **Auto-cache** stores what you have listened to, so replays are
+  instant and work offline. Pick a size limit (2/4/8 GB or off),
+  allow caching on mobile data, or clear the cache anytime.
+  Pinned downloads are never evicted by the cache limit.
+- **Download format** — M4A (AAC) or MKA (Opus), your choice in
+  Settings. Either way the original bytes are kept, with title,
+  artist and cover embedded.
+
+### History and sign-in
+
+Signing in is optional. **Settings → Sign in** shows a short code
+and a link: open the link on any device, enter the code, done.
+Until you sign in, everything plays as a guest — and you choose
+in Settings whether plays are reported to your YouTube account
+(it feeds your recommendations everywhere).
+
+## FAQ
+
+**Is it audio-only?**
+Yes. The player shows artwork, not video — less battery, less
+traffic, and the screen can stay off while music keeps playing.
+
+**Where do downloads live?**
+In **Library → Downloads**, stored by the app itself. They play
+offline anytime, tags and covers included.
+
+**YouTube is blocked or "not available in your country".**
+Set **Settings → Network → DPI bypass**. If that is not enough,
+route through a proxy or VPN exit outside the blocked region
+(HTTP/SOCKS modes above).
+
+**A track has no lyrics, or they are not synced.**
+Not every track has lyrics in the source catalog. When there are
+no timestamps you still get the plain text; synced tracks let you
+tap a line to seek.
+
+**Does YLight send my listening history anywhere?**
+Only if you sign in *and* enable history reporting in Settings.
+Local history always stays on your phone either way.
+
+**How big is it?**
+The release APK is roughly 1.3 MB. The cache is the only thing
+that grows, and only up to the limit you pick.
+
+## For developers
 
 ## Build
 
