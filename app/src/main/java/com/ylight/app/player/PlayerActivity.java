@@ -365,6 +365,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             durationLabel.setText(formatTime(duration));
         } else {
             if (!userSeeking) {
+                seekBar.setProgress(0);
                 positionLabel.setText(formatTime(position));
             }
             durationLabel.setText("--:--");
