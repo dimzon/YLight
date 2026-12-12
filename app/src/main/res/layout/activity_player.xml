@@ -18,7 +18,7 @@
             android:background="@color/tab_bg"
             android:contentDescription="@null" />
 
-        <GLSurfaceView
+        <android.opengl.GLSurfaceView
             android:id="@+id/player_viz_gl"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
