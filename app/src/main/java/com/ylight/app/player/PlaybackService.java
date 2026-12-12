@@ -533,10 +533,10 @@ public final class PlaybackService extends MediaSessionService {
             return;
         }
         for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != C.TYPE_AUDIO || group.length == 0) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO || group.length == 0) {
                 continue;
             }
-            androidx.media3.common.Format format = group.getFormat(0);
+            androidx.media3.common.Format format = group.getTrackFormat(0);
             if (extras.getLong("ylight_bitrate", 0) == 0 && format.bitrate > 0) {
                 extras.putLong("ylight_bitrate", format.bitrate);
             }
