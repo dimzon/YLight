@@ -13,6 +13,7 @@ import android.widget.ListView;
 import android.widget.TextView;
 
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.lyrics.Lyrics;
 import com.ylight.app.lyrics.LyricsCache;
@@ -249,7 +250,8 @@ public final class LyricsActivity extends Activity {
             boolean active = synced != null && position == activeIndex;
             row.setText(synced != null ? synced.get(position).text : plain.get(position));
             row.setTypeface(active ? android.graphics.Typeface.DEFAULT_BOLD : null);
-            row.setTextColor(getColor(active ? R.color.lyrics_active : R.color.text_primary));
+            row.setTextColor(active ? Themes.accentColor(LyricsActivity.this)
+                    : getColor(R.color.text_primary));
             return row;
         }
     }

@@ -27,6 +27,7 @@ public final class AppWiring {
     private static final String KEY_AUTO_CACHE = "auto_cache";
     private static final String KEY_CACHE_ON_MOBILE = "cache_on_mobile";
     private static final String KEY_THEME_MODE = "theme_mode";
+    private static final String KEY_ACCENT_COLOR = "accent_color";
     private static final String KEY_NETWORK_MODE = "network_mode";
     private static final String KEY_PROXY_ENABLED = "proxy_enabled";
     private static final String KEY_PROXY_HOST = "proxy_host";
@@ -484,6 +485,19 @@ public final class AppWiring {
     public static void setThemeMode(int mode) {
         if (settings != null) {
             settings.edit().putInt(KEY_THEME_MODE, mode).apply();
+        }
+    }
+
+    /** Accent palette index; teal (0) by default. See {@link Themes}. */
+    public static int accentIndex() {
+        return Themes.clampAccent(
+                settings != null ? settings.getInt(KEY_ACCENT_COLOR, 0) : 0);
+    }
+
+    public static void setAccentIndex(int index) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_ACCENT_COLOR,
+                    Themes.clampAccent(index)).apply();
         }
     }
 

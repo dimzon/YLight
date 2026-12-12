@@ -10,5 +10,6 @@
     <color name="card_title">#FFFFFF</color>
     <color name="card_subtitle">#CCCCCC</color>
     <color name="divider">#33FFFFFF</color>
-    <color name="lyrics_active">#FF5252</color>
+    <color name="accent">#2EC4B6</color>
+    <color name="lyrics_active">#2EC4B6</color>
 </resources>

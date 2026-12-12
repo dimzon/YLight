@@ -19,6 +19,7 @@ import androidx.media3.common.Player;
 import com.ylight.app.AppWiring;
 import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.ui.TrackActions;
 import com.ylight.app.ui.TrackAdapter;
@@ -307,8 +308,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     }
 
     private void refresh() {
-        int accent = getColor(R.color.tab_active);
+        int accent = Themes.accentColor(this);
         int icon = getColor(R.color.player_icon);
+        seekBar.setProgressTintList(ColorStateList.valueOf(accent));
+        seekBar.setThumbTintList(ColorStateList.valueOf(accent));
 
         Track track = PlaybackService.currentTrack();
         if (track != null) {
@@ -341,8 +344,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         sleepView.setText(sleepMinutes > 0
                 ? getString(R.string.player_sleep_minutes, sleepMinutes)
                 : getString(R.string.player_sleep));
-        radioView.setTextColor(getColor(AppWiring.radioSeedEnabled()
-                ? R.color.tab_active : R.color.player_icon));
+        radioView.setTextColor(AppWiring.radioSeedEnabled()
+                ? accent : getColor(R.color.player_icon));
         if (showInfo) {
             infoOverlay.setText(sourceInfoText());
             infoOverlay.setVisibility(View.VISIBLE);

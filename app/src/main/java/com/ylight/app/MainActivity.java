@@ -224,7 +224,8 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         for (int i = 0; i < TAB_COUNT; i++) {
             boolean active = i == index;
             contents[i].setVisibility(active ? View.VISIBLE : View.GONE);
-            int color = getColor(active ? R.color.tab_active : R.color.tab_inactive);
+            int color = active ? Themes.accentColor(this)
+                    : getColor(R.color.tab_inactive);
             tabs[i].setTextColor(color);
             tabs[i].setCompoundDrawableTintList(ColorStateList.valueOf(color));
         }
