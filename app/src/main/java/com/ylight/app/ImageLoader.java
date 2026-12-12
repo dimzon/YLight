@@ -104,6 +104,31 @@ public final class ImageLoader {
         });
     }
 
+    /** Synchronous load for worker-thread callers (media artwork); disk cache included. */
+    public static Bitmap loadBitmapSync(Context context, String url) {
+        if (url == null || url.isEmpty()) {
+            return null;
+        }
+        ensureDiskDir(context);
+        Bitmap cached = CACHE.get(url);
+        if (cached != null) {
+            return cached;
+        }
+        byte[] bytes = readDisk(url);
+        Bitmap bitmap = decode(bytes);
+        if (bitmap == null) {
+            bytes = fetchBytes(url);
+            if (bytes != null) {
+                writeDisk(url, bytes);
+                bitmap = decode(bytes);
+            }
+        }
+        if (bitmap != null) {
+            CACHE.put(url, bitmap);
+        }
+        return bitmap;
+    }
+
     private static File ensureDiskDir(Context context) {
         File dir = diskDir;
         if (dir != null) {

@@ -1326,7 +1326,7 @@ public final class PlaybackService extends MediaSessionService {
         return new Track(item.mediaId, title, author, null, null);
     }
 
-    private static MediaItem toMediaItem(Track track, StreamInfo info) {
+    private MediaItem toMediaItem(Track track, StreamInfo info) {
         MediaMetadata.Builder meta = new MediaMetadata.Builder()
                 .setTitle(track.title != null ? track.title : info.videoId);
         if (track.author != null) {
@@ -1334,7 +1334,16 @@ public final class PlaybackService extends MediaSessionService {
         }
         String artUrl = com.ylight.app.ui.TrackAdapter.thumbUrlFor(track);
         if (artUrl != null) {
-            meta.setArtworkUri(android.net.Uri.parse(artUrl));
+            // Embed bytes loaded through our own pipeline (network modes +
+            // disk cache); an artworkUri would be fetched by the system
+            // media notification outside those modes.
+            android.graphics.Bitmap artwork =
+                    com.ylight.app.ImageLoader.loadBitmapSync(this, artUrl);
+            if (artwork != null) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                artwork.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out);
+                meta.setArtworkData(out.toByteArray());
+            }
         }
         android.os.Bundle extras = new android.os.Bundle();
         extras.putInt("ylight_itag", info.itag);
