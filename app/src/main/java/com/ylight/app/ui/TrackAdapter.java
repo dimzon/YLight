@@ -33,7 +33,8 @@ public final class TrackAdapter extends BaseAdapter {
     public final List<Track> tracks = new ArrayList<Track>();
     private final Set<String> downloadedIds = new HashSet<>();
     private final Set<String> cachedIds = new HashSet<>();
-    private android.graphics.drawable.Drawable rippleBackground;
+    private android.graphics.drawable.Drawable highlightDrawable;
+    private int highlightAccent;
 
     public interface OnTrackLongClick {
         void onLongClick(Track track, int position);
@@ -99,21 +100,13 @@ public final class TrackAdapter extends BaseAdapter {
         }
     }
 
-    private android.graphics.drawable.Drawable rippleBackground() {
-        if (rippleBackground == null) {
-            android.content.res.TypedArray ta = activity.getTheme()
-                    .obtainStyledAttributes(
-                            new int[]{android.R.attr.selectableItemBackground});
-            try {
-                rippleBackground = ta.getDrawable(0);
-            } finally {
-                ta.recycle();
-            }
+    private android.graphics.drawable.Drawable highlightDrawable(int accent) {
+        if (highlightDrawable == null || highlightAccent != accent) {
+            highlightDrawable = new android.graphics.drawable.ColorDrawable(
+                    (accent & 0x00FFFFFF) | (0x33 << 24));
+            highlightAccent = accent;
         }
-        // Never share one RippleDrawable across rows: its bounds/state
-        // are per-view, a shared instance stomps every row in turn
-        // (whole-list gray flicker). Mutate gives each row its own.
-        return rippleBackground.mutate();
+        return highlightDrawable;
     }
 
     @Override
@@ -175,13 +168,20 @@ public final class TrackAdapter extends BaseAdapter {
         } catch (Exception ignored) {
         }
         int accent = Themes.accentColor(activity);
+        // Highlight via foreground, never by replacing the row
+        // background: swapping background drawables on every bind
+        // (and sharing one ripple across rows) made the whole
+        // list flash gray on each rebind.
         if (current) {
-            row.setBackground(new android.graphics.drawable.ColorDrawable(
-                    (accent & 0x00FFFFFF) | (0x33 << 24)));
+            if (row.getForeground() != highlightDrawable(accent)) {
+                row.setForeground(highlightDrawable(accent));
+            }
             title.setTextColor(accent);
             title.setTypeface(Typeface.DEFAULT_BOLD);
         } else {
-            row.setBackground(rippleBackground());
+            if (row.getForeground() != null) {
+                row.setForeground(null);
+            }
             title.setTextColor(activity.getColor(R.color.text_primary));
             title.setTypeface(Typeface.DEFAULT);
         }

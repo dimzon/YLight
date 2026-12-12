@@ -1327,7 +1327,9 @@ public final class PlaybackService extends MediaSessionService {
             loadingItem = true;
             queue.clear();
             queue.addAll(tracks);
-            queueVersion++;
+            if (claimedGeneration < 0) {
+                queueVersion++;
+            }
         }
         final int start = startIndex;
         Track first = tracks.get(start);
