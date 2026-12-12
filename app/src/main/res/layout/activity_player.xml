@@ -6,13 +6,43 @@
     android:padding="16dp"
     android:background="@color/window_bg">
 
-    <ImageView
-        android:id="@+id/player_art"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="160dp"
-        android:scaleType="centerCrop"
-        android:background="@color/tab_bg"
-        android:contentDescription="@null" />
+        android:layout_height="160dp">
+
+        <ImageView
+            android:id="@+id/player_art"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:background="@color/tab_bg"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/player_info_overlay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="8dp"
+            android:background="#80000000"
+            android:padding="6dp"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/player_info_toggle"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="8dp"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_info"
+            android:tint="?android:attr/textColorPrimary"
+            android:contentDescription="@string/player_info_toggle"
+            android:background="?android:attr/selectableItemBackgroundBorderless" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/player_title"

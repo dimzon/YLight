@@ -26,6 +26,15 @@
     <string name="player_queue">Чарга</string>
     <string name="player_sleep">Таймер сну</string>
     <string name="player_radio">Радыё</string>
+    <string name="player_info_toggle">Інфармацыя пра паток</string>
+    <string name="player_info_bitrate">Бітрэйт: %1$s</string>
+    <string name="player_info_codec">Кодэкс: %1$s</string>
+    <string name="player_info_itag">Itag: %1$d</string>
+    <string name="player_info_source">Крыніца: %1$s</string>
+    <string name="player_info_cache">кэш</string>
+    <string name="player_info_file">файл</string>
+    <string name="player_info_network">сетка</string>
+    <string name="player_info_sabr">SABR-поток</string>
     <string name="player_sleep_off">Выкл</string>
     <string name="player_sleep_minutes">%1$d хв</string>
     <string name="player_speed_title">Хуткасць прайгравання</string>

@@ -509,6 +509,19 @@ public final class PlaybackService extends MediaSessionService {
         }
     }
 
+    /** Source extras (itag/bitrate/mime/via/source) of the current item, or null. */
+    public static android.os.Bundle currentSourceExtras() {
+        PlaybackService svc = instance;
+        if (svc == null || svc.player == null) {
+            return null;
+        }
+        MediaItem item = svc.player.getCurrentMediaItem();
+        if (item == null || item.mediaMetadata == null || item.mediaMetadata.extras == null) {
+            return null;
+        }
+        return new android.os.Bundle(item.mediaMetadata.extras);
+    }
+
     public static List<Track> queueSnapshot() {
         PlaybackService svc = instance;
         if (svc == null) {
@@ -1131,6 +1144,17 @@ public final class PlaybackService extends MediaSessionService {
         if (track.author != null) {
             meta.setArtist(track.author);
         }
+        android.os.Bundle extras = new android.os.Bundle();
+        extras.putInt("ylight_itag", info.itag);
+        extras.putLong("ylight_bitrate", info.bitrate);
+        if (info.mimeType != null) {
+            extras.putString("ylight_mime", info.mimeType);
+        }
+        if (info.viaClient != null) {
+            extras.putString("ylight_via", info.viaClient);
+        }
+        extras.putString("ylight_source", sourceKind(info));
+        meta.setExtras(extras);
         android.net.Uri uri;
         if (info.sabr != null) {
             com.ylight.app.sabr.SabrRegistry.put(track.videoId, info.sabr);
@@ -1146,6 +1170,16 @@ public final class PlaybackService extends MediaSessionService {
                 .setMimeType(guessContainer(info.mimeType))
                 .setMediaMetadata(meta.build())
                 .build();
+    }
+
+    private static String sourceKind(StreamInfo info) {
+        if (info.sabr != null) {
+            return "sabr";
+        }
+        if (info.localPath != null) {
+            return info.localPath.contains("/cache/") ? "cache" : "file";
+        }
+        return "net";
     }
 
     /** Routes sabr:// to the streaming session and everything else to OkHttp. */

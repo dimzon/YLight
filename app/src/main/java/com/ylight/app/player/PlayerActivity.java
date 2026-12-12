@@ -50,6 +50,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private TextView speedView;
     private TextView sleepView;
     private TextView radioView;
+    private TextView infoOverlay;
+    private ImageView infoToggle;
+    private boolean showInfo;
     private SeekBar seekBar;
     private ListView queueList;
     private TrackAdapter queueAdapter;
@@ -75,6 +78,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_player);
         art = findViewById(R.id.player_art);
+        infoOverlay = findViewById(R.id.player_info_overlay);
+        infoToggle = findViewById(R.id.player_info_toggle);
         shuffle = findViewById(R.id.player_shuffle);
         prev = findViewById(R.id.player_prev);
         toggle = findViewById(R.id.player_toggle);
@@ -259,6 +264,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 refresh();
             }
         });
+        infoToggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showInfo = !showInfo;
+                refresh();
+            }
+        });
     }
 
     @Override
@@ -317,6 +329,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 : getString(R.string.player_sleep));
         radioView.setTextColor(getColor(AppWiring.radioSeedEnabled()
                 ? R.color.tab_active : R.color.player_icon));
+        if (showInfo) {
+            infoOverlay.setText(sourceInfoText());
+            infoOverlay.setVisibility(View.VISIBLE);
+        } else {
+            infoOverlay.setVisibility(View.GONE);
+        }
+        tint(infoToggle, showInfo ? accent : icon);
 
         long duration = PlaybackService.durationMs();
         long position = PlaybackService.currentPositionMs();
@@ -351,6 +370,46 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 queueList.setSelection(index);
             }
         }
+    }
+
+    private String sourceInfoText() {
+        android.os.Bundle extras = PlaybackService.currentSourceExtras();
+        if (extras == null) {
+            return "";
+        }
+        long bitrate = extras.getLong("ylight_bitrate", 0);
+        String bitrateText = bitrate > 0
+                ? String.valueOf(Math.round(bitrate / 1000f)) + " kbps" : "\u2014";
+        int itag = extras.getInt("ylight_itag", 0);
+        return getString(R.string.player_info_bitrate, bitrateText) + "\n"
+                + getString(R.string.player_info_codec, codecOf(extras.getString("ylight_mime", ""))) + "\n"
+                + getString(R.string.player_info_itag, itag) + "\n"
+                + getString(R.string.player_info_source, sourceLabel(extras.getString("ylight_source", "net")));
+    }
+
+    private static String codecOf(String mime) {
+        if (mime == null || mime.isEmpty()) {
+            return "\u2014";
+        }
+        int from = mime.indexOf("codecs=\"");
+        if (from < 0) {
+            return "\u2014";
+        }
+        int to = mime.indexOf('"', from + 8);
+        return to > from ? mime.substring(from + 8, to) : "\u2014";
+    }
+
+    private String sourceLabel(String kind) {
+        if ("cache".equals(kind)) {
+            return getString(R.string.player_info_cache);
+        }
+        if ("file".equals(kind)) {
+            return getString(R.string.player_info_file);
+        }
+        if ("sabr".equals(kind)) {
+            return getString(R.string.player_info_sabr);
+        }
+        return getString(R.string.player_info_network);
     }
 
     private static void tint(ImageView view, int color) {
