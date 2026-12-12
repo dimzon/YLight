@@ -197,8 +197,11 @@ public final class TrackAdapter extends BaseAdapter {
         String thumbUrl = thumbUrlFor(track, "mqdefault");
         boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();
         thumb.setVisibility(hasThumb ? View.VISIBLE : View.GONE);
+        View thumbFrame = row.findViewById(R.id.track_thumb_frame);
+        boolean showFrame = hasThumb || downloaded || cached;
+        thumbFrame.setVisibility(showFrame ? View.VISIBLE : View.GONE);
         View text = row.findViewById(R.id.track_text);
-        int textStart = hasThumb
+        int textStart = showFrame
                 ? (int) (12 * row.getResources().getDisplayMetrics().density) : 0;
         text.setPaddingRelative(textStart, 0, 0, 0);
         if (hasThumb) {
