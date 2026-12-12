@@ -31,6 +31,7 @@ public final class AppWiring {
     private static final String KEY_PROXY_ENABLED = "proxy_enabled";
     private static final String KEY_PROXY_HOST = "proxy_host";
     private static final String KEY_PROXY_PORT = "proxy_port";
+    private static final String KEY_RADIO_SEED = "radio_seed_enabled";
 
     private static final long DEFAULT_CACHE_LIMIT = 4L * 1024 * 1024 * 1024;
 
@@ -88,6 +89,11 @@ public final class AppWiring {
                 @Override
                 public boolean watchHistoryEnabled() {
                     return AppWiring.isYoutubeHistoryEnabled();
+                }
+
+                @Override
+                public boolean radioSeedEnabled() {
+                    return AppWiring.radioSeedEnabled();
                 }
 
                 @Override
@@ -405,6 +411,16 @@ public final class AppWiring {
     public static void setCacheOnMobile(boolean enabled) {
         if (settings != null) {
             settings.edit().putBoolean(KEY_CACHE_ON_MOBILE, enabled).apply();
+        }
+    }
+
+    public static boolean radioSeedEnabled() {
+        return settings == null || settings.getBoolean(KEY_RADIO_SEED, true);
+    }
+
+    public static void setRadioSeedEnabled(boolean enabled) {
+        if (settings != null) {
+            settings.edit().putBoolean(KEY_RADIO_SEED, enabled).apply();
         }
     }
 

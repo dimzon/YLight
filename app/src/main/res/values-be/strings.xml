@@ -25,6 +25,7 @@
     <string name="action_repeat">Рэжым паўтору</string>
     <string name="player_queue">Чарга</string>
     <string name="player_sleep">Таймер сну</string>
+    <string name="player_radio">Радыё</string>
     <string name="player_sleep_off">Выкл</string>
     <string name="player_sleep_minutes">%1$d хв</string>
     <string name="player_speed_title">Хуткасць прайгравання</string>

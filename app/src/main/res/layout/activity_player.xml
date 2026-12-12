@@ -156,6 +156,16 @@
             android:textSize="12sp"
             android:text="@string/player_sleep"
             android:background="?android:attr/selectableItemBackground" />
+
+        <TextView
+            android:id="@+id/player_radio"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:padding="6dp"
+            android:textSize="12sp"
+            android:text="@string/player_radio"
+            android:background="?android:attr/selectableItemBackground" />
     </LinearLayout>
 
     <ListView

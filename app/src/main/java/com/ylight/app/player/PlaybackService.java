@@ -26,6 +26,7 @@ import androidx.media3.session.MediaSessionService;
 
 import com.ylight.app.StreamResolver;
 import com.ylight.app.cache.CacheManager;
+import com.ylight.app.core.UserSettingsStore;
 import com.ylight.app.innertube.PlaybackTracking;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
@@ -283,7 +284,7 @@ public final class PlaybackService extends MediaSessionService {
         svc.executor.execute(new Runnable() {
             @Override
             public void run() {
-                svc.startQueue(tracks, startIndex, true);
+                svc.startQueue(tracks, startIndex, UserSettingsStore.get().radioSeedEnabled());
             }
         });
     }
@@ -561,7 +562,7 @@ public final class PlaybackService extends MediaSessionService {
                     }
                     copy = new ArrayList<Track>(svc.queue);
                 }
-                svc.startQueue(copy, index, true);
+                svc.startQueue(copy, index, UserSettingsStore.get().radioSeedEnabled());
             }
         });
     }

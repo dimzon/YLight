@@ -25,6 +25,7 @@
     <string name="action_repeat">Режим повтору</string>
     <string name="player_queue">Черга</string>
     <string name="player_sleep">Таймер сну</string>
+    <string name="player_radio">Радіо</string>
     <string name="player_sleep_off">Вимк</string>
     <string name="player_sleep_minutes">%1$d хв</string>
     <string name="player_speed_title">Швидкість відтворення</string>

@@ -58,6 +58,7 @@
     <string name="queue_move_locked">Track is not in the playback window yet</string>
     <string name="queue_more">More actions…</string>
     <string name="player_sleep">Sleep timer</string>
+    <string name="player_radio">Radio</string>
     <string name="player_sleep_off">Off</string>
     <string name="player_sleep_minutes">%1$d min</string>
     <string name="player_speed_title">Playback speed</string>

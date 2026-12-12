@@ -58,6 +58,7 @@
     <string name="queue_move_locked">Трек ещё не загружен в окно воспроизведения</string>
     <string name="queue_more">Ещё действия…</string>
     <string name="player_sleep">Таймер сна</string>
+    <string name="player_radio">Радио</string>
     <string name="player_sleep_off">Выкл</string>
     <string name="player_sleep_minutes">%1$d мин</string>
     <string name="player_speed_title">Скорость воспроизведения</string>

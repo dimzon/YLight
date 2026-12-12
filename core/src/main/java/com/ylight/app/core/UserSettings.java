@@ -59,6 +59,11 @@ public interface UserSettings {
     /** Report plays to the YouTube account (server-side watch history). */
     boolean watchHistoryEnabled();
 
+    /** Append radio-similar tracks to the queue on normal playback. */
+    default boolean radioSeedEnabled() {
+        return true;
+    }
+
     UserSettings DEFAULTS = new UserSettings() {
         @Override
         public int audioQuality() {

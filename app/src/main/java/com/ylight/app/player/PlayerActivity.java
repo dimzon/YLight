@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import androidx.media3.common.Player;
 
+import com.ylight.app.AppWiring;
 import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
@@ -48,6 +49,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private TextView durationLabel;
     private TextView speedView;
     private TextView sleepView;
+    private TextView radioView;
     private SeekBar seekBar;
     private ListView queueList;
     private TrackAdapter queueAdapter;
@@ -84,6 +86,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         durationLabel = findViewById(R.id.player_duration);
         speedView = findViewById(R.id.player_speed);
         sleepView = findViewById(R.id.player_sleep);
+        radioView = findViewById(R.id.player_radio);
         seekBar = findViewById(R.id.player_seek);
         queueList = findViewById(R.id.player_queue);
         queueAdapter = new TrackAdapter(this);
@@ -249,6 +252,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                         .show();
             }
         });
+        radioView.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                AppWiring.setRadioSeedEnabled(!AppWiring.radioSeedEnabled());
+                refresh();
+            }
+        });
     }
 
     @Override
@@ -305,6 +315,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         sleepView.setText(sleepMinutes > 0
                 ? getString(R.string.player_sleep_minutes, sleepMinutes)
                 : getString(R.string.player_sleep));
+        radioView.setTextColor(getColor(AppWiring.radioSeedEnabled()
+                ? R.color.tab_active : R.color.player_icon));
 
         long duration = PlaybackService.durationMs();
         long position = PlaybackService.currentPositionMs();
