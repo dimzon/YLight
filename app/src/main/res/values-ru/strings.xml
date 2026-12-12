@@ -62,6 +62,7 @@
     <string name="player_info_toggle">Информация о потоке</string>
     <string name="player_visualizer">Визуализатор</string>
     <string name="player_visualizer_hint">Нажмите в любом месте, чтобы выйти</string>
+    <string name="viz_mode_bars">Бары</string>
     <string name="viz_mode_spectrum">Спектр</string>
     <string name="viz_mode_spectro">Спектрограмма</string>
     <string name="viz_mode_waterfall">Водопад</string>

@@ -49,7 +49,7 @@ public final class VisualizerActivity extends Activity
     private GLSurfaceView glView;
     private TextView titleView;
     private SpectrumRenderer spectrumRenderer;
-    private final TextView[] modeButtons = new TextView[5];
+    private final TextView[] modeButtons = new TextView[6];
     private TextView themeButton;
 
     private final Object vizLock = new Object();
@@ -76,7 +76,7 @@ public final class VisualizerActivity extends Activity
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF0A100E);
 
-        spectrumRenderer = new SpectrumRenderer();
+        spectrumRenderer = new SpectrumRenderer(Themes.accentColor(this));
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(2);
         glView.setRenderer(spectrumRenderer);
@@ -109,6 +109,7 @@ public final class VisualizerActivity extends Activity
         modes.setOrientation(LinearLayout.VERTICAL);
         modes.setGravity(Gravity.CENTER_VERTICAL);
         int[] labelRes = {
+                R.string.viz_mode_bars,
                 R.string.viz_mode_spectrum, R.string.viz_mode_spectro,
                 R.string.viz_mode_waterfall, R.string.viz_mode_waveform,
                 R.string.viz_mode_vu};
@@ -391,11 +392,12 @@ public final class VisualizerActivity extends Activity
     }
 
     private final class SpectrumRenderer implements GLSurfaceView.Renderer {
-        static final int MODE_CURVE = 0;
-        static final int MODE_SPECTRO = 1;
-        static final int MODE_WATERFALL = 2;
-        static final int MODE_WAVEFORM = 3;
-        static final int MODE_VU = 4;
+        static final int MODE_BARS = 0;
+        static final int MODE_CURVE = 1;
+        static final int MODE_SPECTRO = 2;
+        static final int MODE_WATERFALL = 3;
+        static final int MODE_WAVEFORM = 4;
+        static final int MODE_VU = 5;
 
         final String[] THEME_NAMES = {
                 "MIDNIGHT", "PHOSPHOR", "EMBER", "VAPOR", "ARCTIC"};
@@ -435,7 +437,7 @@ public final class VisualizerActivity extends Activity
         private static final int FALL_K = 64;
         private static final int MAX_VERTS = 80000;
 
-        volatile int mode = MODE_CURVE;
+        volatile int mode = MODE_BARS;
         volatile int theme;
 
         private int lastTheme = -1;
@@ -443,8 +445,25 @@ public final class VisualizerActivity extends Activity
         private final byte[] lut = new byte[256 * 4];
         private final float[] grad = new float[3];
         private final float[] gradB = new float[3];
+        private final float[] colLow = new float[4];
+        private final float[] colHigh = new float[4];
+
+        SpectrumRenderer(int accent) {
+            float r = ((accent >> 16) & 0xFF) / 255f;
+            float g = ((accent >> 8) & 0xFF) / 255f;
+            float b = (accent & 0xFF) / 255f;
+            colLow[0] = r * 0.45f;
+            colLow[1] = g * 0.45f;
+            colLow[2] = b * 0.45f;
+            colLow[3] = 1f;
+            colHigh[0] = r + (1f - r) * 0.45f;
+            colHigh[1] = g + (1f - g) * 0.45f;
+            colHigh[2] = b + (1f - b) * 0.45f;
+            colHigh[3] = 1f;
+        }
 
         private final float[] smooth = new float[BARS];
+        private final float[] peaks = new float[BARS];
         private final float[] target = new float[BARS];
         private final float[] curvePts = new float[(BARS - 1) * 4 + 1];
 
@@ -713,6 +732,11 @@ public final class VisualizerActivity extends Activity
             for (int i = 0; i < BARS; i++) {
                 smooth[i] += (target[i] > smooth[i] ? 0.45f : 0.16f)
                         * (target[i] - smooth[i]);
+                if (target[i] > peaks[i]) {
+                    peaks[i] = target[i];
+                } else {
+                    peaks[i] *= 0.985f;
+                }
             }
             switch (m) {
                 case MODE_SPECTRO:
@@ -726,6 +750,9 @@ public final class VisualizerActivity extends Activity
                     break;
                 case MODE_VU:
                     drawVu();
+                    break;
+                case MODE_BARS:
+                    drawBars();
                     break;
                 default:
                     drawCurve();
@@ -770,6 +797,32 @@ public final class VisualizerActivity extends Activity
             verts[vi++] = x1; verts[vi++] = y1; verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1;
             verts[vi++] = x0; verts[vi++] = y1; verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1;
             return vi;
+        }
+
+        private void drawBars() {
+            float x0All = -0.94f;
+            float step = 1.88f / BARS;
+            float baseY = -0.78f;
+            float maxH = 1.42f;
+            int vi = 0;
+            for (int i = 0; i < BARS; i++) {
+                float h = Math.max(smooth[i] * maxH, 0.012f);
+                float x0 = x0All + i * step + step * 0.09f;
+                float x1 = x0All + (i + 1) * step - step * 0.09f;
+                float mix = smooth[i] * 0.55f;
+                float tr = colHigh[0] * (1 - mix) + 1f * mix;
+                float tg = colHigh[1] * (1 - mix) + 1f * mix;
+                float tb = colHigh[2] * (1 - mix) + 1f * mix;
+                vi = quad(vi, x0, baseY, x1, baseY + h,
+                        colLow[0], colLow[1], colLow[2], 1f, tr, tg, tb, 1f);
+                float ra = 0.05f + smooth[i] * 0.25f;
+                vi = quad(vi, x0, baseY - h * 0.38f, x1, baseY,
+                        colLow[0], colLow[1], colLow[2], ra, tr, tg, tb, ra);
+                float py = baseY + peaks[i] * maxH;
+                vi = quad(vi, x0, py, x1, py + 0.014f,
+                        1f, 1f, 1f, 0.85f, 1f, 1f, 1f, 0.85f);
+            }
+            drawColored(vi, -1);
         }
 
         private void drawCurve() {

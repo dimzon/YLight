@@ -29,6 +29,7 @@
     <string name="player_info_toggle">Інфармацыя пра паток</string>
     <string name="player_visualizer">Візуалізатар</string>
     <string name="player_visualizer_hint">Націсніце дзе-небудзь, каб выйсці</string>
+    <string name="viz_mode_bars">Бары</string>
     <string name="viz_mode_spectrum">Спектр</string>
     <string name="viz_mode_spectro">Спектраграма</string>
     <string name="viz_mode_waterfall">Вадаспад</string>
