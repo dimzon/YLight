@@ -22,6 +22,10 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
+import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
@@ -61,6 +65,8 @@ public final class PlaybackService extends MediaSessionService {
 
     private MediaSession session;
     private ExoPlayer player;
+    private final SpectrumAudioProcessor spectrumProcessor =
+            new SpectrumAudioProcessor();
     private final List<Track> queue = new ArrayList<Track>();
     private int queueIndex = -1;
     /** Logical queue index of the player's first media item. */
@@ -160,8 +166,20 @@ public final class PlaybackService extends MediaSessionService {
                                 ? C.TIME_UNSET : super.getRetryDelayMsFor(error);
                     }
                 });
+        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this) {
+            @Override
+            protected AudioSink buildAudioSink(android.content.Context context,
+                    boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
+                return new DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .setAudioProcessors(new AudioProcessor[]{spectrumProcessor})
+                        .build();
+            }
+        };
         player = new ExoPlayer.Builder(this)
                 .setMediaSourceFactory(mediaSourceFactory)
+                .setRenderersFactory(renderersFactory)
                 .setAudioAttributes(
                         new AudioAttributes.Builder()
                                 .setUsage(C.USAGE_MEDIA)
@@ -456,6 +474,18 @@ public final class PlaybackService extends MediaSessionService {
         PlaybackService svc = instance;
         return svc != null && svc.player != null
                 ? svc.player.getAudioSessionId() : 0;
+    }
+
+    /** Latest spectrum levels from the PCM tap; false if none yet. */
+    public static boolean copySpectrumLevels(float[] out) {
+        PlaybackService svc = instance;
+        return svc != null && svc.spectrumProcessor.copyLevels(out);
+    }
+
+    /** elapsedRealtime of the newest spectrum computation; 0 if none. */
+    public static long spectrumUpdatedMs() {
+        PlaybackService svc = instance;
+        return svc != null ? svc.spectrumProcessor.updatedMs() : 0;
     }
 
     /** True once a queue exists (even while its first track is resolving). */

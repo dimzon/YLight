@@ -6,6 +6,7 @@ import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -28,8 +29,10 @@ import javax.microedition.khronos.opengles.GL10;
 
 /**
  * Fullscreen OpenGL spectrum visualizer fed by the real playback
- * audio (android.media.audiofx.Visualizer on the ExoPlayer audio
- * session). Tap anywhere to leave.
+ * audio: primarily the PCM tap processor in the playback sink
+ * (see SpectrumAudioProcessor), with android.media.audiofx.
+ * Visualizer on the ExoPlayer audio session as fallback. Tap
+ * anywhere to leave.
  */
 public final class VisualizerActivity extends Activity
         implements PlaybackService.Listener {
@@ -234,6 +237,14 @@ public final class VisualizerActivity extends Activity
 
     /** Fills out[0..BARS) with normalized log-band magnitudes. */
     private void fillLevels(float[] out) {
+        // Primary source: the PCM tap in the playback sink (works on
+        // devices whose audiofx HAL refuses the Visualizer engine).
+        long updated = PlaybackService.spectrumUpdatedMs();
+        if (updated > 0 && SystemClock.elapsedRealtime() - updated < 600
+                && PlaybackService.copySpectrumLevels(scratch)) {
+            System.arraycopy(scratch, 0, out, 0, BARS);
+            return;
+        }
         synchronized (vizLock) {
             if (visualizer == null || fft == null) {
                 decay(out);
