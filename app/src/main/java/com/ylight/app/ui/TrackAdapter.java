@@ -77,11 +77,16 @@ public final class TrackAdapter extends BaseAdapter {
 
     /** Thumbnail URL: the track's own, or the standard video thumbnail by id. */
     public static String thumbUrlFor(Track track) {
+        return thumbUrlFor(track, "hqdefault");
+    }
+
+    /** Rows use mqdefault, the player artwork hqdefault: same fallback frame, half the bytes. */
+    public static String thumbUrlFor(Track track, String quality) {
         if (track.thumbnailUrl != null && !track.thumbnailUrl.isEmpty()) {
             return track.thumbnailUrl;
         }
         if (track.videoId != null && VIDEO_ID_PATTERN.matcher(track.videoId).matches()) {
-            return "https://i.ytimg.com/vi/" + track.videoId + "/hqdefault.jpg";
+            return "https://i.ytimg.com/vi/" + track.videoId + "/" + quality + ".jpg";
         }
         return null;
     }
@@ -103,7 +108,7 @@ public final class TrackAdapter extends BaseAdapter {
             sub = sub.isEmpty() ? track.durationText : sub + " · " + track.durationText;
         }
         subtitle.setText(sub);
-        String thumbUrl = thumbUrlFor(track);
+        String thumbUrl = thumbUrlFor(track, "mqdefault");
         boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();
         thumb.setVisibility(hasThumb ? View.VISIBLE : View.GONE);
         View text = row.findViewById(R.id.track_text);
