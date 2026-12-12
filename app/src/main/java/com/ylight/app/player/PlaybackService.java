@@ -759,22 +759,46 @@ public final class PlaybackService extends MediaSessionService {
                 queueIndex = offset + player.getCurrentMediaItemIndex();
                 queueVersion++;
                 Log.i(TAG, "queue swap: " + from + " <-> " + to + " size=" + queue.size());
-            } else if (!fromInWindow && !toInWindow) {
-                // Both entries are outside the resolved window: order is logical.
+            } else {
+                int current = offset + player.getCurrentMediaItemIndex();
+                MediaItem currentItem = count > 0 ? player.getCurrentMediaItem() : null;
+                long positionMs = player.getCurrentPosition();
+                boolean wasPlaying = player.getPlayWhenReady();
                 Track moved = queue.remove(from);
                 queue.add(to, moved);
-                queueIndex = offset + player.getCurrentMediaItemIndex();
+                int newCurrent = current;
+                if (from == current) {
+                    newCurrent = to;
+                } else if (from < current && to >= current) {
+                    newCurrent = current - 1;
+                } else if (from > current && to <= current) {
+                    newCurrent = current + 1;
+                }
+                int newOffset = offset;
+                if (from < offset && to >= offset) {
+                    newOffset = offset - 1;
+                } else if (from > offset && to <= offset) {
+                    newOffset = offset + 1;
+                }
+                queueIndex = newCurrent;
+                if ((fromInWindow || toInWindow) && currentItem != null) {
+                    // The move crosses the resolved window: rebuild it around the current track.
+                    player.clearMediaItems();
+                    player.addMediaItem(currentItem);
+                    playerQueueOffset = newCurrent;
+                    player.seekToMediaItem(0, positionMs);
+                    player.prepare();
+                    player.setPlayWhenReady(wasPlaying);
+                } else {
+                    playerQueueOffset = newOffset;
+                }
                 queueVersion++;
-                Log.i(TAG, "queue swap outside window: " + from + " <-> " + to);
-            } else {
-                // One entry would enter/leave the player window: too risky here.
-                Toast.makeText(this, com.ylight.app.R.string.queue_move_locked,
-                        Toast.LENGTH_SHORT).show();
-                return;
+                Log.i(TAG, "queue move: " + from + " -> " + to + " size=" + queue.size());
             }
         }
         notifyChanged();
         savePlaybackState(true);
+        appendNextIfNeeded();
     }
 
     private void enqueueOnMain(Track track) {
