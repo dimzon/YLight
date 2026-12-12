@@ -1,6 +1,7 @@
 package com.ylight.app.ui;
 
 import android.app.Activity;
+import android.graphics.Typeface;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -12,7 +13,9 @@ import android.widget.TextView;
 
 import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.player.PlaybackService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -108,6 +111,23 @@ public final class TrackAdapter extends BaseAdapter {
             sub = sub.isEmpty() ? track.durationText : sub + " · " + track.durationText;
         }
         subtitle.setText(sub);
+        boolean current = false;
+        try {
+            Track now = PlaybackService.currentTrack();
+            current = now != null && track.videoId != null
+                    && track.videoId.equals(now.videoId);
+        } catch (Exception ignored) {
+        }
+        if (current) {
+            int accent = Themes.accentColor(activity);
+            row.setBackgroundColor((accent & 0x00FFFFFF) | (0x33 << 24));
+            title.setTextColor(accent);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+        } else {
+            row.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            title.setTextColor(activity.getColor(R.color.text_primary));
+            title.setTypeface(Typeface.DEFAULT);
+        }
         String thumbUrl = thumbUrlFor(track, "mqdefault");
         boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();
         thumb.setVisibility(hasThumb ? View.VISIBLE : View.GONE);
