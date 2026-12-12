@@ -1,3 +1,5 @@
+![YLight](docs/assets/banner-readme.png)
+
 # YLight
 
 Minimal GPL-3.0 YouTube Music client for Android: search, home
