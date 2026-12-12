@@ -10,6 +10,25 @@
         <item name="android:statusBarColor">@color/primary_dark</item>
     </style>
 
+    <!-- Accent variants: same base theme, only colorAccent differs.
+         Applied via Themes.accentThemeRes() in each activity so dialogs,
+         switches and other framework widgets follow the chosen accent. -->
+    <style name="Theme.YLight.AccentTeal" parent="Theme.YLight">
+        <item name="android:colorAccent">#0E7C7B</item>
+    </style>
+
+    <style name="Theme.YLight.AccentGold" parent="Theme.YLight">
+        <item name="android:colorAccent">#9A6B14</item>
+    </style>
+
+    <style name="Theme.YLight.AccentRed" parent="Theme.YLight">
+        <item name="android:colorAccent">#E62117</item>
+    </style>
+
+    <style name="Theme.YLight.AccentCopper" parent="Theme.YLight">
+        <item name="android:colorAccent">#A0522D</item>
+    </style>
+
     <style name="TabItem">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>

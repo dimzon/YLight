@@ -12,6 +12,7 @@ import android.widget.TextView;
 
 import com.ylight.app.AppWiring;
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 import com.ylight.app.cache.CacheManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
@@ -104,6 +105,7 @@ public final class CollectionActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setTheme(Themes.accentThemeRes(this));
         setContentView(R.layout.activity_collection);
         startService(new Intent(this, PlaybackService.class));
         titleView = findViewById(R.id.collection_title);

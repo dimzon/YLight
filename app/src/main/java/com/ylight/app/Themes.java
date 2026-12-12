@@ -28,6 +28,11 @@ public final class Themes {
     private static final int[] ACCENT_DARK = {
             0xFF2EC4B6, 0xFFE3B341, 0xFFFF5252, 0xFFE0915F};
 
+    // Per-accent theme styles (Theme.YLight + colorAccent override).
+    private static final int[] ACCENT_THEMES = {
+            R.style.Theme_YLight_AccentTeal, R.style.Theme_YLight_AccentGold,
+            R.style.Theme_YLight_AccentRed, R.style.Theme_YLight_AccentCopper};
+
     private Themes() {
     }
 
@@ -57,10 +62,21 @@ public final class Themes {
      * the configuration already reflects a forced light/dark choice.
      */
     public static int accentColor(Context context) {
-        int index = clampAccent(AppWiring.accentIndex());
+        int index = clampAccent(AppWiring.accentIndexFromDisk(context));
         int uiMode = context.getResources().getConfiguration().uiMode;
         boolean night = (uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         return night ? ACCENT_DARK[index] : ACCENT_LIGHT[index];
+    }
+
+    /**
+     * Theme style for the current accent (Theme.YLight with the matching
+     * {@code colorAccent}). Activities call {@code setTheme} with this in
+     * {@code onCreate} before setContentView so framework widgets —
+     * switches, dialogs, seekbar defaults — follow the chosen accent.
+     * Read from disk because onCreate can run before AppWiring.init.
+     */
+    public static int accentThemeRes(Context context) {
+        return ACCENT_THEMES[clampAccent(AppWiring.accentIndexFromDisk(context))];
     }
 }

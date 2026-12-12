@@ -494,6 +494,22 @@ public final class AppWiring {
                 settings != null ? settings.getInt(KEY_ACCENT_COLOR, 0) : 0);
     }
 
+    /**
+     * Accent index read straight from persisted prefs, for activity
+     * {@code onCreate} theme selection — which can run before
+     * {@link #init} has opened the settings handle (same reason as
+     * {@link #themeModeFromDisk}).
+     */
+    public static int accentIndexFromDisk(Context context) {
+        try {
+            return Themes.clampAccent(context.getSharedPreferences(
+                    "ylight_settings", Context.MODE_PRIVATE)
+                    .getInt(KEY_ACCENT_COLOR, 0));
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
     public static void setAccentIndex(int index) {
         if (settings != null) {
             settings.edit().putInt(KEY_ACCENT_COLOR,

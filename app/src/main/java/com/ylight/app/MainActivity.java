@@ -52,6 +52,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setTheme(Themes.accentThemeRes(this));
         setContentView(R.layout.activity_main);
         com.ylight.app.AppWiring.init(this);
 

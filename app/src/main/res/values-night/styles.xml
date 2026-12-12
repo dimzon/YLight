@@ -8,4 +8,21 @@
         <item name="android:statusBarColor">@color/window_bg</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- Accent variants (dark): parent resolves to the dark Theme.YLight. -->
+    <style name="Theme.YLight.AccentTeal" parent="Theme.YLight">
+        <item name="android:colorAccent">#2EC4B6</item>
+    </style>
+
+    <style name="Theme.YLight.AccentGold" parent="Theme.YLight">
+        <item name="android:colorAccent">#E3B341</item>
+    </style>
+
+    <style name="Theme.YLight.AccentRed" parent="Theme.YLight">
+        <item name="android:colorAccent">#FF5252</item>
+    </style>
+
+    <style name="Theme.YLight.AccentCopper" parent="Theme.YLight">
+        <item name="android:colorAccent">#E0915F</item>
+    </style>
 </resources>

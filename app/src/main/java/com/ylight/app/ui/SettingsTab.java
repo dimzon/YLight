@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -23,7 +22,6 @@ import com.ylight.app.AppWiring;
 import com.ylight.app.HistoryController;
 import com.ylight.app.LoginController;
 import com.ylight.app.R;
-import com.ylight.app.Themes;
 import com.ylight.app.cache.CacheManager;
 
 import java.util.Locale;
@@ -698,10 +696,5 @@ public final class SettingsTab implements LoginController.Listener {
         int index = AppWiring.accentIndex();
         accent.setText(activity.getString(R.string.settings_accent_color)
                 + ": " + activity.getString(labels[index]));
-        ColorStateList tint = ColorStateList.valueOf(Themes.accentColor(activity));
-        historySwitch.setThumbTintList(tint);
-        confirmPlaySwitch.setThumbTintList(tint);
-        cacheAuto.setThumbTintList(tint);
-        cacheMobile.setThumbTintList(tint);
     }
 }
