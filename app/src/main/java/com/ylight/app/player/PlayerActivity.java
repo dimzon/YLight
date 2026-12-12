@@ -393,10 +393,19 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         String bitrateText = bitrate > 0
                 ? String.valueOf(Math.round(bitrate / 1000f)) + " kbps" : "\u2014";
         int itag = extras.getInt("ylight_itag", 0);
-        return getString(R.string.player_info_bitrate, bitrateText) + "\n"
-                + getString(R.string.player_info_codec, codecOf(extras.getString("ylight_mime", ""))) + "\n"
-                + getString(R.string.player_info_itag, itag) + "\n"
-                + getString(R.string.player_info_source, sourceLabel(extras.getString("ylight_source", "net")));
+        String codec = extras.getString("ylight_codec", null);
+        if (codec == null || codec.isEmpty()) {
+            codec = codecOf(extras.getString("ylight_mime", ""));
+        }
+        StringBuilder text = new StringBuilder();
+        text.append(getString(R.string.player_info_bitrate, bitrateText));
+        text.append('\n').append(getString(R.string.player_info_codec, codec));
+        if (itag > 0) {
+            text.append('\n').append(getString(R.string.player_info_itag, itag));
+        }
+        text.append('\n').append(getString(R.string.player_info_source,
+                sourceLabel(extras.getString("ylight_source", "net"))));
+        return text.toString();
     }
 
     private static String codecOf(String mime) {

@@ -519,7 +519,35 @@ public final class PlaybackService extends MediaSessionService {
         if (item == null || item.mediaMetadata == null || item.mediaMetadata.extras == null) {
             return null;
         }
-        return new android.os.Bundle(item.mediaMetadata.extras);
+        android.os.Bundle extras = new android.os.Bundle(item.mediaMetadata.extras);
+        svc.fillFromCurrentFormat(extras);
+        return extras;
+    }
+
+    /** Local-file resolves carry no bitrate/codec; the playing format does. */
+    private void fillFromCurrentFormat(android.os.Bundle extras) {
+        androidx.media3.common.Tracks tracks;
+        try {
+            tracks = player.getCurrentTracks();
+        } catch (RuntimeException e) {
+            return;
+        }
+        for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TYPE_AUDIO || group.length == 0) {
+                continue;
+            }
+            androidx.media3.common.Format format = group.getFormat(0);
+            if (extras.getLong("ylight_bitrate", 0) == 0 && format.bitrate > 0) {
+                extras.putLong("ylight_bitrate", format.bitrate);
+            }
+            if (format.codecs != null && !format.codecs.isEmpty()) {
+                extras.putString("ylight_codec", format.codecs);
+            }
+            if (extras.getString("ylight_mime", "").isEmpty() && format.sampleMimeType != null) {
+                extras.putString("ylight_mime", format.sampleMimeType);
+            }
+            break;
+        }
     }
 
     public static List<Track> queueSnapshot() {
