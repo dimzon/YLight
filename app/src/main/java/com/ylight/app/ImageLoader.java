@@ -1,5 +1,6 @@
 package com.ylight.app;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
@@ -9,8 +10,15 @@ import android.widget.ImageView;
 
 import com.ylight.app.innertube.InnerTube;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -34,6 +42,10 @@ public final class ImageLoader {
             return value.getByteCount() / 1024;
         }
     };
+
+    /** On-disk thumbnail store cap (original JPEG bytes, LRU by mtime). */
+    private static final long DISK_LIMIT_BYTES = 32L * 1024 * 1024;
+    private static volatile File diskDir;
     private static final Set<String> LOADING =
             Collections.synchronizedSet(new HashSet<String>());
     private static final ExecutorService IO = Executors.newFixedThreadPool(3);
@@ -59,10 +71,19 @@ public final class ImageLoader {
         if (!LOADING.add(url)) {
             return;
         }
+        ensureDiskDir(view.getContext());
         IO.execute(new Runnable() {
             @Override
             public void run() {
-                Bitmap bitmap = fetch(url);
+                byte[] bytes = readDisk(url);
+                Bitmap bitmap = decode(bytes);
+                if (bitmap == null) {
+                    bytes = fetchBytes(url);
+                    if (bytes != null) {
+                        writeDisk(url, bytes);
+                        bitmap = decode(bytes);
+                    }
+                }
                 if (bitmap != null) {
                     CACHE.put(url, bitmap);
                 }
@@ -83,7 +104,118 @@ public final class ImageLoader {
         });
     }
 
-    private static Bitmap fetch(String url) {
+    private static File ensureDiskDir(Context context) {
+        File dir = diskDir;
+        if (dir != null) {
+            return dir;
+        }
+        synchronized (ImageLoader.class) {
+            if (diskDir == null) {
+                File base = context != null
+                        ? context.getApplicationContext().getCacheDir() : null;
+                if (base != null) {
+                    dir = new File(base, "thumbs");
+                    if (!dir.exists()) {
+                        dir.mkdirs();
+                    }
+                    diskDir = dir;
+                }
+            }
+            return diskDir;
+        }
+    }
+
+    private static File diskFile(String url) {
+        File dir = diskDir;
+        if (dir == null) {
+            return null;
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder name = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                name.append(Character.forDigit((b >> 4) & 0xf, 16));
+                name.append(Character.forDigit(b & 0xf, 16));
+            }
+            return new File(dir, name.toString() + ".img");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static byte[] readDisk(String url) {
+        File file = diskFile(url);
+        if (file == null || !file.isFile()) {
+            return null;
+        }
+        try (InputStream in = new FileInputStream(file)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            file.setLastModified(System.currentTimeMillis());
+            return out.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void writeDisk(String url, byte[] bytes) {
+        File file = diskFile(url);
+        if (file == null || bytes == null) {
+            return;
+        }
+        File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(bytes);
+        } catch (Exception e) {
+            tmp.delete();
+            return;
+        }
+        if (!tmp.renameTo(file)) {
+            tmp.delete();
+            return;
+        }
+        trimDisk();
+    }
+
+    private static void trimDisk() {
+        File dir = diskDir;
+        if (dir == null) {
+            return;
+        }
+        File[] files = dir.listFiles();
+        if (files == null || files.length == 0) {
+            return;
+        }
+        long total = 0;
+        for (File f : files) {
+            total += f.length();
+        }
+        if (total <= DISK_LIMIT_BYTES) {
+            return;
+        }
+        Arrays.sort(files, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                return Long.compare(a.lastModified(), b.lastModified());
+            }
+        });
+        for (File f : files) {
+            if (total <= DISK_LIMIT_BYTES) {
+                break;
+            }
+            long len = f.length();
+            if (f.delete()) {
+                total -= len;
+            }
+        }
+    }
+
+    private static byte[] fetchBytes(String url) {
         Request request = new Request.Builder()
                 .url(url)
                 .header("User-Agent", "YLight/0.1")
@@ -92,12 +224,18 @@ public final class ImageLoader {
             if (!response.isSuccessful() || response.body() == null) {
                 return null;
             }
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = 2; // thumbnails are ~120-320 px
-            InputStream stream = response.body().byteStream();
-            return BitmapFactory.decodeStream(stream, null, options);
+            return response.body().bytes();
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static Bitmap decode(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            return null;
+        }
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = 2; // thumbnails are ~120-320 px
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
     }
 }
