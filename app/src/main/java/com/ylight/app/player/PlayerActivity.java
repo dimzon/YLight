@@ -358,6 +358,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             if (seekBar.getMax() != max) {
                 seekBar.setMax(max);
             }
+            seekBar.setSecondaryProgress(
+                    (int) Math.min(max, PlaybackService.bufferedPositionMs() / 1000L));
             if (!userSeeking) {
                 seekBar.setProgress((int) Math.min(max, position / 1000L));
                 positionLabel.setText(formatTime(position));
@@ -366,6 +368,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         } else {
             if (!userSeeking) {
                 seekBar.setProgress(0);
+                seekBar.setSecondaryProgress(0);
                 positionLabel.setText(formatTime(position));
             }
             durationLabel.setText("--:--");

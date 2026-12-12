@@ -599,6 +599,16 @@ public final class PlaybackService extends MediaSessionService {
         return svc != null && svc.player != null ? svc.player.getDuration() : 0;
     }
 
+    /** Buffered-ahead position for the seekbar secondary progress; 0 when unknown. */
+    public static long bufferedPositionMs() {
+        PlaybackService svc = instance;
+        if (svc == null || svc.player == null) {
+            return 0;
+        }
+        long buffered = svc.player.getBufferedPosition();
+        return buffered > 0 ? buffered : 0;
+    }
+
     public static void seekToMs(long positionMs) {
         PlaybackService svc = instance;
         if (svc != null && svc.player != null) {
