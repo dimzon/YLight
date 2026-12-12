@@ -27,6 +27,8 @@
     <string name="player_sleep">Таймер сну</string>
     <string name="player_radio">Радыё</string>
     <string name="player_info_toggle">Інфармацыя пра паток</string>
+    <string name="player_visualizer">Візуалізатар</string>
+    <string name="player_visualizer_hint">Націсніце дзе-небудзь, каб выйсці</string>
     <string name="player_drag_handle">Перацягнуць для сартавання</string>
     <string name="player_info_bitrate">Бітрэйт: %1$s</string>
     <string name="player_info_codec">Кодэкс: %1$s</string>

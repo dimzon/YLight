@@ -60,6 +60,8 @@
     <string name="player_sleep">Sleep timer</string>
     <string name="player_radio">Radio</string>
     <string name="player_info_toggle">Source info</string>
+    <string name="player_visualizer">Visualizer</string>
+    <string name="player_visualizer_hint">Tap anywhere to exit</string>
     <string name="player_drag_handle">Drag to reorder</string>
     <string name="player_info_bitrate">Bitrate: %1$s</string>
     <string name="player_info_codec">Codec: %1$s</string>

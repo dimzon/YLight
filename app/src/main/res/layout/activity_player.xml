@@ -42,6 +42,19 @@
             android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/player_info_toggle"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
+
+        <ImageView
+            android:id="@+id/player_visualizer"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="8dp"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_visualizer"
+            android:tint="?android:attr/textColorPrimary"
+            android:contentDescription="@string/player_visualizer"
+            android:background="?android:attr/selectableItemBackgroundBorderless" />
     </FrameLayout>
 
     <TextView

@@ -451,6 +451,13 @@ public final class PlaybackService extends MediaSessionService {
         return svc != null && svc.player != null && svc.player.isPlaying();
     }
 
+    /** Audio session of the underlying track; 0 = global mix / unset. */
+    public static int audioSessionId() {
+        PlaybackService svc = instance;
+        return svc != null && svc.player != null
+                ? svc.player.getAudioSessionId() : 0;
+    }
+
     /** True once a queue exists (even while its first track is resolving). */
     public static boolean hasQueue() {
         PlaybackService svc = instance;

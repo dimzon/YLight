@@ -54,6 +54,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private TextView radioView;
     private TextView infoOverlay;
     private ImageView infoToggle;
+    private ImageView visualizerToggle;
     private boolean showInfo;
     private int dragFromPosition = -1;
     private float dragStartRawY;
@@ -87,6 +88,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         art = findViewById(R.id.player_art);
         infoOverlay = findViewById(R.id.player_info_overlay);
         infoToggle = findViewById(R.id.player_info_toggle);
+        visualizerToggle = findViewById(R.id.player_visualizer);
         showInfo = AppWiring.playerInfoEnabled();
         shuffle = findViewById(R.id.player_shuffle);
         prev = findViewById(R.id.player_prev);
@@ -287,6 +289,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 refresh();
             }
         });
+        visualizerToggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new android.content.Intent(
+                        PlayerActivity.this, VisualizerActivity.class));
+            }
+        });
     }
 
     @Override
@@ -354,6 +363,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             infoOverlay.setVisibility(View.GONE);
         }
         tint(infoToggle, showInfo ? accent : icon);
+        tint(visualizerToggle, icon);
 
         long duration = PlaybackService.durationMs();
         long position = PlaybackService.currentPositionMs();
