@@ -56,7 +56,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private ImageView infoToggle;
     private ImageView visualizerToggle;
     private ImageView vizFullscreen;
-    private android.opengl.GLSurfaceView glPlayerViz;
+    private android.view.TextureView glPlayerViz;
+    private TextureGlRenderer vizGl;
     private final SpectrumSource vizSource = new SpectrumSource();
     private boolean vizOverlayOn;
     private boolean showInfo;
@@ -95,13 +96,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         visualizerToggle = findViewById(R.id.player_visualizer);
         vizFullscreen = findViewById(R.id.player_viz_fullscreen);
         glPlayerViz = findViewById(R.id.player_viz_gl);
-        glPlayerViz.setEGLContextClientVersion(2);
-        glPlayerViz.setEGLConfigChooser(8, 8, 8, 8, 0, 0);
-        glPlayerViz.setZOrderOnTop(true);
-        glPlayerViz.setRenderer(new SpectrumRenderer(
+        vizGl = new TextureGlRenderer(new SpectrumRenderer(
                 Themes.accentColor(this), true, vizSource));
-        glPlayerViz.setRenderMode(
-                android.opengl.GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        glPlayerViz.setSurfaceTextureListener(vizGl);
         showInfo = AppWiring.playerInfoEnabled();
         shuffle = findViewById(R.id.player_shuffle);
         prev = findViewById(R.id.player_prev);
@@ -320,15 +317,15 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     @Override
     protected void onResume() {
         super.onResume();
-        glPlayerViz.onResume();
         if (vizOverlayOn) {
+            vizGl.resume();
             vizSource.ensure();
         }
     }
 
     @Override
     protected void onPause() {
-        glPlayerViz.onPause();
+        vizGl.pause();
         vizSource.release();
         super.onPause();
     }
@@ -359,12 +356,12 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0xFF000000);
             art.setAlpha(0.32f);
             glPlayerViz.setVisibility(View.VISIBLE);
-            glPlayerViz.onResume();
+            vizGl.resume();
             vizFullscreen.setVisibility(View.VISIBLE);
             vizSource.ensure();
         } else {
             glPlayerViz.setVisibility(View.GONE);
-            glPlayerViz.onPause();
+            vizGl.pause();
             ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0x00000000);
             art.setAlpha(1f);
             vizFullscreen.setVisibility(View.GONE);
