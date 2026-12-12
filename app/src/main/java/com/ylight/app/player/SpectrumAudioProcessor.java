@@ -38,6 +38,14 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
     private final float[] hann = new float[WINDOW];
     private final float[] scratchBins = new float[BARS];
 
+    private final Object ringLock = new Object();
+    private final Object vuLock = new Object();
+    private final float[] vuDb = new float[4]; // peakL, peakR, rmsL, rmsR
+    private final float[] vuPeak = new float[2];
+    private final float[] vuRms = new float[2];
+    private volatile long vuUpdatedMs;
+    private long lastVuMs;
+
     private final Object levelsLock = new Object();
     private final float[] levels = new float[BARS];
     private volatile long updatedMs;
@@ -47,6 +55,9 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
         for (int i = 0; i < WINDOW; i++) {
             hann[i] = (float) (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WINDOW - 1)));
         }
+        Arrays.fill(vuDb, -60f);
+        Arrays.fill(vuPeak, -60f);
+        Arrays.fill(vuRms, -60f);
     }
 
     @Override
@@ -96,6 +107,7 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
         pending = null;
         ended = false;
         resetRing();
+        resetVu();
     }
 
     @Override
@@ -110,12 +122,62 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
         }
         updatedMs = 0;
         peakRef = 1f;
+        resetVu();
     }
 
     private void resetRing() {
-        ringPos = 0;
-        totalSamples = 0;
-        analyzedAt = -1;
+        synchronized (ringLock) {
+            ringPos = 0;
+            totalSamples = 0;
+            analyzedAt = -1;
+        }
+    }
+
+    /** Copies the newest mono samples in chronological order. */
+    public boolean copyWaveform(float[] out) {
+        synchronized (ringLock) {
+            if (totalSamples < 256) {
+                return false;
+            }
+            int n = (int) Math.min(out.length, totalSamples);
+            int start = (int) ((totalSamples - n) % RING);
+            for (int i = 0; i < n; i++) {
+                out[i] = ring[(start + i) % RING];
+            }
+            return true;
+        }
+    }
+
+    /** Copies peak/RMS levels in dBFS: [peakL, peakR, rmsL, rmsR]. */
+    public boolean copyVuDb(float[] out) {
+        synchronized (vuLock) {
+            if (vuUpdatedMs == 0) {
+                return false;
+            }
+            System.arraycopy(vuDb, 0, out, 0, Math.min(out.length, 4));
+            return true;
+        }
+    }
+
+    public long vuUpdatedMs() {
+        return vuUpdatedMs;
+    }
+
+    private static float toDb(float amp) {
+        if (amp <= 1e-6f) {
+            return -60f;
+        }
+        return Math.max(20f * (float) Math.log10(amp), -60f);
+    }
+
+    private void resetVu() {
+        synchronized (vuLock) {
+            Arrays.fill(vuDb, -60f);
+            Arrays.fill(vuPeak, -60f);
+            Arrays.fill(vuRms, -60f);
+        }
+        vuUpdatedMs = 0;
+        lastVuMs = 0;
     }
 
     /** Copies the latest normalized levels; false if none computed yet. */
@@ -144,30 +206,72 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
         int frames = dup.remaining() / bytesPerFrame;
         int base = dup.position();
         int encoding = inputFormat.encoding;
-        for (int f = 0; f < frames; f++) {
-            int off = base + f * bytesPerFrame;
-            float sum = 0f;
-            if (encoding == C.ENCODING_PCM_16BIT) {
+        float peak0 = 0f;
+        float peak1 = 0f;
+        double sq0 = 0;
+        double sq1 = 0;
+        synchronized (ringLock) {
+            for (int f = 0; f < frames; f++) {
+                int off = base + f * bytesPerFrame;
+                float sum = 0f;
+                float s0 = 0f;
+                float s1 = 0f;
                 for (int ch = 0; ch < channels; ch++) {
-                    sum += dup.getShort(off + ch * 2) / 32768f;
+                    float s;
+                    if (encoding == C.ENCODING_PCM_16BIT) {
+                        s = dup.getShort(off + ch * 2) / 32768f;
+                    } else if (encoding == C.ENCODING_PCM_FLOAT) {
+                        s = dup.getFloat(off + ch * 4);
+                    } else { // PCM_32BIT
+                        s = dup.getInt(off + ch * 4) / 2147483648f;
+                    }
+                    sum += s;
+                    if (ch == 0) {
+                        s0 = s;
+                    } else if (ch == 1) {
+                        s1 = s;
+                    }
                 }
-            } else if (encoding == C.ENCODING_PCM_FLOAT) {
-                for (int ch = 0; ch < channels; ch++) {
-                    sum += dup.getFloat(off + ch * 4);
+                if (channels == 1) {
+                    s1 = s0;
                 }
-            } else { // PCM_32BIT
-                for (int ch = 0; ch < channels; ch++) {
-                    sum += dup.getInt(off + ch * 4) / 2147483648f;
-                }
+                peak0 = Math.max(peak0, Math.abs(s0));
+                peak1 = Math.max(peak1, Math.abs(s1));
+                sq0 += (double) s0 * s0;
+                sq1 += (double) s1 * s1;
+                ring[ringPos] = sum / channels;
+                ringPos = (ringPos + 1) % RING;
+                totalSamples++;
             }
-            ring[ringPos] = sum / channels;
-            ringPos = (ringPos + 1) % RING;
-            totalSamples++;
+            if (totalSamples - analyzedAt >= HOP && totalSamples >= WINDOW) {
+                computeSpectrum();
+                analyzedAt = totalSamples;
+            }
         }
-        if (totalSamples - analyzedAt >= HOP && totalSamples >= WINDOW) {
-            computeSpectrum();
-            analyzedAt = totalSamples;
+        if (frames > 0) {
+            updateVu(peak0, peak1, sq0, sq1, frames);
         }
+    }
+
+    private void updateVu(float peak0, float peak1, double sq0, double sq1, int frames) {
+        long now = SystemClock.elapsedRealtime();
+        float dt = lastVuMs > 0 ? (now - lastVuMs) : 16f;
+        lastVuMs = now;
+        float decay = dt * 0.06f; // 60 dB/s peak-hold falloff
+        float alpha = 1f - (float) Math.exp(-dt / 120f);
+        float[] instPeak = {toDb(peak0), toDb(peak1)};
+        float[] instRms = {
+                toDb((float) Math.sqrt(sq0 / frames)),
+                toDb((float) Math.sqrt(sq1 / frames))};
+        synchronized (vuLock) {
+            for (int ch = 0; ch < 2; ch++) {
+                vuPeak[ch] = Math.max(instPeak[ch], vuPeak[ch] - decay);
+                vuRms[ch] += alpha * (instRms[ch] - vuRms[ch]);
+                vuDb[ch] = vuPeak[ch];
+                vuDb[2 + ch] = vuRms[ch];
+            }
+        }
+        vuUpdatedMs = now;
     }
 
     private void computeSpectrum() {

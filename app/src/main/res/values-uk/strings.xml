@@ -29,6 +29,11 @@
     <string name="player_info_toggle">Інформація про потік</string>
     <string name="player_visualizer">Візуалізатор</string>
     <string name="player_visualizer_hint">Натисніть будь-де, щоб вийти</string>
+    <string name="viz_mode_spectrum">Спектр</string>
+    <string name="viz_mode_spectro">Спектрограмма</string>
+    <string name="viz_mode_waterfall">Водоспад</string>
+    <string name="viz_mode_waveform">Осцилограма</string>
+    <string name="viz_mode_vu">VU-індикатори</string>
     <string name="player_drag_handle">Перетягнути для сортування</string>
     <string name="player_info_bitrate">Бітрейт: %1$s</string>
     <string name="player_info_codec">Кодек: %1$s</string>

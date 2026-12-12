@@ -62,6 +62,11 @@
     <string name="player_info_toggle">Source info</string>
     <string name="player_visualizer">Visualizer</string>
     <string name="player_visualizer_hint">Tap anywhere to exit</string>
+    <string name="viz_mode_spectrum">Spectrum</string>
+    <string name="viz_mode_spectro">Spectrogram</string>
+    <string name="viz_mode_waterfall">Waterfall</string>
+    <string name="viz_mode_waveform">Waveform</string>
+    <string name="viz_mode_vu">VU meters</string>
     <string name="player_drag_handle">Drag to reorder</string>
     <string name="player_info_bitrate">Bitrate: %1$s</string>
     <string name="player_info_codec">Codec: %1$s</string>

@@ -488,6 +488,23 @@ public final class PlaybackService extends MediaSessionService {
         return svc != null ? svc.spectrumProcessor.updatedMs() : 0;
     }
 
+    /** Newest mono waveform samples in chronological order. */
+    public static boolean copyWaveform(float[] out) {
+        PlaybackService svc = instance;
+        return svc != null && svc.spectrumProcessor.copyWaveform(out);
+    }
+
+    public static long vuUpdatedMs() {
+        PlaybackService svc = instance;
+        return svc != null ? svc.spectrumProcessor.vuUpdatedMs() : 0;
+    }
+
+    /** Peak/RMS levels in dBFS: [peakL, peakR, rmsL, rmsR]. */
+    public static boolean copyVuDb(float[] out) {
+        PlaybackService svc = instance;
+        return svc != null && svc.spectrumProcessor.copyVuDb(out);
+    }
+
     /** True once a queue exists (even while its first track is resolving). */
     public static boolean hasQueue() {
         PlaybackService svc = instance;
