@@ -281,12 +281,7 @@ public final class PlaybackService extends MediaSessionService {
             Log.w(TAG, "Service not running; start it first");
             return;
         }
-        svc.executor.execute(new Runnable() {
-            @Override
-            public void run() {
-                svc.startQueue(tracks, startIndex, UserSettingsStore.get().radioSeedEnabled());
-            }
-        });
+        startQueueAsync(svc, tracks, startIndex, UserSettingsStore.get().radioSeedEnabled());
     }
 
     /**
@@ -316,12 +311,7 @@ public final class PlaybackService extends MediaSessionService {
             }
             return;
         }
-        svc.executor.execute(new Runnable() {
-            @Override
-            public void run() {
-                svc.startQueue(tracks, 0, false);
-            }
-        });
+        startQueueAsync(svc, tracks, 0, false);
     }
 
     /**
@@ -378,7 +368,7 @@ public final class PlaybackService extends MediaSessionService {
                     Log.w(TAG, "mix fetch failed for " + track.videoId + ": " + e);
                 }
                 if (!queue.isEmpty()) {
-                    svc.startQueue(queue, 0, false);
+                    startQueueAsync(svc, queue, 0, false);
                 }
             }
         });
@@ -424,7 +414,7 @@ public final class PlaybackService extends MediaSessionService {
                     Log.w(TAG, "radio fetch failed for " + track.videoId + ": " + e);
                 }
                 if (!queue.isEmpty()) {
-                    svc.startQueue(queue, 0, false);
+                    startQueueAsync(svc, queue, 0, false);
                 }
             }
         });
@@ -614,19 +604,14 @@ public final class PlaybackService extends MediaSessionService {
         if (svc == null) {
             return;
         }
-        svc.executor.execute(new Runnable() {
-            @Override
-            public void run() {
-                List<Track> copy;
-                synchronized (svc.queue) {
-                    if (index < 0 || index >= svc.queue.size()) {
-                        return;
-                    }
-                    copy = new ArrayList<Track>(svc.queue);
-                }
-                svc.startQueue(copy, index, UserSettingsStore.get().radioSeedEnabled());
+        final List<Track> copy;
+        synchronized (svc.queue) {
+            if (index < 0 || index >= svc.queue.size()) {
+                return;
             }
-        });
+            copy = new ArrayList<Track>(svc.queue);
+        }
+        startQueueAsync(svc, copy, index, UserSettingsStore.get().radioSeedEnabled());
     }
 
     /** Removes the queue entry; the player window follows when it holds it. */
@@ -708,6 +693,7 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     private void insertAfterCurrent(final Track track) {
+        final int generation = queueGeneration.get();
         executor.execute(new Runnable() {
             @Override
             public void run() {
@@ -718,7 +704,8 @@ public final class PlaybackService extends MediaSessionService {
                         @Override
                         public void run() {
                             synchronized (queue) {
-                                if (player == null || indexOf(track.videoId) >= 0) {
+                                if (player == null || generation != queueGeneration.get()
+                                        || indexOf(track.videoId) >= 0) {
                                     return;
                                 }
                                 if (player.getMediaItemCount() == 0) {
@@ -1024,6 +1011,20 @@ public final class PlaybackService extends MediaSessionService {
         }
     };
 
+    /** Resolves off the shared executor so rapid taps resolve in parallel; stale results are dropped by generation. */
+    private static void startQueueAsync(final PlaybackService svc, final List<Track> tracks,
+                                        final int startIndex, final boolean seedRadio) {
+        if (svc == null) {
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                svc.startQueue(tracks, startIndex, seedRadio);
+            }
+        }, "start-queue").start();
+    }
+
     private void startQueue(List<Track> tracks, int startIndex, boolean seedRadio) {
         if (tracks == null || tracks.isEmpty()) {
             return;
@@ -1031,7 +1032,7 @@ public final class PlaybackService extends MediaSessionService {
         if (startIndex < 0 || startIndex >= tracks.size()) {
             startIndex = 0;
         }
-        queueGeneration.incrementAndGet();
+        final int generation = queueGeneration.incrementAndGet();
         synchronized (queue) {
             queue.clear();
             queue.addAll(tracks);
@@ -1044,12 +1045,20 @@ public final class PlaybackService extends MediaSessionService {
         try {
             holder.info = StreamResolver.resolve(first.videoId);
         } catch (Exception e) {
-            main.post(() -> toastError(e));
+            if (generation == queueGeneration.get()) {
+                main.post(() -> toastError(e));
+            }
             return;
+        }
+        if (generation != queueGeneration.get()) {
+            return; // a newer start superseded this one while resolving
         }
 
         MediaItem item = toMediaItem(first, holder.info);
         main.post(() -> {
+            if (generation != queueGeneration.get()) {
+                return;
+            }
             queueIndex = start;
             playerQueueOffset = start;
             player.setMediaItem(item);
@@ -1060,9 +1069,15 @@ public final class PlaybackService extends MediaSessionService {
 
         // Seed the radio queue in the background.
         if (seedRadio) executor.execute(() -> {
+            if (generation != queueGeneration.get()) {
+                return;
+            }
             try {
                 List<Track> radio = com.ylight.app.innertube.YtMusic.radio(first.videoId);
                 synchronized (queue) {
+                    if (generation != queueGeneration.get()) {
+                        return;
+                    }
                     for (Track t : radio) {
                         if (!containsVideo(t.videoId)) {
                             queue.add(t);
@@ -1105,12 +1120,24 @@ public final class PlaybackService extends MediaSessionService {
         synchronized (queue) {
             next = queue.get(nextQueueIndex);
         }
+        final int generation = queueGeneration.get();
         executor.execute(() -> {
             try {
                 StreamInfo info = StreamResolver.resolve(next.videoId);
                 MediaItem item = toMediaItem(next, info);
+                if (generation != queueGeneration.get()) {
+                    resolving = false;
+                    return;
+                }
+                synchronized (queue) {
+                    if (nextQueueIndex >= queue.size()
+                            || !queue.get(nextQueueIndex).videoId.equals(next.videoId)) {
+                        resolving = false;
+                        return;
+                    }
+                }
                 main.post(() -> {
-                    if (player != null) {
+                    if (player != null && generation == queueGeneration.get()) {
                         player.addMediaItem(item);
                     }
                     resolving = false;
