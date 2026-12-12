@@ -2,248 +2,294 @@
 
 # Граммофонъ
 
-A small, fast YouTube Music client for Android — just the music.
-Search, home mixes, your library, offline cache and background
-playback, with no ads and no premium walls. The release APK is
-about 1.3 MB.
+Небольшой и быстрый клиент YouTube Music для Android — только
+музыка. Поиск, домашние миксы, ваша библиотека, офлайн-кэш и
+фоновое воспроизведение — без рекламы и без «премиум»-стен.
+Релизный APK весит около 1,3 MB.
 
 <p align="center">
-  <img src="docs/assets/screens/home.png" width="240" alt="Home">
-  <img src="docs/assets/screens/player.png" width="240" alt="Player">
-  <img src="docs/assets/screens/settings.png" width="240" alt="Settings">
+  <img src="docs/assets/screens/home.png" width="240" alt="Главная">
+  <img src="docs/assets/screens/player.png" width="240" alt="Плеер">
+  <img src="docs/assets/screens/settings.png" width="240" alt="Настройки">
 </p>
 
-## Features
+## Возможности
 
-- **Instant playback** — tapping another track switches immediately;
-  the title, artwork and queue update in the same moment. Shuffle,
-  repeat, playback speed (0.75x–2x) and a sleep timer included.
-- **A queue you control** — reorder with the drag handle, play next,
-  move, remove, or download any track from its long-press menu.
-  A **Radio** toggle keeps similar tracks coming after the queue ends.
-- **Lyrics** — synced lyrics where available (tap a line to jump
-  there); plain lyrics otherwise.
-- **Offline, two ways** — tracks you listen to are cached
-  automatically (2/4/8 GB or off, pinned downloads never evicted),
-  and explicit downloads keep the original audio bytes with embedded
-  tags and cover art in M4A or MKA. No transcoding, no quality loss.
-- **Your account (optional)** — sign in with a device code to browse
-  Liked videos, history, Watch later, your movies and playlists.
-- **Controls everywhere** — a mini-player on every screen and a
-  media card with artwork in the notification shade.
-- **Looks like yours** — system/light/dark theme plus four accent
-  colors (teal, gold, red, copper) that restyle the whole app,
-  dialogs and switches included.
-- **Works on restricted networks** — four network modes, including
-  a built-in DPI bypass that gets YouTube through ISP filtering
-  with no VPN or external proxy.
+- **Мгновенное воспроизведение** — тап по другому треку
+  переключает сразу: название, обложка и очередь обновляются
+  в тот же момент. Перемешивание, повтор, скорость
+  воспроизведения (0,75x–2x) и таймер сна на месте.
+- **Очередь под вашим контролем** — перетаскивание за ручку,
+  «Играть следующим», перемещение, удаление и загрузка любого
+  трека из меню по долгому нажатию. Переключатель **Радио**
+  подмешивает похожие треки, когда очередь заканчивается.
+- **Тексты песен** — синхронизированные, где они есть: тап по
+  строке — переход в это место. Если меток времени нет,
+  показывается обычный текст.
+- **Офлайн двумя способами** — прослушанное кэшируется
+  автоматически (2/4/8 GB или выключено; закреплённые загрузки
+  кэшем не вытесняются), а явные загрузки хранят оригинальные
+  байты аудио со встроенными тегами и обложкой в M4A или MKA.
+  Никакого перекодирования и потери качества.
+- **Ваш аккаунт (необязательно)** — вход по коду устройства
+  открывает понравившиеся видео, историю, «Смотреть позже»,
+  фильмы и ваши плейлисты.
+- **Управление везде** — мини-плеер на каждом экране и
+  медиа-карточка с обложкой в шторке уведомлений.
+- **Выглядит по-вашему** — системная, светлая или тёмная тема
+  и четыре акцентных цвета (бирюза, золото, красный, медь),
+  которые перекрашивают всё приложение, включая диалоги и
+  переключатели.
+- **Работает на сетях с ограничениями** — четыре сетевых
+  режима, включая встроенный обход DPI: YouTube проходит
+  сквозь фильтрацию провайдера без VPN и внешнего прокси.
 
-## Installation
+## Установка
 
-Requirements: **Android 8.0 or newer**. No Google account and no
-Play services are needed to start listening.
+Требования: **Android 8.0 и новее**. Аккаунт Google и сервисы
+Google Play для начала не нужны.
 
-1. Get the APK from [Releases](https://github.com/dimzon/YLight/releases).
-2. Open the downloaded file and allow installation from your
-   browser or file manager when Android asks.
-3. Launch Граммофонъ from the home screen — the gramophone icon.
+1. Скачайте APK из [Releases](https://github.com/dimzon/YLight/releases).
+2. Откройте скачанный файл и разрешите установку из браузера
+   или файлового менеджера, когда Android спросит.
+3. Запустите Граммофонъ с домашнего экрана — иконка-граммофон.
 
-To update later, just install the newer APK over the old one;
-your library, cache and settings stay put.
+Обновление — просто установить новую версию поверх старой:
+библиотека, кэш и настройки сохраняются.
 
-## Quick start
+## Быстрый старт
 
-- **Home** shows your daily mix and shelves. **Search** finds
-  tracks, albums and artists. **Library** holds likes, history,
-  downloads and (once signed in) your YouTube playlists.
-- Tap a track to play it right away. The mini-player along the
-  bottom opens the full player: artwork, seek bar with buffered
-  progress, transport, speed, sleep timer and the queue.
-- Links from your browser (`youtube.com`, `music.youtube.com`,
-  `youtu.be`) and shares open in YLight and start playback directly.
-- Background playback keeps going with the screen off; pause or
-  skip from the notification shade media card.
+- **Главная** — микс дня и подборки. **Поиск** находит треки,
+  альбомы и исполнителей. **Библиотека** — лайки, история,
+  загрузки и (после входа) ваши плейлисты YouTube.
+- Тап по треку — и он играет сразу. Мини-плеер вдоль нижнего
+  края открывает полный плеер: обложка, полоса прогресса с
+  буферизацией, управление, скорость, таймер сна и очередь.
+- Ссылки из браузера (`youtube.com`, `music.youtube.com`,
+  `youtu.be`) и отправленные через «Поделиться» открываются
+  в Граммофоне и сразу начинают воспроизведение.
+- Фоновое воспроизведение продолжается с выключенным
+  экраном; пауза и пропуск — из медиа-карточки в шторке.
 
-## Settings, in plain words
+## Настройки простым языком
 
-### Appearance
+### Оформление
 
-- **Theme** — follow the system, always light, or always dark.
-- **Accent color** — teal (default), gold, red or copper, in both
-  light and dark variants. Tabs, seek bar, switches, dialogs and
-  the highlighted lyric line all follow it.
+- **Тема** — следовать системе, всегда светлая или всегда
+  тёмная.
+- **Акцентный цвет** — Бирюза (по умолчанию), Золото, Красный
+  или Медь, каждый в светлом и тёмном вариантах. Табы, полоса
+  прогресса, переключатели, диалоги и подсвеченная строка
+  текста песен следуют за ним.
 
-### Network
+### Сеть
 
-| Mode        | When to use it |
-| ----------- | -------------- |
-| System      | A normal direct connection. |
-| DPI bypass  | Your provider blocks YouTube by hostname filtering. The app resolves addresses over DoH and connects with a decoy TLS hostname — no VPN or proxy needed. |
-| HTTP proxy  | Route everything through your own HTTP proxy (host and port in Settings). |
-| SOCKS proxy | Same, with a SOCKS proxy. |
+| Режим            | Когда использовать |
+| ---------------- | ------------------ |
+| Системно (напрямую) | Обычное прямое соединение. |
+| Обход DPI        | Провайдер блокирует YouTube фильтрацией по имени хоста. Приложение резолвит адреса по DoH и подключается с приманкой в TLS-имени — VPN и прокси не нужны. |
+| HTTP-прокси      | Весь трафик через ваш собственный HTTP-прокси (хост и порт — в настройках). |
+| SOCKS-прокси     | То же самое с SOCKS-прокси. |
 
-### Quality, cache and downloads
+### Качество, кэш и загрузки
 
-- **Audio quality** can differ on Wi-Fi and mobile data.
-- **Auto-cache** stores what you have listened to, so replays are
-  instant and work offline. Pick a size limit (2/4/8 GB or off),
-  allow caching on mobile data, or clear the cache anytime.
-  Pinned downloads are never evicted by the cache limit.
-- **Download format** — M4A (AAC) or MKA (Opus), your choice in
-  Settings. Either way the original bytes are kept, with title,
-  artist and cover embedded.
+- **Качество аудио** можно задать отдельно для Wi-Fi и для
+  мобильной сети.
+- **Автокэш** хранит прослушанное, чтобы повторные
+  воспроизведения были мгновенными и работали офлайн. Лимит
+  размера (2/4/8 GB или выключено), кэш в мобильной сети и
+  очистка кэша — в настройках. Закреплённые загрузки лимитом
+  кэша не вытесняются.
+- **Формат загрузок** — M4A (AAC) или MKA (Opus), выбор в
+  настройках. В обоих случаях сохраняются оригинальные байты
+  со встроенными названием, исполнителем и обложкой.
 
-### History and sign-in
+### История и вход
 
-Signing in is optional. **Settings → Sign in** shows a short code
-and a link: open the link on any device, enter the code, done.
-Until you sign in, everything plays as a guest — and you choose
-in Settings whether plays are reported to your YouTube account
-(it feeds your recommendations everywhere).
+Вход необязателен. **Настройки → Войти** покажет короткий код
+и ссылку: откройте ссылку на любом устройстве, введите код —
+готово. Без входа всё работает как гость, а отправку истории
+прослушивания в ваш аккаунт YouTube (она влияет на
+рекомендации везде) вы включаете сами в настройках.
 
-## FAQ
+## Частые вопросы
 
-**Is it audio-only?**
-Yes. The player shows artwork, not video — less battery, less
-traffic, and the screen can stay off while music keeps playing.
+**Это только аудио?**
+Да. Плеер показывает обложку, а не видео: меньше расход
+батареи и трафика, экран может оставаться выключенным.
 
-**Where do downloads live?**
-In **Library → Downloads**, stored by the app itself. They play
-offline anytime, tags and covers included.
+**Где лежат загрузки?**
+В **Библиотека → Загрузки**, в хранилище самого приложения.
+Играют офлайн в любой момент, с тегами и обложками.
 
-**YouTube is blocked or "not available in your country".**
-Set **Settings → Network → DPI bypass**. If that is not enough,
-route through a proxy or VPN exit outside the blocked region
-(HTTP/SOCKS modes above).
+**YouTube заблокирован или «недоступно в вашей стране».**
+Поставьте **Настройки → Сеть → Обход DPI**. Если этого мало,
+пустите трафик через прокси или VPN-выход в другой стране
+(режимы HTTP/SOCKS выше).
 
-**A track has no lyrics, or they are not synced.**
-Not every track has lyrics in the source catalog. When there are
-no timestamps you still get the plain text; synced tracks let you
-tap a line to seek.
+**У трека нет текста или он не синхронизирован.**
+Не у всех треков в каталоге есть текст. Без меток времени
+показывается обычный текст; у синхронизированных тап по
+строке — переход в это место.
 
-**Does YLight send my listening history anywhere?**
-Only if you sign in *and* enable history reporting in Settings.
-Local history always stays on your phone either way.
+**Отправляется ли история прослушивания куда-нибудь?**
+Только если вы вошли и включили отправку истории в
+настройках. Локальная история в любом случае остаётся
+на телефоне.
 
-**How big is it?**
-The release APK is roughly 1.3 MB. The cache is the only thing
-that grows, and only up to the limit you pick.
+**Какой размер у приложения?**
+Релизный APK — около 1,3 MB. Растёт только кэш, и только
+до выбранного вами лимита.
 
-## For developers
+## Для разработчиков
 
-## Build
+## Сборка
 
-- JDK 17 and Android SDK (see build-debug.bat for host paths)
-- `build-debug.bat` / `build-release.bat` — assemble APKs
-- `core-test.bat` — JVM data-layer tests (fixtures from real InnerTube responses)
+- JDK 17 и Android SDK (пути хоста — в build-debug.bat)
+- `build-debug.bat` / `build-release.bat` — сборка APK
+- `core-test.bat` — тесты JVM-слоя данных (фикстуры из реальных ответов InnerTube)
 
-## Architecture
+## Архитектура
 
-- `core/` — pure Java data layer (InnerTube client, YouTube Music parsers,
-  vendored MediaServiceCore DTOs with @JsonPath binding, SABR/UMP port,
-  device-code login with pluggable Storage). No Android APIs.
-- `app/` — Classic Views UI, Media3 playback service, networking glue. Tabs
-  use presenters/controllers (`LibraryPresenter`, `LoginController`,
-  `HistoryController`); views only render and show dialogs.
-- Networking has four explicit modes in Settings: System (plain networking,
-  for normal networks or an OS-level tunnel), DPI bypass (DoH plus a decoy
-  SNI per connection: the blocked name never appears in the ClientHello while
-  the real Host/:authority still selects the site), HTTP proxy and SOCKS
-  proxy. The bypass transport lives in `core/net/FakeSni*` and `DohClient`.
+- `core/` — чистый Java-слой данных (клиент InnerTube, парсеры
+  YouTube Music, вендоренные DTO MediaServiceCore с привязкой
+  через @JsonPath, порт SABR/UMP, вход по коду устройства с
+  подключаемым Storage). Без Android API.
+- `app/` — UI на классических Views, сервис воспроизведения
+  Media3, сетевой клей. Табы используют презентеры и
+  контроллеры (`LibraryPresenter`, `LoginController`,
+  `HistoryController`); представления только рендерят и
+  показывают диалоги.
+- Сеть в настройках — четыре явных режима: System (обычная
+  сеть без обхода: прямое соединение или ОС-туннель), DPI
+  bypass (DoH плюс decoy SNI на каждое соединение:
+  блокируемое имя не попадает в ClientHello, а реальный
+  Host/:authority по-прежнему выбирает сайт), HTTP-прокси и
+  SOCKS-прокси. Транспорт обхода живёт в
+  `core/net/FakeSni*` и `DohClient`.
 
-## Library and offline
+## Библиотека и офлайн
 
-- `LibraryRepository` is the swappable index interface. On Android the default
-  implementation is `SqliteStore` (one `ylight.db`: liked/disliked/history/
-  downloads/playlists/search history, WAL). Legacy JSON documents in
-  SharedPreferences are imported once and removed. Auth tokens and scalar
-  settings stay in SharedPreferences (single KV values).
-  `JsonLibraryStore` remains as the JVM-tested reference implementation.
-  `LibraryModel` builds the Library rows and resolves taps, `LibraryActions`
-  owns all mutations — both pure Java and covered by JVM tests.
-- Downloads keep the original bytes (M4A/itag 140 preferred), no transcoding.
-  Transfers resume with HTTP Range and retry on slow networks. On completion
-  the container is remuxed in pure Java: MP4 gets `ilst` title/artist/cover,
-  WebM gets Matroska Tags/Attachments; media payloads are copied byte-for-byte
-  and a remux failure falls back to the original file. Remuxers live in
-  `core/.../remux/` and are covered by JVM tests on synthetic fixtures.
-- Local files play through `FileDataSource`; `StreamResolver` checks the index
-  before going to the network.
-- Automatic cache lives in `files/cache` (`CacheStore` in `ylight.db`, LRU
-  eviction, 2/4/8 GB or off). It fills 45 s into playback, prefers a direct
-  googlevideo URL (so it can run while SABR playback is active), falls back to
-  SABR, and is indexed with its quality tier. `CacheService` keeps a persistent
-  queue in SQLite and exposes progress, pause/resume and cancel in its
-  notification. Pinned downloads in `files/downloads` are never evicted.
-  `StreamResolver` uses a cached copy when its quality is at least the requested
-  one (Wi-Fi and mobile have separate settings); otherwise it streams and the
-  cache is replaced after the play. “Cache all” in a playlist/album queues the
-  whole list.
-- Play history is always recorded locally. Reporting to the YouTube account
-  (watch time plus pause/resume/clear history, MSC-style endpoints) is opt-in
-  in Settings; likes and dislikes are synced to the account when signed in.
-- Signed-in users get the YouTube account library (`FEmy_youtube` via the TV
-  client) in the Library tab: History, Your videos, Watch later, Your movies,
-  Liked videos and every saved playlist as browsable sections with playback
-  (works even where YouTube Music is geo-blocked). Parsers are JVM-tested on
-  captured fixtures.
+- `LibraryRepository` — сменный интерфейс индекса. На Android
+  реализация по умолчанию — `SqliteStore` (одна `ylight.db`:
+  лайки/дизлайки/история/загрузки/плейлисты/поиск, WAL).
+  Старые JSON-документы в SharedPreferences импортируются
+  один раз и удаляются. Токены авторизации и скалярные
+  настройки остаются в SharedPreferences (единичные KV).
+  `JsonLibraryStore` остаётся эталонной JVM-реализацией.
+  `LibraryModel` строит строки Библиотеки и разрешает тапы,
+  `LibraryActions` владеет всеми мутациями — оба чистый Java,
+  покрыты JVM-тестами.
+- Загрузки сохраняют оригинальные байты (предпочтительно
+  M4A/itag 140), без перекодирования. Передача продолжается
+  по HTTP Range и повторяется при обрывах. По завершении
+  контейнер ремуксится на чистом Java: MP4 получает теги
+  ilst (название/исполнитель/обложка), WebM — Matroska
+  Tags/Attachments; аудиопоток копируется побайтово, а при
+  сбое ремукса сохраняется как есть. Ремуксеры лежат в
+  `core/.../remux/` и покрыты JVM-тестами на синтетических
+  фикстурах.
+- Локальные файлы играет `FileDataSource`; `StreamResolver`
+  сначала смотрит индекс, потом сеть.
+- Автоматический кэш живёт в `files/cache` (`CacheStore` в
+  `ylight.db`, LRU-вытеснение, 2/4/8 GB или выключено).
+  Заполняется через 45 с после старта воспроизведения,
+  предпочитает прямую URL googlevideo (чтобы работать
+  параллельно с SABR), иначе откатывается на SABR,
+  индексируется со своим уровнем качества. `CacheService`
+  держит постоянную очередь в SQLite и показывает прогресс,
+  паузу/возобновление и отмену в уведомлении. Закреплённые
+  загрузки в `files/downloads` никогда не вытесняются.
+  `StreamResolver` берёт кэшированную копию, если её
+  качество не ниже запрошенного (Wi-Fi и мобильная сеть
+  настраиваются отдельно), иначе стримит и заменяет кэш
+  после воспроизведения. «Кэшировать всё» в
+  плейлисте/альбоме ставит в очередь весь список.
+- История воспроизведений всегда пишется локально. Отправка
+  в аккаунт YouTube (время просмотра плюс пауза/возобновление/
+  очистка истории, эндпоинты в стиле MSC) — только opt-in в
+  настройках; лайки и дизлайки синхронизируются с аккаунтом
+  после входа.
+- Вошедшие пользователи получают библиотеку аккаунта YouTube
+  (`FEmy_youtube` через ТВ-клиент) во вкладке Библиотека:
+  История, Ваши видео, Смотреть позже, Ваши фильмы,
+  Понравившиеся и все сохранённые плейлисты как
+  просматриваемые разделы с воспроизведением (работает и там,
+  где YouTube Music геоблокирован). Парсеры покрыты
+  JVM-тестами на захваченных фикстурах.
 
-## Links and languages
+## Ссылки и языки
 
-- VIEW deeplinks (`youtube.com`, `m.youtube.com`, `music.youtube.com`,
-  `youtu.be`) and `ACTION_SEND` text shares start playback directly
-  (`DeepLinks` parser is JVM-tested).
-- UI localized in English, Russian, Ukrainian and Belarusian. The Settings
-  theme picker (system/light/dark) applies per-app by overriding uiMode, so
-  the same `-night` resources serve all three modes.
+- Deeplink’и VIEW (`youtube.com`, `m.youtube.com`,
+  `music.youtube.com`, `youtu.be`) и шаринг текста
+  ACTION_SEND сразу начинают воспроизведение (парсер
+  `DeepLinks` покрыт JVM-тестами).
+- Интерфейс локализован на английский, русский, украинский и
+  белорусский. Выбор темы в настройках (системная/светлая/
+  тёмная) применяется per-app переопределением uiMode,
+  поэтому одни и те же `-night` ресурсы обслуживают все три
+  режима.
 
-## Size
+## Размер
 
-R8-minified release APK: **~1.3 MB** (about 2.1 MB uncompressed, mostly
-`classes.dex`). Under the 3 MB sporting target with room to spare.
-`proguard-rules.pro` keeps the reflectively bound MediaServiceCore DTOs
-(fields, generic signatures, no-arg constructors) intact.
+Релизный APK после R8: **~1,3 MB** (около 2,1 MB без сжатия,
+в основном `classes.dex`). С запасом под целевые 3 MB.
+`proguard-rules.pro` сохраняет рефлексивно привязанные DTO
+MediaServiceCore (поля, универсальные сигнатуры,
+конструкторы без аргументов).
 
-## Icons and 3D model
+## Иконка и 3D-модель
 
-The launcher icon is rendered from the procedural Three.js gramophone in
-`tools/gramophone/` (446,764 triangles, 12-petal horn). The same source
-builds an offline interactive viewer.
+Иконка лаунчера рендерится из процедурного Three.js-граммофона в
+`tools/gramophone/` (446 764 треугольника, раструб из
+12 лепестков). Тот же источник собирает автономный
+интерактивный просмотрщик.
 
-- `npm ci && npm run build` — standalone `index.html` viewer.
-- `npm run render:icon` — transparent 768×768 icon master.
-- `python build_launcher_icons.py` — adaptive icon resources.
+- `npm ci && npm run build` — автономный `index.html`-просмотрщик.
+- `npm run render:icon` — прозрачный мастер иконки 768×768.
+- `python build_launcher_icons.py` — ресурсы адаптивной иконки.
 
-The foreground exists only at `mipmap-xxxhdpi`; the adaptive XML always wins,
-so no screen density can fall back to a stale bitmap. Details:
+Foreground существует только в `mipmap-xxxhdpi`; адаптивный
+XML всегда выигрывает, поэтому ни одна плотность экрана не
+откатится на устаревший битмап. Детали:
 `tools/gramophone/README.md`.
 
-## Status and known limitations
+## Статус и известные ограничения
 
-- Music home/search/radio use the guest WEB_REMIX surface. Where YouTube
-  Music is geo-blocked ("isn't available in your country"), search falls back
-  to the TV search surface (including the new `lockupViewModel` items), radio
-  falls back to the WEB watch-next playlist, and Home shows the YTM notice.
-  With an exit outside the blocked country the WEB_REMIX surface answers
-  normally: Home shelves, search with album cards (`MPRE…`) and a dedicated
-  Albums filter, artist pages via `channelVideos()` (TV page first, YTM
-  fallback), and album tracklists from the two-column browse response
-  (`secondaryContents` shelf) are all exercised in the app. HTTP proxy
-  settings (Settings → Proxy) route the OkHttp clients through the chosen
-  exit; YouTube Music's own signed-in library still needs WEB_REMIX auth
-  (which rejects the TV bearer), so the regular YouTube account library
-  (`FEmy_youtube`) covers server playlists, history and likes. Server
-  playlist rename goes through TV `browse/edit_playlist`; create/delete stay
-  blocked for the TV OAuth token (see PLAN).
-- Direct `IOS_PRODUCER` URLs are the primary audio source; SABR/UMP remains a
-  fallback for clients that only return a manifest. PoToken/attestation
-  hardening can break SABR first — direct URLs are unaffected.
-- Device-code login uses the public TV OAuth client; Google can revoke it
-  upstream, credentials live in one place for replacement.
-- Downloads keep the original audio bytes and remux only the container so
-  tags and cover art ride along: M4A/AAC (default, ilst tags) or MKA/Opus
-  (Matroska Tags + Attachments), selectable in Settings. No transcoding.
+- Главная/поиск/радио музыки используют гостевую поверхность
+  WEB_REMIX. Там, где YouTube Music геоблокирован («isn't
+  available in your country»), поиск откатывается на ТВ-
+  поверхность поиска (включая новые элементы
+  `lockupViewModel`), радио — на WEB-плейлист watch-next, а
+  Главная показывает уведомление YTM. С выходом за пределы
+  заблокированной страны WEB_REMIX отвечает нормально:
+  полки Главной, поиск с карточками альбомов (`MPRE…`) и
+  выделенным фильтром «Альбомы», страницы артистов через
+  `channelVideos()` (сначала ТВ-страница, фолбэк YTM) и
+  треклисты альбомов из ответа двухколоночного browse
+  (полка `secondaryContents`) — всё это упражняется в
+  приложении. Настройки HTTP-прокси (Настройки → Сеть)
+  гонят клиенты OkHttp через выбранный выход; собственная
+  библиотека залогиненного YouTube Music по-прежнему требует
+  авторизацию WEB_REMIX (которая отвергает ТВ-токен), поэтому
+  обычная библиотека аккаунта YouTube (`FEmy_youtube`)
+  закрывает серверные плейлисты, историю и лайки.
+  Переименование серверного плейлиста идёт через ТВ
+  `browse/edit_playlist`; создание/удаление для ТВ-OAuth-
+  токена заблокированы (см. PLAN).
+- Прямые URL `IOS_PRODUCER` — основной источник аудио;
+  SABR/UMP остаётся фолбэком для клиентов, отдающих только
+  манифест. Усиление PoToken/аттестации ломает первым делом
+  SABR — прямые URL не затрагиваются.
+- Вход по коду устройства использует публичный ТВ-OAuth-
+  клиент; Google может отозвать его на своей стороне,
+  учётные данные лежат в одном месте для замены.
+- Загрузки сохраняют оригинальные байты аудио, ремуксится
+  только контейнер, чтобы теги и обложка ехали следом:
+  M4A/AAC (по умолчанию, теги ilst) или MKA/Opus (Matroska
+  Tags + Attachments), выбирается в настройках. Без
+  перекодирования.
 
-## License
+## Лицензия
 
-GPL-3.0. Third-party components: see THIRD_PARTY_NOTICES.md.
+GPL-3.0. Сторонние компоненты: см. THIRD_PARTY_NOTICES.md.
