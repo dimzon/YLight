@@ -39,7 +39,7 @@ function woodMap(seed, contrast) {
     const ridge = Math.pow(.5 + .5 * Math.sin(TAU * ring), 9);
     const streak = (noise(u * 4.3, q * 33 + seed) - .5) * 28;
     const n = (streak + 19 * fine + 19 * long - 27 * ridge + (hash(x + seed, y) - .5) * 7) * contrast;
-    return [135 + n * 1.55, 61 + n * 1.13, 22 + n * .62];
+    return [50 + n * .95, 13 + n * .55, 9 + n * .32];
   }));
 }
 function metalsMap() {
@@ -214,10 +214,10 @@ export function createGramophone() {
   const root = new T.Group(); root.name = 'Граммофонъ · реконструкция по фотографии';
   const woodBase = woodMap(1.1, 1), woodPanel = woodMap(6.4, 1.24), woodTop = woodMap(2.7, .98);
   woodTop.wrapS = woodTop.wrapT = T.RepeatWrapping; woodTop.repeat.set(1.22, 1.45);
-  const wood = phys(0xffe2b4, .38, 0, { map: woodBase, bumpMap: woodBase, bumpScale: .021, clearcoat: .32, clearcoatRoughness: .32 });
-  const panel = phys(0xffdca8, .4, 0, { map: woodPanel, bumpMap: woodPanel, bumpScale: .025, clearcoat: .25, clearcoatRoughness: .34 });
-  const darkWood = phys(0xd6a273, .41, 0, { map: woodBase, bumpMap: woodBase, bumpScale: .017, clearcoat: .27 });
-  const varnish = phys(0xffe0aa, .33, 0, { map: woodTop, bumpMap: woodTop, bumpScale: .018, clearcoat: .39, clearcoatRoughness: .3 });
+  const wood = phys(0xdec0a8, .38, 0, { map: woodBase, bumpMap: woodBase, bumpScale: .021, clearcoat: .32, clearcoatRoughness: .32 });
+  const panel = phys(0xd6bda3, .4, 0, { map: woodPanel, bumpMap: woodPanel, bumpScale: .025, clearcoat: .25, clearcoatRoughness: .34 });
+  const darkWood = phys(0xa37f63, .41, 0, { map: woodBase, bumpMap: woodBase, bumpScale: .017, clearcoat: .27 });
+  const varnish = phys(0xdbbda1, .33, 0, { map: woodTop, bumpMap: woodTop, bumpScale: .018, clearcoat: .39, clearcoatRoughness: .3 });
   const steel = phys(0xa49f94, .28, .9, { clearcoat: .22 });
   const bright = std(0xbeb5a5, .26, .88);
   const steelDark = std(0x4b463c, .38, .79);
