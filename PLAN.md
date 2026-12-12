@@ -142,14 +142,123 @@ TV-токен не годится. Rename/add/remove работают.
   MKA/M4A — единая очередь. Не обещать для сетевых.
 - Smoke/полировка shuffle/repeat на длинной очереди.
 
-### Визуализация (после релиза)
-- **Ambient от обложки** (первый шаг): градиент из цветов арта, медленное
-  свечение/пульс, без разрешений, <1% CPU, +1–3 МБ памяти.
-- **Реальный спектр** через `android.media.audiofx.Visualizer` и
-  `ExoPlayer.getAudioSessionId()`: FFT 512/1024 при 30 fps, ~2–5% CPU, <1 МБ,
-  требует `RECORD_AUDIO`; только опцией (по умолчанию выкл), fallback на ambient.
-- PCM-tap через свой `AudioProcessor` — не рекомендуется (задержки/щелчки).
-- Стоимость замерить на боксе 21 (`dumpsys cpuinfo`, `dumpsys meminfo`).
+### Визуализация (разбор продолжается)
+
+**Сделано (2026-12-12):**
+
+- Полноэкранный GL-визуализатор (`VisualizerActivity`) + оверлей на
+  обложке в плеере (окошко, не фулскрин): обложка затемняется и
+  рисуется внутри GL под барами; кнопка полного экрана рядом.
+  Оверлей лочит портрет, фулскрин следует датчику ориентации.
+- Источник спектра — PCM-tap `SpectrumAudioProcessor` в цепочке
+  sink’а (FFT 2048, окно Ханна, 56 логарифмических полос,
+  автоподстройка; аудио пропускается бит-в-бит). HAL
+  `android.media.audiofx.Visualizer` на тестовом телефоне
+  (MediaTek) отказывает в init (`error: -3`) даже с
+  `MODIFY_AUDIO_SETTINGS` — оставлен только фолбэком, несмотря на
+  прежний план «PCM-tap не рекомендуется».
+- Режимы: **Бары** (наш первый, в акцентном цвете, с отражением и
+  пиками), **Спектр** (кривая с заливкой), **Спектрограмма**
+  (скроллящаяся текстура истории), **Водопад** (3D-поверхность
+  истории), **Осциллограмма** (кольцо PCM), **VU-индикаторы**
+  (стерео dBFS peak/RMS поканально), **Пламя** (частицы-искры
+  от вершин баров, white→yellow→orange→red). Темы:
+  MIDNIGHT/PHOSPHOR/EMBER/VAPOR/ARCTIC. Режимы и темы портированы
+  по мотивам JUCE-плагина lluisestape-upc/SpectrumAnalyzer (GPLv3).
+
+**Разобраться / портировать дальше:**
+
+- MilkDrop2: огненные пресеты и приём feedback-блюра (вертикальный
+  smear) — повторить в GL поверх нашей спектрограммы; пресеты
+  `.milk` — текст (HLSL/EEL), искать `fire` в паках projectM.
+- AVS: эффект `fyrewurx` (огонь/фейерверк) в vis_avs_dx — алгоритм
+  частиц; общий приём AVS-пресетов (render-цепочки) — по вдохновению,
+  не целиком.
+- Vectorscope/гониометр L/R (FunkyMooseViz): процессор уже считает
+  каналы по отдельности для VU — добавить Lissajous-режим дёшево.
+- Цвета визуализатора от обложки трека (nightdrop берёт палитру
+  с арта) — вместо фиксированной темы, опционально.
+- Bars-параметры Poweramp (rotation/scale/colors из `.milk`)
+  как референс для докрутки режима «Бары».
+- VST3-бинарники на Android не запускаются (нет хоста): портируем
+  алгоритмы, шейдеры и приёмы пресетов, не код плагинов 1-в-1.
+  Лицензии проверять по ссылкам ниже перед копированием кода
+  (MilkDrop2 — BSD-3, AVS — BSD-style, lluisestape — GPLv3,
+  LSP — LGPL/GPL; у нас GPL-3).
+
+**Ссылки (найдено 2026-12-12):**
+
+*MilkDrop 2 — исходники и порты:*
+
+- https://github.com/xeiraex/milkdrop2 — зеркало официального
+  исходного релиза MilkDrop 2 (Ryan Geiss, открыт в 2013, BSD-3)
+- https://sourceforge.net/projects/milkdrop2 — страница проекта
+  MilkDrop 2 (SourceForge)
+- https://github.com/clangen/milkdrop2-musikcube — порт MilkDrop2
+  под musikcube (Casey Langen)
+- https://github.com/jecassis/foo_vis_milk2 — foobar2000-плагин
+  на том же коде (+ changelog с оригинальным README)
+
+*projectM — современный кросс-платформенный MilkDrop:*
+
+- https://github.com/projectM-visualizer/projectm — библиотека
+  projectM (парсинг пресетов, рендер, beat detection)
+- https://github.com/projectM-visualizer/presets-milkdrop-original —
+  оригинальный пак пресетов MilkDrop2 (`.milk`, без текстур)
+- Cream of the Crop и прочие паки пресетов — ссылки из README
+  projectM (пресеты искать по `fire`)
+
+*BeatDrop и веб-MilkDrop:*
+
+- https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer —
+  standalone MilkDrop2 (с захватом звука WASAPI, BSD-3)
+- https://github.com/dairyking98/hyperchurn — фулскрин Butterchurn
+  (WebGL-MilkDrop) с паками пресетов MilkDrop
+- https://github.com/purzbeats/viz — MilkDrop/Butterchurn в браузере
+- https://github.com/gattis/milkshake — WebGL-рендерер MilkDrop-
+  пресетов (JSON-формат)
+
+*AVS (Advanced Visualization Studio):*
+
+- https://github.com/visbot/vis_avs — зеркало AVS 2.81d (BSD-style)
+- https://github.com/grandchild/vis_avs — современный порт AVS,
+  `libavs` (BSD-3; Windows/Linux, PipeWire)
+- https://github.com/Const-me/vis_avs_dx — D3D11-порт AVS; в списке
+  эффектов есть `fyrewurx.ape` (огонь)
+- https://github.com/aidinabedi/avs4unity — AVS в Unity (native
+  plugin; референс переноса рендера)
+- https://visbot.github.io/awesome-avs — курируемый список по AVS
+
+*JUCE spectrum/oscilloscope плагины (источники приёмов):*
+
+- https://github.com/lluisestape-upc/SpectrumAnalyzer — GPLv3;
+  SPECTRUM/SPECTRO/3D/WAVEFORM/VU/темы (база нашего порта)
+- https://github.com/blubass/FunkyMooseViz — спектр + waveform +
+  vectorscope + pitch detection на JUCE (лицензию смотреть в репо)
+- https://github.com/rty65tt/AudioAnalyzer — спектрограмма/сонограмма
+  (JUCE 7; лицензию смотреть в репо)
+- https://github.com/klangfreund/SpectrumAnalyser — простой
+  spectrum analyser на JUCE + dRowAudio (GPLv2/AGPLv3 от JUCE)
+- https://github.com/AdamUllmann/modu-SCOPE — осциллоскоп +
+  спектрограмма на JUCE
+- https://github.com/waddafunk/Oscilloscope — простой
+  осциллоскоп-VST на JUCE
+- https://github.com/RealAlexZ/MultiMeter — комбайн metering
+  (AU/VST, JUCE 6)
+- https://github.com/ZhiyuAlexZhang/Grisey — LUFS + спектр +
+  спектрограмма + гониометр (JUCE; из топика ebu-r128)
+- https://github.com/lsp-plugins/lsp-plugins-spectrum-analyzer —
+  LSP (LGPL-3/GPL-3): серьёзный DSP, но UI не JUCE — брать только
+  DSP-идеи
+
+*Android-прецеденты:*
+
+- https://github.com/chungus-actual/nightdrop — Android TV
+  screensaver в стиле MilkDrop: пресеты incl. fire, цвета от
+  обложки альбома
+- https://github.com/SpasilliumNexus/poweramp-visualizer-presets —
+  `.milk` пресеты для Poweramp; параметры `bars_*` (mode/rotation/
+  scale/colors/sensitivity) как референс для режима «Бары»
 
 ### Прочее
 - `lint { abortOnError false }` в `app/build.gradle` — ужесточить перед релизом.
