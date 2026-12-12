@@ -171,7 +171,6 @@ public final class DownloadService extends Service {
     private byte[] fetchCover(String videoId) {
         Request request = new Request.Builder()
                 .url("https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg")
-                .header("User-Agent", "YLight/0.1")
                 .build();
         try {
             Response response = InnerTube.plainClient().newCall(request).execute();

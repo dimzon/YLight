@@ -263,7 +263,6 @@ public final class LoginManager {
                 .url(url)
                 .post(RequestBody.create(JSON, body.toString().getBytes("UTF-8")))
                 .header("Content-Type", "application/json")
-                .header("User-Agent", "YLight/0.1")
                 .build();
         try (Response response = InnerTube.get().execute(request)) {
             String text = response.body() != null ? response.body().string() : "";

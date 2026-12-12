@@ -73,7 +73,7 @@ public final class MediaDownloader {
                                Listener listener) throws IOException {
         InnerTubeClients.Client source = InnerTubeClients.byKey(info.viaClient);
         String userAgent = source != null && source.userAgent != null
-                ? source.userAgent : "YLight/0.1";
+                ? source.userAgent : InnerTubeClients.TVHTML5.userAgent;
         String visitor = InnerTube.get().currentVisitor();
         IOException last = null;
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {

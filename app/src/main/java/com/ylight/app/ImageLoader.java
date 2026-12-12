@@ -218,7 +218,6 @@ public final class ImageLoader {
     private static byte[] fetchBytes(String url) {
         Request request = new Request.Builder()
                 .url(url)
-                .header("User-Agent", "YLight/0.1")
                 .build();
         try (Response response = InnerTube.get().execute(request)) {
             if (!response.isSuccessful() || response.body() == null) {

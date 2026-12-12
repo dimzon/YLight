@@ -137,6 +137,18 @@ public final class YouTubeHttp {
                         if (!tvPage && request.header("Cookie") != null) {
                             request = request.newBuilder().removeHeader("Cookie").build();
                         }
+                        // Cobalt by default: the reference sends its TV user
+                        // agent on every request class (captured). Only a
+                        // missing UA or our old placeholders are rewritten;
+                        // explicit per-client UAs pass through untouched.
+                        String userAgent = request.header("User-Agent");
+                        if (userAgent == null || "YLight/0.1".equals(userAgent)
+                                || "okhttp/3.12.13".equals(userAgent)) {
+                            request = request.newBuilder()
+                                    .header("User-Agent",
+                                            com.ylight.app.innertube.InnerTubeClients.TVHTML5.userAgent)
+                                    .build();
+                        }
                         // Only the requests that asked for "gzip, deflate"
                         // are unpacked here; the rest keep OkHttp's own gzip
                         // handling, as the reference does.
