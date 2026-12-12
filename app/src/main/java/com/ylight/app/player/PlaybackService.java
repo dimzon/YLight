@@ -1,6 +1,7 @@
 package com.ylight.app.player;
 
 import android.app.Notification;
+import android.app.PendingIntent;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -176,7 +177,20 @@ public final class PlaybackService extends MediaSessionService {
         player.addListener(playerListener);
         main.post(clockTicker);
 
-        session = new MediaSession.Builder(this, player).build();
+        setMediaNotificationProvider(
+                new androidx.media3.session.DefaultMediaNotificationProvider.Builder(this)
+                        .setNotificationId(NOTIFICATION_ID)
+                        .setChannelId(CHANNEL_ID)
+                        .setChannelName(com.ylight.app.R.string.playback_channel)
+                        .build());
+        PendingIntent sessionActivity = PendingIntent.getActivity(this, 0,
+                new Intent(this, PlayerActivity.class)
+                        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        session = new MediaSession.Builder(this, player)
+                .setSessionActivity(sessionActivity)
+                .build();
+        addSession(session);
 
         restoreQueue();
 
@@ -265,6 +279,7 @@ public final class PlaybackService extends MediaSessionService {
         main.removeCallbacks(clockTicker);
         cancelAutoCache();
         if (session != null) {
+            removeSession(session);
             session.getPlayer().removeListener(playerListener);
             session.release();
             session = null;
@@ -1316,6 +1331,10 @@ public final class PlaybackService extends MediaSessionService {
                 .setTitle(track.title != null ? track.title : info.videoId);
         if (track.author != null) {
             meta.setArtist(track.author);
+        }
+        String artUrl = com.ylight.app.ui.TrackAdapter.thumbUrlFor(track);
+        if (artUrl != null) {
+            meta.setArtworkUri(android.net.Uri.parse(artUrl));
         }
         android.os.Bundle extras = new android.os.Bundle();
         extras.putInt("ylight_itag", info.itag);
