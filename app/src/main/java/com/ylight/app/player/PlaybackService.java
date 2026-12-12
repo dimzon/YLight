@@ -233,6 +233,13 @@ public final class PlaybackService extends MediaSessionService {
 
             @Override
             public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
+                if (loadingItem) {
+                    // Clear/set artifacts while a tap-claim is resolving;
+                    // queueIndex is owned by claimPlayback/startQueue here.
+                    // Without this guard the highlight flickers through
+                    // neighboring rows for the whole resolve window.
+                    return;
+                }
                 queueIndex = playerQueueOffset + player.getCurrentMediaItemIndex();
                 appendNextIfNeeded();
                 notifyChanged();

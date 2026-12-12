@@ -110,7 +110,10 @@ public final class TrackAdapter extends BaseAdapter {
                 ta.recycle();
             }
         }
-        return rippleBackground;
+        // Never share one RippleDrawable across rows: its bounds/state
+        // are per-view, a shared instance stomps every row in turn
+        // (whole-list gray flicker). Mutate gives each row its own.
+        return rippleBackground.mutate();
     }
 
     @Override
