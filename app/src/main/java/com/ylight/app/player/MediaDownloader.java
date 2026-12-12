@@ -58,6 +58,10 @@ public final class MediaDownloader {
             } catch (SabrException e) {
                 throw new IOException(e.getMessage(), e);
             }
+            if (info.contentLength > 0 && part.length() != info.contentLength) {
+                throw new IOException("truncated SABR download: " + part.length()
+                        + " of " + info.contentLength);
+            }
             return;
         }
         if (info.url == null || info.url.isEmpty()) {
@@ -101,6 +105,23 @@ public final class MediaDownloader {
         throw last != null ? last : new IOException("download failed");
     }
 
+    private static boolean looksLikeContainer(File part, String mimeType) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(part)) {
+            byte[] head = new byte[8];
+            int n = in.read(head);
+            if (n < 8) {
+                return false;
+            }
+            if (mimeType != null && mimeType.contains("webm")) {
+                return (head[0] & 0xFF) == 0x1A && (head[1] & 0xFF) == 0x45
+                        && (head[2] & 0xFF) == 0xDF && (head[3] & 0xFF) == 0xA3;
+            }
+            return head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p';
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     private static void once(OkHttpClient client, String url, File part,
                              String userAgent, String visitor, Listener listener)
             throws IOException {
@@ -110,6 +131,12 @@ public final class MediaDownloader {
         if (visitor != null && !visitor.isEmpty()) {
             // googlevideo URLs are bound to the player session identity.
             builder.header("X-Goog-Visitor-Id", visitor);
+        }
+        if (existing > 0 && !looksLikeContainer(part, info.mimeType)) {
+            // Stale partial from another stream/format: appending would
+            // produce a franken-file no extractor can read. Start fresh.
+            part.delete();
+            existing = 0;
         }
         if (existing > 0) {
             builder.header("Range", "bytes=" + existing + "-");
@@ -153,6 +180,10 @@ public final class MediaDownloader {
                 if (listener != null) {
                     listener.onProgress(base + written, total);
                 }
+            }
+            if (total > 0 && base + written != total) {
+                throw new IOException("truncated download: "
+                        + (base + written) + " of " + total);
             }
             out.close();
             out = null;

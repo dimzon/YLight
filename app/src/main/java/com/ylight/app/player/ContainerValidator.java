@@ -1,0 +1,154 @@
+package com.ylight.app.player;
+
+import androidx.media3.common.DataReader;
+import androidx.media3.common.Format;
+import androidx.media3.common.util.ParsableByteArray;
+import androidx.media3.extractor.Extractor;
+import androidx.media3.extractor.ExtractorInput;
+import androidx.media3.extractor.ExtractorOutput;
+import androidx.media3.extractor.PositionHolder;
+import androidx.media3.extractor.SeekMap;
+import androidx.media3.extractor.TrackOutput;
+import androidx.media3.extractor.DefaultExtractorInput;
+import androidx.media3.extractor.matroska.MatroskaExtractor;
+import androidx.media3.extractor.mp4.Mp4Extractor;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+
+/**
+ * Probe a downloaded/cached media file with the same extractors
+ * the player uses: it must sniff as a container and reach at
+ * least one track format (or sample). Catches truncated files,
+ * franken-resumes and error bodies saved as media before they
+ * are registered in the download/cache indexes.
+ */
+public final class ContainerValidator {
+
+    private ContainerValidator() {
+    }
+
+    public static boolean isPlayable(File file, String mimeType) {
+        if (file == null || !file.exists() || file.length() == 0) {
+            return false;
+        }
+        boolean webm = mimeType != null && mimeType.contains("webm");
+        if (probe(file, webm ? new MatroskaExtractor() : new Mp4Extractor())) {
+            return true;
+        }
+        return probe(file, webm ? new Mp4Extractor() : new MatroskaExtractor());
+    }
+
+    private static boolean probe(File file, Extractor extractor) {
+        RandomAccessFile raf = null;
+        try {
+            raf = new RandomAccessFile(file, "r");
+            final RandomAccessFile rafRef = raf;
+            DataReader reader = new DataReader() {
+                @Override
+                public int read(byte[] buffer, int offset, int length) throws IOException {
+                    return rafRef.read(buffer, offset, length);
+                }
+            };
+            ExtractorInput input = new DefaultExtractorInput(reader, file.length(), 0);
+            if (!extractor.sniff(input)) {
+                return false;
+            }
+            CountingOutput out = new CountingOutput();
+            extractor.init(out);
+            PositionHolder pos = new PositionHolder();
+            for (int i = 0; i < 20000; i++) {
+                if (out.formats > 0) {
+                    return true;
+                }
+                int result = extractor.read(input, pos);
+                if (result == Extractor.RESULT_END_OF_INPUT) {
+                    break;
+                }
+                if (result == Extractor.RESULT_SEEK) {
+                    try {
+                        input.setRetryPosition(pos.position, null);
+                    } catch (Exception e) {
+                        break;
+                    }
+                }
+            }
+            return out.formats > 0 || out.samples > 0;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try {
+                extractor.release();
+            } catch (Exception ignored) {
+            }
+            if (raf != null) {
+                try {
+                    raf.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private static final class CountingOutput implements ExtractorOutput {
+        final CountingTrackOutput trackOutput = new CountingTrackOutput(this);
+        int formats;
+        int samples;
+
+        @Override
+        public TrackOutput track(int type, int flags) {
+            return trackOutput;
+        }
+
+        @Override
+        public void endTracks() {
+        }
+
+        @Override
+        public void seekMap(SeekMap seekMap) {
+        }
+    }
+
+    private static final class CountingTrackOutput implements TrackOutput {
+        private final CountingOutput owner;
+
+        CountingTrackOutput(CountingOutput owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public void format(Format format) {
+            owner.formats++;
+        }
+
+        @Override
+        public int sampleData(DataReader input, int length,
+                              boolean allowEndOfStream, int sampleDataPart)
+                throws IOException {
+            byte[] buffer = new byte[8192];
+            int remaining = length;
+            while (remaining > 0) {
+                int read = input.read(buffer, 0, Math.min(buffer.length, remaining));
+                if (read == -1) {
+                    break;
+                }
+                remaining -= read;
+            }
+            owner.samples++;
+            return length - remaining;
+        }
+
+        @Override
+        public void sampleData(ParsableByteArray data, int length, int offset) {
+            owner.samples++;
+            data.skipBytes(length);
+        }
+
+        @Override
+        public void sampleMetadata(long timeUs, int flags, int size, int offset,
+                                   CryptoData cryptoData) {
+            owner.samples++;
+        }
+    }
+}

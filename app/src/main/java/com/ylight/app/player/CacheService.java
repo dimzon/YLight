@@ -180,6 +180,10 @@ public final class CacheService extends Service {
         if (part.length() <= 0) {
             throw new IOException("empty cache file");
         }
+        if (!ContainerValidator.isPlayable(part, info.mimeType)) {
+            part.delete();
+            throw new IOException("cache file failed validation");
+        }
         if (!part.renameTo(target)) {
             throw new IOException("cannot finalize " + target);
         }

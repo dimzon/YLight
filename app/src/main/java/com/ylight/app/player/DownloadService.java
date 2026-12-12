@@ -142,6 +142,21 @@ public final class DownloadService extends Service {
                 }
             }
         }
+        if (!ContainerValidator.isPlayable(source, format.storageMime)) {
+            android.util.Log.w(TAG, "download validation failed for " + videoId);
+            if (source != part) {
+                source.delete();
+                if (ContainerValidator.isPlayable(part, format.storageMime)) {
+                    source = part;
+                } else {
+                    part.delete();
+                    throw new IOException("downloaded file failed validation");
+                }
+            } else {
+                part.delete();
+                throw new IOException("downloaded file failed validation");
+            }
+        }
         if (!source.renameTo(target)) {
             throw new IOException("cannot finalize " + target);
         }

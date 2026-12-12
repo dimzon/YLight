@@ -1207,6 +1207,27 @@ public final class PlaybackService extends MediaSessionService {
                         Log.w(TAG, "evicting broken download, re-resolving: "
                                 + cur.videoId);
                         repo.removeDownloaded(cur.videoId);
+                        try {
+                            new java.io.File(itemPath).delete();
+                        } catch (Exception ignored) {
+                        }
+                        playAtQueueIndex(queueIndex);
+                        return;
+                    }
+                    com.ylight.app.cache.CacheStore cacheStore =
+                            com.ylight.app.cache.CacheProvider.get();
+                    com.ylight.app.cache.CacheEntry ce =
+                            cacheStore != null ? cacheStore.findEntry(cur.videoId) : null;
+                    if (ce != null && ce.filePath != null
+                            && ce.filePath.equals(itemPath)) {
+                        evictedDownloads.add(cur.videoId);
+                        Log.w(TAG, "evicting broken cache file, re-resolving: "
+                                + cur.videoId);
+                        cacheStore.removeEntry(cur.videoId);
+                        try {
+                            new java.io.File(itemPath).delete();
+                        } catch (Exception ignored) {
+                        }
                         playAtQueueIndex(queueIndex);
                         return;
                     }
