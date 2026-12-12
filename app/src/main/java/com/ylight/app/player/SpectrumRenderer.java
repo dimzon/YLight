@@ -60,7 +60,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             "precision mediump float;\n"
                     + "varying vec2 vUv;\n"
                     + "uniform sampler2D uTex;\n"
-                    + "void main(){ gl_FragColor=texture2D(uTex,vUv); }\n";
+                    + "uniform float uDim;\n"
+                    + "void main(){ gl_FragColor=texture2D(uTex,vUv)*uDim; }\n";
 
     private static final String TAG = "SpectrumRenderer";
     private static final int BARS = SpectrumAudioProcessor.BARS;
@@ -119,6 +120,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private int texVbo;
     private int ibo;
     private int texId;
+    private int artTex;
+    private int uDimLoc = -1;
+    private volatile android.graphics.Bitmap pendingArtwork;
+    private volatile boolean artTexReady;
     private int waterfallIndexCount;
 
     public SpectrumRenderer(int accent, boolean transparent, SpectrumSource source) {
@@ -191,6 +196,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             aPosT = GLES20.glGetAttribLocation(progTex, "aPos");
             aUvT = GLES20.glGetAttribLocation(progTex, "aUv");
             uTexLoc = GLES20.glGetUniformLocation(progTex, "uTex");
+            uDimLoc = GLES20.glGetUniformLocation(progTex, "uDim");
         }
         int[] ids = new int[3];
         GLES20.glGenBuffers(3, ids, 0);
@@ -254,6 +260,23 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         texData.position(0);
         GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
                 HIST_W, HIST_H, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, texData);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+
+        int[] artIds = new int[1];
+        GLES20.glGenTextures(1, artIds, 0);
+        artTex = artIds[0];
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, artTex);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, 1, 1, 0,
+                GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE,
+                ByteBuffer.allocateDirect(4));
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
 
         GLES20.glEnable(GLES20.GL_BLEND);
@@ -341,14 +364,59 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         return v < 0f ? 0f : v > 1f ? 1f : v;
     }
 
+    /** Sets the artwork bitmap shown dimmed behind the overlay. */
+    public void setArtwork(android.graphics.Bitmap bitmap) {
+        pendingArtwork = bitmap;
+        if (bitmap == null) {
+            artTexReady = false;
+        }
+    }
+
+    private void uploadArtworkIfPending() {
+        android.graphics.Bitmap bmp = pendingArtwork;
+        if (bmp == null) {
+            return;
+        }
+        pendingArtwork = null;
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, artTex);
+        android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        artTexReady = true;
+    }
+
+    private void drawArtworkBackground() {
+        if (!transparent || !artTexReady || progTex == 0 || aPosT < 0) {
+            return;
+        }
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, artTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 0.32f);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, texVbo);
+        GLES20.glEnableVertexAttribArray(aPosT);
+        GLES20.glVertexAttribPointer(aPosT, 2, GLES20.GL_FLOAT, false, 16, 0);
+        GLES20.glEnableVertexAttribArray(aUvT);
+        GLES20.glVertexAttribPointer(aUvT, 2, GLES20.GL_FLOAT, false, 16, 8);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        GLES20.glDisableVertexAttribArray(aPosT);
+        GLES20.glDisableVertexAttribArray(aUvT);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        GLES20.glUseProgram(0);
+    }
+
     @Override
     public void onDrawFrame(GL10 gl) {
         if (theme != lastTheme) {
             buildStops();
             lastTheme = theme;
         }
-        GLES20.glClearColor(stops[0][0], stops[0][1], stops[0][2],
-                transparent ? 0f : 1f);
+        if (transparent) {
+            GLES20.glClearColor(0f, 0f, 0f, 0f);
+        } else {
+            GLES20.glClearColor(stops[0][0], stops[0][1], stops[0][2], 1f);
+        }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         int m = mode;
         if (m == MODE_SPECTRO) {
@@ -375,6 +443,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             } else {
                 peaks[i] *= 0.985f;
             }
+        }
+        uploadArtworkIfPending();
+        if (m != MODE_SPECTRO) {
+            drawArtworkBackground();
         }
         switch (m) {
             case MODE_SPECTRO:
@@ -519,6 +591,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
         GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 1f);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, texVbo);
         GLES20.glEnableVertexAttribArray(aPosT);
         GLES20.glVertexAttribPointer(aPosT, 2, GLES20.GL_FLOAT, false, 16, 0);

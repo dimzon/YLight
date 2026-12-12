@@ -58,6 +58,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private ImageView vizFullscreen;
     private android.view.TextureView glPlayerViz;
     private TextureGlRenderer vizGl;
+    private SpectrumRenderer vizRenderer;
     private final SpectrumSource vizSource = new SpectrumSource();
     private boolean vizOverlayOn;
     private boolean showInfo;
@@ -96,8 +97,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         visualizerToggle = findViewById(R.id.player_visualizer);
         vizFullscreen = findViewById(R.id.player_viz_fullscreen);
         glPlayerViz = findViewById(R.id.player_viz_gl);
-        vizGl = new TextureGlRenderer(new SpectrumRenderer(
-                Themes.accentColor(this), true, vizSource));
+        vizRenderer = new SpectrumRenderer(
+                Themes.accentColor(this), true, vizSource);
+        vizGl = new TextureGlRenderer(vizRenderer);
         glPlayerViz.setSurfaceTextureListener(vizGl);
         showInfo = AppWiring.playerInfoEnabled();
         shuffle = findViewById(R.id.player_shuffle);
@@ -349,6 +351,26 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         refresh();
     }
 
+    private void loadVizArtwork() {
+        String artUrl = null;
+        try {
+            com.ylight.app.innertube.Track track = PlaybackService.currentTrack();
+            if (track != null) {
+                artUrl = TrackAdapter.thumbUrlFor(track);
+            }
+        } catch (Exception ignored) {
+        }
+        final String url = artUrl;
+        if (url == null || url.isEmpty()) {
+            vizRenderer.setArtwork(null);
+            return;
+        }
+        new Thread(() -> {
+            android.graphics.Bitmap bmp = ImageLoader.loadBitmapSync(this, url);
+            vizRenderer.setArtwork(bmp);
+        }, "viz-artwork").start();
+    }
+
     /** Toggles the visualizer overlay on the (dimmed) artwork. */
     private void setVizOverlay(boolean on) {
         vizOverlayOn = on;
@@ -359,6 +381,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             vizGl.resume();
             vizFullscreen.setVisibility(View.VISIBLE);
             vizSource.ensure();
+            loadVizArtwork();
         } else {
             glPlayerViz.setVisibility(View.GONE);
             vizGl.pause();
@@ -384,6 +407,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 lastArtUrl = artUrl;
                 if (artUrl != null && !artUrl.isEmpty()) {
                     ImageLoader.load(artUrl, art);
+                    if (vizOverlayOn) {
+                        loadVizArtwork();
+                    }
                 } else {
                     art.setImageDrawable(null);
                 }
