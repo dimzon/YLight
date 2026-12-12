@@ -202,6 +202,9 @@ public final class WebViewPoToken implements PoTokenProvider {
             // makes a session look new to the attested server.
             if (!sessionValid()) {
                 takeKeptToken();
+                if (sessionValid()) {
+                    verifyKeptVisitor();
+                }
             }
             // BotGuard init fails about once per run ("webPoSignalOutput is
             // empty"): a whole-session retry absorbs that.
@@ -328,6 +331,39 @@ public final class WebViewPoToken implements PoTokenProvider {
         issuedMs = -1;
         Log.i(TAG, "kept TV PoToken taken: " + pot.length() + " chars, "
                 + ((exp - System.currentTimeMillis()) / 60000) + " min left");
+    }
+
+    /**
+     * The kept token is bound to the visitor it was minted for (SmartTube
+     * takeKept compares it with the current /tv page visitor). A fetch
+     * failure keeps the token: offline use of a kept session beats none.
+     */
+    private void verifyKeptVisitor() {
+        String keptVisitor = tvVisitorData;
+        String keptRoom = livingRoomId;
+        String keptPot = sessionPotBase64Url;
+        long keptExp = expirationMs;
+        long keptIssued = issuedMs;
+        try {
+            fetchTvSessionIdentity();
+        } catch (Exception e) {
+            Log.w(TAG, "kept PoToken visitor check skipped: " + e);
+            return;
+        }
+        String freshId = com.ylight.app.innertube.CookieStore.visitorIdOf(tvVisitorData);
+        String keptId = com.ylight.app.innertube.CookieStore.visitorIdOf(keptVisitor);
+        if (freshId == null || keptId == null || !freshId.equals(keptId)) {
+            Log.i(TAG, "kept TV PoToken is of another visitor, discarding");
+            sessionPotBase64Url = null;
+            expirationMs = -1;
+            issuedMs = -1;
+            return;
+        }
+        tvVisitorData = keptVisitor;
+        livingRoomId = keptRoom;
+        sessionPotBase64Url = keptPot;
+        expirationMs = keptExp;
+        issuedMs = keptIssued;
     }
 
     /** Writes a trusted minted token at once, so the next run can take it. */
