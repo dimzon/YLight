@@ -350,7 +350,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         // itself when playback reaches the end of the timeline.
         SessionToken token = new SessionToken(this,
                 new ComponentName(this, PlaybackService.class));
-        controllerFuture = MediaController.Builder(this, token).buildAsync();
+        controllerFuture = new MediaController.Builder(this, token).buildAsync();
         PlaybackService.addListener(this);
         main.post(tick);
     }
