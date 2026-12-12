@@ -67,6 +67,8 @@ public final class PlaybackService extends MediaSessionService {
     private ExoPlayer player;
     private final SpectrumAudioProcessor spectrumProcessor =
             new SpectrumAudioProcessor();
+    private final java.util.Set<String> evictedDownloads =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     private final List<Track> queue = new ArrayList<Track>();
     private int queueIndex = -1;
     /** Logical queue index of the player's first media item. */
@@ -529,6 +531,12 @@ public final class PlaybackService extends MediaSessionService {
     public static void togglePlayPause() {
         PlaybackService svc = instance;
         if (svc == null || svc.player == null) {
+            return;
+        }
+        if (svc.player.getPlayerError() != null) {
+            // Stuck in ERROR (e.g. broken local file): play() is a no-op,
+            // re-resolve the current track instead.
+            playAtQueueIndex(svc.queueIndex);
             return;
         }
         if (svc.player.isPlaying()) {
@@ -1114,7 +1122,35 @@ public final class PlaybackService extends MediaSessionService {
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onPlayerError(androidx.media3.common.PlaybackException error) {
-            Log.w(TAG, "playback error: " + error);
+            Log.w(TAG, "playback error: " + error.errorCodeName + ": " + error, error);
+            // Broken local download (corrupt/truncated file): evict the
+            // download entry once and re-resolve this track from cache/stream.
+            Track cur = currentTrack();
+            MediaItem item = player.getCurrentMediaItem();
+            if (cur != null && cur.videoId != null && item != null
+                    && item.localConfiguration != null
+                    && item.localConfiguration.uri != null
+                    && "file".equals(item.localConfiguration.uri.getScheme())
+                    && !evictedDownloads.contains(cur.videoId)) {
+                try {
+                    com.ylight.app.library.LibraryRepository repo =
+                            com.ylight.app.library.LibraryProvider.get();
+                    com.ylight.app.library.LibraryRepository.Item lib =
+                            repo != null ? repo.findById(cur.videoId) : null;
+                    String itemPath = item.localConfiguration.uri.getPath();
+                    if (lib != null && lib.filePath != null
+                            && lib.filePath.equals(itemPath)) {
+                        evictedDownloads.add(cur.videoId);
+                        Log.w(TAG, "evicting broken download, re-resolving: "
+                                + cur.videoId);
+                        repo.removeDownloaded(cur.videoId);
+                        playAtQueueIndex(queueIndex);
+                        return;
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "download eviction failed: " + e);
+                }
+            }
             if (isSabrContinuationFailure(error)) {
                 Toast.makeText(PlaybackService.this, com.ylight.app.R.string.stream_failed,
                         Toast.LENGTH_SHORT).show();
