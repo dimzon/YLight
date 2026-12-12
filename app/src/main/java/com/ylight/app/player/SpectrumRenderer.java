@@ -46,12 +46,19 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private static final String VERT =
             "attribute vec2 aPos;\n"
                     + "attribute vec4 aCol;\n"
+                    + "attribute vec2 aUv;\n"
                     + "varying vec4 vCol;\n"
-                    + "void main(){ vCol=aCol; gl_Position=vec4(aPos,0.0,1.0); }\n";
+                    + "varying vec2 vUv;\n"
+                    + "void main(){ vCol=aCol; vUv=aUv; gl_Position=vec4(aPos,0.0,1.0); }\n";
     private static final String FRAG =
             "precision mediump float;\n"
                     + "varying vec4 vCol;\n"
-                    + "void main(){ gl_FragColor=vCol; }\n";
+                    + "varying vec2 vUv;\n"
+                    + "uniform float uSoft;\n"
+                    + "void main(){ vec4 c=vCol;"
+                    + " if(uSoft>0.5){ float d=distance(vUv,vec2(0.5));"
+                    + " c.a*=smoothstep(0.5,0.1,d); }"
+                    + " gl_FragColor=c; }\n";
     private static final String VERT_TEX =
             "attribute vec2 aPos;\n"
                     + "attribute vec2 aUv;\n"
@@ -66,7 +73,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     private static final String TAG = "SpectrumRenderer";
     private static final int BARS = SpectrumAudioProcessor.BARS;
-    private static final int STRIDE = 6;
+    private static final int STRIDE = 8; // pos2 + col4 + uv2
     private static final int HIST_W = 512;
     private static final int HIST_H = 64;
     private static final int FALL_K = 64;
@@ -128,6 +135,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private int progTex;
     private int aPosC = -1;
     private int aColC = -1;
+    private int aUvC = -1;
+    private int uSoftLoc = -1;
+    private int viewW;
+    private int viewH;
     private int aPosT = -1;
     private int aUvT = -1;
     private int uTexLoc = -1;
@@ -205,6 +216,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (progColor != 0) {
             aPosC = GLES20.glGetAttribLocation(progColor, "aPos");
             aColC = GLES20.glGetAttribLocation(progColor, "aCol");
+            aUvC = GLES20.glGetAttribLocation(progColor, "aUv");
+            uSoftLoc = GLES20.glGetUniformLocation(progColor, "uSoft");
         }
         progTex = linkProgram(VERT_TEX, FRAG_TEX);
         if (progTex != 0) {
@@ -300,6 +313,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceChanged(GL10 gl, int width, int height) {
+        viewW = width;
+        viewH = height;
         GLES20.glViewport(0, 0, width, height);
     }
 
@@ -489,6 +504,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     }
 
     private void drawColored(int vi, int indexCount) {
+        drawColored(vi, indexCount, false);
+    }
+
+    private void drawColored(int vi, int indexCount, boolean soft) {
         buffer.position(0);
         buffer.put(verts, 0, vi);
         buffer.position(0);
@@ -500,7 +519,14 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glVertexAttribPointer(aPosC, 2, GLES20.GL_FLOAT, false, stride, 0);
         GLES20.glEnableVertexAttribArray(aColC);
         GLES20.glVertexAttribPointer(aColC, 4, GLES20.GL_FLOAT, false, stride, 8);
+        if (aUvC >= 0) {
+            GLES20.glEnableVertexAttribArray(aUvC);
+            GLES20.glVertexAttribPointer(aUvC, 2, GLES20.GL_FLOAT, false, stride, 24);
+        }
         GLES20.glUseProgram(progColor);
+        if (uSoftLoc >= 0) {
+            GLES20.glUniform1f(uSoftLoc, soft ? 1f : 0f);
+        }
         if (indexCount > 0) {
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo);
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, indexCount,
@@ -511,6 +537,9 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         GLES20.glDisableVertexAttribArray(aPosC);
         GLES20.glDisableVertexAttribArray(aColC);
+        if (aUvC >= 0) {
+            GLES20.glDisableVertexAttribArray(aUvC);
+        }
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         GLES20.glUseProgram(0);
     }
@@ -518,12 +547,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private int quad(int vi, float x0, float y0, float x1, float y1,
                      float r0, float g0, float b0, float a0,
                      float r1, float g1, float b1, float a1) {
-        verts[vi++] = x0; verts[vi++] = y0; verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0;
-        verts[vi++] = x1; verts[vi++] = y0; verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0;
-        verts[vi++] = x1; verts[vi++] = y1; verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1;
-        verts[vi++] = x0; verts[vi++] = y0; verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0;
-        verts[vi++] = x1; verts[vi++] = y1; verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1;
-        verts[vi++] = x0; verts[vi++] = y1; verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1;
+        verts[vi++] = x0; verts[vi++] = y0; verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0; verts[vi++] = 0f; verts[vi++] = 0f;
+        verts[vi++] = x1; verts[vi++] = y0; verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0; verts[vi++] = 1f; verts[vi++] = 0f;
+        verts[vi++] = x1; verts[vi++] = y1; verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1; verts[vi++] = 1f; verts[vi++] = 1f;
+        verts[vi++] = x0; verts[vi++] = y0; verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0; verts[vi++] = 0f; verts[vi++] = 0f;
+        verts[vi++] = x1; verts[vi++] = y1; verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1; verts[vi++]= 1f; verts[vi++] = 1f;
+        verts[vi++] = x0; verts[vi++] = y1; verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1; verts[vi++] = 0f; verts[vi++] = 1f;
         return vi;
     }
 
@@ -611,11 +640,14 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     colLow[0], colLow[1], colLow[2], 0.35f,
                     colHigh[0], colHigh[1], colHigh[2], 0.35f);
         }
+        drawColored(vi, -1);
+        vi = 0;
+        float aspect = viewW > 0 ? (float) viewH / viewW : 1f;
         // Particles: glow pass, then core pass. Fire ramp by age:
         // white -> yellow -> orange -> deep red.
         for (int pass = 0; pass < 2; pass++) {
-            float scalePass = pass == 0 ? 2.6f : 1f;
-            float alphaPass = pass == 0 ? 0.16f : 0.95f;
+            float scalePass = pass == 0 ? 2.0f : 1f;
+            float alphaPass = pass == 0 ? 0.10f : 0.95f;
             for (int p = 0; p < flameAlive; p++) {
                 float ageFrac = 1f - fLife[p] / fMaxLife[p];
                 float lifeCurve = (float) Math.sin(Math.PI * clamp01(ageFrac * 1.05f));
@@ -642,11 +674,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     b = 0.08f - 0.06f * t;
                 }
                 float a = alphaPass * lifeCurve;
-                vi = quad(vi, fX[p] - s, fY[p] - s, fX[p] + s, fY[p] + s,
+                float sx = s * aspect;
+                vi = quad(vi, fX[p] - sx, fY[p] - s, fX[p] + sx, fY[p] + s,
                         r, g, b, a, r, g, b, a);
             }
         }
-        drawColored(vi, -1);
+        drawColored(vi, -1, true);
     }
 
     private void drawCurve() {
@@ -735,6 +768,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 verts[vi++] = grad[1];
                 verts[vi++] = grad[2];
                 verts[vi++] = 0.92f;
+                verts[vi++] = 0f;
+                verts[vi++] = 0f;
             }
         }
         drawColored(vi, waterfallIndexCount);
