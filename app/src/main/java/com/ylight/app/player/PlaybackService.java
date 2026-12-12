@@ -83,6 +83,10 @@ public final class PlaybackService extends MediaSessionService {
     private boolean resolving;
     /** True between the instant UI claim and the resolved item landing. */
     private volatile boolean loadingItem;
+    /** Uptime deadline until which STATE_ENDED must not auto-advance:
+     *  programmatic clear/set (claim, queue rebuild) surfaces a transient
+     *  ENDED that is not a real track end. */
+    private volatile long suppressAdvanceUntilMs;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Playback position cached on the main thread for the SABR loader thread. */
@@ -900,6 +904,7 @@ public final class PlaybackService extends MediaSessionService {
                     // Offset first: transition callbacks fire synchronously during
                     // clear/set and recompute queueIndex from it.
                     playerQueueOffset = newCurrent;
+                    suppressAdvanceBriefly();
                     player.clearMediaItems();
                     player.setMediaItem(currentItem, positionMs);
                     player.prepare();
@@ -942,6 +947,7 @@ public final class PlaybackService extends MediaSessionService {
             if (index < playerQueueOffset) {
                 playerQueueOffset--;
             } else if (inWindow) {
+                suppressAdvanceBriefly();
                 player.removeMediaItem(mediaIndex);
             }
             if (index < current) {
@@ -1131,8 +1137,29 @@ public final class PlaybackService extends MediaSessionService {
         return false;
     }
 
+    private void suppressAdvanceBriefly() {
+        suppressAdvanceUntilMs = android.os.SystemClock.uptimeMillis() + 1500;
+    }
+
     /** Timeline exhausted: move to the next logical queue item (or radio). */
     private void advanceAfterEnd() {
+        // Transient ENDED from a programmatic clear/set (tap claim, queue
+        // rebuild) is not a track end: claim already pointed queueIndex at
+        // the tapped track, so advancing here played tapped+1 (the
+        // "focus jumps to the next track" bug). Require a real end:
+        // last window item, position at the duration.
+        if (loadingItem
+                || android.os.SystemClock.uptimeMillis() < suppressAdvanceUntilMs
+                || player == null || player.getMediaItemCount() == 0
+                || player.getCurrentMediaItemIndex()
+                        != player.getMediaItemCount() - 1) {
+            return;
+        }
+        long duration = player.getDuration();
+        if (duration > 2000
+                && player.getCurrentPosition() < duration - 1500) {
+            return;
+        }
         final int next;
         synchronized (queue) {
             if (queue.isEmpty()) {
@@ -1273,6 +1300,7 @@ public final class PlaybackService extends MediaSessionService {
             playerQueueOffset = startIndex;
         }
         loadingItem = true;
+        suppressAdvanceBriefly();
         if (player != null) {
             player.pause();
             player.clearMediaItems();
