@@ -126,7 +126,7 @@ public final class DownloadService extends Service {
         File source = part;
         if (format.remux) {
             RemuxMetadata metadata = new RemuxMetadata(
-                    title, author, null, fetchCover(videoId), false);
+                    title, author, null, fetchCover(videoId), false, videoId);
             if (!metadata.isEmpty()) {
                 File tagged = new File(dir, videoId + "." + extension + ".tagged");
                 try {

@@ -156,7 +156,8 @@ public class RemuxerTest {
         File out = new File(in.getAbsolutePath() + ".out");
 
         M4aRemuxer.remux(in, out, new RemuxMetadata(
-                "Test Title", "Test Artist", "Test Album", COVER, false));
+                "Test Title", "Test Artist", "Test Album", COVER, false,
+                "dQw4w9WgXcQ"));
 
         byte[] output = readFile(out);
         BoxRef inMoov = findPath(input, "moov");
@@ -174,9 +175,15 @@ public class RemuxerTest {
         assertArrayEquals("album", "Test Album".getBytes(StandardCharsets.UTF_8),
                 itemPayload(output, ilst, "\u00A9alb"));
         assertArrayEquals("cover", COVER, itemPayload(output, ilst, "covr"));
-        assertArrayEquals("old encoder tag kept",
-                "fixture-encoder".getBytes(StandardCharsets.UTF_8),
+        assertArrayEquals("encoder tag",
+                "Граммофонъ".getBytes(StandardCharsets.UTF_8),
                 itemPayload(output, ilst, "\u00A9too"));
+        assertTrue("freeform VIDEO_ID name",
+                indexOf(output, "VIDEO_ID".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("freeform VIDEO_ID value",
+                indexOf(output, "dQw4w9WgXcQ".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("freeform mean",
+                indexOf(output, "com.ylight.app".getBytes(StandardCharsets.US_ASCII)) >= 0);
 
         // mdat payload must be byte-identical.
         BoxRef inMdat = find(input, 0, input.length, "mdat");
@@ -263,7 +270,8 @@ public class RemuxerTest {
         File out = new File(in.getAbsolutePath() + ".out");
 
         WebmRemuxer.remux(in, out, new RemuxMetadata(
-                "Test Title", "Test Artist", null, COVER, false));
+                "Test Title", "Test Artist", null, COVER, false,
+                "dQw4w9WgXcQ"));
 
         byte[] output = readFile(out);
         SegmentRef inputSegment = segment(input);
@@ -298,6 +306,14 @@ public class RemuxerTest {
         assertTrue("cover attachment", indexOf(output, COVER) >= 0);
         assertTrue("cover mime", indexOf(output,
                 "image/jpeg".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("video id tag", indexOf(output,
+                "VIDEO_ID".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("video id value", indexOf(output,
+                "dQw4w9WgXcQ".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("encoder tag", indexOf(output,
+                "ENCODER".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("encoder value", indexOf(output,
+                "Граммофонъ".getBytes(StandardCharsets.UTF_8)) >= 0);
     }
 
     private static int indexOf(byte[] haystack, byte[] needle) {

@@ -26,6 +26,9 @@ public final class M4aRemuxer {
     private static final byte[] KEY_ARTIST = {(byte) 0xA9, 'A', 'R', 'T'};
     private static final byte[] KEY_ALBUM = {(byte) 0xA9, 'a', 'l', 'b'};
     private static final byte[] KEY_COVER = {'c', 'o', 'v', 'r'};
+    private static final byte[] KEY_ENCODER = {(byte) 0xA9, 't', 'o', 'o'};
+    private static final byte[] KEY_FREEFORM = {'-', '-', '-', '-'};
+    private static final String ENCODER_NAME = "Граммофонъ";
 
     private M4aRemuxer() {
     }
@@ -250,6 +253,10 @@ public final class M4aRemuxer {
         if (!RemuxMetadata.blank(metadata.album)) {
             ilstChildren.add(textAtom(KEY_ALBUM, metadata.album));
         }
+        ilstChildren.add(textAtom(KEY_ENCODER, ENCODER_NAME));
+        if (!RemuxMetadata.blank(metadata.videoId)) {
+            ilstChildren.add(freeformAtom("VIDEO_ID", metadata.videoId));
+        }
         if (metadata.cover != null && metadata.cover.length > 0) {
             ilstChildren.add(box(KEY_COVER, dataAtom(
                     metadata.coverIsPng ? 14 : 13, metadata.cover)));
@@ -265,11 +272,22 @@ public final class M4aRemuxer {
         return java.util.Arrays.equals(key, KEY_TITLE)
                 || java.util.Arrays.equals(key, KEY_ARTIST)
                 || java.util.Arrays.equals(key, KEY_ALBUM)
-                || java.util.Arrays.equals(key, KEY_COVER);
+                || java.util.Arrays.equals(key, KEY_COVER)
+                || java.util.Arrays.equals(key, KEY_ENCODER)
+                || java.util.Arrays.equals(key, KEY_FREEFORM);
     }
 
     private static byte[] textAtom(byte[] key, String value) {
         return box(key, dataAtom(1, value.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** MP4 freeform (extended) tag: ---- mean/name/data. */
+    private static byte[] freeformAtom(String name, String value) {
+        byte[] mean = box("mean", dataAtom(0,
+                "com.ylight.app".getBytes(StandardCharsets.UTF_8)));
+        byte[] nm = box("name", dataAtom(0, name.getBytes(StandardCharsets.UTF_8)));
+        byte[] data = dataAtom(1, value.getBytes(StandardCharsets.UTF_8));
+        return box(KEY_FREEFORM, concat(mean, nm, data));
     }
 
     private static byte[] dataAtom(int flag, byte[] payload) {

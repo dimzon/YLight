@@ -190,6 +190,10 @@ public final class WebmRemuxer {
         if (!RemuxMetadata.blank(metadata.album)) {
             simpleTags.add(simpleTag("ALBUM", metadata.album));
         }
+        if (!RemuxMetadata.blank(metadata.videoId)) {
+            simpleTags.add(simpleTag("VIDEO_ID", metadata.videoId));
+        }
+        simpleTags.add(simpleTag("ENCODER", "Граммофонъ"));
         if (simpleTags.isEmpty()) {
             return new byte[0];
         }
