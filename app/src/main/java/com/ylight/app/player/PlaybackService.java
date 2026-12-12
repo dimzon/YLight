@@ -558,6 +558,17 @@ public final class PlaybackService extends MediaSessionService {
                 }
             }
         }
+        if (extras.getString("ylight_mime", "").isEmpty()) {
+            String path = extras.getString("ylight_path", null);
+            if (path != null) {
+                String lower = path.toLowerCase(java.util.Locale.ROOT);
+                if (lower.endsWith(".m4a") || lower.endsWith(".mp4")) {
+                    extras.putString("ylight_mime", "audio/mp4");
+                } else if (lower.endsWith(".mka") || lower.endsWith(".webm") || lower.endsWith(".opus")) {
+                    extras.putString("ylight_mime", "audio/webm");
+                }
+            }
+        }
     }
 
     public static List<Track> queueSnapshot() {
