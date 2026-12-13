@@ -180,6 +180,31 @@ public final class DownloadService extends Service {
                     videoId, title, author, null, thumb,
                     target.getPath(), storageMime, System.currentTimeMillis()));
         }
+        // User-facing copy in the public Music/Gramophone folder; failure
+        // here never fails the download itself.
+        try {
+            PublicDownloads.publish(this, target,
+                    PublicDownloads.displayName(author, title, videoId, extension),
+                    PublicDownloads.mimeForExtension(extension));
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "public publish failed for " + videoId + ": " + e);
+        }
+        // The pinned file supersedes any automatic-cache copy of this track:
+        // drop the cache entry so the same bytes do not sit in three places.
+        try {
+            com.ylight.app.cache.CacheStore cacheStore =
+                    com.ylight.app.cache.CacheProvider.get();
+            if (cacheStore != null) {
+                com.ylight.app.cache.CacheEntry cached =
+                        cacheStore.findEntry(videoId);
+                if (cached != null && cached.filePath != null) {
+                    com.ylight.app.cache.CacheManager.deleteQuiet(
+                            new File(cached.filePath));
+                }
+                cacheStore.removeEntry(videoId);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     /** JPEG cover for tag embedding; null when unavailable or not a JPEG. */

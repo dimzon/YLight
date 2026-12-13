@@ -11,6 +11,7 @@ import com.ylight.app.cache.CacheEntry;
 import com.ylight.app.cache.CacheJob;
 import com.ylight.app.cache.CacheStore;
 import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.player.PublicDownloads;
 import com.ylight.app.search.SearchHistoryRepository;
 
 import org.json.JSONArray;
@@ -243,6 +244,7 @@ public final class SqliteStore extends SQLiteOpenHelper
     @Override
     public synchronized void removeDownloaded(String videoId) {
         SQLiteDatabase db = getWritableDatabase();
+        Item existing = single(db, "downloads", videoId);
         db.beginTransaction();
         try {
             db.delete("downloads", "video_id=?", args(videoId));
@@ -251,6 +253,21 @@ public final class SqliteStore extends SQLiteOpenHelper
         } finally {
             db.endTransaction();
         }
+        if (existing != null && existing.filePath != null) {
+            String ext = extensionOf(existing.filePath);
+            PublicDownloads.deleteByName(context,
+                    PublicDownloads.displayName(
+                            existing.author, existing.title, videoId, ext));
+        }
+    }
+
+    private static String extensionOf(String path) {
+        int dot = path.lastIndexOf('.');
+        int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        if (dot > slash && dot >= 0 && dot < path.length() - 1) {
+            return path.substring(dot + 1);
+        }
+        return "m4a";
     }
 
     @Override
