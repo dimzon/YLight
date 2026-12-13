@@ -497,11 +497,19 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         if (index != lastQueueIndex || snapshot.size() != lastQueueSize
                 || version != lastQueueVersion) {
             boolean indexChanged = index != lastQueueIndex;
+            // Follow the current track only when it is not already on
+            // screen: pinning it to the top on every change (including
+            // taps on visible rows) made the queue jump under the finger.
+            int firstVisible = queueList.getFirstVisiblePosition();
+            int lastVisible = queueList.getLastVisiblePosition();
+            boolean currentVisible = firstVisible >= 0
+                    && index >= firstVisible && index <= lastVisible;
             lastQueueIndex = index;
             lastQueueSize = snapshot.size();
             lastQueueVersion = version;
             queueAdapter.setTracks(snapshot);
-            if (indexChanged && index >= 0 && index < snapshot.size()) {
+            if (indexChanged && !currentVisible && dragFromPosition < 0
+                    && index >= 0 && index < snapshot.size()) {
                 queueList.setSelection(index);
             }
         }
