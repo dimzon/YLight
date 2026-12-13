@@ -106,7 +106,7 @@ public final class CollectionActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.accentColor(this));
+        getWindow().setStatusBarColor(Themes.statusBarColor(this));
         setContentView(R.layout.activity_collection);
         startService(new Intent(this, PlaybackService.class));
         titleView = findViewById(R.id.collection_title);

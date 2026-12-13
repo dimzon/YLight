@@ -70,6 +70,19 @@ public final class Themes {
     }
 
     /**
+     * Status bar color: accent in light mode (defines the top edge on
+     * white), window background in night mode (seamless with the dark UI -
+     * a bright accent strip glares against near-black content; the dark
+     * accent shades are deliberately brighter for visibility elsewhere).
+     */
+    public static int statusBarColor(Context context) {
+        int uiMode = context.getResources().getConfiguration().uiMode;
+        boolean night = (uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        return night ? context.getColor(R.color.window_bg) : accentColor(context);
+    }
+
+    /**
      * Theme style for the current accent (Theme.YLight with the matching
      * {@code colorAccent}). Activities call {@code setTheme} with this in
      * {@code onCreate} before setContentView so framework widgets —

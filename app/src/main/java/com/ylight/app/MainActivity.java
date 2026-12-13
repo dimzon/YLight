@@ -67,7 +67,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.accentColor(this));
+        getWindow().setStatusBarColor(Themes.statusBarColor(this));
         setContentView(R.layout.activity_main);
         com.ylight.app.AppWiring.init(this);
 
