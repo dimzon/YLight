@@ -43,6 +43,7 @@ public final class VisualizerActivity extends Activity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        com.ylight.app.AppWiring.init(this);
         setTheme(Themes.accentThemeRes(this));
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         com.ylight.app.AppWiring.applyOrientation(this);
@@ -54,6 +55,8 @@ public final class VisualizerActivity extends Activity
 
         spectrumRenderer = new SpectrumRenderer(
                 Themes.accentColor(this), false, spectrumSource);
+        spectrumRenderer.mode = com.ylight.app.AppWiring.vizMode();
+        spectrumRenderer.theme = com.ylight.app.AppWiring.vizTheme();
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(2);
         glView.setEGLConfigChooser(8, 8, 8, 8, 0, 0);
@@ -105,6 +108,7 @@ public final class VisualizerActivity extends Activity
         themeButton.setOnClickListener(v -> {
             spectrumRenderer.theme =
                     (spectrumRenderer.theme + 1) % SpectrumRenderer.THEME_NAMES.length;
+            com.ylight.app.AppWiring.setVizTheme(spectrumRenderer.theme);
             themeButton.setText(themeLabel());
         });
         LinearLayout.LayoutParams themeLp = new LinearLayout.LayoutParams(
@@ -155,6 +159,7 @@ public final class VisualizerActivity extends Activity
 
     private void selectMode(int mode) {
         spectrumRenderer.mode = mode;
+        com.ylight.app.AppWiring.setVizMode(mode);
         updateModeButtons();
     }
 

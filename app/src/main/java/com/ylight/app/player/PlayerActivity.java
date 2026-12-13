@@ -97,6 +97,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        com.ylight.app.AppWiring.init(this);
         setTheme(Themes.accentThemeRes(this));
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         com.ylight.app.AppWiring.applyOrientation(this);
@@ -109,11 +110,14 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         glPlayerViz = findViewById(R.id.player_viz_gl);
         vizRenderer = new SpectrumRenderer(
                 Themes.accentColor(this), true, vizSource);
+        vizRenderer.mode = com.ylight.app.AppWiring.vizMode();
+        vizRenderer.theme = com.ylight.app.AppWiring.vizTheme();
         vizGl = new TextureGlRenderer(vizRenderer);
         glPlayerViz.setSurfaceTextureListener(vizGl);
         showInfo = AppWiring.playerInfoEnabled();
+        vizOverlayOn = com.ylight.app.AppWiring.vizOverlayEnabled();
         if (savedInstanceState != null) {
-            vizOverlayOn = savedInstanceState.getBoolean("vizOverlay", false);
+            vizOverlayOn = savedInstanceState.getBoolean("vizOverlay", vizOverlayOn);
         }
         shuffle = findViewById(R.id.player_shuffle);
         prev = findViewById(R.id.player_prev);
@@ -411,6 +415,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     /** Toggles the visualizer overlay on the (dimmed) artwork. */
     private void setVizOverlay(boolean on) {
         vizOverlayOn = on;
+        com.ylight.app.AppWiring.setVizOverlayEnabled(on);
         if (on) {
             ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0xFF000000);
             art.setAlpha(0.32f);

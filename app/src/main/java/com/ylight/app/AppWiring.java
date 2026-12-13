@@ -24,6 +24,9 @@ public final class AppWiring {
     private static final String KEY_QUALITY_MOBILE = "quality_mobile";
     private static final String KEY_DOWNLOAD_FORMAT = "download_format";
     private static final String KEY_ORIENTATION_MODE = "orientation_mode";
+    private static final String KEY_VIZ_OVERLAY = "viz_overlay_enabled";
+    private static final String KEY_VIZ_MODE = "viz_mode";
+    private static final String KEY_VIZ_THEME = "viz_theme";
     private static final String KEY_CACHE_LIMIT = "cache_limit_bytes";
     private static final String KEY_AUTO_CACHE = "auto_cache";
     private static final String KEY_CACHE_ON_MOBILE = "cache_on_mobile";
@@ -494,6 +497,38 @@ public final class AppWiring {
     public static void setPlayerInfoEnabled(boolean enabled) {
         if (settings != null) {
             settings.edit().putBoolean(KEY_PLAYER_INFO, enabled).apply();
+        }
+    }
+
+    public static boolean vizOverlayEnabled() {
+        return settings != null && settings.getBoolean(KEY_VIZ_OVERLAY, false);
+    }
+
+    public static void setVizOverlayEnabled(boolean enabled) {
+        if (settings != null) {
+            settings.edit().putBoolean(KEY_VIZ_OVERLAY, enabled).apply();
+        }
+    }
+
+    public static int vizMode() {
+        return settings != null
+                ? Math.max(0, Math.min(6, settings.getInt(KEY_VIZ_MODE, 0))) : 0;
+    }
+
+    public static void setVizMode(int mode) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_VIZ_MODE,
+                    Math.max(0, Math.min(6, mode))).apply();
+        }
+    }
+
+    public static int vizTheme() {
+        return settings != null ? Math.max(0, settings.getInt(KEY_VIZ_THEME, 0)) : 0;
+    }
+
+    public static void setVizTheme(int theme) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_VIZ_THEME, Math.max(0, theme)).apply();
         }
     }
 
