@@ -21,24 +21,32 @@
         android:background="@color/tab_bg"
         android:baselineAligned="false">
 
-        <TextView
+        <include
             android:id="@+id/tab_home"
-            style="@style/TabItem"
-            android:text="@string/tab_home" />
+            layout="@layout/tab_item"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
 
-        <TextView
+        <include
             android:id="@+id/tab_search"
-            style="@style/TabItem"
-            android:text="@string/tab_search" />
+            layout="@layout/tab_item"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
 
-        <TextView
+        <include
             android:id="@+id/tab_library"
-            style="@style/TabItem"
-            android:text="@string/tab_library" />
+            layout="@layout/tab_item"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
 
-        <TextView
+        <include
             android:id="@+id/tab_settings"
-            style="@style/TabItem"
-            android:text="@string/tab_settings" />
+            layout="@layout/tab_item"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
     </LinearLayout>
 </LinearLayout>

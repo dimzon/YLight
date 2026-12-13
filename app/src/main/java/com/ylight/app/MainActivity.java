@@ -39,6 +39,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     private static final int TAB_COUNT = 4;
 
     private TextView[] tabs;
+    private ImageView[] tabIconViews;
     private View[] contents;
     private SearchTab searchTab;
     private com.ylight.app.ui.HomeTab homeTab;
@@ -74,6 +75,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         FrameLayout content = findViewById(R.id.content);
         LinearLayout tabBar = findViewById(R.id.tab_bar);
         tabs = new TextView[TAB_COUNT];
+        tabIconViews = new ImageView[TAB_COUNT];
         contents = new View[TAB_COUNT];
         String[] names = {
                 getString(R.string.tab_home),
@@ -89,9 +91,13 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         };
 
         for (int i = 0; i < TAB_COUNT; i++) {
-            TextView label = (TextView) tabBar.getChildAt(i);
+            View root = tabBar.getChildAt(i);
+            TextView label = root.findViewById(R.id.tab_label);
+            label.setText(names[i]);
             tabs[i] = label;
-            label.setCompoundDrawablesWithIntrinsicBounds(0, tabIcons[i], 0, 0);
+            ImageView icon = root.findViewById(R.id.tab_icon);
+            icon.setImageResource(tabIcons[i]);
+            tabIconViews[i] = icon;
             View tabContent;
             if (i == 0) {
                 homeTab = new com.ylight.app.ui.HomeTab(this);
@@ -116,7 +122,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
             contents[i] = tabContent;
 
             final int index = i;
-            label.setOnClickListener(new View.OnClickListener() {
+            root.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     selectTab(index);
@@ -306,7 +312,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
             int color = active ? Themes.accentColor(this)
                     : getColor(R.color.tab_inactive);
             tabs[i].setTextColor(color);
-            tabs[i].setCompoundDrawableTintList(ColorStateList.valueOf(color));
+            tabIconViews[i].setColorFilter(color);
         }
         if (index == 0 && homeTab != null) {
             homeTab.onSelected();
