@@ -184,6 +184,9 @@
     <string name="settings_cache_auto">Кешувати прослухане</string>
     <string name="settings_cache_auto_summary">Зберігає нещодавно прослухану музику офлайн у межах ліміту. Завантаження не витісняються.</string>
     <string name="settings_cache_mobile">Кешувати в моб. мережі</string>
+    <string name="notif_prompt_title">Дозволити сповіщення?</string>
+    <string name="notif_prompt_text">Граммофонъ показує сповіщення відтворення, щоб музикою можна було керувати зі шторки. Без дозволу керування лишиться лише в застосунку.</string>
+    <string name="notif_prompt_deny">Не зараз</string>
     <string name="settings_files_access">Доступ до всіх файлів</string>
     <string name="settings_files_access_summary">Щоб застосунок міг напряму відтворювати завантажені треки в публічній теці Music/Gramophone.</string>
     <string name="settings_cache_clear">Очистити кеш</string>

@@ -123,6 +123,9 @@
     <string name="settings_cache_auto">Cache played tracks</string>
     <string name="settings_cache_auto_summary">Keeps recently played music offline, up to the size limit. Downloads are never evicted.</string>
     <string name="settings_cache_mobile">Cache on mobile data</string>
+    <string name="notif_prompt_title">Allow notifications?</string>
+    <string name="notif_prompt_text">Gramophone shows playback notifications so you can control music from the shade. Without permission, controls remain inside the app only.</string>
+    <string name="notif_prompt_deny">Not now</string>
     <string name="settings_files_access">All files access</string>
     <string name="settings_files_access_summary">Lets the app play and manage downloaded tracks in the public Music/Gramophone folder directly.</string>
     <string name="settings_cache_clear">Clear cache</string>

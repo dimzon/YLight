@@ -2,6 +2,8 @@ package com.ylight.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -58,19 +60,16 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String pendingVideoId;
+    private AlertDialog notifDialog;
+    private boolean notifDialogWasShowing;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
+        getWindow().setStatusBarColor(Themes.accentColor(this));
         setContentView(R.layout.activity_main);
         com.ylight.app.AppWiring.init(this);
-
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-        }
 
         FrameLayout content = findViewById(R.id.content);
         LinearLayout tabBar = findViewById(R.id.tab_bar);
@@ -161,6 +160,8 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         });
 
         if (savedInstanceState != null) {
+            notifDialogWasShowing = savedInstanceState.getBoolean(
+                    "notifDialogShowing", false);
             selectTab(savedInstanceState.getInt("tab", 0));
         } else {
             selectTab(0); // Home with recommendations, like YMusic
@@ -234,6 +235,70 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         super.onStop();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        maybeShowNotificationPrompt();
+    }
+
+    @Override
+    protected void onPause() {
+        // Our dialog's dim window must never outlive the activity: dismiss
+        // here and restore in onResume after recreation (rotation etc.).
+        if (notifDialog != null && notifDialog.isShowing()) {
+            notifDialogWasShowing = true;
+            notifDialog.dismiss();
+        } else {
+            notifDialogWasShowing = false;
+        }
+        super.onPause();
+    }
+
+    /**
+     * Own modal prompt instead of firing the system permission dialog from
+     * onCreate: the system window once got stuck invisibly dimming the app
+     * after a rotation mid-request. Here the lifecycle is fully ours -
+     * dismissed in onPause, restored after recreation, asked at most once.
+     * The system request fires only from an explicit tap in this dialog.
+     */
+    private void maybeShowNotificationPrompt() {
+        if (Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        if (notifDialog != null && notifDialog.isShowing()) {
+            return;
+        }
+        android.content.SharedPreferences prefs = getSharedPreferences(
+                "ylight_settings", MODE_PRIVATE);
+        if (!notifDialogWasShowing && prefs.getBoolean("notif_asked", false)) {
+            return;
+        }
+        notifDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.notif_prompt_title)
+                .setMessage(R.string.notif_prompt_text)
+                .setCancelable(false)
+                .setPositiveButton(android.R.string.ok,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                prefs.edit().putBoolean("notif_asked", true).apply();
+                                requestPermissions(new String[]{
+                                        Manifest.permission.POST_NOTIFICATIONS}, 1);
+                            }
+                        })
+                .setNegativeButton(R.string.notif_prompt_deny,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                prefs.edit().putBoolean("notif_asked", true).apply();
+                            }
+                        })
+                .create();
+        notifDialog.show();
+    }
+
     private void selectTab(int index) {
         for (int i = 0; i < TAB_COUNT; i++) {
             boolean active = i == index;
@@ -296,6 +361,8 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt("tab", currentTab());
+        outState.putBoolean("notifDialogShowing", notifDialogWasShowing
+                || (notifDialog != null && notifDialog.isShowing()));
     }
 
     private int currentTab() {

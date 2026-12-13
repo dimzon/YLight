@@ -78,6 +78,7 @@ public final class LyricsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
+        getWindow().setStatusBarColor(Themes.accentColor(this));
         setContentView(R.layout.activity_lyrics);
 
         titleView = findViewById(R.id.lyrics_title);

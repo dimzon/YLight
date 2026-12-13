@@ -98,6 +98,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
+        getWindow().setStatusBarColor(Themes.accentColor(this));
         setContentView(R.layout.activity_player);
         art = findViewById(R.id.player_art);
         infoOverlay = findViewById(R.id.player_info_overlay);
