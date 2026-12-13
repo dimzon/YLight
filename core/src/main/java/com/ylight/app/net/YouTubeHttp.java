@@ -143,7 +143,8 @@ public final class YouTubeHttp {
                         // explicit per-client UAs pass through untouched.
                         String userAgent = request.header("User-Agent");
                         if (userAgent == null || "YLight/0.1".equals(userAgent)
-                                || "okhttp/3.12.13".equals(userAgent)) {
+                                || "okhttp/3.12.13".equals(userAgent)
+                                || userAgent.startsWith("ExoPlayerLib")) {
                             request = request.newBuilder()
                                     .header("User-Agent",
                                             com.ylight.app.innertube.InnerTubeClients.TVHTML5.userAgent)
@@ -231,7 +232,11 @@ public final class YouTubeHttp {
         return isStealthActive() ? stealth : api;
     }
 
-    /** Plain API client without the DPI-bypass transport. */
+    /**
+     * Downloads/ephemeral calls share the api client - including the
+     * DPI-bypass transport in tricks mode (there is no separate plain
+     * transport anymore; the name is kept for call-site compatibility).
+     */
     public OkHttpClient plain() {
         return api;
     }

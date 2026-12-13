@@ -1707,7 +1707,9 @@ public final class PlaybackService extends MediaSessionService {
                 // Downloaded tracks play straight from disk, no network.
                 delegate = new androidx.media3.datasource.FileDataSource();
             } else {
-                delegate = new OkHttpDataSource.Factory().createDataSource();
+                delegate = new OkHttpDataSource.Factory(
+                        com.ylight.app.net.YouTubeHttp.get().stream())
+                        .createDataSource();
             }
             return delegate.open(dataSpec);
         }
