@@ -213,14 +213,32 @@ public final class CacheService extends Service {
                 }
             }
         }
-        if (!part.renameTo(target)) {
+        if (!publishCacheFile(part, job.videoId, job.title, job.author,
+                job.thumbnailUrl, info.mimeType, job.quality, info.itag)) {
             throw new IOException("cannot finalize " + target);
         }
+    }
+
+    /**
+     * Moves a validated cache file into its indexed location. Shared by the
+     * download worker and the recording data source (playback write-through).
+     */
+    static boolean publishCacheFile(File part, String videoId, String title,
+                                    String author, String thumbnailUrl,
+                                    String mimeType, int quality, int itag) {
+        File target = CacheManager.targetFile(videoId, quality, mimeType);
+        if (target.exists() && !target.delete()) {
+            return false;
+        }
+        if (!part.renameTo(target)) {
+            return false;
+        }
         long now = System.currentTimeMillis();
-        CacheEntry entry = new CacheEntry(job.videoId, job.title, job.author,
-                job.thumbnailUrl, target.getPath(), info.mimeType, info.itag,
-                job.quality, target.length(), now, now);
+        CacheEntry entry = new CacheEntry(videoId, title, author, thumbnailUrl,
+                target.getPath(), mimeType, itag, quality, target.length(),
+                now, now);
         CacheManager.onEntryAdded(entry);
+        return true;
     }
 
     private File partFor(CacheJob job) {

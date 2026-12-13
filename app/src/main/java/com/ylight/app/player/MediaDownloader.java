@@ -106,20 +106,12 @@ public final class MediaDownloader {
     }
 
     private static boolean looksLikeContainer(File part, String mimeType) {
-        try (java.io.FileInputStream in = new java.io.FileInputStream(part)) {
-            byte[] head = new byte[8];
-            int n = in.read(head);
-            if (n < 8) {
-                return false;
-            }
-            if (mimeType != null && mimeType.contains("webm")) {
-                return (head[0] & 0xFF) == 0x1A && (head[1] & 0xFF) == 0x45
-                        && (head[2] & 0xFF) == 0xDF && (head[3] & 0xFF) == 0xA3;
-            }
-            return head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p';
-        } catch (IOException e) {
+        String sniffed = ContainerValidator.sniffMimeType(part);
+        if (sniffed == null) {
             return false;
         }
+        boolean webm = mimeType != null && mimeType.contains("webm");
+        return webm ? "audio/webm".equals(sniffed) : "audio/mp4".equals(sniffed);
     }
 
     private static void once(OkHttpClient client, String url, File part, String mimeType,

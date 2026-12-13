@@ -63,6 +63,10 @@ public final class PlaybackService extends MediaSessionService {
 
     private static volatile PlaybackService instance;
 
+    /** Direct stream URL -> track, so the recording data source can name cache entries. */
+    private static final java.util.Map<String, Track> STREAM_TRACKS =
+            new java.util.concurrent.ConcurrentHashMap<String, Track>();
+
     private MediaSession session;
     private ExoPlayer player;
     private final SpectrumAudioProcessor spectrumProcessor =
@@ -96,10 +100,6 @@ public final class PlaybackService extends MediaSessionService {
     /** Playback position cached on the main thread for the SABR loader thread. */
     private volatile long playbackClockMs;
     private long lastHistoryReportMs;
-    /** Delayed automatic-cache trigger for the track that is playing. */
-    private Runnable autoCacheTask;
-    private String autoCacheVideoId;
-
     private final Runnable clockTicker = new Runnable() {
         @Override
         public void run() {
@@ -265,7 +265,6 @@ public final class PlaybackService extends MediaSessionService {
                 savePlaybackState(true);
                 recordHistory(mediaItem);
                 lastHistoryReportMs = System.currentTimeMillis();
-                scheduleAutoCache(mediaItem);
                 if (mediaItem != null && mediaItem.mediaId != null
                         && !mediaItem.mediaId.isEmpty()) {
                     final String videoId = mediaItem.mediaId;
@@ -323,7 +322,6 @@ public final class PlaybackService extends MediaSessionService {
         instance = null;
         stopForeground(true);
         main.removeCallbacks(clockTicker);
-        cancelAutoCache();
         if (session != null) {
             removeSession(session);
             session.getPlayer().removeListener(playerListener);
@@ -1642,71 +1640,6 @@ public final class PlaybackService extends MediaSessionService {
         });
     }
 
-    /**
-     * Automatic cache fills after the track has been playing for a while, so
-     * skipped intros and previews do not consume volume. The queue check runs
-     * on the main thread; downloading happens in CacheService.
-     */
-    private void scheduleAutoCache(MediaItem item) {
-        cancelAutoCache();
-        if (item == null || item.mediaId == null || item.mediaId.isEmpty()) {
-            return;
-        }
-        final String videoId = item.mediaId;
-        final Track track = trackFor(item);
-        autoCacheVideoId = videoId;
-        autoCacheTask = new Runnable() {
-            private int notPlayingChecks;
-
-            @Override
-            public void run() {
-                if (autoCacheTask != this || !videoId.equals(autoCacheVideoId)) {
-                    return;
-                }
-                MediaItem now = player != null ? player.getCurrentMediaItem() : null;
-                if (now == null || !videoId.equals(now.mediaId)) {
-                    return;
-                }
-                if (player != null && !player.isPlaying()
-                        && notPlayingChecks++ < 8) {
-                    main.postDelayed(this, 15_000);
-                    return;
-                }
-                if (player == null || !player.isPlaying()) {
-                    return;
-                }
-                CacheManager.enqueueAuto(track);
-            }
-        };
-        main.postDelayed(autoCacheTask, 45_000);
-    }
-
-    private void cancelAutoCache() {
-        if (autoCacheTask != null) {
-            main.removeCallbacks(autoCacheTask);
-            autoCacheTask = null;
-        }
-        autoCacheVideoId = null;
-    }
-
-    private Track trackFor(MediaItem item) {
-        synchronized (queue) {
-            for (Track track : queue) {
-                if (track.videoId.equals(item.mediaId)) {
-                    return track;
-                }
-            }
-        }
-        String title = item.mediaMetadata != null
-                ? item.mediaMetadata.title != null
-                        ? item.mediaMetadata.title.toString() : item.mediaId
-                : item.mediaId;
-        String author = item.mediaMetadata != null
-                && item.mediaMetadata.artist != null
-                ? item.mediaMetadata.artist.toString() : null;
-        return new Track(item.mediaId, title, author, null, null);
-    }
-
     private MediaItem toMediaItem(Track track, StreamInfo info) {
         MediaMetadata.Builder meta = new MediaMetadata.Builder()
                 .setTitle(track.title != null ? track.title : info.videoId);
@@ -1748,6 +1681,12 @@ public final class PlaybackService extends MediaSessionService {
             uri = localUri(info.localPath);
         } else {
             uri = android.net.Uri.parse(info.url);
+            if (info.url != null) {
+                if (STREAM_TRACKS.size() > 256) {
+                    STREAM_TRACKS.clear();
+                }
+                STREAM_TRACKS.put(info.url, track);
+            }
         }
         return new MediaItem.Builder()
                 .setUri(uri)
@@ -1798,11 +1737,24 @@ public final class PlaybackService extends MediaSessionService {
         return "net";
     }
 
-    /** Routes sabr:// to the streaming session and everything else to OkHttp. */
+    /**
+     * Routes sabr:// to the streaming session and everything else to OkHttp.
+     * Network reads are also recorded to a temp file as the player pulls
+     * them; when the player has read the whole stream (EOF from position 0),
+     * the recording is validated and moved into the automatic cache. This
+     * replaces the old delayed re-download: no second network pass, no
+     * timer, no queue behind bulk cache jobs.
+     */
     private static final class RoutingDataSource
             implements androidx.media3.datasource.DataSource {
 
         private androidx.media3.datasource.DataSource delegate;
+        private java.io.OutputStream recordOut;
+        private java.io.File recordTemp;
+        private Track recordTrack;
+        private int recordQuality;
+        private long recordBytes;
+        private long recordExpected;
 
         @Override
         public void addTransferListener(androidx.media3.datasource.TransferListener t) {
@@ -1831,15 +1783,30 @@ public final class PlaybackService extends MediaSessionService {
                         com.ylight.app.net.YouTubeHttp.get().stream())
                         .createDataSource();
             }
-            return delegate.open(dataSpec);
+            long opened = delegate.open(dataSpec);
+            startRecording(dataSpec, opened);
+            return opened;
         }
 
         @Override
         public int read(byte[] buffer, int offset, int length)
                 throws java.io.IOException {
-            return delegate != null
+            int read = delegate != null
                     ? delegate.read(buffer, offset, length)
                     : androidx.media3.common.C.RESULT_END_OF_INPUT;
+            if (recordOut != null) {
+                if (read > 0) {
+                    try {
+                        recordOut.write(buffer, offset, read);
+                        recordBytes += read;
+                    } catch (java.io.IOException e) {
+                        stopRecording();
+                    }
+                } else if (read == androidx.media3.common.C.RESULT_END_OF_INPUT) {
+                    finishRecording();
+                }
+            }
+            return read;
         }
 
         @Override
@@ -1849,9 +1816,148 @@ public final class PlaybackService extends MediaSessionService {
 
         @Override
         public void close() throws java.io.IOException {
+            stopRecording();
             if (delegate != null) {
                 delegate.close();
                 delegate = null;
+            }
+        }
+
+        private void startRecording(androidx.media3.datasource.DataSpec dataSpec,
+                                    long opened) {
+            stopRecording();
+            recordExpected = -1;
+            if (opened == 0 || dataSpec.position != 0
+                    || delegate instanceof androidx.media3.datasource.FileDataSource) {
+                return;
+            }
+            PlaybackService svc = instance;
+            if (svc == null) {
+                return;
+            }
+            try {
+                Track track = recordTrackFor(dataSpec);
+                if (track == null || track.videoId == null
+                        || !CacheManager.shouldAutoCache(track)) {
+                    return;
+                }
+                java.io.File dir = CacheManager.cacheDir();
+                if (dir == null) {
+                    return;
+                }
+                recordQuality = com.ylight.app.cache.NetworkQuality.tier(svc);
+                recordTemp = new java.io.File(dir,
+                        track.videoId + ".record.q" + recordQuality + ".tmp");
+                recordOut = new java.io.BufferedOutputStream(
+                        new java.io.FileOutputStream(recordTemp));
+                recordTrack = track;
+                recordBytes = 0;
+                recordExpected = opened > 0 ? opened : -1;
+            } catch (Exception e) {
+                Log.w(TAG, "cache recording start failed: " + e);
+                stopRecording();
+            }
+        }
+
+        private Track recordTrackFor(androidx.media3.datasource.DataSpec dataSpec) {
+            String sabrId = com.ylight.app.sabr.SabrStreamDataSource
+                    .videoIdOf(dataSpec.uri);
+            if (sabrId != null) {
+                Track queued = trackInQueue(sabrId);
+                return queued != null ? queued
+                        : new Track(sabrId, null, null, null, null);
+            }
+            return STREAM_TRACKS.get(dataSpec.uri.toString());
+        }
+
+        private Track trackInQueue(String videoId) {
+            PlaybackService svc = instance;
+            if (svc == null) {
+                return null;
+            }
+            synchronized (svc.queue) {
+                for (Track track : svc.queue) {
+                    if (videoId.equals(track.videoId)) {
+                        return track;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void finishRecording() {
+            if (recordOut != null) {
+                try {
+                    recordOut.close();
+                } catch (Exception ignored) {
+                }
+            }
+            java.io.File temp = recordTemp;
+            Track track = recordTrack;
+            long expected = recordExpected;
+            long bytes = recordBytes;
+            int quality = recordQuality;
+            clearRecording();
+            if (temp == null || track == null || bytes <= 0
+                    || (expected > 0 && bytes != expected)) {
+                deleteQuietly(temp);
+                return;
+            }
+            try {
+                String mime = ContainerValidator.sniffMimeType(temp);
+                if (mime == null) {
+                    mime = ContainerValidator.isPlayable(temp, "audio/mp4")
+                            ? "audio/mp4" : "audio/webm";
+                }
+                if (!ContainerValidator.isPlayable(temp, mime)) {
+                    String alt = "audio/webm".equals(mime)
+                            ? "audio/mp4" : "audio/webm";
+                    if (ContainerValidator.isPlayable(temp, alt)) {
+                        mime = alt;
+                    } else {
+                        Log.w(TAG, "recorded cache failed validation: "
+                                + track.videoId);
+                        deleteQuietly(temp);
+                        return;
+                    }
+                }
+                if (!CacheService.publishCacheFile(temp, track.videoId,
+                        track.title, track.author, track.thumbnailUrl, mime,
+                        quality, 0)) {
+                    deleteQuietly(temp);
+                    return;
+                }
+                Log.i(TAG, "recorded cache " + track.videoId
+                        + " bytes=" + bytes);
+            } catch (Exception e) {
+                Log.w(TAG, "recorded cache save failed: " + e);
+                deleteQuietly(temp);
+            }
+        }
+
+        private void stopRecording() {
+            if (recordOut != null) {
+                try {
+                    recordOut.close();
+                } catch (Exception ignored) {
+                }
+            }
+            java.io.File temp = recordTemp;
+            clearRecording();
+            deleteQuietly(temp);
+        }
+
+        private void clearRecording() {
+            recordOut = null;
+            recordTemp = null;
+            recordTrack = null;
+            recordBytes = 0;
+            recordExpected = -1;
+        }
+
+        private static void deleteQuietly(java.io.File file) {
+            if (file != null) {
+                file.delete();
             }
         }
     }

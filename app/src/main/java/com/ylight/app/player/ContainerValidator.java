@@ -15,6 +15,7 @@ import androidx.media3.extractor.mp4.FragmentedMp4Extractor;
 import androidx.media3.extractor.mp4.Mp4Extractor;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 
@@ -52,6 +53,25 @@ public final class ContainerValidator {
             }
         }
         return false;
+    }
+
+    /** Container mime from the file header (EBML magic or MP4 ftyp), or null. */
+    public static String sniffMimeType(File file) {
+        try (FileInputStream in = new FileInputStream(file)) {
+            byte[] head = new byte[8];
+            if (in.read(head) < 8) {
+                return null;
+            }
+            if ((head[0] & 0xFF) == 0x1A && (head[1] & 0xFF) == 0x45
+                    && (head[2] & 0xFF) == 0xDF && (head[3] & 0xFF) == 0xA3) {
+                return "audio/webm";
+            }
+            if (head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p') {
+                return "audio/mp4";
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
     }
 
     private static boolean probe(File file, Extractor extractor) {
