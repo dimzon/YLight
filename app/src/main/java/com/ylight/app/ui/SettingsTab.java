@@ -117,7 +117,7 @@ public final class SettingsTab implements LoginController.Listener {
             @Override
             public void onClick(View v) {
                 String url = signInUrl != null && !signInUrl.isEmpty()
-                        ? signInUrl : "https://www.google.com/device";
+                        ? signInUrl : withUserCode(null, userCode);
                 try {
                     activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                 } catch (RuntimeException e) {
@@ -372,16 +372,17 @@ public final class SettingsTab implements LoginController.Listener {
         copyToClipboard(userCode);
     }
 
-    /** Google's device page pre-fills the code from ?user_code= (verified on the box). */
+    /**
+     * URL the "open page" button launches: the direct accounts.google.com
+     * device page with the code pre-filled. Only the button uses this; the
+     * verification URL shown in the text above is unchanged.
+     */
     private static String withUserCode(String url, String code) {
-        if (url == null || url.isEmpty()) {
-            url = "https://www.google.com/device";
+        String base = "https://accounts.google.com/o/oauth2/device/usercode";
+        if (code == null || code.isEmpty()) {
+            return base;
         }
-        if (url.contains("user_code=") || code == null || code.isEmpty()) {
-            return url;
-        }
-        return url + (url.indexOf('?') < 0 ? "?" : "&")
-                + "user_code=" + Uri.encode(code);
+        return base + "?user_code=" + Uri.encode(code);
     }
 
     private void copyToClipboard(String code) {
