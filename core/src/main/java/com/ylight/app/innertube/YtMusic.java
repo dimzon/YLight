@@ -955,25 +955,24 @@ public final class YtMusic {
             throws IOException {
         QUALITY_OVERRIDE.set(quality);
         try {
-            StreamInfo best = null;
+            // First direct stream in playback order, like pinned downloads:
+            // picking the max-bitrate stream across clients landed on
+            // ANDROID_VR, whose googlevideo URLs 403 with our headers.
             for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
                 try {
                     JSONObject response = playerResponse(videoId, client);
                     StreamInfo direct = directAudio(response, videoId, client,
                             false, true);
-                    if (direct != null && direct.url != null && !direct.url.isEmpty()
-                            && (best == null || direct.bitrate > best.bitrate)) {
-                        best = direct;
+                    if (direct != null && direct.url != null
+                            && !direct.url.isEmpty()) {
+                        YLog.i(TAG, "cache download " + videoId + " via "
+                                + direct.viaClient + " (direct) itag " + direct.itag
+                                + " bitrate " + direct.bitrate);
+                        return direct;
                     }
                 } catch (IOException | JSONException ignored) {
                     // Try the next client; SABR is the final fallback.
                 }
-            }
-            if (best != null) {
-                YLog.i(TAG, "cache download " + videoId + " via "
-                        + best.viaClient + " (direct) itag " + best.itag
-                        + " bitrate " + best.bitrate);
-                return best;
             }
             YLog.w(TAG, "cache download " + videoId
                     + ": no direct audio, falling back to SABR");

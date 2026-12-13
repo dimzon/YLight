@@ -158,13 +158,7 @@ public final class CacheService extends Service {
         if (info == null) {
             throw new IOException("no stream");
         }
-        File target = CacheManager.targetFile(job.videoId, job.quality,
-                info.mimeType);
-        File part = new File(target.getPath() + ".part");
-        if (target.exists() && !target.delete()) {
-            throw new IOException("cannot replace " + target);
-        }
-        MediaDownloader.download(info, part, new MediaDownloader.Listener() {
+        MediaDownloader.Listener listener = new MediaDownloader.Listener() {
             @Override
             public void onProgress(long bytes, long totalBytes) {
                 written = bytes;
@@ -176,13 +170,41 @@ public final class CacheService extends Service {
             public boolean isCancelled() {
                 return paused || cancelled;
             }
-        });
-        if (part.length() <= 0) {
-            throw new IOException("empty cache file");
-        }
-        if (!ContainerValidator.isPlayable(part, info.mimeType)) {
-            part.delete();
-            throw new IOException("cache file failed validation");
+        };
+        File target = null;
+        File part = null;
+        // A direct URL can still 403/truncate; retry once through the pinned
+        // download resolve (container preference, SABR fallback) instead of
+        // silently dropping the job to FAILED with no badge ever appearing.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            target = CacheManager.targetFile(job.videoId, job.quality,
+                    info.mimeType);
+            part = new File(target.getPath() + ".part");
+            if (target.exists() && !target.delete()) {
+                throw new IOException("cannot replace " + target);
+            }
+            try {
+                MediaDownloader.download(info, part, listener);
+                if (part.length() <= 0) {
+                    throw new IOException("empty cache file");
+                }
+                if (!ContainerValidator.isPlayable(part, info.mimeType)) {
+                    part.delete();
+                    throw new IOException("cache file failed validation");
+                }
+                break;
+            } catch (IOException e) {
+                if (attempt == 1 || paused || cancelled) {
+                    throw e;
+                }
+                Log.w(TAG, "cache download via " + info.viaClient
+                        + " failed, retrying via pinned resolve: " + e);
+                part.delete();
+                info = YtMusic.resolveDownload(job.videoId);
+                if (info == null) {
+                    throw e;
+                }
+            }
         }
         if (!part.renameTo(target)) {
             throw new IOException("cannot finalize " + target);

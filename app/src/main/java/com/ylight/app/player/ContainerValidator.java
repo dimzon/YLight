@@ -11,6 +11,7 @@ import androidx.media3.extractor.SeekMap;
 import androidx.media3.extractor.TrackOutput;
 import androidx.media3.extractor.DefaultExtractorInput;
 import androidx.media3.extractor.mkv.MatroskaExtractor;
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor;
 import androidx.media3.extractor.mp4.Mp4Extractor;
 
 import java.io.File;
@@ -34,10 +35,23 @@ public final class ContainerValidator {
             return false;
         }
         boolean webm = mimeType != null && mimeType.contains("webm");
-        if (probe(file, webm ? new MatroskaExtractor() : new Mp4Extractor())) {
-            return true;
+        // Mirror the player's extractor set: googlevideo MP4s are fragmented
+        // (ftyp "dash"), which Mp4Extractor.sniff rejects in media3 1.4
+        // (sniffUnfragmented) but FragmentedMp4Extractor handles. The probe
+        // deliberately skips sniff() and goes straight to init+read: a wrong
+        // container reaches END/error without emitting a format, and
+        // Matroska sniff otherwise scans the whole file for the EBML magic.
+        Extractor[] extractors = webm
+                ? new Extractor[]{new MatroskaExtractor(), new Mp4Extractor(),
+                        new FragmentedMp4Extractor()}
+                : new Extractor[]{new FragmentedMp4Extractor(), new Mp4Extractor(),
+                        new MatroskaExtractor()};
+        for (Extractor extractor : extractors) {
+            if (probe(file, extractor)) {
+                return true;
+            }
         }
-        return probe(file, webm ? new Mp4Extractor() : new MatroskaExtractor());
+        return false;
     }
 
     private static boolean probe(File file, Extractor extractor) {
@@ -52,9 +66,6 @@ public final class ContainerValidator {
                 }
             };
             ExtractorInput input = new DefaultExtractorInput(reader, file.length(), 0);
-            if (!extractor.sniff(input)) {
-                return false;
-            }
             CountingOutput out = new CountingOutput();
             extractor.init(out);
             PositionHolder pos = new PositionHolder();
