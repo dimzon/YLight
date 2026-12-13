@@ -87,6 +87,10 @@ public final class PlaybackService extends MediaSessionService {
      *  programmatic clear/set (claim, queue rebuild) surfaces a transient
      *  ENDED that is not a real track end. */
     private volatile long suppressAdvanceUntilMs;
+    /** User repeat mode (OFF/ALL/ONE). Implemented manually below because
+     *  ExoPlayer's native repeat loops only the resolved window (from the
+     *  tapped track), never the logical queue. */
+    private int userRepeatMode = Player.REPEAT_MODE_OFF;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Playback position cached on the main thread for the SABR loader thread. */
@@ -243,6 +247,17 @@ public final class PlaybackService extends MediaSessionService {
                     // Without this guard the highlight flickers through
                     // neighboring rows for the whole resolve window.
                     return;
+                }
+                if (userRepeatMode == Player.REPEAT_MODE_ONE
+                        && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    // Repeat-one: the auto-advance into the appended next
+                    // window item must bounce back to the current track.
+                    int prev = player.getCurrentMediaItemIndex() - 1;
+                    if (prev >= 0) {
+                        player.seekTo(prev, 0);
+                        player.play();
+                        return;
+                    }
                 }
                 queueIndex = playerQueueOffset + player.getCurrentMediaItemIndex();
                 appendNextIfNeeded();
@@ -1082,14 +1097,18 @@ public final class PlaybackService extends MediaSessionService {
 
     public static int repeatMode() {
         PlaybackService svc = instance;
-        return svc != null && svc.player != null
-                ? svc.player.getRepeatMode() : 0;
+        return svc != null ? svc.userRepeatMode : Player.REPEAT_MODE_OFF;
     }
 
     public static void setRepeatMode(int mode) {
         PlaybackService svc = instance;
-        if (svc != null && svc.player != null) {
-            svc.player.setRepeatMode(mode);
+        if (svc != null) {
+            svc.userRepeatMode = mode;
+            if (svc.player != null) {
+                // Native repeat stays OFF: ALL/ONE are handled against the
+                // logical queue in the transition/ended paths below.
+                svc.player.setRepeatMode(Player.REPEAT_MODE_OFF);
+            }
         }
     }
 
@@ -1180,12 +1199,18 @@ public final class PlaybackService extends MediaSessionService {
                 && player.getCurrentPosition() < duration - 1500) {
             return;
         }
+        if (userRepeatMode == Player.REPEAT_MODE_ONE) {
+            // Single-item window at queue end: loop the current track.
+            player.seekTo(0);
+            player.play();
+            return;
+        }
         final int next;
         synchronized (queue) {
             if (queue.isEmpty()) {
                 return;
             }
-            if (player.getRepeatMode() == Player.REPEAT_MODE_ALL) {
+            if (userRepeatMode == Player.REPEAT_MODE_ALL) {
                 next = 0;
             } else if (queueIndex + 1 < queue.size()) {
                 next = queueIndex + 1;
