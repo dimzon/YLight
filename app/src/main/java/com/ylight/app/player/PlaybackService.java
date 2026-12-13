@@ -6,6 +6,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -29,6 +31,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
+import com.ylight.app.AppWiring;
 import com.ylight.app.StreamResolver;
 import com.ylight.app.cache.CacheManager;
 import com.ylight.app.core.UserSettingsStore;
@@ -66,6 +69,56 @@ public final class PlaybackService extends MediaSessionService {
     /** Direct stream URL -> track, so the recording data source can name cache entries. */
     private static final java.util.Map<String, Track> STREAM_TRACKS =
             new java.util.concurrent.ConcurrentHashMap<String, Track>();
+
+    private static final int FOCUS_PAUSE = 0;
+    private static final int FOCUS_DUCK = 1;
+    private static final int FOCUS_IGNORE = 2;
+
+    private AudioManager audioManager;
+    private AudioFocusRequest audioFocusRequest;
+    private int audioFocusGainType;
+    private boolean focusPaused;
+    private boolean ducked;
+
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener =
+            new AudioManager.OnAudioFocusChangeListener() {
+                @Override
+                public void onAudioFocusChange(int change) {
+                    if (player == null) {
+                        return;
+                    }
+                    int mode = AppWiring.audioFocusMode();
+                    if (mode == FOCUS_IGNORE) {
+                        return;
+                    }
+                    switch (change) {
+                        case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
+                        case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
+                            if (mode == FOCUS_DUCK) {
+                                ducked = true;
+                                player.setVolume(0.2f);
+                            } else if (player.isPlaying() || player.getPlayWhenReady()) {
+                                focusPaused = true;
+                                player.pause();
+                            }
+                            break;
+                        case AudioManager.AUDIOFOCUS_LOSS:
+                            restoreVolume();
+                            focusPaused = false;
+                            player.pause();
+                            break;
+                        case AudioManager.AUDIOFOCUS_GAIN:
+                            restoreVolume();
+                            if (focusPaused) {
+                                focusPaused = false;
+                                player.play();
+                            }
+                            break;
+                        default:
+                            break;
+                    }
+                }
+            };
 
     private MediaSession session;
     private ExoPlayer player;
@@ -195,7 +248,7 @@ public final class PlaybackService extends MediaSessionService {
                                 .setUsage(C.USAGE_MEDIA)
                                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                                 .build(),
-                        true /* handleAudioFocus */)
+                        false /* handleAudioFocus: managed per user setting */)
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .setLoadControl(new androidx.media3.exoplayer.DefaultLoadControl.Builder()
@@ -322,6 +375,7 @@ public final class PlaybackService extends MediaSessionService {
         instance = null;
         stopForeground(true);
         main.removeCallbacks(clockTicker);
+        abandonAudioFocus();
         if (session != null) {
             removeSession(session);
             session.getPlayer().removeListener(playerListener);
@@ -593,6 +647,79 @@ public final class PlaybackService extends MediaSessionService {
         } else {
             svc.player.play();
         }
+    }
+
+    private boolean ensureAudioFocusForPlay() {
+        int mode = AppWiring.audioFocusMode();
+        if (mode == FOCUS_IGNORE) {
+            return true;
+        }
+        if (audioManager == null) {
+            audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null) {
+                return true;
+            }
+        }
+        int gainType = mode == FOCUS_DUCK
+                ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+                : AudioManager.AUDIOFOCUS_GAIN;
+        if (audioFocusRequest == null || audioFocusGainType != gainType) {
+            abandonAudioFocus();
+            android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build();
+            audioFocusRequest = new AudioFocusRequest.Builder(gainType)
+                    .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(audioFocusListener)
+                    .build();
+            audioFocusGainType = gainType;
+        }
+        int result = audioManager.requestAudioFocus(audioFocusRequest);
+        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            return true;
+        }
+        Log.w(TAG, "audio focus denied, mode=" + mode);
+        Toast.makeText(this, com.ylight.app.R.string.audio_focus_blocked,
+                Toast.LENGTH_LONG).show();
+        return false;
+    }
+
+    private void abandonAudioFocus() {
+        if (audioManager != null && audioFocusRequest != null) {
+            audioManager.abandonAudioFocusRequest(audioFocusRequest);
+        }
+        audioFocusRequest = null;
+        audioFocusGainType = 0;
+    }
+
+    private void restoreVolume() {
+        if (ducked) {
+            ducked = false;
+            if (player != null) {
+                player.setVolume(1.0f);
+            }
+        }
+    }
+
+    /** Re-applies the audio-focus policy after the setting changes. */
+    public static void applyAudioFocusMode() {
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                svc.restoreVolume();
+                svc.abandonAudioFocus();
+                svc.focusPaused = false;
+                if (svc.player != null && svc.player.getPlayWhenReady()
+                        && !svc.ensureAudioFocusForPlay()) {
+                    svc.player.pause();
+                }
+            }
+        });
     }
 
     public static void skipNext() {
@@ -1374,6 +1501,25 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     private final Player.Listener playerListener = new Player.Listener() {
+        @Override
+        public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            if (playWhenReady) {
+                if (!ensureAudioFocusForPlay()) {
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (player != null && player.getPlayWhenReady()) {
+                                player.pause();
+                            }
+                        }
+                    });
+                }
+            } else if (!focusPaused
+                    && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                abandonAudioFocus();
+            }
+        }
+
         @Override
         public void onPlaybackStateChanged(int state) {
             if (state == Player.STATE_ENDED) {

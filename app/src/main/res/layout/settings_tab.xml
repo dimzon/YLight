@@ -157,6 +157,13 @@
         android:layout_marginTop="8dp"
         android:text="@string/settings_orientation" />
 
+    <Button
+        android:id="@+id/settings_audio_focus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_audio_focus_title" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"

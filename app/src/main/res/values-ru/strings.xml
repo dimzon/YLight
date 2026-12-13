@@ -135,6 +135,12 @@
     <string name="playlist_added_library">Добавлено в библиотеку</string>
     <string name="playlist_removed_library">Удалено из библиотеки</string>
     <string name="playlist_add_library_failed">Не удалось добавить плейлист</string>
+    <string name="settings_audio_focus">Аудиофокус: %1$s</string>
+    <string name="settings_audio_focus_title">Аудиофокус</string>
+    <string name="audio_focus_pause">Пауза при потере фокуса</string>
+    <string name="audio_focus_duck">Снижать громкость при потере фокуса</string>
+    <string name="audio_focus_ignore">Игнорировать аудиофокус</string>
+    <string name="audio_focus_blocked">Воспроизведение заблокировано аудиофокусом (идёт звонок?)</string>
     <string name="settings_orientation_title">Ориентация экрана</string>
     <string name="settings_orientation">Ориентация экрана: %1$s</string>
     <string name="orientation_auto">Автоматически (система)</string>

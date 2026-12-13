@@ -24,6 +24,7 @@ import com.ylight.app.HistoryController;
 import com.ylight.app.LoginController;
 import com.ylight.app.R;
 import com.ylight.app.cache.CacheManager;
+import com.ylight.app.player.PlaybackService;
 
 import java.util.Locale;
 
@@ -51,6 +52,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button downloadFormat;
     private final Button filesAccess;
     private final Button orientationButton;
+    private final Button audioFocusButton;
     private final Switch cacheAuto;
     private final Switch cacheMobile;
     private final Button cacheLimit;
@@ -84,6 +86,7 @@ public final class SettingsTab implements LoginController.Listener {
         downloadFormat = view.findViewById(R.id.settings_download_format);
         filesAccess = view.findViewById(R.id.settings_files_access);
         orientationButton = view.findViewById(R.id.settings_orientation);
+        audioFocusButton = view.findViewById(R.id.settings_audio_focus);
         cacheAuto = view.findViewById(R.id.settings_cache_auto);
         cacheMobile = view.findViewById(R.id.settings_cache_mobile);
         cacheLimit = view.findViewById(R.id.settings_cache_limit);
@@ -273,6 +276,26 @@ public final class SettingsTab implements LoginController.Listener {
                                         AppWiring.setOrientationMode(which);
                                         AppWiring.applyOrientation(activity);
                                         updateOrientationLabel();
+                                        dialog.dismiss();
+                                    }
+                                })
+                        .show();
+            }
+        });
+        updateAudioFocusLabel();
+        audioFocusButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.settings_audio_focus_title)
+                        .setSingleChoiceItems(audioFocusLabels(),
+                                AppWiring.audioFocusMode(),
+                                new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface dialog, int which) {
+                                        AppWiring.setAudioFocusMode(which);
+                                        PlaybackService.applyAudioFocusMode();
+                                        updateAudioFocusLabel();
                                         dialog.dismiss();
                                     }
                                 })
@@ -637,6 +660,20 @@ public final class SettingsTab implements LoginController.Listener {
         int mode = AppWiring.orientationMode();
         orientationButton.setText(activity.getString(R.string.settings_orientation,
                 orientationLabels()[mode]));
+    }
+
+    private String[] audioFocusLabels() {
+        return new String[]{
+                activity.getString(R.string.audio_focus_pause),
+                activity.getString(R.string.audio_focus_duck),
+                activity.getString(R.string.audio_focus_ignore),
+        };
+    }
+
+    private void updateAudioFocusLabel() {
+        int mode = AppWiring.audioFocusMode();
+        audioFocusButton.setText(activity.getString(R.string.settings_audio_focus,
+                audioFocusLabels()[mode]));
     }
 
     private void updateDownloadFormatLabel() {

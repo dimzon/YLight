@@ -135,6 +135,12 @@
     <string name="playlist_added_library">Added to library</string>
     <string name="playlist_removed_library">Removed from library</string>
     <string name="playlist_add_library_failed">Could not add playlist</string>
+    <string name="settings_audio_focus">Audio focus: %1$s</string>
+    <string name="settings_audio_focus_title">Audio focus</string>
+    <string name="audio_focus_pause">Pause when focus is lost</string>
+    <string name="audio_focus_duck">Duck volume when focus is lost</string>
+    <string name="audio_focus_ignore">Ignore audio focus</string>
+    <string name="audio_focus_blocked">Playback blocked by audio focus (a call is in progress?)</string>
     <string name="settings_orientation_title">Screen orientation</string>
     <string name="settings_orientation">Screen orientation: %1$s</string>
     <string name="orientation_auto">Auto (system)</string>

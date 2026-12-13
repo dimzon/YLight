@@ -24,6 +24,7 @@ public final class AppWiring {
     private static final String KEY_QUALITY_MOBILE = "quality_mobile";
     private static final String KEY_DOWNLOAD_FORMAT = "download_format";
     private static final String KEY_ORIENTATION_MODE = "orientation_mode";
+    private static final String KEY_AUDIO_FOCUS_MODE = "audio_focus_mode";
     private static final String KEY_VIZ_OVERLAY = "viz_overlay_enabled";
     private static final String KEY_VIZ_MODE = "viz_mode";
     private static final String KEY_VIZ_THEME = "viz_theme";
@@ -392,6 +393,20 @@ public final class AppWiring {
         return settings != null
                 ? Math.max(0, Math.min(10, settings.getInt(KEY_ORIENTATION_MODE, 0)))
                 : 0;
+    }
+
+    /** Audio focus policy: 0 pause on loss, 1 duck on loss, 2 ignore focus. */
+    public static int audioFocusMode() {
+        return settings != null
+                ? Math.max(0, Math.min(2, settings.getInt(KEY_AUDIO_FOCUS_MODE, 0)))
+                : 0;
+    }
+
+    public static void setAudioFocusMode(int mode) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_AUDIO_FOCUS_MODE,
+                    Math.max(0, Math.min(2, mode))).apply();
+        }
     }
 
     public static void setOrientationMode(int mode) {
