@@ -550,6 +550,13 @@ public final class PlaybackService extends MediaSessionService {
             playAtQueueIndex(svc.queueIndex);
             return;
         }
+        if (svc.player.getPlaybackState() == Player.STATE_IDLE) {
+            // After stop() (e.g. media-button stop) play() alone is a no-op:
+            // the source must be re-prepared first.
+            svc.player.prepare();
+            svc.player.play();
+            return;
+        }
         if (svc.player.getPlaybackState() == Player.STATE_ENDED) {
             if (svc.player.getMediaItemCount() == 0 && svc.queueIndex >= 0) {
                 // Empty timeline at ENDED (failed/stalled start): re-resolve.
