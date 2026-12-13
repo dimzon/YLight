@@ -144,9 +144,16 @@ public final class CacheService extends Service {
                     }
                 } finally {
                     running = false;
-                    if (!paused) {
+                    if (!paused && store.nextJob() == null) {
                         stopForeground(true);
                         stopSelf();
+                    } else if (!paused) {
+                        // A job landed between the loop's last poll and the
+                        // stop decision. Stopping here strands it (and the
+                        // startForeground race can kill the in-flight
+                        // download); keep the worker alive instead.
+                        Log.i(TAG, "pending jobs at stop decision, continuing");
+                        ensureWorker();
                     }
                 }
             }

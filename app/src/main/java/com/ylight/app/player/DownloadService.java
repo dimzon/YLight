@@ -44,6 +44,7 @@ public final class DownloadService extends Service {
     private static final String EXTRA_THUMB = "thumb";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private volatile int latestStartId;
 
     public static void start(Context context, Track track) {
         Intent intent = new Intent(context, DownloadService.class);
@@ -65,6 +66,7 @@ public final class DownloadService extends Service {
             return START_NOT_STICKY;
         }
 
+        latestStartId = startId;
         createChannel();
         startForeground(NOTIFICATION_ID, notification(
                 getString(com.ylight.app.R.string.download_notification_title), title));
@@ -79,8 +81,12 @@ public final class DownloadService extends Service {
                     android.util.Log.w(TAG, "download failed " + videoId + ": " + e);
                     notifyFailed(title, e);
                 } finally {
-                    stopForeground(true);
-                    stopSelf();
+                    // A newer start may already be queued on the executor:
+                    // stopping now would let onDestroy's shutdownNow kill it.
+                    if (startId == latestStartId) {
+                        stopForeground(true);
+                        stopSelf();
+                    }
                 }
             }
         });
