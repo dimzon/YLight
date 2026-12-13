@@ -48,7 +48,8 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     private View miniPlayer;
     private TextView miniTitle;
     private ImageView miniToggle;
-    private android.widget.ProgressBar miniProgress;
+    private android.widget.SeekBar miniProgress;
+    private boolean miniScrubbing;
     private String lastMiniTitle;
     private boolean lastMiniPlaying;
     private final Runnable miniTick = new Runnable() {
@@ -69,6 +70,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_main);
         com.ylight.app.AppWiring.init(this);
 
@@ -134,6 +136,28 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         miniTitle = findViewById(R.id.mini_title);
         miniToggle = findViewById(R.id.mini_toggle);
         miniProgress = findViewById(R.id.mini_progress);
+        miniProgress.setOnSeekBarChangeListener(
+                new android.widget.SeekBar.OnSeekBarChangeListener() {
+                    @Override
+                    public void onProgressChanged(android.widget.SeekBar seekBar,
+                                                  int progress, boolean fromUser) {
+                    }
+
+                    @Override
+                    public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
+                        miniScrubbing = true;
+                    }
+
+                    @Override
+                    public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                        miniScrubbing = false;
+                        long duration = PlaybackService.durationMs();
+                        if (duration > 0) {
+                            PlaybackService.seekToMs(
+                                    seekBar.getProgress() * duration / 1000);
+                        }
+                    }
+                });
         View.OnClickListener openPlayer = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -343,9 +367,10 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
                     ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
             lastMiniPlaying = playing;
         }
-        if (miniProgress != null) {
-            miniProgress.setProgressTintList(
-                    ColorStateList.valueOf(Themes.accentColor(this)));
+        if (miniProgress != null && !miniScrubbing) {
+            int accent = Themes.accentColor(this);
+            miniProgress.setProgressTintList(ColorStateList.valueOf(accent));
+            miniProgress.setThumbTintList(ColorStateList.valueOf(accent));
             long duration = PlaybackService.durationMs();
             long position = PlaybackService.currentPositionMs();
             miniProgress.setProgress(duration > 0

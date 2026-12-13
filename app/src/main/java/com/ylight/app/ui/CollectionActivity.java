@@ -107,6 +107,7 @@ public final class CollectionActivity extends Activity {
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_collection);
         startService(new Intent(this, PlaybackService.class));
         titleView = findViewById(R.id.collection_title);

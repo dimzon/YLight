@@ -59,14 +59,15 @@
             android:background="?android:attr/selectableItemBackground" />
     </LinearLayout>
 
-    <ProgressBar
+    <SeekBar
         android:id="@+id/mini_progress"
-        style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent"
-        android:layout_height="2dp"
-        android:layout_gravity="bottom"
+        android:layout_height="16dp"
+        android:layout_gravity="top"
         android:max="1000"
         android:progress="0"
         android:progressDrawable="@drawable/mini_progress_bar"
-        android:indeterminate="false" />
+        android:thumb="@drawable/mini_progress_thumb"
+        android:thumbOffset="0dp"
+        android:background="@null" />
 </FrameLayout>

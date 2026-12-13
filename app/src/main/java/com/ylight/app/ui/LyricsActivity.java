@@ -79,6 +79,7 @@ public final class LyricsActivity extends Activity {
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_lyrics);
 
         titleView = findViewById(R.id.lyrics_title);

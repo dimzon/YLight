@@ -50,6 +50,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button qualityMobile;
     private final Button downloadFormat;
     private final Button filesAccess;
+    private final Button orientationButton;
     private final Switch cacheAuto;
     private final Switch cacheMobile;
     private final Button cacheLimit;
@@ -82,6 +83,7 @@ public final class SettingsTab implements LoginController.Listener {
         qualityMobile = view.findViewById(R.id.settings_quality_mobile);
         downloadFormat = view.findViewById(R.id.settings_download_format);
         filesAccess = view.findViewById(R.id.settings_files_access);
+        orientationButton = view.findViewById(R.id.settings_orientation);
         cacheAuto = view.findViewById(R.id.settings_cache_auto);
         cacheMobile = view.findViewById(R.id.settings_cache_mobile);
         cacheLimit = view.findViewById(R.id.settings_cache_limit);
@@ -254,6 +256,26 @@ public final class SettingsTab implements LoginController.Listener {
                                 updateDownloadFormatLabel();
                             }
                         })
+                        .show();
+            }
+        });
+        updateOrientationLabel();
+        orientationButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.settings_orientation_title)
+                        .setSingleChoiceItems(orientationLabels(),
+                                AppWiring.orientationMode(),
+                                new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface dialog, int which) {
+                                        AppWiring.setOrientationMode(which);
+                                        AppWiring.applyOrientation(activity);
+                                        updateOrientationLabel();
+                                        dialog.dismiss();
+                                    }
+                                })
                         .show();
             }
         });
@@ -592,6 +614,28 @@ public final class SettingsTab implements LoginController.Listener {
                         })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();
+    }
+
+    private String[] orientationLabels() {
+        return new String[]{
+                activity.getString(R.string.orientation_auto),
+                activity.getString(R.string.orientation_portrait),
+                activity.getString(R.string.orientation_landscape),
+                activity.getString(R.string.orientation_reverse_portrait),
+                activity.getString(R.string.orientation_reverse_landscape),
+                activity.getString(R.string.orientation_sensor),
+                activity.getString(R.string.orientation_sensor_portrait),
+                activity.getString(R.string.orientation_sensor_landscape),
+                activity.getString(R.string.orientation_full_sensor),
+                activity.getString(R.string.orientation_user),
+                activity.getString(R.string.orientation_locked),
+        };
+    }
+
+    private void updateOrientationLabel() {
+        int mode = AppWiring.orientationMode();
+        orientationButton.setText(activity.getString(R.string.settings_orientation,
+                orientationLabels()[mode]));
     }
 
     private void updateDownloadFormatLabel() {

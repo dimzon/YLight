@@ -23,6 +23,7 @@ public final class AppWiring {
     private static final String KEY_QUALITY_WIFI = "quality_wifi";
     private static final String KEY_QUALITY_MOBILE = "quality_mobile";
     private static final String KEY_DOWNLOAD_FORMAT = "download_format";
+    private static final String KEY_ORIENTATION_MODE = "orientation_mode";
     private static final String KEY_CACHE_LIMIT = "cache_limit_bytes";
     private static final String KEY_AUTO_CACHE = "auto_cache";
     private static final String KEY_CACHE_ON_MOBILE = "cache_on_mobile";
@@ -381,6 +382,66 @@ public final class AppWiring {
 
     private static int cleanQuality(int quality) {
         return quality == 1 || quality == 2 ? quality : 0;
+    }
+
+    /** Global screen-orientation mode index (see {@link #applyOrientation}). */
+    public static int orientationMode() {
+        return settings != null
+                ? Math.max(0, Math.min(10, settings.getInt(KEY_ORIENTATION_MODE, 0)))
+                : 0;
+    }
+
+    public static void setOrientationMode(int mode) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_ORIENTATION_MODE,
+                    Math.max(0, Math.min(10, mode))).apply();
+        }
+    }
+
+    /** Index order: 0 auto, 1 portrait, 2 landscape, 3 reverse portrait,
+     *  4 reverse landscape, 5 sensor, 6 sensor portrait,
+     *  7 sensor landscape, 8 full sensor, 9 user, 10 locked. */
+    public static void applyOrientation(android.app.Activity activity) {
+        if (activity == null) {
+            return;
+        }
+        int constant;
+        switch (orientationMode()) {
+            case 1:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+                break;
+            case 2:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+                break;
+            case 3:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT;
+                break;
+            case 4:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
+                break;
+            case 5:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR;
+                break;
+            case 6:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+                break;
+            case 7:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+                break;
+            case 8:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
+                break;
+            case 9:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER;
+                break;
+            case 10:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED;
+                break;
+            default:
+                constant = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+                break;
+        }
+        activity.setRequestedOrientation(constant);
     }
 
     /** Automatic cache limit in bytes; 0 disables the cache. */

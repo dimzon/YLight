@@ -99,6 +99,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         super.onCreate(savedInstanceState);
         setTheme(Themes.accentThemeRes(this));
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_player);
         art = findViewById(R.id.player_art);
         infoOverlay = findViewById(R.id.player_info_overlay);
@@ -411,7 +412,6 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private void setVizOverlay(boolean on) {
         vizOverlayOn = on;
         if (on) {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
             ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0xFF000000);
             art.setAlpha(0.32f);
             glPlayerViz.setVisibility(View.VISIBLE);
@@ -425,7 +425,6 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             ((android.view.ViewGroup) art.getParent()).setBackgroundColor(0x00000000);
             art.setAlpha(1f);
             vizFullscreen.setVisibility(View.GONE);
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         }
         refresh();
     }
