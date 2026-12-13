@@ -110,6 +110,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         vizGl = new TextureGlRenderer(vizRenderer);
         glPlayerViz.setSurfaceTextureListener(vizGl);
         showInfo = AppWiring.playerInfoEnabled();
+        if (savedInstanceState != null) {
+            vizOverlayOn = savedInstanceState.getBoolean("vizOverlay", false);
+        }
         shuffle = findViewById(R.id.player_shuffle);
         prev = findViewById(R.id.player_prev);
         toggle = findViewById(R.id.player_toggle);
@@ -322,6 +325,17 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                         PlayerActivity.this, VisualizerActivity.class));
             }
         });
+        if (vizOverlayOn) {
+            // Restore after recreation (rotation/theme change/return from
+            // fullscreen viz): visibility was only ever set in setVizOverlay.
+            setVizOverlay(true);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean("vizOverlay", vizOverlayOn);
     }
 
     @Override
@@ -330,6 +344,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         if (vizOverlayOn) {
             vizGl.resume();
             vizSource.ensure();
+            vizFullscreen.setVisibility(View.VISIBLE);
         }
     }
 

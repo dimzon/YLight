@@ -45,6 +45,16 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     private View miniPlayer;
     private TextView miniTitle;
     private ImageView miniToggle;
+    private android.widget.ProgressBar miniProgress;
+    private String lastMiniTitle;
+    private boolean lastMiniPlaying;
+    private final Runnable miniTick = new Runnable() {
+        @Override
+        public void run() {
+            updateMiniPlayer();
+            main.postDelayed(this, 500);
+        }
+    };
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String pendingVideoId;
@@ -118,6 +128,7 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         miniPlayer = findViewById(R.id.mini_player);
         miniTitle = findViewById(R.id.mini_title);
         miniToggle = findViewById(R.id.mini_toggle);
+        miniProgress = findViewById(R.id.mini_progress);
         View.OnClickListener openPlayer = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -212,11 +223,13 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         // 5-second startForeground deadline while playback has not begun yet.
         startService(new Intent(this, PlaybackService.class));
         PlaybackService.addListener(this);
+        main.post(miniTick);
         playPending();
     }
 
     @Override
     protected void onStop() {
+        main.removeCallbacks(miniTick);
         PlaybackService.removeListener(this);
         super.onStop();
     }
@@ -245,12 +258,28 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         String title = PlaybackService.currentTitle();
         if (title == null) {
             miniPlayer.setVisibility(View.GONE);
+            lastMiniTitle = null;
             return;
         }
         miniPlayer.setVisibility(View.VISIBLE);
-        miniTitle.setText(title);
-        miniToggle.setImageResource(PlaybackService.isPlaying()
-                ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
+        if (!title.equals(lastMiniTitle)) {
+            miniTitle.setText(title);
+            lastMiniTitle = title;
+        }
+        boolean playing = PlaybackService.isPlaying();
+        if (playing != lastMiniPlaying) {
+            miniToggle.setImageResource(playing
+                    ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
+            lastMiniPlaying = playing;
+        }
+        if (miniProgress != null) {
+            miniProgress.setProgressTintList(
+                    ColorStateList.valueOf(Themes.accentColor(this)));
+            long duration = PlaybackService.durationMs();
+            long position = PlaybackService.currentPositionMs();
+            miniProgress.setProgress(duration > 0
+                    ? (int) Math.min(1000, position * 1000 / duration) : 0);
+        }
     }
 
     @Override
