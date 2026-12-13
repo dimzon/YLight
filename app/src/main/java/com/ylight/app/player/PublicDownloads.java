@@ -19,8 +19,10 @@ import java.io.OutputStream;
 /**
  * Publishes pinned downloads to the public Music/Gramophone folder via
  * MediaStore so the files are visible to file managers and other players.
- * The internal copies under files/downloads stay the app's source of truth
- * (playback, validation, badges); the public ones are user-facing copies.
+ * Single-copy model: this public file IS the download - the library index
+ * stores its path and playback checks file presence, so removing the file
+ * externally simply makes the track not-downloaded again. (On API &lt; 29
+ * publishing is skipped and the internal files/downloads copy is kept.)
  * The automatic cache is never published: it is a volume-limited LRU store.
  */
 public final class PublicDownloads {
@@ -88,6 +90,12 @@ public final class PublicDownloads {
         return "audio/mp4";
     }
 
+    /** Absolute public path for a published display name. */
+    public static String publicPath(String displayName) {
+        return new File(Environment.getExternalStorageDirectory(),
+                RELATIVE_PATH + "/" + displayName).getPath();
+    }
+
     /** Copies {@code source} into Music/Gramophone. Returns the media Uri. */
     public static Uri publish(Context context, File source,
                               String displayName, String mime) {
@@ -95,6 +103,8 @@ public final class PublicDownloads {
             return null;
         }
         ContentResolver resolver = context.getContentResolver();
+        // Replace semantics: a re-download must not spawn "(1)" duplicates.
+        deleteByName(context, displayName);
         ContentValues values = new ContentValues();
         values.put(MediaStore.Audio.Media.DISPLAY_NAME, displayName);
         values.put(MediaStore.Audio.Media.MIME_TYPE, mime);
@@ -134,6 +144,38 @@ public final class PublicDownloads {
             }
             return null;
         }
+    }
+
+    /** MediaStore uri for a published file by its absolute public path. */
+    public static Uri uriForPath(Context context, String absolutePath) {
+        if (Build.VERSION.SDK_INT < 29 || context == null || absolutePath == null) {
+            return null;
+        }
+        String name = new File(absolutePath).getName();
+        try {
+            ContentResolver resolver = context.getContentResolver();
+            Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+            try (Cursor cursor = resolver.query(collection,
+                    new String[]{MediaStore.Audio.Media._ID,
+                            MediaStore.Audio.Media.RELATIVE_PATH},
+                    MediaStore.Audio.Media.DISPLAY_NAME + "=?",
+                    new String[]{name}, null)) {
+                if (cursor == null) {
+                    return null;
+                }
+                while (cursor.moveToNext()) {
+                    String rel = cursor.getString(1);
+                    if (rel == null || rel.contains("Gramophone")) {
+                        return collection.buildUpon()
+                                .appendPath(Long.toString(cursor.getLong(0)))
+                                .build();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "uriForPath failed for " + absolutePath + ": " + e);
+        }
+        return null;
     }
 
     /** Deletes public copies with this exact display name (own items only). */

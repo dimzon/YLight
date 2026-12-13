@@ -123,6 +123,8 @@
     <string name="settings_cache_auto">Кэшировать прослушанное</string>
     <string name="settings_cache_auto_summary">Хранит недавно прослушанную музыку офлайн в пределах лимита. Загрузки не вытесняются.</string>
     <string name="settings_cache_mobile">Кэшировать в моб. сети</string>
+    <string name="settings_files_access">Доступ ко всем файлам</string>
+    <string name="settings_files_access_summary">Чтобы приложение могло напрямую играть и управлять загруженными треками в публичной папке Music/Gramophone.</string>
     <string name="settings_cache_clear">Очистить кэш</string>
     <string name="settings_cache_clear_confirm">Удалить всю автоматически закэшированную музыку? Загрузки останутся на устройстве.</string>
     <string name="settings_cache_cleared">Кэш очищен</string>

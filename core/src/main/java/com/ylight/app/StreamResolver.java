@@ -26,7 +26,11 @@ public final class StreamResolver {
         if (repository != null) {
             LibraryRepository.Item item = repository.findById(videoId);
             if (item != null && item.filePath != null) {
-                File file = new File(item.filePath);
+                // Older builds stored a doubled "/Music/Music/Gramophone/"
+                // prefix; normalize so those rows resolve to the real file.
+                String localPath = item.filePath.replace(
+                        "/Music/Music/Gramophone/", "/Music/Gramophone/");
+                File file = new File(localPath);
                 if (file.exists() && file.length() > 0) {
                     return new StreamInfo(videoId, null, file.getPath(), null,
                             0, item.mimeType, 0, 0, "local");

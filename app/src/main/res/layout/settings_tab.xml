@@ -136,6 +136,20 @@
         android:layout_marginTop="8dp"
         android:text="@string/settings_download_format" />
 
+    <Button
+        android:id="@+id/settings_files_access"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_files_access" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/settings_files_access_summary"
+        android:textSize="13sp" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"

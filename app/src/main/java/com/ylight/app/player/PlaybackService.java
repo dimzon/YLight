@@ -1240,7 +1240,8 @@ public final class PlaybackService extends MediaSessionService {
             if (cur != null && cur.videoId != null && item != null
                     && item.localConfiguration != null
                     && item.localConfiguration.uri != null
-                    && "file".equals(item.localConfiguration.uri.getScheme())
+                    && ("file".equals(item.localConfiguration.uri.getScheme())
+                        || "content".equals(item.localConfiguration.uri.getScheme()))
                     && !evictedDownloads.contains(cur.videoId)) {
                 try {
                     com.ylight.app.library.LibraryRepository repo =
@@ -1248,14 +1249,17 @@ public final class PlaybackService extends MediaSessionService {
                     com.ylight.app.library.LibraryRepository.Item lib =
                             repo != null ? repo.findById(cur.videoId) : null;
                     String itemPath = item.localConfiguration.uri.getPath();
+                    String itemRef = "content".equals(
+                            item.localConfiguration.uri.getScheme())
+                            ? item.localConfiguration.uri.toString() : itemPath;
                     if (lib != null && lib.filePath != null
-                            && lib.filePath.equals(itemPath)) {
+                            && lib.filePath.equals(itemRef)) {
                         evictedDownloads.add(cur.videoId);
                         Log.w(TAG, "evicting broken download, re-resolving: "
                                 + cur.videoId);
                         repo.removeDownloaded(cur.videoId);
                         try {
-                            new java.io.File(itemPath).delete();
+                            deleteLocalRef(item.localConfiguration.uri, itemPath);
                         } catch (Exception ignored) {
                         }
                         playAtQueueIndex(queueIndex);
@@ -1589,7 +1593,7 @@ public final class PlaybackService extends MediaSessionService {
             com.ylight.app.sabr.SabrRegistry.put(track.videoId, info.sabr);
             uri = com.ylight.app.sabr.SabrStreamDataSource.uriFor(track.videoId);
         } else if (info.localPath != null) {
-            uri = android.net.Uri.fromFile(new java.io.File(info.localPath));
+            uri = localUri(info.localPath);
         } else {
             uri = android.net.Uri.parse(info.url);
         }
@@ -1599,6 +1603,37 @@ public final class PlaybackService extends MediaSessionService {
                 .setMimeType(guessContainer(info.mimeType))
                 .setMediaMetadata(meta.build())
                 .build();
+    }
+
+    /**
+     * Opens a local file for playback. Internal files always go direct;
+     * public Music/Gramophone files go direct only with all-files access
+     * (scoped storage blocks plain File reads of shared media otherwise),
+     * falling back to the MediaStore content uri, which needs no permission.
+     */
+    private android.net.Uri localUri(String path) {
+        boolean internal = path.startsWith(getFilesDir().getAbsolutePath());
+        boolean direct = internal
+                || android.os.Build.VERSION.SDK_INT < 30
+                || android.os.Environment.isExternalStorageManager();
+        if (!direct) {
+            android.net.Uri content = PublicDownloads.uriForPath(this, path);
+            if (content != null) {
+                return content;
+            }
+        }
+        return android.net.Uri.fromFile(new java.io.File(path));
+    }
+
+    private void deleteLocalRef(android.net.Uri uri, String path) {
+        try {
+            if ("content".equals(uri.getScheme())) {
+                getContentResolver().delete(uri, null, null);
+            } else {
+                new java.io.File(path).delete();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private static String sourceKind(StreamInfo info) {

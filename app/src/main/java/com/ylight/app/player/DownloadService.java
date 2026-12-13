@@ -174,20 +174,36 @@ public final class DownloadService extends Service {
             }
         }
 
+        // Single-copy model: the public Music/Gramophone file IS the
+        // download. The library index stores its path, and playback checks
+        // file presence - a deleted public file simply stops counting as
+        // downloaded. The internal file above is only download/remux staging.
+        try {
+            PublicDownloads.deleteByName(this, PublicDownloads.displayName(
+                    author, title, videoId, otherExtension(extension)));
+        } catch (Exception ignored) {
+        }
+        String finalPath = target.getPath();
+        boolean published = false;
+        try {
+            published = PublicDownloads.publish(this, target,
+                    PublicDownloads.displayName(author, title, videoId, extension),
+                    PublicDownloads.mimeForExtension(extension)) != null;
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "public publish failed for " + videoId + ": " + e);
+        }
+        if (published) {
+            finalPath = PublicDownloads.publicPath(
+                    PublicDownloads.displayName(author, title, videoId, extension));
+            if (!target.delete()) {
+                android.util.Log.w(TAG, "internal copy kept after publish: " + target);
+            }
+        }
         LibraryRepository repository = LibraryProvider.get();
         if (repository != null) {
             repository.markDownloaded(new LibraryRepository.Item(
                     videoId, title, author, null, thumb,
-                    target.getPath(), storageMime, System.currentTimeMillis()));
-        }
-        // User-facing copy in the public Music/Gramophone folder; failure
-        // here never fails the download itself.
-        try {
-            PublicDownloads.publish(this, target,
-                    PublicDownloads.displayName(author, title, videoId, extension),
-                    PublicDownloads.mimeForExtension(extension));
-        } catch (Exception e) {
-            android.util.Log.w(TAG, "public publish failed for " + videoId + ": " + e);
+                    finalPath, storageMime, System.currentTimeMillis()));
         }
         // The pinned file supersedes any automatic-cache copy of this track:
         // drop the cache entry so the same bytes do not sit in three places.
@@ -205,6 +221,10 @@ public final class DownloadService extends Service {
             }
         } catch (Exception ignored) {
         }
+    }
+
+    private static String otherExtension(String extension) {
+        return "mka".equals(extension) ? "m4a" : "mka";
     }
 
     /** JPEG cover for tag embedding; null when unavailable or not a JPEG. */

@@ -154,6 +154,13 @@ public final class SabrDownloader {
                 new java.util.LinkedHashMap<Integer, SabrCodec.Context>();
 
         FileOutputStream out = null;
+        // Media segments finalized before the init segment arrives are held
+        // here and flushed right after it: dropping a late init segment made
+        // the file short by its size (exact-size checks then failed the
+        // whole download). Mirrors SabrSession's insert-at-0 handling.
+        final java.io.ByteArrayOutputStream preInitMedia =
+                new java.io.ByteArrayOutputStream();
+        boolean initWritten = false;
         try {
             out = new FileOutputStream(part);
             UmpReader ump = new UmpReader();
@@ -292,17 +299,26 @@ public final class SabrDownloader {
                                         SabrCodec.MediaHeader header = segment.header;
                                         if (header.isInitSegment) {
                                             // Init segment is written once, before media bytes.
-                                            if (lastSequence < 0) {
+                                            if (!initWritten) {
                                                 byte[] bytes = segment.bytes.toByteArray();
                                                 out.write(bytes);
                                                 writtenBytes += bytes.length;
+                                                if (preInitMedia.size() > 0) {
+                                                    out.write(preInitMedia.toByteArray());
+                                                    preInitMedia.reset();
+                                                }
+                                                initWritten = true;
                                                 if (progress != null) {
                                                     progress.onProgress(writtenBytes, -1);
                                                 }
                                             }
                                         } else if (header.sequenceNumber > lastSequence) {
                                             byte[] bytes = segment.bytes.toByteArray();
-                                            out.write(bytes);
+                                            if (initWritten) {
+                                                out.write(bytes);
+                                            } else {
+                                                preInitMedia.write(bytes);
+                                            }
                                             writtenBytes += bytes.length;
                                             if (progress != null) {
                                                 progress.onProgress(writtenBytes, -1);
@@ -434,6 +450,12 @@ public final class SabrDownloader {
             }
             if (lastSequence < 0) {
                 throw new SabrException("SABR session produced no media segments");
+            }
+            if (!initWritten && preInitMedia.size() > 0) {
+                // No init segment ever arrived: flush held media as-is;
+                // downstream container validation will reject the file.
+                out.write(preInitMedia.toByteArray());
+                preInitMedia.reset();
             }
             success = true;
             return target;

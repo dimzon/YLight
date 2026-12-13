@@ -9,6 +9,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
@@ -48,6 +49,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button qualityWifi;
     private final Button qualityMobile;
     private final Button downloadFormat;
+    private final Button filesAccess;
     private final Switch cacheAuto;
     private final Switch cacheMobile;
     private final Button cacheLimit;
@@ -79,6 +81,7 @@ public final class SettingsTab implements LoginController.Listener {
         qualityWifi = view.findViewById(R.id.settings_quality_wifi);
         qualityMobile = view.findViewById(R.id.settings_quality_mobile);
         downloadFormat = view.findViewById(R.id.settings_download_format);
+        filesAccess = view.findViewById(R.id.settings_files_access);
         cacheAuto = view.findViewById(R.id.settings_cache_auto);
         cacheMobile = view.findViewById(R.id.settings_cache_mobile);
         cacheLimit = view.findViewById(R.id.settings_cache_limit);
@@ -215,6 +218,23 @@ public final class SettingsTab implements LoginController.Listener {
             @Override
             public void onClick(View v) {
                 confirmClearCache();
+            }
+        });
+        filesAccess.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    Intent intent = new Intent(
+                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:" + activity.getPackageName()));
+                    activity.startActivity(intent);
+                } catch (Exception e) {
+                    try {
+                        activity.startActivity(new Intent(
+                                Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                    } catch (Exception ignored) {
+                    }
+                }
             }
         });
         updateDownloadFormatLabel();

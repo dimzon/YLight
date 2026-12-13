@@ -184,6 +184,8 @@
     <string name="settings_cache_auto">Кэшаваць праслуханае</string>
     <string name="settings_cache_auto_summary">Захоўвае нядаўна праслуханую музыку афлайн у межах ліміту. Загрузкі не выцясняюцца.</string>
     <string name="settings_cache_mobile">Кэшаваць у маб. сетцы</string>
+    <string name="settings_files_access">Доступ да ўсіх файлаў</string>
+    <string name="settings_files_access_summary">Каб праграма магла напрамую прайграваць запампаваныя трэкі ў публічнай тэчцы Music/Gramophone.</string>
     <string name="settings_cache_clear">Ачысціць кэш</string>
     <string name="settings_cache_clear_confirm">Выдаліць усю аўтаматычна закэшаванную музыку? Загрузкі застануцца на прыладзе.</string>
     <string name="settings_cache_cleared">Кэш ачышчаны</string>
