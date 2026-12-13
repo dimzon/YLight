@@ -34,6 +34,12 @@ public final class AccountActions {
         YLog.i(TAG, (like ? "liked " : "unliked ") + videoId);
     }
 
+    /** Saves/removes a foreign playlist in the account library (reference path). */
+    public static void setPlaylistSaved(String playlistId, boolean saved) throws IOException {
+        call(saved ? "like/like" : "like/removelike", playlistTarget(playlistId));
+        YLog.i(TAG, (saved ? "saved playlist " : "removed playlist ") + playlistId);
+    }
+
     public static void setDislike(String videoId, boolean dislike) throws IOException {
         call(dislike ? "like/dislike" : "like/removedislike", videoTarget(videoId));
         YLog.i(TAG, (dislike ? "disliked " : "undisliked ") + videoId);
@@ -44,6 +50,18 @@ public final class AccountActions {
             JSONObject body = new JSONObject();
             JSONObject target = new JSONObject();
             target.put("videoId", videoId);
+            body.put("target", target);
+            return body;
+        } catch (JSONException e) {
+            throw new IOException("action body", e);
+        }
+    }
+
+    private static JSONObject playlistTarget(String playlistId) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            JSONObject target = new JSONObject();
+            target.put("playlistId", playlistId);
             body.put("target", target);
             return body;
         } catch (JSONException e) {

@@ -194,6 +194,7 @@
     <string name="playlist_add_library">У бібліятэку</string>
     <string name="playlist_in_library">У бібліятэцы</string>
     <string name="playlist_added_library">Дададзена ў бібліятэку</string>
+    <string name="playlist_removed_library">Выдалена з бібліятэкі</string>
     <string name="playlist_add_library_failed">Не ўдалося дадаць плэйліст</string>
     <string name="settings_orientation_title">Арыентацыя экрана</string>
     <string name="settings_orientation">Арыентацыя экрана: %1$s</string>
