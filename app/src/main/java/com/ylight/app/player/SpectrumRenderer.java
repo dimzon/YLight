@@ -147,6 +147,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private int ibo;
     private int texId;
     private int artTex;
+    private int artVbo;
+    private int artBmpW;
+    private int artBmpH;
+    private boolean artQuadDirty;
     private int uDimLoc = -1;
     private volatile android.graphics.Bitmap pendingArtwork;
     private volatile boolean artTexReady;
@@ -226,11 +230,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             uTexLoc = GLES20.glGetUniformLocation(progTex, "uTex");
             uDimLoc = GLES20.glGetUniformLocation(progTex, "uDim");
         }
-        int[] ids = new int[3];
-        GLES20.glGenBuffers(3, ids, 0);
+        int[] ids = new int[4];
+        GLES20.glGenBuffers(4, ids, 0);
         vbo = ids[0];
         texVbo = ids[1];
         ibo = ids[2];
+        artVbo = ids[3];
 
         float[] quad = {
                 -1f, -1f, 0f, 0f,
@@ -315,6 +320,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     public void onSurfaceChanged(GL10 gl, int width, int height) {
         viewW = width;
         viewH = height;
+        artQuadDirty = true;
         GLES20.glViewport(0, 0, width, height);
     }
 
@@ -408,10 +414,63 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             return;
         }
         pendingArtwork = null;
+        // GL textures sample v=0 at the first uploaded row (bitmap top), so
+        // an unflipped bitmap renders upside down on the quad. Upload a
+        // vertically flipped copy (one-time, artwork-sized).
+        android.graphics.Matrix flip = new android.graphics.Matrix();
+        flip.postScale(1f, -1f);
+        android.graphics.Bitmap flipped = android.graphics.Bitmap.createBitmap(
+                bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), flip, false);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, artTex);
-        android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0);
+        android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, flipped, 0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        if (flipped != bmp) {
+            flipped.recycle();
+        }
+        artBmpW = bmp.getWidth();
+        artBmpH = bmp.getHeight();
         artTexReady = true;
+        artQuadDirty = true;
+    }
+
+    /** Rebuilds the artwork quad UVs as a center-crop (cover) of the bitmap
+     *  into the current surface aspect, matching ImageView centerCrop. */
+    private void updateArtworkQuad() {
+        if (artBmpW <= 0 || artBmpH <= 0 || viewW <= 0 || viewH <= 0) {
+            return;
+        }
+        float surfaceAspect = (float) viewW / viewH;
+        float bitmapAspect = (float) artBmpW / artBmpH;
+        float u0 = 0f;
+        float v0 = 0f;
+        float u1 = 1f;
+        float v1 = 1f;
+        if (surfaceAspect > bitmapAspect) {
+            float visible = bitmapAspect / surfaceAspect;
+            v0 = (1f - visible) / 2f;
+            v1 = 1f - v0;
+        } else {
+            float visible = surfaceAspect / bitmapAspect;
+            u0 = (1f - visible) / 2f;
+            u1 = 1f - u0;
+        }
+        float[] quad = {
+                -1f, -1f, u0, v0,
+                1f, -1f, u1, v0,
+                1f, 1f, u1, v1,
+                -1f, -1f, u0, v0,
+                1f, 1f, u1, v1,
+                -1f, 1f, u0, v1};
+        java.nio.FloatBuffer quadBuf = java.nio.ByteBuffer
+                .allocateDirect(quad.length * 4)
+                .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+        quadBuf.put(quad);
+        quadBuf.position(0);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, artVbo);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, quad.length * 4,
+                quadBuf, GLES20.GL_DYNAMIC_DRAW);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        artQuadDirty = false;
     }
 
     private void drawArtworkBackground() {
@@ -423,7 +482,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, artTex);
         GLES20.glUniform1i(uTexLoc, 0);
         GLES20.glUniform1f(uDimLoc, 0.32f);
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, texVbo);
+        if (artQuadDirty) {
+            updateArtworkQuad();
+        }
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, artVbo);
         GLES20.glEnableVertexAttribArray(aPosT);
         GLES20.glVertexAttribPointer(aPosT, 2, GLES20.GL_FLOAT, false, 16, 0);
         GLES20.glEnableVertexAttribArray(aUvT);
