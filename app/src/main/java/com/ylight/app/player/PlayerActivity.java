@@ -347,6 +347,12 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     @Override
     protected void onResume() {
         super.onResume();
+        // Fullscreen visualizer has its own renderer instance; pick up its
+        // mode/theme choices live instead of only after a restart.
+        if (vizRenderer != null) {
+            vizRenderer.mode = com.ylight.app.AppWiring.vizMode();
+            vizRenderer.theme = com.ylight.app.AppWiring.vizTheme();
+        }
         if (vizOverlayOn) {
             vizGl.resume();
             vizSource.ensure();
