@@ -168,6 +168,9 @@
     <string name="action_unlike">Unlike</string>
     <string name="action_dislike">Dislike</string>
     <string name="action_remove_dislike">Remove dislike</string>
+    <string name="player_like_none">No rating</string>
+    <string name="player_like_liked">Liked</string>
+    <string name="player_like_disliked">Disliked</string>
     <string name="action_add_to_playlist">Add to playlist</string>
     <string name="action_radio">Track radio</string>
     <string name="action_download">Download</string>

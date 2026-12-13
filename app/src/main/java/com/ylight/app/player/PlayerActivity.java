@@ -28,11 +28,15 @@ import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.library.LibraryActions;
+import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.ui.TrackActions;
 import com.ylight.app.ui.TrackAdapter;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Full-screen player: art, seek bar, transport, shuffle/repeat and the
@@ -47,6 +51,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
 
 
     private ImageView art;
+    private ImageView likeButton;
     private ImageView shuffle;
     private ImageView prev;
     private ImageView toggle;
@@ -85,6 +90,12 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private int lastQueueSize = -1;
     private int lastQueueVersion = -1;
     private String lastArtUrl;
+    private String lastLikeVideoId;
+    private boolean lastLiked;
+    private boolean lastDisliked;
+
+    private static final ExecutorService LIKE_IO =
+            Executors.newSingleThreadExecutor();
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -119,6 +130,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         if (savedInstanceState != null) {
             vizOverlayOn = savedInstanceState.getBoolean("vizOverlay", vizOverlayOn);
         }
+        likeButton = findViewById(R.id.player_like);
         shuffle = findViewById(R.id.player_shuffle);
         prev = findViewById(R.id.player_prev);
         toggle = findViewById(R.id.player_toggle);
@@ -161,6 +173,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             @Override
             public void onClick(View v) {
                 PlaybackService.skipNext();
+                refresh();
+            }
+        });
+        likeButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                cycleLikeCurrentTrack();
                 refresh();
             }
         });
@@ -440,6 +459,71 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         refresh();
     }
 
+    /** Tri-state rating cycle, like the repeat button: none -> liked -> disliked -> none. */
+    private void cycleLikeCurrentTrack() {
+        Track track = PlaybackService.currentTrack();
+        if (track == null || track.videoId == null || track.videoId.isEmpty()) {
+            return;
+        }
+        LibraryRepository repository = AppWiring.library();
+        if (repository == null) {
+            return;
+        }
+        LibraryActions actions = new LibraryActions(repository);
+        boolean nowLiked;
+        boolean nowDisliked;
+        int toast;
+        if (!lastLiked && !lastDisliked) {
+            nowLiked = actions.toggleLike(track);
+            nowDisliked = false;
+            toast = R.string.action_like;
+        } else if (lastLiked) {
+            nowLiked = false;
+            nowDisliked = actions.toggleDislike(track);
+            toast = R.string.action_dislike;
+        } else {
+            actions.toggleDislike(track);
+            nowLiked = false;
+            nowDisliked = false;
+            toast = R.string.action_remove_dislike;
+        }
+        lastLikeVideoId = track.videoId;
+        lastLiked = nowLiked;
+        lastDisliked = nowDisliked;
+        Runnable sync = actions.feedbackSync(track.videoId, nowLiked, nowDisliked);
+        if (sync != null) {
+            LIKE_IO.execute(sync);
+        }
+        android.widget.Toast.makeText(this, toast,
+                android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void updateLikeButton(Track track, int accent, int icon) {
+        if (likeButton == null) {
+            return;
+        }
+        String videoId = track != null ? track.videoId : null;
+        if (videoId == null || !videoId.equals(lastLikeVideoId)) {
+            lastLikeVideoId = videoId;
+            lastLiked = false;
+            lastDisliked = false;
+            LibraryRepository repository = AppWiring.library();
+            if (repository != null && videoId != null) {
+                LibraryActions actions = new LibraryActions(repository);
+                lastLiked = actions.isLiked(videoId);
+                lastDisliked = actions.isDisliked(videoId);
+            }
+        }
+        likeButton.setImageResource(lastLiked ? R.drawable.ic_heart_filled
+                : lastDisliked ? R.drawable.ic_heart_crossed
+                : R.drawable.ic_heart_empty);
+        likeButton.setContentDescription(getString(lastLiked
+                ? R.string.player_like_liked
+                : lastDisliked ? R.string.player_like_disliked
+                : R.string.player_like_none));
+        tint(likeButton, lastLiked ? accent : icon);
+    }
+
     private void refresh() {
         int accent = Themes.accentColor(this);
         int icon = getColor(R.color.player_icon);
@@ -474,6 +558,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 : repeatMode == Player.REPEAT_MODE_ONE ? R.drawable.ic_repeat_one
                 : R.drawable.ic_repeat_off);
         tint(repeat, repeatMode == Player.REPEAT_MODE_OFF ? icon : accent);
+        updateLikeButton(track, accent, icon);
         toggle.setImageResource(PlaybackService.isPlaying() || PlaybackService.isLoadingItem()
                 ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
         speedView.setText(PlaybackService.playbackSpeed() + "x");

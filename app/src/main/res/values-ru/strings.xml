@@ -168,6 +168,9 @@
     <string name="action_unlike">Убрать лайк</string>
     <string name="action_dislike">Не нравится</string>
     <string name="action_remove_dislike">Убрать дизлайк</string>
+    <string name="player_like_none">Без оценки</string>
+    <string name="player_like_liked">Нравится</string>
+    <string name="player_like_disliked">Не нравится</string>
     <string name="action_add_to_playlist">В плейлист</string>
     <string name="action_radio">Радио по треку</string>
     <string name="action_download">Скачать</string>

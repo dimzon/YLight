@@ -118,15 +118,16 @@ public final class LibraryActions {
             @Override
             public void run() {
                 try {
+                    // One rating per video on the account: a single call
+                    // sets it (like/dislike override each other) and
+                    // removelike clears it. like/removedislike does not
+                    // exist on the TV client (HTTP 404 on the wire).
                     if (liked) {
                         AccountActions.setLike(videoId, true);
-                        AccountActions.setDislike(videoId, false);
                     } else if (disliked) {
                         AccountActions.setDislike(videoId, true);
-                        AccountActions.setLike(videoId, false);
                     } else {
                         AccountActions.setLike(videoId, false);
-                        AccountActions.setDislike(videoId, false);
                     }
                 } catch (Exception e) {
                     com.ylight.app.core.YLog.w("LibraryActions",

@@ -79,6 +79,9 @@
     <string name="action_unlike">Прыбраць лайк</string>
     <string name="action_dislike">Не падабаецца</string>
     <string name="action_remove_dislike">Прыбраць дызлайк</string>
+    <string name="player_like_none">Без ацэнкі</string>
+    <string name="player_like_liked">Спадабаецца</string>
+    <string name="player_like_disliked">Не падабаецца</string>
     <string name="action_add_to_playlist">У плэйліст</string>
     <string name="action_download">Спампаваць</string>
     <string name="action_play_next">Слухаць</string>

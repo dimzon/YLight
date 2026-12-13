@@ -79,6 +79,9 @@
     <string name="action_unlike">Прибрати вподобання</string>
     <string name="action_dislike">Не подобається</string>
     <string name="action_remove_dislike">Прибрати дизлайк</string>
+    <string name="player_like_none">Без оцінки</string>
+    <string name="player_like_liked">Подобається</string>
+    <string name="player_like_disliked">Не подобається</string>
     <string name="action_add_to_playlist">До плейлиста</string>
     <string name="action_download">Завантажити</string>
     <string name="action_play_next">Слухати</string>

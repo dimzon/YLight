@@ -41,7 +41,8 @@ public final class AccountActions {
     }
 
     public static void setDislike(String videoId, boolean dislike) throws IOException {
-        call(dislike ? "like/dislike" : "like/removedislike", videoTarget(videoId));
+        // Clearing a rating is removelike; like/removedislike 404s on TV.
+        call(dislike ? "like/dislike" : "like/removelike", videoTarget(videoId));
         YLog.i(TAG, (dislike ? "disliked " : "undisliked ") + videoId);
     }
 
