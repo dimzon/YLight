@@ -551,11 +551,24 @@ public final class PlaybackService extends MediaSessionService {
             return;
         }
         if (svc.player.getPlaybackState() == Player.STATE_ENDED) {
-            svc.player.seekTo(0);
-            svc.player.play();
+            if (svc.player.getMediaItemCount() == 0 && svc.queueIndex >= 0) {
+                // Empty timeline at ENDED (failed/stalled start): re-resolve.
+                playAtQueueIndex(svc.queueIndex);
+            } else {
+                svc.player.seekTo(0);
+                svc.player.play();
+            }
             return;
         }
-        if (svc.player.isPlaying()) {
+        if (svc.player.getMediaItemCount() == 0) {
+            // Wedged empty player (stalled SABR load / failed start):
+            // play() is a no-op, re-resolve the claimed track instead.
+            if (svc.queueIndex >= 0) {
+                playAtQueueIndex(svc.queueIndex);
+            }
+            return;
+        }
+        if (svc.player.isPlaying() || svc.player.getPlayWhenReady()) {
             svc.player.pause();
         } else {
             svc.player.play();

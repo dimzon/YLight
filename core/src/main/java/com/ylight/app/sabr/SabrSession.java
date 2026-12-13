@@ -198,6 +198,7 @@ public final class SabrSession implements AutoCloseable {
             return 0;
         }
         int loopGuard = 0;
+        int pacingSleeps = 0;
         while (true) {
             if (closed) {
                 return -1;
@@ -221,9 +222,14 @@ public final class SabrSession implements AutoCloseable {
             }
             // The server keeps a readahead window ahead of the buffer frontier.
             // While we are too far ahead of actual playback, wait for it.
+            // Bounded: if playback is itself starved (position stuck at 0,
+            // e.g. a missing chunk), waiting never ends - after a few seconds
+            // of pacing, fetch anyway so progress/stall handling can act.
             long playback = playbackMs();
             long bufferedAhead = lastEndMs - playback;
-            if (clock != null && lastSequence >= 0 && bufferedAhead >= targetReadaheadMs) {
+            if (clock != null && lastSequence >= 0 && bufferedAhead >= targetReadaheadMs
+                    && pacingSleeps < 20) {
+                pacingSleeps++;
                 try {
                     Thread.sleep(STALL_RETRY_DELAY_MS);
                 } catch (InterruptedException e) {
@@ -275,6 +281,7 @@ public final class SabrSession implements AutoCloseable {
             }
             stalledRequests = 0;
             rotations = 0;
+            pacingSleeps = 0;
             resumeMs = -1;
             lastProgressPlaybackMs = playbackMs();
             if (++loopGuard > 64) {
