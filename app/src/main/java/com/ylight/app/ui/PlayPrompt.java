@@ -62,6 +62,47 @@ public final class PlayPrompt {
                 .show();
     }
 
+    /**
+     * Playlist-level variant of {@link #play}: the confirm dialog acts on
+     * the whole list (play now replaces the queue, play next inserts the
+     * list after the current track, enqueue appends it to the queue end).
+     */
+    public static void playList(Activity activity, String title, List<Track> tracks) {
+        if (tracks == null || tracks.isEmpty()) {
+            return;
+        }
+        final List<Track> queue = new ArrayList<Track>(tracks);
+        if (!confirmEnabled(activity) || !PlaybackService.hasQueue()) {
+            PlaybackService.playNow(queue, 0);
+            return;
+        }
+        String dialogTitle = title != null && !title.trim().isEmpty() ? title
+                : (queue.get(0).title != null ? queue.get(0).title : queue.get(0).videoId);
+        String[] items = {
+                activity.getString(R.string.queue_play),
+                activity.getString(R.string.queue_play_next),
+                activity.getString(R.string.action_enqueue)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(dialogTitle)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            PlaybackService.playNow(queue, 0);
+                        } else if (which == 1) {
+                            PlaybackService.playNextTracks(queue);
+                        } else {
+                            PlaybackService.enqueueTracks(queue);
+                            Toast.makeText(activity, R.string.queue_added,
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
     private static boolean confirmEnabled(Activity activity) {
         SharedPreferences prefs = activity.getSharedPreferences(
                 PREFS, Activity.MODE_PRIVATE);

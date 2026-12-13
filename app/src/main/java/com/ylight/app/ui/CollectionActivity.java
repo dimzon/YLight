@@ -131,7 +131,7 @@ public final class CollectionActivity extends Activity {
             @Override
             public void onClick(View v) {
                 if (!tracks.isEmpty()) {
-                    PlayPrompt.play(CollectionActivity.this, tracks.get(0), tracks, 0);
+                    PlayPrompt.playList(CollectionActivity.this, title, tracks);
                 }
             }
         });
@@ -141,8 +141,7 @@ public final class CollectionActivity extends Activity {
                 if (!tracks.isEmpty()) {
                     List<Track> shuffled = new ArrayList<Track>(tracks);
                     Collections.shuffle(shuffled);
-                    PlayPrompt.play(CollectionActivity.this, shuffled.get(0),
-                            shuffled, 0);
+                    PlayPrompt.playList(CollectionActivity.this, title, shuffled);
                 }
             }
         });

@@ -845,6 +845,50 @@ public final class PlaybackService extends MediaSessionService {
         });
     }
 
+    /** Inserts a whole list right after the current track, keeping the queue. */
+    public static void playNextTracks(final List<Track> tracks) {
+        final PlaybackService svc = instance;
+        if (svc == null || tracks == null || tracks.isEmpty()) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                boolean empty;
+                synchronized (svc.queue) {
+                    empty = svc.queue.isEmpty();
+                }
+                if (empty) {
+                    playNow(new ArrayList<Track>(tracks), 0);
+                } else {
+                    svc.insertTracksAfterCurrent(tracks);
+                }
+            }
+        });
+    }
+
+    /** Appends a whole list to the end of the queue. */
+    public static void enqueueTracks(final List<Track> tracks) {
+        final PlaybackService svc = instance;
+        if (svc == null || tracks == null || tracks.isEmpty()) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                boolean empty;
+                synchronized (svc.queue) {
+                    empty = svc.queue.isEmpty();
+                }
+                if (empty) {
+                    playNow(new ArrayList<Track>(tracks), 0);
+                } else {
+                    svc.enqueueTracksOnMain(tracks);
+                }
+            }
+        });
+    }
+
     private void insertAfterCurrent(final Track track) {
         final int generation = queueGeneration.get();
         executor.execute(new Runnable() {
@@ -964,6 +1008,82 @@ public final class PlaybackService extends MediaSessionService {
             queue.add(track);
             queueVersion++;
             Log.i(TAG, "queue append: " + track.videoId + " size=" + queue.size());
+        }
+        appendNextIfNeeded();
+        notifyChanged();
+        savePlaybackState(true);
+    }
+
+    private void insertTracksAfterCurrent(List<Track> tracks) {
+        synchronized (queue) {
+            if (player == null || queue.isEmpty()) {
+                return;
+            }
+            List<Track> toInsert = new ArrayList<Track>();
+            for (Track track : tracks) {
+                if (track == null || track.videoId == null
+                        || indexOf(track.videoId) >= 0) {
+                    continue;
+                }
+                boolean duplicate = false;
+                for (Track pending : toInsert) {
+                    if (pending.videoId.equals(track.videoId)) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate) {
+                    toInsert.add(track);
+                }
+            }
+            if (toInsert.isEmpty()) {
+                return;
+            }
+            int current;
+            if (player.getMediaItemCount() > 0) {
+                current = playerQueueOffset + player.getCurrentMediaItemIndex();
+            } else {
+                current = queueIndex;
+            }
+            current = Math.max(-1, Math.min(current, queue.size() - 1));
+            int target = current + 1;
+            queue.addAll(target, toInsert);
+            // The resolved next window item no longer matches the logical
+            // queue; drop it so appendNextIfNeeded resolves the inserted head.
+            if (player.getMediaItemCount() > player.getCurrentMediaItemIndex() + 1) {
+                player.removeMediaItem(player.getCurrentMediaItemIndex() + 1);
+            }
+            if (player.getMediaItemCount() > 0) {
+                queueIndex = playerQueueOffset + player.getCurrentMediaItemIndex();
+            }
+            queueVersion++;
+            Log.i(TAG, "queue insert tracks next: " + toInsert.size()
+                    + " at=" + target + " size=" + queue.size());
+        }
+        appendNextIfNeeded();
+        notifyChanged();
+        savePlaybackState(true);
+    }
+
+    private void enqueueTracksOnMain(List<Track> tracks) {
+        synchronized (queue) {
+            if (player == null) {
+                return;
+            }
+            int added = 0;
+            for (Track track : tracks) {
+                if (track == null || track.videoId == null
+                        || indexOf(track.videoId) >= 0) {
+                    continue;
+                }
+                queue.add(track);
+                added++;
+            }
+            if (added == 0) {
+                return;
+            }
+            queueVersion++;
+            Log.i(TAG, "queue append tracks: " + added + " size=" + queue.size());
         }
         appendNextIfNeeded();
         notifyChanged();
