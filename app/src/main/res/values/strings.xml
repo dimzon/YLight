@@ -128,6 +128,12 @@
     <string name="notif_prompt_deny">Not now</string>
     <string name="settings_files_access">All files access</string>
     <string name="settings_files_access_summary">Lets the app play and manage downloaded tracks in the public Music/Gramophone folder directly.</string>
+    <string name="playlist_play_all">Play</string>
+    <string name="playlist_shuffle">Shuffle</string>
+    <string name="playlist_add_library">Add to library</string>
+    <string name="playlist_in_library">In library</string>
+    <string name="playlist_added_library">Added to library</string>
+    <string name="playlist_add_library_failed">Could not add playlist</string>
     <string name="settings_orientation_title">Screen orientation</string>
     <string name="settings_orientation">Screen orientation: %1$s</string>
     <string name="orientation_auto">Auto (system)</string>

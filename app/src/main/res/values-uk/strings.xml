@@ -189,6 +189,12 @@
     <string name="notif_prompt_deny">Не зараз</string>
     <string name="settings_files_access">Доступ до всіх файлів</string>
     <string name="settings_files_access_summary">Щоб застосунок міг напряму відтворювати завантажені треки в публічній теці Music/Gramophone.</string>
+    <string name="playlist_play_all">Грати</string>
+    <string name="playlist_shuffle">Перемішати</string>
+    <string name="playlist_add_library">До бібліотеки</string>
+    <string name="playlist_in_library">У бібліотеці</string>
+    <string name="playlist_added_library">Додано до бібліотеки</string>
+    <string name="playlist_add_library_failed">Не вдалося додати плейлист</string>
     <string name="settings_orientation_title">Орієнтація екрана</string>
     <string name="settings_orientation">Орієнтація екрана: %1$s</string>
     <string name="orientation_auto">Автоматично (система)</string>

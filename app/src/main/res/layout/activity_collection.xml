@@ -21,6 +21,36 @@
         android:layout_height="wrap_content"
         android:textSize="13sp" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/collection_play"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/playlist_play_all"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/collection_shuffle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/playlist_shuffle"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/collection_add"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/playlist_add_library"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <Button
         android:id="@+id/collection_cache"
         android:layout_width="wrap_content"

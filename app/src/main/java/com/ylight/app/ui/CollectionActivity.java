@@ -3,6 +3,7 @@ package com.ylight.app.ui;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,11 +17,13 @@ import com.ylight.app.Themes;
 import com.ylight.app.cache.CacheManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
+import com.ylight.app.library.LibraryActions;
 import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.PlaybackService;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -93,6 +96,10 @@ public final class CollectionActivity extends Activity {
     private TextView subtitleView;
     private android.widget.Button cacheAll;
     private android.widget.Button renameButton;
+    private android.widget.Button playButton;
+    private android.widget.Button shuffleButton;
+    private android.widget.Button addButton;
+    private boolean addingToLibrary;
     private TrackAdapter adapter;
     private List<Track> tracks = new ArrayList<Track>();
     private String playlistId;
@@ -114,6 +121,34 @@ public final class CollectionActivity extends Activity {
         subtitleView = findViewById(R.id.collection_subtitle);
         cacheAll = findViewById(R.id.collection_cache);
         renameButton = findViewById(R.id.collection_rename);
+        playButton = findViewById(R.id.collection_play);
+        shuffleButton = findViewById(R.id.collection_shuffle);
+        addButton = findViewById(R.id.collection_add);
+        playButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!tracks.isEmpty()) {
+                    PlayPrompt.play(CollectionActivity.this, tracks.get(0), tracks, 0);
+                }
+            }
+        });
+        shuffleButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!tracks.isEmpty()) {
+                    List<Track> shuffled = new ArrayList<Track>(tracks);
+                    Collections.shuffle(shuffled);
+                    PlayPrompt.play(CollectionActivity.this, shuffled.get(0),
+                            shuffled, 0);
+                }
+            }
+        });
+        addButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                addCurrentPlaylistToLibrary();
+            }
+        });
         renameButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -563,8 +598,114 @@ public final class CollectionActivity extends Activity {
                 ? ": " + error.getMessage() : "");
     }
 
+    /** Foreign playlist/album id that can be copied into the local library. */
+    private String addSourceId() {
+        return serverPlaylistId != null ? serverPlaylistId : albumId;
+    }
+
+    private String savedLocalPlaylistId() {
+        String sourceId = addSourceId();
+        if (sourceId == null || sourceId.isEmpty()) {
+            return null;
+        }
+        SharedPreferences prefs = getSharedPreferences(
+                "ylight_settings", MODE_PRIVATE);
+        String saved = prefs.getString("saved_pl_" + sourceId, null);
+        if (saved == null || saved.isEmpty()) {
+            return null;
+        }
+        LibraryRepository repository = AppWiring.library();
+        if (repository == null) {
+            return saved;
+        }
+        for (LibraryRepository.Playlist playlist : repository.playlists()) {
+            if (saved.equals(playlist.id)) {
+                return saved;
+            }
+        }
+        return null;
+    }
+
+    private void addCurrentPlaylistToLibrary() {
+        final String sourceId = addSourceId();
+        if (sourceId == null || tracks.isEmpty() || addingToLibrary
+                || savedLocalPlaylistId() != null) {
+            return;
+        }
+        final List<Track> snapshot = new ArrayList<Track>(tracks);
+        final String playlistName = title != null && !title.trim().isEmpty()
+                ? title : sourceId;
+        addingToLibrary = true;
+        addButton.setEnabled(false);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean success = false;
+                String localId = null;
+                LibraryActions actions = null;
+                try {
+                    LibraryRepository repository = AppWiring.library();
+                    if (repository != null) {
+                        actions = new LibraryActions(repository);
+                        LibraryRepository.Playlist created =
+                                actions.createPlaylist(playlistName);
+                        if (created != null && created.id != null) {
+                            localId = created.id;
+                            boolean any = false;
+                            for (Track track : snapshot) {
+                                if (track != null && track.videoId != null
+                                        && actions.addToPlaylist(localId, track)) {
+                                    any = true;
+                                }
+                            }
+                            success = any;
+                        }
+                    }
+                } catch (Exception ignored) {
+                    success = false;
+                }
+                if (!success && localId != null && actions != null) {
+                    try {
+                        actions.deletePlaylist(localId);
+                    } catch (Exception ignored) {
+                        // Best-effort cleanup of the failed empty copy.
+                    }
+                    localId = null;
+                }
+                if (success && localId != null) {
+                    getSharedPreferences("ylight_settings", MODE_PRIVATE)
+                            .edit().putString("saved_pl_" + sourceId, localId)
+                            .apply();
+                }
+                final boolean added = success;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        addingToLibrary = false;
+                        android.widget.Toast.makeText(CollectionActivity.this,
+                                added ? R.string.playlist_added_library
+                                        : R.string.playlist_add_library_failed,
+                                android.widget.Toast.LENGTH_SHORT).show();
+                        render();
+                    }
+                });
+            }
+        });
+    }
+
     private void render() {
         adapter.setTracks(tracks);
+        boolean hasTracks = !tracks.isEmpty();
+        playButton.setVisibility(hasTracks ? View.VISIBLE : View.GONE);
+        shuffleButton.setVisibility(hasTracks ? View.VISIBLE : View.GONE);
+        boolean canAdd = hasTracks && addSourceId() != null;
+        addButton.setVisibility(canAdd ? View.VISIBLE : View.GONE);
+        if (canAdd) {
+            boolean saved = savedLocalPlaylistId() != null;
+            addButton.setText(saved ? R.string.playlist_in_library
+                    : R.string.playlist_add_library);
+            addButton.setEnabled(!saved && !addingToLibrary);
+        }
         cacheAll.setVisibility(!downloadMode && !tracks.isEmpty()
                 ? View.VISIBLE : View.GONE);
         renameButton.setVisibility(serverPlaylistId != null

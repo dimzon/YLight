@@ -189,6 +189,12 @@
     <string name="notif_prompt_deny">Не зараз</string>
     <string name="settings_files_access">Доступ да ўсіх файлаў</string>
     <string name="settings_files_access_summary">Каб праграма магла напрамую прайграваць запампаваныя трэкі ў публічнай тэчцы Music/Gramophone.</string>
+    <string name="playlist_play_all">Гуляць</string>
+    <string name="playlist_shuffle">Перамяшаць</string>
+    <string name="playlist_add_library">У бібліятэку</string>
+    <string name="playlist_in_library">У бібліятэцы</string>
+    <string name="playlist_added_library">Дададзена ў бібліятэку</string>
+    <string name="playlist_add_library_failed">Не ўдалося дадаць плэйліст</string>
     <string name="settings_orientation_title">Арыентацыя экрана</string>
     <string name="settings_orientation">Арыентацыя экрана: %1$s</string>
     <string name="orientation_auto">Аўтаматычна (сістэма)</string>
