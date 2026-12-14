@@ -239,8 +239,16 @@ public final class YtMusic {
         if (musicThumb != null) {
             thumb = largestThumb(musicThumb.optJSONObject("thumbnail"));
         }
+        String duration = trailingDuration(subtitle);
+        if (duration != null) {
+            subtitle = subtitle.trim()
+                    .substring(0, subtitle.trim().length() - duration.length())
+                    .replaceAll("[\\s•·]+$", "");
+        } else {
+            duration = badgeDuration(item.optJSONObject("thumbnail"));
+        }
         return new MixCard(title != null ? title : browseId, subtitle, thumb,
-                browseId, browse.optString("params", null));
+                browseId, browse.optString("params", null), duration);
     }
 
     private static MixCard parseCardShelf(JSONObject shelf) {
@@ -260,8 +268,14 @@ public final class YtMusic {
         if (musicThumb != null) {
             thumb = largestThumb(musicThumb.optJSONObject("thumbnail"));
         }
+        String duration = trailingDuration(subtitle);
+        if (duration != null) {
+            subtitle = subtitle.trim()
+                    .substring(0, subtitle.trim().length() - duration.length())
+                    .replaceAll("[\\s•·]+$", "");
+        }
         return new MixCard(title != null ? title : browseId, subtitle, thumb,
-                browseId, null);
+                browseId, null, duration);
     }
 
     private static String browseIdFromText(JSONObject text) {
@@ -462,8 +476,15 @@ public final class YtMusic {
                         String parsedDuration = extractDuration(text);
                         if (parsedDuration != null && duration == null) {
                             duration = parsedDuration;
-                        } else if (author == null && !isMetaText(text)) {
-                            author = text;
+                        }
+                        if (author == null) {
+                            String candidate = parsedDuration != null
+                                    ? text.replace(parsedDuration, "").trim()
+                                            .replaceAll("^[\\s•·]+|[\\s•·]+$", "")
+                                    : text;
+                            if (!candidate.isEmpty() && !isMetaText(candidate)) {
+                                author = candidate;
+                            }
                         }
                     }
                 }
@@ -487,6 +508,9 @@ public final class YtMusic {
                         }
                     }
                 }
+            }
+            if (duration == null) {
+                duration = badgeDuration(item.optJSONObject("thumbnail"));
             }
             if (videoId == null && item.optJSONObject("navigationEndpoint") != null) {
                 JSONObject watch = item.getJSONObject("navigationEndpoint")
@@ -580,6 +604,55 @@ public final class YtMusic {
         JSONObject nav = play.optJSONObject("playNavigationEndpoint");
         JSONObject watch = nav != null ? nav.optJSONObject("watchEndpoint") : null;
         return watch != null ? watch.optString("videoId", null) : null;
+    }
+
+    private static final java.util.regex.Pattern TRAILING_DURATION =
+            java.util.regex.Pattern.compile("(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*$");
+
+    /** Duration token at the very end of a card subtitle ("… • 64M views • 3:20"). */
+    private static String trailingDuration(String text) {
+        if (text == null) {
+            return null;
+        }
+        java.util.regex.Matcher m = TRAILING_DURATION.matcher(text.trim());
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** Duration shown as a thumbnail badge anywhere under the given subtree. */
+    private static String badgeDuration(JSONObject node) {
+        return badgeDuration(node, 0);
+    }
+
+    private static String badgeDuration(JSONObject node, int depth) {
+        if (node == null || depth > 8) {
+            return null;
+        }
+        JSONObject badge = node.optJSONObject("thumbnailBadgeViewModel");
+        if (badge != null) {
+            String text = badge.optString("text", null);
+            if (text != null && text.trim().matches("\\d{1,2}:\\d{2}(:\\d{2})?")) {
+                return text.trim();
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                String found = badgeDuration((JSONObject) child, depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    String found = badgeDuration(array.optJSONObject(i), depth + 1);
+                    if (found != null) {
+                        return found;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private static String extractDuration(String text) {
@@ -1951,14 +2024,21 @@ public final class YtMusic {
         public final String thumbnailUrl;
         public final String browseId;
         public final String params;
+        public final String duration;
 
         MixCard(String title, String subtitle, String thumbnailUrl,
                 String browseId, String params) {
+            this(title, subtitle, thumbnailUrl, browseId, params, null);
+        }
+
+        MixCard(String title, String subtitle, String thumbnailUrl,
+                String browseId, String params, String duration) {
             this.title = title;
             this.subtitle = subtitle;
             this.thumbnailUrl = thumbnailUrl;
             this.browseId = browseId;
             this.params = params;
+            this.duration = duration;
         }
     }
 
@@ -2095,8 +2175,16 @@ public final class YtMusic {
         if (musicThumb != null) {
             thumb = largestThumb(musicThumb.optJSONObject("thumbnail"));
         }
+        String duration = trailingDuration(subtitle);
+        if (duration != null) {
+            subtitle = subtitle.trim()
+                    .substring(0, subtitle.trim().length() - duration.length())
+                    .replaceAll("[\\s•·]+$", "");
+        } else {
+            duration = badgeDuration(thumbRenderer);
+        }
         return new MixCard(title, subtitle, thumb, browseId,
-                browse.optString("params", null));
+                browse.optString("params", null), duration);
     }
 
     /**
@@ -2837,7 +2925,7 @@ public final class YtMusic {
                     videoId,
                     lockup.getTitle(),
                     author,
-                    null,
+                    lockup.getDurationText(),
                     lockup.getThumbnailUrl());
         }
         return null;

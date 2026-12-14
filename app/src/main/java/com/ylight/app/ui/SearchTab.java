@@ -352,7 +352,7 @@ public final class SearchTab {
         }
         for (YtMusic.MixCard card : cards) {
             rows.add(new Track(prefix + card.browseId, card.title, card.subtitle,
-                    null, card.thumbnailUrl));
+                    card.duration, card.thumbnailUrl));
         }
     }
 

@@ -37,6 +37,15 @@ public class LockupItem {
                     + ".thumbnailViewModel.image.sources[*].url"})
     private List<String> mThumbnails;
 
+    @JsonPath({"$.contentImage.thumbnailViewModel.overlays[*]"
+                    + ".thumbnailBottomOverlayViewModel.badges[*]"
+                    + ".thumbnailBadgeViewModel.text",
+            "$.contentImage.collectionThumbnailViewModel.primaryThumbnail"
+                    + ".thumbnailViewModel.overlays[*]"
+                    + ".thumbnailBottomOverlayViewModel.badges[*]"
+                    + ".thumbnailBadgeViewModel.text"})
+    private List<String> mBadgeTexts;
+
     public String getContentId() {
         return mContentId;
     }
@@ -55,6 +64,18 @@ public class LockupItem {
     public String getAuthor() {
         return mMetadataLines != null && !mMetadataLines.isEmpty()
                 ? mMetadataLines.get(0) : null;
+    }
+
+    /** Duration from the thumbnail badge ("4:55"), or null when absent. */
+    public String getDurationText() {
+        if (mBadgeTexts != null) {
+            for (String badge : mBadgeTexts) {
+                if (badge != null && badge.trim().matches("\\d{1,2}:\\d{2}(:\\d{2})?")) {
+                    return badge.trim();
+                }
+            }
+        }
+        return null;
     }
 
     public String getThumbnailUrl() {
