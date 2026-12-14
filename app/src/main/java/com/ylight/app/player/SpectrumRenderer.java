@@ -43,6 +43,17 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     public static final String[] THEME_NAMES = {
             "MIDNIGHT", "PHOSPHOR", "EMBER", "VAPOR", "ARCTIC"};
+
+    // Bars styles: the accent themes above, plus Winamp palette
+    // variations (indices 5..7) stretched over the bar height.
+    public static final String[] BARS_STYLE_NAMES = {
+            "MIDNIGHT", "PHOSPHOR", "EMBER", "VAPOR", "ARCTIC",
+            "WINAMP GRADIENT", "WINAMP FIRE", "WINAMP SOLID", "VOICEPRINT",
+            "CYAN PINK", "PULSEVIZ"};
+
+    // Flame styles: same names; indices 5..7 color particles by age
+    // through the Winamp palette instead of the hardcoded fire ramp.
+    public static final String[] FLAME_STYLE_NAMES = BARS_STYLE_NAMES;
     private static final int[][] PALETTES = {
             {0x0B1026, 0x274B9F, 0x37E0FF},
             {0x03150A, 0x0A7A33, 0x7DFF9A},
@@ -67,7 +78,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "uniform float uSoft;\n"
                     + "void main(){ vec4 c=vCol;"
                     + " if(uSoft>0.5){ float d=distance(vUv,vec2(0.5));"
-                    + " c.a*=smoothstep(0.5,0.1,d); }"
+                    + " c.a*=1.0-smoothstep(0.05,0.5,d); }"
                     + " gl_FragColor=c; }\n";
     private static final String VERT_TEX =
             "attribute vec2 aPos;\n"
@@ -80,6 +91,404 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "uniform sampler2D uTex;\n"
                     + "uniform float uDim;\n"
                     + "void main(){ gl_FragColor=texture2D(uTex,vUv)*uDim; }\n";
+    private static final String FRAG_FB =
+            "precision mediump float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform sampler2D uTex;\n"
+                    + "uniform float uAlpha;\n"
+                    + "void main(){ vec4 c=texture2D(uTex,vUv);"
+                    + " gl_FragColor=vec4(c.rgb,uAlpha); }\n";
+    // Aurora curtains: domain-warped FBM (stefanbocane technique),
+    // energies from the live bands, shockwave ring on beats.
+    private static final String FRAG_AURORA =
+            "precision mediump float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uBass;\n"
+                    + "uniform float uOverall;\n"
+                    + "uniform float uMid;\n"
+                    + "uniform float uHigh;\n"
+                    + "uniform float uBeat;\n"
+                    + "uniform float uRingAge;\n"
+                    + "uniform float uRingAmp;\n"
+                    + "uniform vec3 uViolet;\n"
+                    + "float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\n"
+                    + "float noise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p);"
+                    + " f=f*f*(3.0-2.0*f);"
+                    + " return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),"
+                    + " mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y); }\n"
+                    + "float fbm(vec2 p){ float v=0.0; float a=0.5;"
+                    + " for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.02; a*=0.5; } return v; }\n"
+                    + "void main(){\n"
+                    + " vec2 uv=vUv;\n"
+                    + " vec2 ar=uv; ar.x*=uRes.x/max(uRes.y,1.0);\n"
+                    + " vec2 p=ar*2.2;\n"
+                    + " float t=uTime*0.08;\n"
+                    + " vec2 q=vec2(fbm(p+vec2(0.0,t*0.7)), fbm(p+vec2(5.2,1.3)+t));\n"
+                    + " vec2 r=vec2(fbm(p+2.0*q+vec2(1.7,9.2)+0.15*uTime),"
+                    + " fbm(p+2.0*q+vec2(8.3,2.8)-0.12*uTime));\n"
+                    + " float f=fbm(p+2.5*r);\n"
+                    + " float curtain=smoothstep(0.35,0.75,f);\n"
+                    + " vec3 col=vec3(0.008,0.02,0.06);\n"
+                    + " float band=smoothstep(0.15,0.75,uv.y)*(1.0-smoothstep(0.75,1.0,uv.y));\n"
+                    + " col=mix(col, vec3(0.0,0.90,0.62)*0.85,"
+                    + " curtain*band*(0.45+0.85*uOverall));\n"
+                    + " col=mix(col, uViolet,"
+                    + " smoothstep(0.40,0.85,f)*uBass*(0.35+0.65*band));\n"
+                    + " float star=step(0.998,hash(floor(ar*220.0)"
+                    + "+floor(uTime*2.0)*0.13));\n"
+                    + " col+=star*(0.35+0.65*uHigh)*(1.0-smoothstep(0.25,0.65,abs(uv.y-0.78)));\n"
+                    + " col+=uBeat*vec3(0.10,0.05,0.16)*curtain;\n"
+                    + " vec2 asp=vec2(uRes.x/max(uRes.y,1.0),1.0);\n"
+                    + " float dist=distance(uv*asp,vec2(0.5,0.45)*asp);\n"
+                    + " float ring=(1.0-smoothstep(0.0,0.03,abs(dist-uRingAge*0.30)))"
+                    + " *uRingAmp*max(0.0,1.0-uRingAge*0.4);\n"
+                    + " col+=ring*vec3(0.1,0.7,0.65);\n"
+                    + " gl_FragColor=vec4(col,1.0);\n"
+                    + "}\n";
+    private static final String FRAG_BRIGHT =
+            "precision mediump float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform sampler2D uTex;\n"
+                    + "void main(){ vec4 c=texture2D(uTex,vUv);"
+                    + " float l=max(c.r,max(c.g,c.b));"
+                    + " float k=clamp((l-0.55)*2.2,0.0,1.0);"
+                    + " gl_FragColor=vec4(c.rgb*k,1.0); }\n";
+    private static final String FRAG_BLUR =
+            "precision mediump float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform sampler2D uTex;\n"
+                    + "uniform vec2 uDir;\n"
+                    + "void main(){\n"
+                    + " vec3 col=texture2D(uTex,vUv).rgb*0.227027;\n"
+                    + " col+=texture2D(uTex,vUv+uDir*1.3846).rgb*0.316216;\n"
+                    + " col+=texture2D(uTex,vUv-uDir*1.3846).rgb*0.316216;\n"
+                    + " col+=texture2D(uTex,vUv+uDir*3.2308).rgb*0.070270;\n"
+                    + " col+=texture2D(uTex,vUv-uDir*3.2308).rgb*0.070270;\n"
+                    + " gl_FragColor=vec4(col,1.0); }\n";
+    private static final String FRAG_COMPOSITE =
+            "precision mediump float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform sampler2D uScene;\n"
+                    + "uniform sampler2D uBloom;\n"
+                    + "void main(){\n"
+                    + " vec3 col=texture2D(uScene,vUv).rgb"
+                    + " + texture2D(uBloom,vUv).rgb*1.15;\n"
+                    + " float d=distance(vUv,vec2(0.5));\n"
+                    + " col*=1.0-0.22*smoothstep(0.55,1.05,d);\n"
+                    + " gl_FragColor=vec4(col,1.0); }\n";
+
+    private void ensureBloomTargets() {
+        int w = Math.max(1, viewW);
+        int h = Math.max(1, viewH);
+        if (bloomSceneTex != 0 && bloomW == w && bloomH == h) {
+            return;
+        }
+        int bw = Math.max(1, w / 2);
+        int bh = Math.max(1, h / 2);
+        if (bloomSceneTex == 0) {
+            int[] tex = new int[3];
+            GLES20.glGenTextures(3, tex, 0);
+            int[] fbos = new int[3];
+            GLES20.glGenFramebuffers(3, fbos, 0);
+            bloomSceneTex = tex[0];
+            bloomTexA = tex[1];
+            bloomTexB = tex[2];
+            bloomSceneFbo = fbos[0];
+            bloomFboA = fbos[1];
+            bloomFboB = fbos[2];
+        }
+        setupFeedbackTarget(bloomSceneFbo, bloomSceneTex, w, h);
+        setupFeedbackTarget(bloomFboA, bloomTexA, bw, bh);
+        setupFeedbackTarget(bloomFboB, bloomTexB, bw, bh);
+        bloomW = w;
+        bloomH = h;
+    }
+
+    private void compositeBloom() {
+        int bw = Math.max(1, bloomW / 2);
+        int bh = Math.max(1, bloomH / 2);
+        // Bright extract into half-res A.
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bloomFboA);
+        GLES20.glViewport(0, 0, bw, bh);
+        GLES20.glUseProgram(progBright);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bloomSceneTex);
+        if (uTexBrLoc >= 0) {
+            GLES20.glUniform1i(uTexBrLoc, 0);
+        }
+        bindTexQuad(texVbo, aPosBr, aUvBr);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosBr, aUvBr);
+        // Separable blur H/V x2 (ping-pong B<->A), ends in A.
+        GLES20.glUseProgram(progBlur);
+        for (int pass = 0; pass < 2; pass++) {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bloomFboB);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bloomTexA);
+            if (uDirBlLoc >= 0) {
+                GLES20.glUniform2f(uDirBlLoc, 1f / bw, 0f);
+            }
+            bindTexQuad(texVbo, aPosBl, aUvBl);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+            unbindTexQuad(aPosBl, aUvBl);
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bloomFboA);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bloomTexB);
+            if (uDirBlLoc >= 0) {
+                GLES20.glUniform2f(uDirBlLoc, 0f, 1f / bh);
+            }
+            bindTexQuad(texVbo, aPosBl, aUvBl);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+            unbindTexQuad(aPosBl, aUvBl);
+        }
+        // Present composite to default framebuffer.
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+        GLES20.glViewport(0, 0, viewW, viewH);
+        GLES20.glUseProgram(progComp);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bloomSceneTex);
+        if (uSceneCpLoc >= 0) {
+            GLES20.glUniform1i(uSceneCpLoc, 0);
+        }
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bloomTexA);
+        if (uBloomCpLoc >= 0) {
+            GLES20.glUniform1i(uBloomCpLoc, 1);
+        }
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        bindTexQuad(texVbo, aPosCp, aUvCp);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosCp, aUvCp);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        GLES20.glUseProgram(0);
+    }
+
+    // Morphing plasma orb (stefanbocane Central Orb technique):
+    // noise-distorted edge, internal swirl, beat pulse + ripple.
+    private static final String FRAG_ORB =
+            "precision mediump float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uBass;\n"
+                    + "uniform float uOverall;\n"
+                    + "uniform float uBeat;\n"
+                    + "uniform float uRipple;\n"
+                    + "uniform vec3 uColA;\n"
+                    + "uniform vec3 uColB;\n"
+                    + "float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\n"
+                    + "float noise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p);"
+                    + " f=f*f*(3.0-2.0*f);"
+                    + " return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),"
+                    + " mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y); }\n"
+                    + "float fbm(vec2 p){ float v=0.0; float a=0.5;"
+                    + " for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.02; a*=0.5; } return v; }\n"
+                    + "void main(){\n"
+                    + " vec2 asp=vec2(uRes.x/max(uRes.y,1.0),1.0);\n"
+                    + " vec2 c=vec2(0.5,0.5)*asp;\n"
+                    + " vec2 d=vUv*asp-c;\n"
+                    + " float dist=length(d);\n"
+                    + " float ang=atan(d.y,d.x);\n"
+                    + " float t=uTime*0.16;\n"
+                    + " float n=fbm(vec2(ang*1.3, dist*5.0-t*1.5)"
+                    + " + vec2(fbm(vUv*3.0+t), fbm(vUv*3.0-t*0.7))*1.6);\n"
+                    + " float pulse=1.0+uBeat*0.07+uBass*0.05;\n"
+                    + " float radius=0.335*pulse+(n-0.5)*0.11*(0.6+uOverall);\n"
+                    + " float body=1.0-smoothstep(radius-0.03,radius+0.012,dist);\n"
+                    + " float rim=(1.0-smoothstep(radius-0.09,radius+0.005,dist))"
+                    + " *smoothstep(radius-0.14,radius-0.03,dist);\n"
+                    + " float plasma=fbm(vUv*5.0+vec2(t*1.6,-t*1.2)+2.0*n);\n"
+                    + " vec3 col=mix(uColB,uColA,clamp(plasma*1.5-0.2,0.0,1.0));\n"
+                    + " col*=0.30+0.95*plasma+uBeat*0.30;\n"
+                    + " col+=uColA*rim*0.9;\n"
+                    + " float glow=exp(-dist*4.2)*0.30;\n"
+                    + " col+=uColB*glow;\n"
+                    + " float rip=(1.0-smoothstep(0.0,0.035,abs(dist-uRipple*0.55)))"
+                    + " *max(0.0,1.0-uRipple*0.7)*(0.35+0.65*uBeat);\n"
+                    + " col+=rip*uColA*0.9;\n"
+                    + " float a=clamp(body+rim*0.5+glow*0.5,0.0,1.0);\n"
+                    + " gl_FragColor=vec4(col,a);\n"
+                    + "}\n";
+    // Mandelbulb raymarch (Endihunn technique, simplified): DE sphere
+    // tracing, audio-reactive power, trap-based material bands.
+    private static final String FRAG_BULB =
+            "precision highp float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uBass;\n"
+                    + "uniform float uMid;\n"
+                    + "uniform float uBeat;\n"
+                    + "uniform vec3 uColA;\n"
+                    + "uniform vec3 uColB;\n"
+                    + "uniform vec3 uColC;\n"
+                    + "mat2 rotm(float a){ float s=sin(a); float c=cos(a);"
+                    + " return mat2(c,-s,s,c); }\n"
+                    + "float mandelbulb(vec3 p, out float trap){\n"
+                    + " vec3 z=p; float dr=1.0; float r=0.0; int iter=10;\n"
+                    + " float power=8.0+uBass*1.4+sin(uTime*0.2)*0.35;\n"
+                    + " for(int i=0;i<10;i++){\n"
+                    + "  r=length(z);\n"
+                    + "  if(r>2.0){ iter=i; break; }\n"
+                    + "  float theta=acos(clamp(z.z/r,-1.0,1.0));\n"
+                    + "  float phi=atan(z.y,z.x);\n"
+                    + "  dr=pow(r,power-1.0)*power*dr+1.0;\n"
+                    + "  float zr=pow(r,power);\n"
+                    + "  theta*=power; phi*=power;\n"
+                    + "  z=zr*vec3(sin(theta)*cos(phi),sin(phi)*sin(theta),cos(theta));\n"
+                    + "  z+=p;\n"
+                    + " }\n"
+                    + " trap=clamp(float(iter)/10.0,0.0,1.0);\n"
+                    + " return 0.5*log(max(r,1e-4))*r/dr;\n"
+                    + "}\n"
+                    + "float getDist(vec3 p, out float trap){\n"
+                    + " p.xy*=rotm(uTime*0.10);\n"
+                    + " p.xz*=rotm(uTime*0.15);\n"
+                    + " return mandelbulb(p,trap);\n"
+                    + "}\n"
+                    + "float getDistOnly(vec3 p){ float t; return getDist(p,t); }\n"
+                    + "vec3 getNormal(vec3 p){\n"
+                    + " const float h=0.0012;\n"
+                    + " const vec2 k=vec2(1.0,-1.0);\n"
+                    + " return normalize(k.xyy*getDistOnly(p+k.xyy*h)"
+                    + "+k.yyx*getDistOnly(p+k.yyx*h)"
+                    + "+k.yxy*getDistOnly(p+k.yxy*h)"
+                    + "+k.xxx*getDistOnly(p+k.xxx*h));\n"
+                    + "}\n"
+                    + "void main(){\n"
+                    + " vec2 uv=(vUv*2.0-1.0)*vec2(uRes.x/max(uRes.y,1.0),1.0);\n"
+                    + " vec3 ro=vec3(0.0,0.55+sin(uTime*0.11)*0.18,2.15);\n"
+                    + " vec3 rd=normalize(vec3(uv.x*0.72,uv.y*0.72-0.24,-1.0));\n"
+                    + " vec3 bg=mix(vec3(0.004,0.006,0.012),vec3(0.016,0.02,0.032),0.5+0.5*rd.y);\n"
+                    + " float dO=0.0; float trap=0.0; float hit=0.0;\n"
+                    + " for(int i=0;i<48;i++){\n"
+                    + "  vec3 p=ro+rd*dO;\n"
+                    + "  float dS=getDist(p,trap);\n"
+                    + "  dO+=dS;\n"
+                    + "  if(dO>12.0) break;\n"
+                    + "  if(abs(dS)<0.0015){ hit=1.0; break; }\n"
+                    + " }\n"
+                    + " vec3 col=bg;\n"
+                    + " if(hit>0.5){\n"
+                    + "  vec3 p=ro+rd*dO;\n"
+                    + "  vec3 n=getNormal(p);\n"
+                    + "  vec3 ld=normalize(vec3(0.6,0.75,0.45));\n"
+                    + "  float dif=max(dot(n,ld),0.0);\n"
+                    + "  float ao=1.0;\n"
+                    + "  float sca=1.0;\n"
+                    + "  for(int i=0;i<3;i++){\n"
+                    + "   float hh=0.02+0.12*float(i)/2.0;\n"
+                    + "   float dd=getDistOnly(p+n*hh);\n"
+                    + "   ao+=(hh-dd)*sca; sca*=0.82;\n"
+                    + "  }\n"
+                    + "  ao=clamp(1.0-1.4*ao,0.15,1.0);\n"
+                    + "  vec3 alb=mix(uColB*0.30,uColA,trap);\n"
+                    + "  vec3 vdir=normalize(ro-p);\n"
+                    + "  float fres=pow(1.0-max(dot(n,vdir),0.0),2.6);\n"
+                    + "  vec3 hv=normalize(ld+vdir);\n"
+                    + "  float spec=pow(max(dot(n,hv),0.0),36.0)*0.9;\n"
+                    + "  col=alb*(0.30+1.45*dif)*ao+spec*uColC*1.6*ao"
+                    + "+fres*uColA*0.8;\n"
+                    + "  float fog=1.0-exp(-0.16*max(dO-1.5,0.0));\n"
+                    + "  col=mix(col,bg,fog*0.55);\n"
+                    + " }\n"
+                    + " col+=uColA*exp(-length(uv)*1.4)*0.10;\n"
+                    + " gl_FragColor=vec4(col,1.0);\n"
+                    + "}\n";
+    // Julia escape-time with smooth colouring + orbit-trap interior
+    // (jzelos technique), colours from theme stops, feedback trails
+    // applied by the caller through the feedback targets.
+    private static final String FRAG_JULIA =
+            "precision highp float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform vec2 uC;\n"
+                    + "uniform float uZoom;\n"
+                    + "uniform vec2 uCenter;\n"
+                    + "uniform float uAlpha;\n"
+                    + "uniform vec3 uColA;\n"
+                    + "uniform vec3 uColB;\n"
+                    + "uniform vec3 uColC;\n"
+                    + "vec3 pal(float t){\n"
+                    + " float x=clamp(t,0.0,1.0)*2.0;\n"
+                    + " if(x<1.0) return mix(uColA,uColB,x);\n"
+                    + " return mix(uColB,uColC,x-1.0);\n"
+                    + "}\n"
+                    + "void main(){\n"
+                    + " vec2 uv=(vUv-0.5)*2.0;\n"
+                    + " uv.x*=uRes.x/max(uRes.y,1.0);\n"
+                    + " vec2 z=uv/uZoom+uCenter;\n"
+                    + " vec2 dz=vec2(1.0,0.0);\n"
+                    + " bool escaped=false;\n"
+                    + " float smoothIter=160.0;\n"
+                    + " float trap2=dot(z,z);\n"
+                    + " for(int i=0;i<160;i++){\n"
+                    + "  vec2 nz=vec2(z.x*z.x-z.y*z.y,z.x*z.y*2.0)+uC;\n"
+                    + "  dz=vec2(2.0*(z.x*dz.x-z.y*dz.y),2.0*(z.x*dz.y+z.y*dz.x));\n"
+                    + "  z=nz;\n"
+                    + "  float mag2=dot(z,z);\n"
+                    + "  trap2=min(trap2,mag2);\n"
+                    + "  if(mag2>4.0){\n"
+                    + "   float logZn=0.5*log(mag2);\n"
+                    + "   float nu=log(logZn/log(2.0))/log(2.0);\n"
+                    + "   smoothIter=float(i)+1.0-nu;\n"
+                    + "   escaped=true;\n"
+                    + "   break;\n"
+                    + "  }\n"
+                    + " }\n"
+                    + " vec3 color;\n"
+                    + " if(!escaped){\n"
+                    + "  float t=fract(sqrt(trap2)*1.6+uTime*0.01+0.5);\n"
+                    + "  color=pal(t)*0.65;\n"
+                    + " } else {\n"
+                    + "  float t=fract(smoothIter*0.015+uTime*0.01);\n"
+                    + "  color=pal(t);\n"
+                    + "  float zMag=length(z);\n"
+                    + "  float dzMag=max(length(dz),1e-6);\n"
+                    + "  float de=0.5*zMag*log(max(zMag,1.0001))/dzMag;\n"
+                    + "  float pixelSize=1.0/(uZoom*max(uRes.y,1.0));\n"
+                    + "  float edge=clamp(de/pixelSize,0.0,1.0);\n"
+                    + "  color*=mix(0.35,1.0,edge);\n"
+                    + " }\n"
+                    + " gl_FragColor=vec4(color,uAlpha);\n"
+                    + "}\n";
+
+    // Corkscrew warp tunnel (stefanbocane technique): rotating
+    // spiral rays with radial falloff over a nebula fbm tint.
+    private static final String FRAG_WARP =
+            "precision mediump float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uEnergy;\n"
+                    + "uniform float uBeat;\n"
+                    + "uniform vec3 uColA;\n"
+                    + "uniform vec3 uColB;\n"
+                    + "float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }\n"
+                    + "float noise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p);"
+                    + " f=f*f*(3.0-2.0*f);"
+                    + " return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),"
+                    + " mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y); }\n"
+                    + "float fbm(vec2 p){ float v=0.0; float a=0.5;"
+                    + " for(int i=0;i<4;i++){ v+=a*noise(p); p*=2.03; a*=0.5; } return v; }\n"
+                    + "void main(){\n"
+                    + " vec2 asp=vec2(uRes.x/max(uRes.y,1.0),1.0);\n"
+                    + " vec2 c=vec2(0.5,0.5)*asp;\n"
+                    + " vec2 d=(vUv*asp-c)*2.0;\n"
+                    + " float r=length(d);\n"
+                    + " float ang=atan(d.y,d.x);\n"
+                    + " float spin=uTime*(0.7+uEnergy*1.8);\n"
+                    + " float twist=ang*3.0+log(max(r,0.02))*5.0-spin;\n"
+                    + " float ray=pow(0.5+0.5*sin(twist*6.0),3.0);\n"
+                    + " float ray2=pow(0.5+0.5*sin(twist*11.0+1.7),6.0);\n"
+                    + " float neb=fbm(d*2.5+vec2(sin(spin*0.3),cos(spin*0.23)));\n"
+                    + " vec3 col=mix(uColB,uColA,clamp(neb*1.6-0.25,0.0,1.0))*0.35;\n"
+                    + " col+=uColA*ray*exp(-r*1.1)*(0.35+0.75*uEnergy);\n"
+                    + " col+=uColB*ray2*exp(-r*0.7)*0.5;\n"
+                    + " col+=uColA*exp(-r*5.0)*(0.5+uBeat*1.2);\n"
+                    + " gl_FragColor=vec4(col,1.0);\n"
+                    + "}\n";
 
     private static final String TAG = "SpectrumRenderer";
     private static final int BARS = SpectrumAudioProcessor.BARS;
@@ -166,7 +575,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private final SpectrumSource source;
 
     private int lastTheme = -1;
-    private final float[][] stops = new float[3][3];
+    private final float[][] stops = new float[24][3];
+    private int stopCount = 3;
+    private boolean stopsQuantized;
+    private final float[] bgRgb = new float[3];
     private final byte[] lut = new byte[256 * 4];
     private final float[] grad = new float[3];
     private final float[] gradB = new float[3];
@@ -183,6 +595,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private long lastHistUpd;
 
     private final float[] waveScratch = new float[2048];
+    private final float[] stereoScratch = new float[2048];
     private final float[] vuScratch = new float[4];
     private final float[] vuDispPeak = {-60f, -60f};
     private final float[] vuDispRms = {-60f, -60f};
@@ -213,6 +626,130 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     private int progColor;
     private int progTex;
+    private int progFb;
+    private int aPosFb = -1;
+    private int aUvFb = -1;
+    private int uTexFbLoc = -1;
+    private int uAlphaLoc = -1;
+    private int progAurora;
+    private int progOrb;
+    private int progWarp;
+    private int progBulb;
+    private int aPosBu = -1;
+    private int aUvBu = -1;
+    private int uTimeBuLoc = -1;
+    private int uResBuLoc = -1;
+    private int uBassBuLoc = -1;
+    private int uMidBuLoc = -1;
+    private int uBeatBuLoc = -1;
+    private int uColABuLoc = -1;
+    private int uColBBuLoc = -1;
+    private int uColCBuLoc = -1;
+    private int progJulia;
+    private int aPosJ = -1;
+    private int aUvJ = -1;
+    private int uResJLoc = -1;
+    private int uTimeJLoc = -1;
+    private int uCLoc = -1;
+    private int uZoomLoc = -1;
+    private int uCenterJLoc = -1;
+    private int uAlphaJLoc = -1;
+    private int uColAJLoc = -1;
+    private int uColBJLoc = -1;
+    private int uColCJLoc = -1;
+    private float bulbTimeSec;
+    private float juliaTimeSec;
+    private int progBright;
+    private int aPosBr = -1;
+    private int aUvBr = -1;
+    private int uTexBrLoc = -1;
+    private int progBlur;
+    private int aPosBl = -1;
+    private int aUvBl = -1;
+    private int uTexBlLoc = -1;
+    private int uDirBlLoc = -1;
+    private int progComp;
+    private int aPosCp = -1;
+    private int aUvCp = -1;
+    private int uSceneCpLoc = -1;
+    private int uBloomCpLoc = -1;
+    private int bloomSceneFbo;
+    private int bloomSceneTex;
+    private int bloomFboA;
+    private int bloomTexA;
+    private int bloomFboB;
+    private int bloomTexB;
+    private int bloomW;
+    private int bloomH;
+    private int aPosW = -1;
+    private int aUvW = -1;
+    private int uTimeWLoc = -1;
+    private int uResWLoc = -1;
+    private int uEnergyWLoc = -1;
+    private int uBeatWLoc = -1;
+    private int uColAWLoc = -1;
+    private int uColBWLoc = -1;
+    private float warpTimeSec;
+    private int aPosO = -1;
+    private int aUvO = -1;
+    private int uTimeOLoc = -1;
+    private int uResOLoc = -1;
+    private int uBassOLoc = -1;
+    private int uOverallOLoc = -1;
+    private int uBeatOLoc = -1;
+    private int uRippleOLoc = -1;
+    private int uColALoc = -1;
+    private int uColBLoc = -1;
+    private float orbTimeSec;
+    private int aPosAu = -1;
+    private int aUvAu = -1;
+    private int uTimeAuLoc = -1;
+    private int uResAuLoc = -1;
+    private int uBassAuLoc = -1;
+    private int uOverallAuLoc = -1;
+    private int uMidAuLoc = -1;
+    private int uHighAuLoc = -1;
+    private int uBeatAuLoc = -1;
+    private int uRingAgeLoc = -1;
+    private int uRingAmpLoc = -1;
+    private int uVioletLoc = -1;
+    private final BeatDetector beatDetector = new BeatDetector();
+    private long beatLastMs;
+    private float beatFlash;
+    private float dropFlash;
+
+    private long nowMsForBeat() {
+        return System.nanoTime() / 1_000_000L;
+    }
+
+    private void updateBeat(long nowMs) {
+        float bass = 0;
+        for (int i = 0; i < 6 && i < BARS; i++) {
+            bass += smooth[i];
+        }
+        bass /= 6f;
+        float dt = beatLastMs == 0 ? 0.016f
+                : Math.min((nowMs - beatLastMs) / 1000f, 0.1f);
+        beatLastMs = nowMs;
+        BeatDetector.Event ev = beatDetector.update(bass, nowMs);
+        if (ev != null) {
+            beatPulse = Math.max(beatPulse,
+                    (float) Math.min(1.0, (ev.intensity - 1.3) / 1.4));
+            beatFlash = 1f;
+            if (ev.drop) {
+                dropFlash = 1f;
+            }
+            ringStartMs = nowMs;
+            ringAmp = ev.drop ? 1f : 0.55f;
+        }
+        beatPulse *= (float) Math.exp(-dt * 3.5);
+        beatFlash *= (float) Math.exp(-dt * 4.0);
+        dropFlash *= (float) Math.exp(-dt * 2.0);
+    }
+    private long auroraStartMs;
+    private long ringStartMs = -10_000L;
+    private float ringAmp;
+    private float beatPulse;
     private int aPosC = -1;
     private int aColC = -1;
     private int aUvC = -1;
@@ -244,11 +781,18 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         this(accent, transparent, source, null);
     }
 
+    private final int accentColor;
+
     public SpectrumRenderer(int accent, boolean transparent, SpectrumSource source,
                             VizSettings settings) {
         this.transparent = transparent;
         this.source = source;
         this.settings = settings != null ? settings : new VizSettings(0, null);
+        this.accentColor = accent;
+        applyAccent(accent);
+    }
+
+    private void applyAccent(int accent) {
         float r = ((accent >> 16) & 0xFF) / 255f;
         float g = ((accent >> 8) & 0xFF) / 255f;
         float b = (accent & 0xFF) / 255f;
@@ -260,6 +804,36 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         colHigh[1] = g + (1f - g) * 0.45f;
         colHigh[2] = b + (1f - b) * 0.45f;
         colHigh[3] = 1f;
+    }
+
+    // Average-color accent from the current artwork (PLAN: colors from
+    // the track art instead of the fixed accent while artwork shows).
+    private void applyArtworkAccent(android.graphics.Bitmap bmp) {
+        try {
+            android.graphics.Bitmap small =
+                    android.graphics.Bitmap.createScaledBitmap(bmp, 8, 8, true);
+            int[] px = new int[64];
+            small.getPixels(px, 0, 8, 0, 0, 8, 8);
+            if (small != bmp) {
+                small.recycle();
+            }
+            long sr = 0;
+            long sg = 0;
+            long sb = 0;
+            for (int p : px) {
+                sr += (p >> 16) & 0xFF;
+                sg += (p >> 8) & 0xFF;
+                sb += p & 0xFF;
+            }
+            int n = Math.max(1, px.length);
+            int r = (int) (sr / n);
+            int g = (int) (sg / n);
+            int b = (int) (sb / n);
+            if (r + g + b > 24) {
+                applyAccent(0xFF000000 | (r << 16) | (g << 8) | b);
+            }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     public VizSettings settings() {
@@ -323,6 +897,99 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             aUvT = GLES20.glGetAttribLocation(progTex, "aUv");
             uTexLoc = GLES20.glGetUniformLocation(progTex, "uTex");
             uDimLoc = GLES20.glGetUniformLocation(progTex, "uDim");
+        }
+        progFb = linkProgram(VERT_TEX, FRAG_FB);
+        if (progFb != 0) {
+            aPosFb = GLES20.glGetAttribLocation(progFb, "aPos");
+            aUvFb = GLES20.glGetAttribLocation(progFb, "aUv");
+            uTexFbLoc = GLES20.glGetUniformLocation(progFb, "uTex");
+            uAlphaLoc = GLES20.glGetUniformLocation(progFb, "uAlpha");
+        }
+        progAurora = linkProgram(VERT_TEX, FRAG_AURORA);
+        if (progAurora != 0) {
+            aPosAu = GLES20.glGetAttribLocation(progAurora, "aPos");
+            aUvAu = GLES20.glGetAttribLocation(progAurora, "aUv");
+            uTimeAuLoc = GLES20.glGetUniformLocation(progAurora, "uTime");
+            uResAuLoc = GLES20.glGetUniformLocation(progAurora, "uRes");
+            uBassAuLoc = GLES20.glGetUniformLocation(progAurora, "uBass");
+            uOverallAuLoc = GLES20.glGetUniformLocation(progAurora, "uOverall");
+            uMidAuLoc = GLES20.glGetUniformLocation(progAurora, "uMid");
+            uHighAuLoc = GLES20.glGetUniformLocation(progAurora, "uHigh");
+            uBeatAuLoc = GLES20.glGetUniformLocation(progAurora, "uBeat");
+            uRingAgeLoc = GLES20.glGetUniformLocation(progAurora, "uRingAge");
+            uRingAmpLoc = GLES20.glGetUniformLocation(progAurora, "uRingAmp");
+            uVioletLoc = GLES20.glGetUniformLocation(progAurora, "uViolet");
+        }
+        progOrb = linkProgram(VERT_TEX, FRAG_ORB);
+        if (progOrb != 0) {
+            aPosO = GLES20.glGetAttribLocation(progOrb, "aPos");
+            aUvO = GLES20.glGetAttribLocation(progOrb, "aUv");
+            uTimeOLoc = GLES20.glGetUniformLocation(progOrb, "uTime");
+            uResOLoc = GLES20.glGetUniformLocation(progOrb, "uRes");
+            uBassOLoc = GLES20.glGetUniformLocation(progOrb, "uBass");
+            uOverallOLoc = GLES20.glGetUniformLocation(progOrb, "uOverall");
+            uBeatOLoc = GLES20.glGetUniformLocation(progOrb, "uBeat");
+            uRippleOLoc = GLES20.glGetUniformLocation(progOrb, "uRipple");
+            uColALoc = GLES20.glGetUniformLocation(progOrb, "uColA");
+            uColBLoc = GLES20.glGetUniformLocation(progOrb, "uColB");
+        }
+        progWarp = linkProgram(VERT_TEX, FRAG_WARP);
+        if (progWarp != 0) {
+            aPosW = GLES20.glGetAttribLocation(progWarp, "aPos");
+            aUvW = GLES20.glGetAttribLocation(progWarp, "aUv");
+            uTimeWLoc = GLES20.glGetUniformLocation(progWarp, "uTime");
+            uResWLoc = GLES20.glGetUniformLocation(progWarp, "uRes");
+            uEnergyWLoc = GLES20.glGetUniformLocation(progWarp, "uEnergy");
+            uBeatWLoc = GLES20.glGetUniformLocation(progWarp, "uBeat");
+            uColAWLoc = GLES20.glGetUniformLocation(progWarp, "uColA");
+            uColBWLoc = GLES20.glGetUniformLocation(progWarp, "uColB");
+        }
+        progBulb = linkProgram(VERT_TEX, FRAG_BULB);
+        if (progBulb != 0) {
+            aPosBu = GLES20.glGetAttribLocation(progBulb, "aPos");
+            aUvBu = GLES20.glGetAttribLocation(progBulb, "aUv");
+            uTimeBuLoc = GLES20.glGetUniformLocation(progBulb, "uTime");
+            uResBuLoc = GLES20.glGetUniformLocation(progBulb, "uRes");
+            uBassBuLoc = GLES20.glGetUniformLocation(progBulb, "uBass");
+            uMidBuLoc = GLES20.glGetUniformLocation(progBulb, "uMid");
+            uBeatBuLoc = GLES20.glGetUniformLocation(progBulb, "uBeat");
+            uColABuLoc = GLES20.glGetUniformLocation(progBulb, "uColA");
+            uColBBuLoc = GLES20.glGetUniformLocation(progBulb, "uColB");
+            uColCBuLoc = GLES20.glGetUniformLocation(progBulb, "uColC");
+        }
+        progJulia = linkProgram(VERT_TEX, FRAG_JULIA);
+        if (progJulia != 0) {
+            aPosJ = GLES20.glGetAttribLocation(progJulia, "aPos");
+            aUvJ = GLES20.glGetAttribLocation(progJulia, "aUv");
+            uResJLoc = GLES20.glGetUniformLocation(progJulia, "uRes");
+            uTimeJLoc = GLES20.glGetUniformLocation(progJulia, "uTime");
+            uCLoc = GLES20.glGetUniformLocation(progJulia, "uC");
+            uZoomLoc = GLES20.glGetUniformLocation(progJulia, "uZoom");
+            uCenterJLoc = GLES20.glGetUniformLocation(progJulia, "uCenter");
+            uAlphaJLoc = GLES20.glGetUniformLocation(progJulia, "uAlpha");
+            uColAJLoc = GLES20.glGetUniformLocation(progJulia, "uColA");
+            uColBJLoc = GLES20.glGetUniformLocation(progJulia, "uColB");
+            uColCJLoc = GLES20.glGetUniformLocation(progJulia, "uColC");
+        }
+        progBright = linkProgram(VERT_TEX, FRAG_BRIGHT);
+        if (progBright != 0) {
+            aPosBr = GLES20.glGetAttribLocation(progBright, "aPos");
+            aUvBr = GLES20.glGetAttribLocation(progBright, "aUv");
+            uTexBrLoc = GLES20.glGetUniformLocation(progBright, "uTex");
+        }
+        progBlur = linkProgram(VERT_TEX, FRAG_BLUR);
+        if (progBlur != 0) {
+            aPosBl = GLES20.glGetAttribLocation(progBlur, "aPos");
+            aUvBl = GLES20.glGetAttribLocation(progBlur, "aUv");
+            uTexBlLoc = GLES20.glGetUniformLocation(progBlur, "uTex");
+            uDirBlLoc = GLES20.glGetUniformLocation(progBlur, "uDir");
+        }
+        progComp = linkProgram(VERT_TEX, FRAG_COMPOSITE);
+        if (progComp != 0) {
+            aPosCp = GLES20.glGetAttribLocation(progComp, "aPos");
+            aUvCp = GLES20.glGetAttribLocation(progComp, "aUv");
+            uSceneCpLoc = GLES20.glGetUniformLocation(progComp, "uScene");
+            uBloomCpLoc = GLES20.glGetUniformLocation(progComp, "uBloom");
         }
         int[] ids = new int[5];
         GLES20.glGenBuffers(5, ids, 0);
@@ -458,11 +1125,82 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     }
 
     private void buildStops(int style) {
-        int[] pal = PALETTES[style % PALETTES.length];
-        for (int s = 0; s < 3; s++) {
-            stops[s][0] = ((pal[s] >> 16) & 0xFF) / 255f;
-            stops[s][1] = ((pal[s] >> 8) & 0xFF) / 255f;
-            stops[s][2] = (pal[s] & 0xFF) / 255f;
+        if (style < PALETTES.length) {
+            int[] pal = PALETTES[style];
+            for (int s = 0; s < 3; s++) {
+                stops[s][0] = ((pal[s] >> 16) & 0xFF) / 255f;
+                stops[s][1] = ((pal[s] >> 8) & 0xFF) / 255f;
+                stops[s][2] = (pal[s] & 0xFF) / 255f;
+            }
+            stopCount = 3;
+            stopsQuantized = false;
+            bgRgb[0] = stops[0][0];
+            bgRgb[1] = stops[0][1];
+            bgRgb[2] = stops[0][2];
+        } else if (style == 10) {
+            // pulseviz spectrogram3d palette: black -> blue -> magenta
+            // -> yellow -> white (stop positions approximated uniform).
+            stopCount = PULSEVIZ_PALETTE.length;
+            for (int k = 0; k < stopCount; k++) {
+                int rgb = PULSEVIZ_PALETTE[k];
+                stops[k][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[k][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[k][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = false;
+            bgRgb[0] = stops[0][0];
+            bgRgb[1] = stops[0][1];
+            bgRgb[2] = stops[0][2];
+        } else if (style == 9) {
+            // Cyan-to-pink ramp (screenshot palette), dark stops first
+            // so silence stays dark in texture modes.
+            stopCount = CYANPINK_PALETTE.length + 2;
+            for (int k = 0; k < stopCount; k++) {
+                int rgb = k < 2 ? WINAMP_PALETTE[k] : CYANPINK_PALETTE[k - 2];
+                stops[k][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[k][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[k][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = false;
+            bgRgb[0] = stops[0][0];
+            bgRgb[1] = stops[0][1];
+            bgRgb[2] = stops[0][2];
+        } else if (style == 8) {
+            // Voiceprint (TinyVis) palette: black -> purple -> orange
+            // -> yellow -> white, stretched over the value range.
+            stopCount = TINY_FULL.length;
+            for (int k = 0; k < stopCount; k++) {
+                int rgb = TINY_FULL[k];
+                stops[k][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[k][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[k][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = false;
+            bgRgb[0] = stops[0][0];
+            bgRgb[1] = stops[0][1];
+            bgRgb[2] = stops[0][2];
+        } else {
+            // Winamp palette stretched over the value range: 5
+            // GRADIENT descends 17->2 (green to red), 6 FIRE ascends
+            // 2->18 (red to white), 7 SOLID = gradient steps.
+            int from = style == 6 ? 2 : WINAMP_PALETTE_SPEC_BOTTOM;
+            int to = style == 6 ? 18 : 2;
+            int rampLen = Math.abs(to - from) + 1;
+            // Two dark palette stops first so silence stays dark
+            // instead of taking the ramp's first colour.
+            stopCount = rampLen + 2;
+            for (int k = 0; k < stopCount; k++) {
+                int rgb = k < 2 ? WINAMP_PALETTE[k]
+                        : WINAMP_PALETTE[from < to ? from + (k - 2) : from - (k - 2)];
+                stops[k][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[k][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[k][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = style == 7;
+            int bg = WINAMP_PALETTE[0];
+            bgRgb[0] = ((bg >> 16) & 0xFF) / 255f;
+            bgRgb[1] = ((bg >> 8) & 0xFF) / 255f;
+            bgRgb[2] = (bg & 0xFF) / 255f;
         }
         for (int i = 0; i < 256; i++) {
             gradient(i / 255f, grad);
@@ -475,21 +1213,18 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     private void gradient(float t, float[] out) {
         float c = t < 0f ? 0f : t > 1f ? 1f : t;
-        float[] a;
-        float[] b;
-        float f;
-        if (c < 0.5f) {
-            a = stops[0];
-            b = stops[1];
-            f = c * 2f;
-        } else {
-            a = stops[1];
-            b = stops[2];
-            f = (c - 0.5f) * 2f;
+        if (stopCount <= 1) {
+            out[0] = stops[0][0];
+            out[1] = stops[0][1];
+            out[2] = stops[0][2];
+            return;
         }
-        out[0] = a[0] + (b[0] - a[0]) * f;
-        out[1] = a[1] + (b[1] - a[1]) * f;
-        out[2] = a[2] + (b[2] - a[2]) * f;
+        float pos = c * (stopCount - 1);
+        int i = Math.min((int) pos, stopCount - 2);
+        float f = stopsQuantized ? 0f : pos - i;
+        out[0] = stops[i][0] + (stops[i + 1][0] - stops[i][0]) * f;
+        out[1] = stops[i][1] + (stops[i + 1][1] - stops[i][1]) * f;
+        out[2] = stops[i][2] + (stops[i + 1][2] - stops[i][2]) * f;
     }
 
     private void pushHist(float[] levels) {
@@ -553,6 +1288,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private void uploadArtworkIfPending() {
         android.graphics.Bitmap bmp = pendingArtwork;
         if (bmp == null) {
+            if (artTexReady) {
+                artTexReady = false;
+                applyAccent(accentColor);
+            }
             return;
         }
         pendingArtwork = null;
@@ -573,6 +1312,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         artBmpH = bmp.getHeight();
         artTexReady = true;
         artQuadDirty = true;
+        applyArtworkAccent(bmp);
     }
 
     /** Rebuilds the artwork quad UVs as a center-crop (cover) of the bitmap
@@ -668,7 +1408,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         VizMode vizMode = VizMode.byId(settings.mode);
         int styleParam = settings.styleOf(vizMode);
         boolean histTextureMode = vizMode == VizMode.SPECTRO
-                || vizMode == VizMode.TINYPRINT;
+                || vizMode == VizMode.TINYPRINT || vizMode == VizMode.FEEDBACK;
         boolean textureMode = histTextureMode
                 || vizMode == VizMode.AVS || vizMode == VizMode.MILK;
         if (vizMode == VizMode.TINYPRINT) {
@@ -691,7 +1431,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         } else if (vizMode.isClassic()) {
             GLES20.glClearColor(0f, 0f, 0f, 1f);
         } else {
-            GLES20.glClearColor(stops[0][0], stops[0][1], stops[0][2], 1f);
+            GLES20.glClearColor(bgRgb[0], bgRgb[1], bgRgb[2], 1f);
         }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         if (textureMode) {
@@ -724,10 +1464,19 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             }
         }
         lastMaxSmooth = maxSmooth;
+        updateBeat(nowMsForBeat());
         if (isIdle()) {
             drawnMode = vizMode.id;
             drawnStyle = styleParam;
             return;
+        }
+        boolean useBloom = settings.bloom && progComp != 0 && progBright != 0
+                && progBlur != 0;
+        if (useBloom) {
+            ensureBloomTargets();
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bloomSceneFbo);
+            GLES20.glViewport(0, 0, viewW, viewH);
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         }
         uploadArtworkIfPending();
         if (!textureMode) {
@@ -736,6 +1485,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         drawnMode = vizMode.id;
         drawnStyle = styleParam;
         vizMode.draw(this);
+        if (useBloom) {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+            compositeBloom();
+        }
     }
 
     void drawColored(int vi, int indexCount) {
@@ -743,6 +1496,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     }
 
     void drawColored(int vi, int indexCount, boolean soft) {
+        // Blend state is not owned by callers (feedback/orb passes
+        // disable it for their internal blends); always (re)enable
+        // here so soft sprites and alpha quads never lose blending
+        // after mode switches (that turned flame circles square).
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         buffer.position(0);
         buffer.put(verts, 0, vi);
         buffer.position(0);
@@ -797,26 +1556,125 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         return vi;
     }
 
+    private final float[] barsBot = new float[3];
+    private final float[] barsTop = new float[3];
+
+    // Continuous analogue of classicCellIndex(): the 24-color Winamp
+    // palette stretched over the bar (u: 0 at base, 1 at bar top;
+    // level: absolute bar height 0..1) with interpolation between
+    // neighbouring palette entries for smooth gradients.
+    private void winampBarsColor(int style, float u, float level, float[] out) {
+        float idx;
+        if (style == 5) {
+            // GRADIENT: absolute rows, green (17) at base to red (2) at full.
+            idx = WINAMP_PALETTE_SPEC_BOTTOM - (u * level) * 15f;
+        } else if (style == 6) {
+            // FIRE: relative to the bar top, brightest at the base.
+            idx = 2f + level * 16f * (1f - u);
+        } else {
+            // SOLID: one colour per bar, by absolute level.
+            idx = WINAMP_PALETTE_SPEC_BOTTOM - level * 15f;
+        }
+        winampPaletteAt(idx, out);
+    }
+
+    // Voiceprint ramp endpoints expanded from TINY_PRINT_STOPS:
+    // black, the four stops, white.
+    private static final int[] TINY_FULL = {
+            0x000000, 0x221D36, 0xFB7D00, 0xFFA042, 0xF2ED15, 0xFFFFFF};
+
+    private void voiceprintColor(float t, float[] out) {
+        rampAt(TINY_FULL, t, out);
+    }
+
+    // Cyan-to-pink ramp sampled from the reference screenshot palette.
+    private static final int[] CYANPINK_PALETTE = {
+            0x00D5FF, 0x3D7BFF, 0x9D4DFF, 0xFF5FD2};
+
+    private static final int[] PULSEVIZ_PALETTE = {
+            0x000000, 0x00007F, 0xFF00FF, 0xFFFF00, 0xFFFFFF};
+
+    private void rampAt(int[] palette, float t, float[] out) {
+        float c = t < 0f ? 0f : t > 1f ? 1f : t;
+        float pos = c * (palette.length - 1);
+        int i = Math.min((int) pos, palette.length - 2);
+        float f = pos - i;
+        int c0 = palette[i];
+        int c1 = palette[i + 1];
+        out[0] = (((c0 >> 16) & 0xFF) + (((c1 >> 16) & 0xFF) - ((c0 >> 16) & 0xFF)) * f) / 255f;
+        out[1] = (((c0 >> 8) & 0xFF) + (((c1 >> 8) & 0xFF) - ((c0 >> 8) & 0xFF)) * f) / 255f;
+        out[2] = (((c0 & 0xFF)) + (((c1 & 0xFF)) - ((c0 & 0xFF))) * f) / 255f;
+    }
+
+    private void winampPaletteAt(float idx, float[] out) {
+        if (idx < 0f) {
+            idx = 0f;
+        } else if (idx > WINAMP_PALETTE.length - 1) {
+            idx = WINAMP_PALETTE.length - 1;
+        }
+        int i0 = (int) idx;
+        int i1 = Math.min(i0 + 1, WINAMP_PALETTE.length - 1);
+        float f = idx - i0;
+        int c0 = WINAMP_PALETTE[i0];
+        int c1 = WINAMP_PALETTE[i1];
+        out[0] = (((c0 >> 16) & 0xFF) + (((c1 >> 16) & 0xFF) - ((c0 >> 16) & 0xFF)) * f) / 255f;
+        out[1] = (((c0 >> 8) & 0xFF) + (((c1 >> 8) & 0xFF) - ((c0 >> 8) & 0xFF)) * f) / 255f;
+        out[2] = (((c0 & 0xFF)) + (((c1 & 0xFF)) - ((c0 & 0xFF))) * f) / 255f;
+    }
+
     void drawBars() {
+        int style = settings.styleOf(VizMode.BARS);
+        boolean winamp = style >= 5;
         float x0All = -0.94f;
         float step = 1.88f / BARS;
         float baseY = -0.78f;
-        float maxH = 1.42f;
+        float maxH = 1.72f;
         int vi = 0;
         for (int i = 0; i < BARS; i++) {
-            float h = Math.max(smooth[i] * maxH, 0.012f);
+            float h = Math.max((float) Math.pow(smooth[i], 0.85) * maxH, 0.012f);
             float x0 = x0All + i * step + step * 0.09f;
             float x1 = x0All + (i + 1) * step - step * 0.09f;
-            float mix = smooth[i] * 0.55f;
-            float tr = colHigh[0] * (1 - mix) + 1f * mix;
-            float tg = colHigh[1] * (1 - mix) + 1f * mix;
-            float tb = colHigh[2] * (1 - mix) + 1f * mix;
+            float br;
+            float bg;
+            float bb;
+            float tr;
+            float tg;
+            float tb;
+            if (winamp) {
+                if (style == 8) {
+                    voiceprintColor(0f, barsBot);
+                    voiceprintColor(smooth[i], barsTop);
+                } else if (style == 9) {
+                    rampAt(CYANPINK_PALETTE, 0f, barsBot);
+                    rampAt(CYANPINK_PALETTE, smooth[i], barsTop);
+                } else if (style == 10) {
+                    rampAt(PULSEVIZ_PALETTE, 0f, barsBot);
+                    rampAt(PULSEVIZ_PALETTE, smooth[i], barsTop);
+                } else {
+                    winampBarsColor(style, 0f, smooth[i], barsBot);
+                    winampBarsColor(style, 1f, smooth[i], barsTop);
+                }
+                br = barsBot[0];
+                bg = barsBot[1];
+                bb = barsBot[2];
+                tr = barsTop[0];
+                tg = barsTop[1];
+                tb = barsTop[2];
+            } else {
+                br = colLow[0];
+                bg = colLow[1];
+                bb = colLow[2];
+                float mix = smooth[i] * 0.55f;
+                tr = colHigh[0] * (1 - mix) + 1f * mix;
+                tg = colHigh[1] * (1 - mix) + 1f * mix;
+                tb = colHigh[2] * (1 - mix) + 1f * mix;
+            }
             vi = quad(vi, x0, baseY, x1, baseY + h,
-                    colLow[0], colLow[1], colLow[2], 1f, tr, tg, tb, 1f);
+                    br, bg, bb, 1f, tr, tg, tb, 1f);
             float ra = 0.05f + smooth[i] * 0.25f;
             vi = quad(vi, x0, baseY - h * 0.38f, x1, baseY,
-                    colLow[0], colLow[1], colLow[2], ra, tr, tg, tb, ra);
-            float py = baseY + peaks[i] * maxH;
+                    br, bg, bb, ra, tr, tg, tb, ra);
+            float py = baseY + (float) Math.pow(peaks[i], 0.85) * maxH;
             vi = quad(vi, x0, py, x1, py + 0.014f,
                     1f, 1f, 1f, 0.85f, 1f, 1f, 1f, 0.85f);
         }
@@ -829,7 +1687,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 : Math.min((nowMs - lastFlameMs) / 1000f, 0.05f);
         lastFlameMs = nowMs;
         float baseY = -0.78f;
-        float maxH = 1.42f;
+        float maxH = 1.72f;
         float step = 1.88f / BARS;
         // Spawn from bar tops, rate proportional to level.
         for (int i = 0; i < BARS; i++) {
@@ -838,7 +1696,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 emitAcc[i] -= 1f;
                 int p = flameAlive++;
                 float cx = -0.94f + (i + 0.5f) * step;
-                float top = baseY + smooth[i] * maxH;
+                float top = baseY + (float) Math.pow(smooth[i], 0.85) * maxH;
                 fX[p] = cx + (flameRand.nextFloat() - 0.5f) * step * 0.7f;
                 fY[p] = top;
                 fVx[p] = (flameRand.nextFloat() - 0.5f) * 0.06f;
@@ -871,15 +1729,36 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             fX[p] += fVx[p] * dt;
             fY[p] += fVy[p] * dt;
         }
+        int flameStyle = settings.styleOf(VizMode.FLAME);
+        boolean flameWinamp = flameStyle >= 5;
         int vi = 0;
         // Dim bars under the flames for structure.
         for (int i = 0; i < BARS; i++) {
-            float h = Math.max(smooth[i] * maxH, 0.012f);
+            float h = Math.max((float) Math.pow(smooth[i], 0.85) * maxH, 0.012f);
             float x0 = -0.94f + i * step + step * 0.09f;
             float x1 = -0.94f + (i + 1) * step - step * 0.09f;
-            vi = quad(vi, x0, baseY, x1, baseY + h,
-                    colLow[0], colLow[1], colLow[2], 0.35f,
-                    colHigh[0], colHigh[1], colHigh[2], 0.35f);
+            if (flameWinamp) {
+                if (flameStyle == 8) {
+                    voiceprintColor(0f, barsBot);
+                    voiceprintColor(smooth[i], barsTop);
+                } else if (flameStyle == 9) {
+                    rampAt(CYANPINK_PALETTE, 0f, barsBot);
+                    rampAt(CYANPINK_PALETTE, smooth[i], barsTop);
+                } else if (flameStyle == 10) {
+                    rampAt(PULSEVIZ_PALETTE, 0f, barsBot);
+                    rampAt(PULSEVIZ_PALETTE, smooth[i], barsTop);
+                } else {
+                    winampBarsColor(flameStyle, 0f, smooth[i], barsBot);
+                    winampBarsColor(flameStyle, 1f, smooth[i], barsTop);
+                }
+                vi = quad(vi, x0, baseY, x1, baseY + h,
+                        barsBot[0], barsBot[1], barsBot[2], 0.35f,
+                        barsTop[0], barsTop[1], barsTop[2], 0.35f);
+            } else {
+                vi = quad(vi, x0, baseY, x1, baseY + h,
+                        colLow[0], colLow[1], colLow[2], 0.35f,
+                        colHigh[0], colHigh[1], colHigh[2], 0.35f);
+            }
         }
         drawColored(vi, -1);
         vi = 0;
@@ -894,11 +1773,30 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 float lifeCurve = (float) Math.sin(Math.PI * clamp01(ageFrac * 1.05f));
                 float sizeGrow = (float) Math.pow(Math.sin(Math.PI
                         * clamp01(ageFrac * 1.1f)), 0.7);
-                float s = fSize[p] * (0.4f + sizeGrow) * scalePass;
+                float s = fSize[p] * (0.55f + sizeGrow) * scalePass;
                 float r;
                 float g;
                 float b;
-                if (ageFrac < 0.35f) {
+                if (flameWinamp) {
+                    if (flameStyle == 8) {
+                        // Voiceprint: hot/young = white-yellow, old = purple.
+                        voiceprintColor(1f - ageFrac, barsBot);
+                    } else if (flameStyle == 9) {
+                        rampAt(CYANPINK_PALETTE, 1f - ageFrac, barsBot);
+                    } else if (flameStyle == 10) {
+                        rampAt(PULSEVIZ_PALETTE, 1f - ageFrac, barsBot);
+                    } else {
+                        winampBarsColor(flameStyle, ageFrac, 1f, barsBot);
+                        if (flameStyle == 7) {
+                            // SOLID: pure palette steps, no interpolation.
+                            float idx = Math.round(WINAMP_PALETTE_SPEC_BOTTOM - ageFrac * 15f);
+                            winampPaletteAt(idx, barsBot);
+                        }
+                    }
+                    r = barsBot[0];
+                    g = barsBot[1];
+                    b = barsBot[2];
+                } else if (ageFrac < 0.35f) {
                     float t = ageFrac / 0.35f;
                     r = 1f;
                     g = 0.96f - 0.18f * t;
@@ -921,6 +1819,35 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             }
         }
         drawColored(vi, -1, true);
+        drawShockwaveRings(nowMs);
+    }
+
+    // Expanding teal rings on beat/drop events (shared beat state
+    // from updateBeat); age from ringStartMs, amplitude from ringAmp.
+    private void drawShockwaveRings(long nowMs) {
+        float age = (nowMs - ringStartMs) / 1000f;
+        if (age < 0f || age > 1.6f || ringAmp <= 0f) {
+            return;
+        }
+        float radius = 0.06f + age * 0.55f;
+        float alpha = (1f - age / 1.6f) * ringAmp * 0.8f;
+        if (alpha <= 0f) {
+            return;
+        }
+        int segs = 48;
+        int vi = 0;
+        float asp = viewW > 0 && viewH > 0 ? (float) viewH / viewW : 0.625f;
+        for (int i = 0; i < segs; i++) {
+            float a0 = i / (float) segs * (float) (Math.PI * 2.0);
+            float a1 = (i + 1) / (float) segs * (float) (Math.PI * 2.0);
+            float x0 = (float) Math.cos(a0) * radius * asp;
+            float y0 = (float) Math.sin(a0) * radius + 0.05f;
+            float x1 = (float) Math.cos(a1) * radius * asp;
+            float y1 = (float) Math.sin(a1) * radius + 0.05f;
+            vi = segQuad(vi, x0, y0, x1, y1, 0.1f, 0.7f, 0.65f, alpha,
+                    0.1f, 0.7f, 0.65f, alpha, 0.004f);
+        }
+        drawColored(vi, -1);
     }
 
     void drawCurve() {
@@ -940,7 +1867,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             curvePts[i] = clamp01(v);
         }
         float baseY = -0.78f;
-        float maxH = 1.42f;
+        float maxH = 1.72f;
         gradient(0f, gradB);
         float botR = gradB[0] * 0.7f;
         float botG = gradB[1] * 0.7f;
@@ -972,6 +1899,157 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     r0, g0, b0, 0.85f, r1, g1, b1, 0.85f);
         }
         drawColored(vi, -1);
+    }
+
+    private int fbFboA;
+    private int fbTexA;
+    private int fbFboB;
+    private int fbTexB;
+    private int fbQuadVbo;
+    private int fbW2;
+    private int fbH2;
+    private boolean fbFlip;
+
+    private void ensureFeedbackTarget() {
+        if (fbTexA != 0 && fbW2 == viewW && fbH2 == viewH) {
+            return;
+        }
+        int[] ids = new int[2];
+        GLES20.glGenTextures(2, ids, 0);
+        GLES20.glGenFramebuffers(2, fbIdsScratch, 0);
+        fbTexA = ids[0];
+        fbTexB = ids[1];
+        fbFboA = fbIdsScratch[0];
+        fbFboB = fbIdsScratch[1];
+        int w = Math.max(1, viewW);
+        int h = Math.max(1, viewH);
+        setupFeedbackTarget(fbFboA, fbTexA, w, h);
+        setupFeedbackTarget(fbFboB, fbTexB, w, h);
+        fbW2 = w;
+        fbH2 = h;
+        if (fbQuadVbo == 0) {
+            float zoom = 1.002f;
+            float shiftY = 0.008f;
+            float[] q = {
+                    -zoom, -zoom + shiftY, 0f, 0f,
+                    zoom, -zoom + shiftY, 1f, 0f,
+                    zoom, zoom + shiftY, 1f, 1f,
+                    -zoom, -zoom + shiftY, 0f, 0f,
+                    zoom, zoom + shiftY, 1f, 1f,
+                    -zoom, zoom + shiftY, 0f, 1f};
+            java.nio.FloatBuffer qbuf = ByteBuffer.allocateDirect(q.length * 4)
+                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+            qbuf.put(q);
+            qbuf.position(0);
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, fbQuadVbo = createBuffer());
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, q.length * 4, qbuf,
+                    GLES20.GL_STATIC_DRAW);
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        }
+    }
+
+    private final int[] fbIdsScratch = new int[2];
+
+    private int createBuffer() {
+        int[] ids = new int[1];
+        GLES20.glGenBuffers(1, ids, 0);
+        return ids[0];
+    }
+
+    private void setupFeedbackTarget(int fbo, int tex, int w, int h) {
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER,
+                GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER,
+                GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S,
+                GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T,
+                GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
+                w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+        GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER,
+                GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, tex, 0);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+    }
+
+    // Feedback smear over the spectrogram (PLAN: MilkDrop-style
+    // feedback blur in GL): previous frame is redrawn decayed and
+    // shifted into an FBO, the live spectrogram is blended over it
+    // with a small alpha, then the result is presented. Ping-pong
+    // targets avoid feedback loops.
+    private final int[] fbBindingScratch = new int[1];
+
+    void drawFeedback() {
+        // Present into whatever is currently bound (the bloom scene
+        // FBO when bloom is on, the default framebuffer otherwise);
+        // binding 0 here made the bloom composite draw an empty
+        // scene over the feedback result (mode 14 looked empty).
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        ensureFeedbackTarget();
+        if (fbTexA == 0 || fbQuadVbo == 0 || progFb == 0) {
+            drawSpectro();
+            return;
+        }
+        int srcTex = fbFlip ? fbTexB : fbTexA;
+        int dstFbo = fbFlip ? fbFboA : fbFboB;
+        int dstTex = fbFlip ? fbTexA : fbTexB;
+        fbFlip = !fbFlip;
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, dstFbo);
+        GLES20.glViewport(0, 0, fbW2, fbH2);
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 0.98f);
+        bindTexQuad(fbQuadVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glUseProgram(progFb);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
+        GLES20.glUniform1i(uTexFbLoc, 0);
+        GLES20.glUniform1f(uAlphaLoc, 0.15f);
+        bindTexQuad(texVbo, aPosFb, aUvFb);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosFb, aUvFb);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUseProgram(progTex);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
+        GLES20.glViewport(0, 0, viewW, viewH);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dstTex);
+        GLES20.glUniform1f(uDimLoc, 1f);
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        GLES20.glUseProgram(0);
+    }
+
+    private void bindTexQuad(int vbo) {
+        bindTexQuad(vbo, aPosT, aUvT);
+    }
+
+    private void bindTexQuad(int vbo, int posLoc, int uvLoc) {
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo);
+        GLES20.glEnableVertexAttribArray(posLoc);
+        GLES20.glVertexAttribPointer(posLoc, 2, GLES20.GL_FLOAT, false, 16, 0);
+        GLES20.glEnableVertexAttribArray(uvLoc);
+        GLES20.glVertexAttribPointer(uvLoc, 2, GLES20.GL_FLOAT, false, 16, 8);
+    }
+
+    private void unbindTexQuad() {
+        unbindTexQuad(aPosT, aUvT);
+    }
+
+    private void unbindTexQuad(int posLoc, int uvLoc) {
+        GLES20.glDisableVertexAttribArray(posLoc);
+        GLES20.glDisableVertexAttribArray(uvLoc);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
     }
 
     void drawSpectro() {
@@ -1454,7 +2532,1147 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glUseProgram(0);
     }
 
+    // Vectorscope (Lissajous): X = L-R, Y = L+R of the newest stereo
+    // samples; newest points brightest, theme gradient by intensity.
+    void drawVector() {
+        float aspect = viewW > 0 ? (float) viewH / viewW : 1f;
+        float sr = stops[1][0];
+        float sg = stops[1][1];
+        float sb = stops[1][2];
+        int vi = 0;
+        float t = 0.004f;
+        vi = quad(vi, -0.88f, -t, 0.88f, t, sr, sg, sb, 0.25f, sr, sg, sb, 0.25f);
+        vi = quad(vi, -t, -0.88f, t, 0.88f, sr, sg, sb, 0.25f, sr, sg, sb, 0.25f);
+        vi = quad(vi, -0.88f, 0.88f - t, 0.88f, 0.88f, sr, sg, sb, 0.25f, sr, sg, sb, 0.25f);
+        vi = quad(vi, -0.88f, -0.88f, 0.88f, -0.88f + t, sr, sg, sb, 0.25f, sr, sg, sb, 0.25f);
+        vi = quad(vi, -0.88f, -0.88f, -0.88f + t, 0.88f, sr, sg, sb, 0.25f, sr, sg, sb, 0.25f);
+        vi = quad(vi, 0.88f - t, -0.88f, 0.88f, 0.88f, sr, sg, sb, 0.25f, sr, sg, sb, 0.25f);
+        drawColored(vi, -1);
+        vi = 0;
+        if (PlaybackService.copyStereoWaveform(stereoScratch)) {
+            int frames = stereoScratch.length / 2;
+            float peak = 0f;
+            for (int i = 0; i < frames; i++) {
+                float amp = (Math.abs(stereoScratch[2 * i])
+                        + Math.abs(stereoScratch[2 * i + 1])) * 0.5f;
+                if (amp > peak) {
+                    peak = amp;
+                }
+            }
+            // AGC like the spectrum peakRef: quiet passages fill the frame.
+            float gain = peak > 1e-4f ? Math.min(6f, 0.85f / peak) : 1f;
+            if (gain < 1f) {
+                gain = 1f;
+            }
+            // Continuous trace (like an analog scope): thick segment
+            // quads between consecutive samples instead of point
+            // sprites, which rasterize as tiny squares.
+            float halfW = 0.0035f;
+            float prevX = 0f;
+            float prevY = 0f;
+            float prevR = 0f;
+            float prevG = 0f;
+            float prevB = 0f;
+            float prevA = 0f;
+            for (int i = 0; i < frames; i++) {
+                float l = stereoScratch[2 * i];
+                float r = stereoScratch[2 * i + 1];
+                float x = (l - r) * 0.84f * gain;
+                float y = (l + r) * 0.84f * gain;
+                float amp = (Math.abs(l) + Math.abs(r)) * 0.5f * gain;
+                float intensity = clamp01((float) Math.pow(amp, 0.55));
+                gradient(intensity, grad);
+                float age = frames > 1 ? i / (float) (frames - 1) : 1f;
+                float a = 0.25f + 0.75f * age;
+                if (i > 0) {
+                    float dx = x - prevX;
+                    float dy = y - prevY;
+                    float len = (float) Math.sqrt(dx * dx + dy * dy);
+                    float nx = halfW;
+                    float ny = 0f;
+                    if (len > 1e-6f) {
+                        nx = -dy / len * halfW;
+                        ny = dx / len * halfW;
+                    }
+                    verts[vi++] = prevX + nx; verts[vi++] = prevY + ny;
+                    verts[vi++] = prevR; verts[vi++] = prevG; verts[vi++] = prevB;
+                    verts[vi++] = prevA; verts[vi++] = 0f; verts[vi++] = 0f;
+                    verts[vi++] = prevX - nx; verts[vi++] = prevY - ny;
+                    verts[vi++] = prevR; verts[vi++] = prevG; verts[vi++] = prevB;
+                    verts[vi++] = prevA; verts[vi++] = 0f; verts[vi++] = 0f;
+                    verts[vi++] = x - nx; verts[vi++] = y - ny;
+                    verts[vi++] = grad[0]; verts[vi++] = grad[1]; verts[vi++] = grad[2];
+                    verts[vi++] = a; verts[vi++] = 0f; verts[vi++] = 0f;
+                    verts[vi++] = prevX + nx; verts[vi++] = prevY + ny;
+                    verts[vi++] = prevR; verts[vi++] = prevG; verts[vi++] = prevB;
+                    verts[vi++] = prevA; verts[vi++] = 0f; verts[vi++] = 0f;
+                    verts[vi++] = x - nx; verts[vi++] = y - ny;
+                    verts[vi++] = grad[0]; verts[vi++] = grad[1]; verts[vi++] = grad[2];
+                    verts[vi++] = a; verts[vi++] = 0f; verts[vi++] = 0f;
+                    verts[vi++] = x + nx; verts[vi++] = y + ny;
+                    verts[vi++] = grad[0]; verts[vi++] = grad[1]; verts[vi++] = grad[2];
+                    verts[vi++] = a; verts[vi++] = 0f; verts[vi++] = 0f;
+                }
+                prevX = x;
+                prevY = y;
+                prevR = grad[0];
+                prevG = grad[1];
+                prevB = grad[2];
+                prevA = a;
+            }
+        }
+        drawColored(vi, -1);
+    }
+
+    private boolean vuWinamp;
+    private int vuStyle;
+    private final float[] vuSegRgb = new float[3];
+
+    private float[] terrainPx;
+    private float[] terrainPy;
+    private float[] terrainLev;
+
+    // 3D spectrogram terrain (pulseviz-style): the level history is a
+    // heightfield over (frequency x time) drawn as glowing line
+    // strips along frequency per time row, from a grazing camera.
+    // Colours come from the theme gradient by height, so every
+    // palette style (themes, Winamp, Voiceprint, Cyan Pink, Pulseviz)
+    // applies. Wireframe (not filled) avoids painter-order artifacts
+    // that made a filled mesh look glitchy.
+    void drawTerrain() {
+        final int steps = 120;
+        final int skip = 3;
+        int nf = BARS;
+        if (terrainPx == null || terrainPx.length < steps * nf) {
+            terrainPx = new float[steps * nf];
+            terrainPy = new float[steps * nf];
+            terrainLev = new float[steps * nf];
+        }
+        float yaw = -0.35f;
+        float tilt = 1.35f;
+        float cy = (float) Math.cos(yaw);
+        float sy = (float) Math.sin(yaw);
+        float cx = (float) Math.cos(tilt);
+        float sx = (float) Math.sin(tilt);
+        long nowFrame = histCount - 1;
+        for (int s = 0; s < steps; s++) {
+            long frame = nowFrame - (long) s * skip;
+            float z3 = (0.5f - (steps > 1 ? s / (float) (steps - 1) : 0f)) * 1.9f;
+            for (int f = 0; f < nf; f++) {
+                float level = clamp01(histAt(f, frame));
+                int idx = s * nf + f;
+                terrainLev[idx] = level;
+                float x3 = ((nf > 1 ? f / (float) (nf - 1) : 0f) - 0.5f) * 1.9f;
+                float y3 = level * 1.15f;
+                float x1 = x3 * cy + z3 * sy;
+                float z1 = -x3 * sy + z3 * cy;
+                float y2 = y3 * cx - z1 * sx;
+                float z2 = y3 * sx + z1 * cx;
+                float persp = 3.4f / (3.4f + z2);
+                terrainPx[idx] = x1 * persp * 0.90f;
+                terrainPy[idx] = y2 * persp * 0.90f + 0.06f;
+            }
+        }
+        int vi = 0;
+        float halfW = 0.0016f;
+        // Oldest rows first (painter order for the tilted slab).
+        for (int s = steps - 1; s >= 0; s--) {
+            for (int f = 0; f < nf - 1; f++) {
+                int a = s * nf + f;
+                int b = a + 1;
+                float x0 = terrainPx[a];
+                float y0 = terrainPy[a];
+                float x1 = terrainPx[b];
+                float y1 = terrainPy[b];
+                float dx = x1 - x0;
+                float dy = y1 - y0;
+                float len = (float) Math.sqrt(dx * dx + dy * dy);
+                float nx = 0f;
+                float ny = halfW;
+                if (len > 1e-6f) {
+                    nx = -dy / len * halfW;
+                    ny = dx / len * halfW;
+                }
+                gradient(terrainLev[a], grad);
+                float r0 = grad[0];
+                float g0 = grad[1];
+                float b0 = grad[2];
+                gradient(terrainLev[b], grad);
+                float r1 = grad[0];
+                float g1 = grad[1];
+                float b1 = grad[2];
+                verts[vi++] = x0 + nx; verts[vi++] = y0 + ny;
+                verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = 1f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x0 - nx; verts[vi++] = y0 - ny;
+                verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = 1f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x1 - nx; verts[vi++] = y1 - ny;
+                verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = 1f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x0 + nx; verts[vi++] = y0 + ny;
+                verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = 1f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x1 - nx; verts[vi++] = y1 - ny;
+                verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = 1f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x1 + nx; verts[vi++] = y1 + ny;
+                verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = 1f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+            }
+        }
+        drawColored(vi, -1);
+    }
+
+    // --- Flyover mountains (gabemcarvalho technique): procedural
+    // Perlin terrain streaming under a forward camera; three noise
+    // layers are scaled by PID-smoothed low/mid/high band energies.
+    private static final int[] PERLIN_PERM = buildPermutation();
+
+    private static int[] buildPermutation() {
+        int[] p = new int[256];
+        for (int i = 0; i < 256; i++) {
+            p[i] = i;
+        }
+        java.util.Random rnd = new java.util.Random(20261214L);
+        for (int i = 255; i > 0; i--) {
+            int j = rnd.nextInt(i + 1);
+            int t = p[i];
+            p[i] = p[j];
+            p[j] = t;
+        }
+        int[] perm = new int[512];
+        for (int i = 0; i < 512; i++) {
+            perm[i] = p[i & 255];
+        }
+        return perm;
+    }
+
+    private static float fadeT(float t) {
+        return t * t * t * (t * (t * 6f - 15f) + 10f);
+    }
+
+    private static float grad2(int hash, float x, float y) {
+        switch (hash & 7) {
+            case 0: return x + y;
+            case 1: return x - y;
+            case 2: return -x + y;
+            case 3: return -x - y;
+            case 4: return x;
+            case 5: return -x;
+            case 6: return y;
+            default: return -y;
+        }
+    }
+
+    private static float perlin2(float x, float y) {
+        int xf = (int) Math.floor(x);
+        int yf = (int) Math.floor(y);
+        float u = x - xf;
+        float v = y - yf;
+        int xi = xf & 255;
+        int yi = yf & 255;
+        int aa = PERLIN_PERM[PERLIN_PERM[xi] + yi];
+        int ab = PERLIN_PERM[PERLIN_PERM[xi] + yi + 1];
+        int ba = PERLIN_PERM[PERLIN_PERM[xi + 1] + yi];
+        int bb = PERLIN_PERM[PERLIN_PERM[xi + 1] + yi + 1];
+        float u2 = fadeT(u);
+        float v2 = fadeT(v);
+        float x1 = grad2(aa, u, v);
+        float x2 = grad2(ba, u - 1f, v);
+        float y1 = grad2(ab, u, v - 1f);
+        float y2 = grad2(bb, u - 1f, v - 1f);
+        float top = x1 + u2 * (x2 - x1);
+        float bot = y1 + u2 * (y2 - y1);
+        return top + v2 * (bot - top);
+    }
+
+    // fBm in roughly [0,1] for the requested octave count.
+    private static float fbm01(float x, float y, int octaves) {
+        float sum = 0f;
+        float amp = 0.5f;
+        float norm = 0f;
+        for (int o = 0; o < octaves; o++) {
+            sum += amp * (perlin2(x, y) * 0.5f + 0.5f);
+            norm += amp;
+            x *= 2f;
+            y *= 2f;
+            amp *= 0.5f;
+        }
+        return norm > 0f ? sum / norm : 0f;
+    }
+
+    // PID band controllers (kP/kI/kD and total-error decay as in the
+    // reference); state layout: [value, target, total, lastError].
+    private final double[] flyPidLow = new double[4];
+    private final double[] flyPidMid = new double[4];
+    private final double[] flyPidHi = new double[4];
+    private long flyLastMs;
+    private float flyScroll;
+
+    private static void pidStep(double[] s) {
+        double error = s[1] - s[0];
+        s[2] += error;
+        double p = 0.16 * error;
+        double i = 0.12 * s[2];
+        double d = 0.08 * (error - s[3]);
+        s[3] = error;
+        s[2] *= 0.8;
+        s[0] += p + i + d;
+    }
+
+    // Procedural Perlin mountains with a forward flythrough camera,
+    // after gabemcarvalho/opengl-audio-visualizer: three noise layers
+    // scaled by PID-smoothed low/mid/high energies, filled mesh plus
+    // a brighter wireframe pass, additive-ish against the clear color.
+    void drawFlyover() {
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = flyLastMs == 0 ? 0.016f
+                : Math.min((nowMs - flyLastMs) / 1000f, 0.1f);
+        flyLastMs = nowMs;
+        flyScroll += dt * 0.9f;
+        float lo = 0;
+        float mid = 0;
+        float hi = 0;
+        for (int i = 0; i < BARS; i++) {
+            if (i < 14) {
+                lo += smooth[i];
+            } else if (i < 38) {
+                mid += smooth[i];
+            } else {
+                hi += smooth[i];
+            }
+        }
+        flyPidLow[1] = lo / 14f * 2.4;
+        flyPidMid[1] = mid / 24f * 2.4;
+        flyPidHi[1] = hi / 18f * 2.4;
+        pidStep(flyPidLow);
+        pidStep(flyPidMid);
+        pidStep(flyPidHi);
+        float gLow = (float) flyPidLow[0];
+        float gMid = (float) flyPidMid[0];
+        float gHi = (float) flyPidHi[0];
+
+        final int nx = 48;
+        final int nz = 36;
+        final float camY = 0.55f;
+        float[] pxs = terrainPx;
+        float[] pys = terrainPy;
+        float[] levs = terrainLev;
+        if (pxs == null || pxs.length < nx * nz) {
+            pxs = terrainPx = new float[nx * nz];
+            pys = terrainPy = new float[nx * nz];
+            levs = terrainLev = new float[nx * nz];
+        }
+        for (int j = 0; j < nz; j++) {
+            float depthT = nz > 1 ? j / (float) (nz - 1) : 0f;
+            float dist = 0.8f + depthT * 6.0f;
+            float nzCoord = depthT * 6.0f + flyScroll;
+            for (int i = 0; i < nx; i++) {
+                float t = nx > 1 ? i / (float) (nx - 1) : 0f;
+                float x = (t - 0.5f) * 4.4f;
+                float profile = 1f + (float) Math.sin(Math.PI * t * 3.0)
+                        - (float) Math.cos(Math.PI * t * 2.0)
+                        - (float) Math.sin(Math.PI * t);
+                float n1 = Math.max(fbm01(x / 0.75f, nzCoord / 0.75f, 1) * 10f - 4f, 0f) * 1.5f;
+                float n2 = fbm01(x / 0.375f, nzCoord / 0.375f, 1) * 5f - 3f;
+                float n3 = fbm01(x / 0.1875f, nzCoord / 0.1875f, 1) * 4f - 1f;
+                float h = profile * (gLow * n1 + gMid * n2 + gHi * n3) * 0.26f;
+                float persp = 1.15f / dist;
+                int idx = j * nx + i;
+                pxs[idx] = x * persp;
+                pys[idx] = (h - camY) * persp + 0.18f;
+                levs[idx] = clamp01(h * 1.05f);
+            }
+        }
+        int vi = 0;
+        for (int j = nz - 1; j > 0; j--) {
+            for (int i = 0; i < nx - 1; i++) {
+                int a = j * nx + i;
+                int b = a + 1;
+                int c = a - nx;
+                int d = c + 1;
+                vi = terrainTri(vi, a, b, d);
+                vi = terrainTri(vi, a, d, c);
+            }
+        }
+        drawColored(vi, -1);
+        // Wireframe overlay pass (brighter, like the reference).
+        vi = 0;
+        float halfW = 0.0012f;
+        for (int j = nz - 1; j >= 0; j--) {
+            for (int i = 0; i < nx - 1; i++) {
+                int a = j * nx + i;
+                int b = a + 1;
+                float x0 = pxs[a];
+                float y0 = pys[a];
+                float x1 = pxs[b];
+                float y1 = pys[b];
+                float dx = x1 - x0;
+                float dy = y1 - y0;
+                float len = (float) Math.sqrt(dx * dx + dy * dy);
+                float offx = 0f;
+                float offy = halfW;
+                if (len > 1e-6f) {
+                    offx = -dy / len * halfW;
+                    offy = dx / len * halfW;
+                }
+                gradient(levs[a], grad);
+                float r0 = Math.min(1f, grad[0] * 1.5f);
+                float g0 = Math.min(1f, grad[1] * 1.5f);
+                float b0 = Math.min(1f, grad[2] * 1.5f);
+                gradient(levs[b], grad);
+                float r1 = Math.min(1f, grad[0] * 1.5f);
+                float g1 = Math.min(1f, grad[1] * 1.5f);
+                float b1 = Math.min(1f, grad[2] * 1.5f);
+                verts[vi++] = x0 + offx; verts[vi++] = y0 + offy;
+                verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = 0.55f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x0 - offx; verts[vi++] = y0 - offy;
+                verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = 0.55f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x1 - offx; verts[vi++] = y1 - offy;
+                verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = 0.55f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x0 + offx; verts[vi++] = y0 + offy;
+                verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = 0.55f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x1 - offx; verts[vi++] = y1 - offy;
+                verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = 0.55f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+                verts[vi++] = x1 + offx; verts[vi++] = y1 + offy;
+                verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = 0.55f;
+                verts[vi++] = 0f; verts[vi++] = 0f;
+            }
+        }
+        drawColored(vi, -1);
+    }
+
+    private int terrainTri(int vi, int i0, int i1, int i2) {
+        vi = terrainVert(vi, i0);
+        vi = terrainVert(vi, i1);
+        vi = terrainVert(vi, i2);
+        return vi;
+    }
+
+    private int terrainVert(int vi, int id) {
+        gradient(terrainLev[id], grad);
+        verts[vi++] = terrainPx[id];
+        verts[vi++] = terrainPy[id];
+        verts[vi++] = grad[0];
+        verts[vi++] = grad[1];
+        verts[vi++] = grad[2];
+        verts[vi++] = 1f;
+        verts[vi++] = 0f;
+        verts[vi++] = 0f;
+        return vi;
+    }
+
+    // --- Gray-Scott reaction-diffusion (Rhythmic-diffusion technique):
+    // two chemicals on a 160x120 CPU grid, mip-style laplacian 0.05/0.2,
+    // feed/kill modulated by smoothed bass/high band energies.
+    private static final int SIM_W = 160;
+    private static final int SIM_H = 120;
+    private float[] gsA;
+    private float[] gsB;
+    private float[] gsA2;
+    private float[] gsB2;
+    private int[] simPixels;
+    private float diffBassEma;
+    private float diffFeedBias;
+    private long diffLastSeedMs;
+
+    private void seedDiffusion() {
+        gsA = new float[SIM_W * SIM_H];
+        gsB = new float[SIM_W * SIM_H];
+        gsA2 = new float[SIM_W * SIM_H];
+        gsB2 = new float[SIM_W * SIM_H];
+        simPixels = new int[SIM_W * SIM_H];
+        Arrays.fill(gsA, 1f);
+        java.util.Random rnd = new java.util.Random(4242L);
+        seedDisc(SIM_W / 2, SIM_H / 2, 7);
+        for (int i = 0; i < 40; i++) {
+            seedDisc(4 + rnd.nextInt(SIM_W - 8), 4 + rnd.nextInt(SIM_H - 8),
+                    1 + rnd.nextInt(3));
+        }
+    }
+
+    private void seedDisc(int cx, int cy, int radius) {
+        for (int y = -radius; y <= radius; y++) {
+            for (int x = -radius; x <= radius; x++) {
+                if (x * x + y * y > radius * radius) {
+                    continue;
+                }
+                int px = cx + x;
+                int py = cy + y;
+                if (px < 0 || py < 0 || px >= SIM_W || py >= SIM_H) {
+                    continue;
+                }
+                int idx = py * SIM_W + px;
+                gsA[idx] = 0.25f;
+                gsB[idx] = 1f;
+            }
+        }
+    }
+
+    void drawDiffusion() {
+        if (gsA == null) {
+            seedDiffusion();
+        }
+        float bass = 0;
+        float high = 0;
+        for (int i = 0; i < 6 && i < BARS; i++) {
+            bass += smooth[i];
+        }
+        bass /= 6f;
+        for (int i = 38; i < BARS; i++) {
+            high += smooth[i];
+        }
+        high /= Math.max(1, BARS - 38);
+        // Wide feed/kill swing crosses pattern regimes (spots <->
+        // stripes <-> waves) so the field keeps morphing instead of
+        // settling into a static Turing pattern; slow drift on top.
+        float tSec = System.nanoTime() / 1e9f;
+        float feed = 0.046f + bass * 0.010f + (float) Math.sin(tSec * 0.23) * 0.002f
+                + diffFeedBias;
+        feed = Math.max(0.038f, Math.min(0.054f, feed));
+        float kill = 0.061f + high * 0.010f - bass * 0.003f;
+        kill = Math.max(0.055f, Math.min(0.068f, kill));
+        // Bass-spike injection (their shape hooks): fresh B seeds on
+        // strong low-end transients keep new structures growing.
+        diffBassEma += (bass - diffBassEma) * 0.08f;
+        long nowMs = System.nanoTime() / 1_000_000L;
+        if (bass > diffBassEma * 1.35f + 0.04f && nowMs - diffLastSeedMs > 280) {
+            diffLastSeedMs = nowMs;
+            java.util.Random rnd = new java.util.Random(nowMs);
+            int n = 2 + rnd.nextInt(4);
+            for (int i = 0; i < n; i++) {
+                seedDisc(4 + rnd.nextInt(SIM_W - 8), 4 + rnd.nextInt(SIM_H - 8),
+                        2 + rnd.nextInt(3));
+            }
+        }
+        float da = 1.0f;
+        float db = 0.5f;
+        for (int step = 0; step < 6; step++) {
+            for (int y = 0; y < SIM_H; y++) {
+                int ym = (y - 1 + SIM_H) % SIM_H;
+                int yp = (y + 1) % SIM_H;
+                int row = y * SIM_W;
+                int rowM = ym * SIM_W;
+                int rowP = yp * SIM_W;
+                for (int x = 0; x < SIM_W; x++) {
+                    int xm = (x - 1 + SIM_W) % SIM_W;
+                    int xp = (x + 1) % SIM_W;
+                    float lapA = gsA[rowM + xm] * 0.05f + gsA[rowM + x] * 0.2f
+                            + gsA[rowM + xp] * 0.05f
+                            + gsA[row + xm] * 0.2f - gsA[row + x]
+                            + gsA[row + xp] * 0.2f
+                            + gsA[rowP + xm] * 0.05f + gsA[rowP + x] * 0.2f
+                            + gsA[rowP + xp] * 0.05f;
+                    float lapB = gsB[rowM + xm] * 0.05f + gsB[rowM + x] * 0.2f
+                            + gsB[rowM + xp] * 0.05f
+                            + gsB[row + xm] * 0.2f - gsB[row + x]
+                            + gsB[row + xp] * 0.2f
+                            + gsB[rowP + xm] * 0.05f + gsB[rowP + x] * 0.2f
+                            + gsB[rowP + xp] * 0.05f;
+                    float a = gsA[row + x];
+                    float b = gsB[row + x];
+                    float abb = a * b * b;
+                    float na = a + da * lapA - abb + feed * (1f - a);
+                    float nb = b + db * lapB + abb - (kill + feed) * b;
+                    gsA2[row + x] = na < 0.01f ? 0.01f : Math.min(na, 1f);
+                    gsB2[row + x] = nb < 0.01f ? 0.01f : Math.min(nb, 1f);
+                }
+            }
+            float[] ta = gsA;
+            gsA = gsA2;
+            gsA2 = ta;
+            float[] tb = gsB;
+            gsB = gsB2;
+            gsB2 = tb;
+        }
+        double meanB = 0;
+        for (int i = 0; i < simPixels.length; i++) {
+            float bv = gsB[i];
+            meanB += bv;
+            int idx = (int) (clamp01(bv) * 255f);
+            int o = idx * 4;
+            simPixels[i] = 0xFF000000
+                    | ((lut[o] & 0xFF) << 16)
+                    | ((lut[o + 1] & 0xFF) << 8)
+                    | (lut[o + 2] & 0xFF);
+        }
+        // Coverage regulator: keep mean B near the stripe regime so
+        // the field neither dies out nor floods to uniform B.
+        meanB /= simPixels.length;
+        diffFeedBias = Math.max(-0.008f, Math.min(0.008f,
+                diffFeedBias + (float) ((0.32 - meanB) * 0.004)));
+        uploadFxTexture(simPixels, SIM_W, SIM_H);
+        drawFxTexture();
+    }
+
+    // Aurora curtains fullscreen shader driven by live band
+    // energies; beat events pulse the shader and spawn shockwave
+    // rings in-shader (ring age/amplitude uniforms).
+    void drawAurora() {
+        if (progAurora == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        if (auroraStartMs == 0) {
+            auroraStartMs = nowMs;
+        }
+        float bass = 0;
+        float mid = 0;
+        float high = 0;
+        float overall = 0;
+        for (int i = 0; i < BARS; i++) {
+            overall += smooth[i];
+            if (i < 6) {
+                bass += smooth[i];
+            } else if (i >= 14 && i < 38) {
+                mid += smooth[i];
+            } else if (i >= 38) {
+                high += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mid /= 24f;
+        high /= Math.max(1, BARS - 38);
+        overall /= Math.max(1, BARS);
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        lastAuroraMs = nowMs;
+        // Raw loudness from VU RMS dBFS drives the energy uniforms:
+        // AGC-normalized band levels alone barely change with the
+        // music, which made the aurora look unresponsive.
+        float vu01 = 0f;
+        if (PlaybackService.copyVuDb(vuTarget)) {
+            vu01 = clamp01((vuTarget[2] + 50f) / 45f);
+        }
+        float bassEff = clamp01(bass * 0.55f + vu01 * 0.6f);
+        float overallEff = clamp01(overall * 0.5f + vu01 * 0.75f);
+        auroraTimeSec += dt * (0.55f + overallEff * 1.5f);
+        // Beat state is updated centrally in onDrawFrame.
+        GLES20.glUseProgram(progAurora);
+        if (uTimeAuLoc >= 0) {
+            GLES20.glUniform1f(uTimeAuLoc, auroraTimeSec);
+        }
+        if (uResAuLoc >= 0) {
+            GLES20.glUniform2f(uResAuLoc, Math.max(1, viewW), Math.max(1, viewH));
+        }
+        if (uBassAuLoc >= 0) {
+            GLES20.glUniform1f(uBassAuLoc, bassEff);
+        }
+        if (uOverallAuLoc >= 0) {
+            GLES20.glUniform1f(uOverallAuLoc, overallEff);
+        }
+        if (uMidAuLoc >= 0) {
+            GLES20.glUniform1f(uMidAuLoc, clamp01(mid));
+        }
+        if (uHighAuLoc >= 0) {
+            GLES20.glUniform1f(uHighAuLoc, clamp01(high));
+        }
+        if (uBeatAuLoc >= 0) {
+            GLES20.glUniform1f(uBeatAuLoc, beatPulse);
+        }
+        if (uRingAgeLoc >= 0) {
+            GLES20.glUniform1f(uRingAgeLoc, (nowMs - ringStartMs) / 1000f);
+        }
+        if (uRingAmpLoc >= 0) {
+            GLES20.glUniform1f(uRingAmpLoc, ringAmp);
+        }
+        if (uVioletLoc >= 0) {
+            GLES20.glUniform3f(uVioletLoc, stops[1][0], stops[1][1], stops[1][2]);
+        }
+        bindTexQuad(texVbo, aPosAu, aUvAu);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosAu, aUvAu);
+        GLES20.glUseProgram(0);
+    }
+
+    private long lastAuroraMs;
+    private float auroraTimeSec;
+
+    void drawOrb() {
+        if (progOrb == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float bass = 0;
+        float overall = 0;
+        for (int i = 0; i < BARS; i++) {
+            overall += smooth[i];
+            if (i < 6) {
+                bass += smooth[i];
+            }
+        }
+        bass /= 6f;
+        overall /= Math.max(1, BARS);
+        float vu01 = 0f;
+        if (PlaybackService.copyVuDb(vuTarget)) {
+            vu01 = clamp01((vuTarget[2] + 50f) / 45f);
+        }
+        float overallEff = clamp01(overall * 0.5f + vu01 * 0.75f);
+        orbTimeSec += dt * (0.6f + overallEff * 1.3f);
+        GLES20.glUseProgram(progOrb);
+        if (uTimeOLoc >= 0) {
+            GLES20.glUniform1f(uTimeOLoc, orbTimeSec);
+        }
+        if (uResOLoc >= 0) {
+            GLES20.glUniform2f(uResOLoc, Math.max(1, viewW), Math.max(1, viewH));
+        }
+        if (uBassOLoc >= 0) {
+            GLES20.glUniform1f(uBassOLoc, clamp01(bass * 0.55f + vu01 * 0.6f));
+        }
+        if (uOverallOLoc >= 0) {
+            GLES20.glUniform1f(uOverallOLoc, overallEff);
+        }
+        if (uBeatOLoc >= 0) {
+            GLES20.glUniform1f(uBeatOLoc, beatPulse);
+        }
+        if (uRippleOLoc >= 0) {
+            GLES20.glUniform1f(uRippleOLoc, (nowMs - ringStartMs) / 1000f);
+        }
+        if (uColALoc >= 0) {
+            GLES20.glUniform3f(uColALoc, stops[2][0], stops[2][1], stops[2][2]);
+        }
+        if (uColBLoc >= 0) {
+            GLES20.glUniform3f(uColBLoc, stops[1][0], stops[1][1], stops[1][2]);
+        }
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        bindTexQuad(texVbo, aPosO, aUvO);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosO, aUvO);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUseProgram(0);
+    }
+
+    private float helixPhase;
+
+    // DNA double helix (stefanbocane technique): L/R waveform strands
+    // twisted around a horizontal axis, twist rate follows energy,
+    // bridge rungs pulse with the beat.
+    void drawHelix() {
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float overall = 0;
+        for (int i = 0; i < BARS; i++) {
+            overall += smooth[i];
+        }
+        overall /= Math.max(1, BARS);
+        float vu01 = 0f;
+        if (PlaybackService.copyVuDb(vuTarget)) {
+            vu01 = clamp01((vuTarget[2] + 50f) / 45f);
+        }
+        float energy = clamp01(overall * 0.5f + vu01 * 0.75f);
+        helixPhase += dt * (1.2f + energy * 4.0f);
+        if (!PlaybackService.copyStereoWaveform(stereoScratch)) {
+            return;
+        }
+        int frames = stereoScratch.length / 2;
+        float peak = 0f;
+        for (int i = 0; i < frames; i++) {
+            peak = Math.max(peak, Math.max(Math.abs(stereoScratch[2 * i]),
+                    Math.abs(stereoScratch[2 * i + 1])));
+        }
+        float gain = peak > 1e-4f ? Math.min(6f, 0.85f / peak) : 1f;
+        if (gain < 1f) {
+            gain = 1f;
+        }
+        float halfW = 0.0045f;
+        int vi = 0;
+        float pLx = 0;
+        float pLy = 0;
+        float pLr = 0;
+        float pLg = 0;
+        float pLb = 0;
+        float pLa = 0;
+        float pRx = 0;
+        float pRy = 0;
+        float pRr = 0;
+        float pRg = 0;
+        float pRb = 0;
+        float pRa = 0;
+        for (int i = 0; i < frames; i++) {
+            float t = frames > 1 ? i / (float) (frames - 1) : 0f;
+            float baseX = -0.92f + 1.84f * t;
+            float ph = t * (float) (Math.PI * 2.0) * 2.5f + helixPhase;
+            float cosPh = (float) Math.cos(ph);
+            float sinPh = (float) Math.sin(ph);
+            float l = stereoScratch[2 * i];
+            float r = stereoScratch[2 * i + 1];
+            float lx = baseX + cosPh * 0.16f;
+            float ly = l * gain * 0.55f + sinPh * 0.30f;
+            float rx = baseX - cosPh * 0.16f;
+            float ry = r * gain * 0.55f - sinPh * 0.30f;
+            float ampL = clamp01((float) Math.pow(Math.abs(l) * gain, 0.55));
+            float ampR = clamp01((float) Math.pow(Math.abs(r) * gain, 0.55));
+            gradient(ampL, grad);
+            float lr = grad[0];
+            float lg = grad[1];
+            float lb = grad[2];
+            float frontL = 0.45f + 0.55f * (0.5f + 0.5f * sinPh);
+            float la = (0.55f + 0.45f * energy) * frontL;
+            gradient(ampR, grad);
+            float rr = grad[0];
+            float rg = grad[1];
+            float rb = grad[2];
+            float frontR = 0.45f + 0.55f * (0.5f - 0.5f * sinPh);
+            float ra = (0.55f + 0.45f * energy) * frontR;
+            if (i > 0) {
+                vi = segQuad(vi, pLx, pLy, lx, ly, pLr, pLg, pLb, pLa,
+                        lr, lg, lb, la, halfW);
+                vi = segQuad(vi, pRx, pRy, rx, ry, pRr, pRg, pRb, pRa,
+                        rr, rg, rb, ra, halfW);
+            }
+            if ((i & 15) == 0 && i < frames - 1) {
+                float ra2 = 0.18f + 0.5f * beatPulse;
+                vi = segQuad(vi, lx, ly, rx, ry, lr, lg, lb, la * 0.7f,
+                        rr, rg, rb, ra * 0.7f, halfW * 0.7f);
+            }
+            pLx = lx;
+            pLy = ly;
+            pLr = lr;
+            pLg = lg;
+            pLb = lb;
+            pLa = la;
+            pRx = rx;
+            pRy = ry;
+            pRr = rr;
+            pRg = rg;
+            pRb = rb;
+            pRa = ra;
+        }
+        drawColored(vi, -1);
+    }
+
+    private int segQuad(int vi, float x0, float y0, float x1, float y1,
+                        float r0, float g0, float b0, float a0,
+                        float r1, float g1, float b1, float a1, float halfW) {
+        float dx = x1 - x0;
+        float dy = y1 - y0;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        float nx = 0f;
+        float ny = halfW;
+        if (len > 1e-6f) {
+            nx = -dy / len * halfW;
+            ny = dx / len * halfW;
+        }
+        verts[vi++] = x0 + nx; verts[vi++] = y0 + ny;
+        verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0;
+        verts[vi++] = 0f; verts[vi++] = 0f;
+        verts[vi++] = x0 - nx; verts[vi++] = y0 - ny;
+        verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0;
+        verts[vi++] = 0f; verts[vi++] = 0f;
+        verts[vi++] = x1 - nx; verts[vi++] = y1 - ny;
+        verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1;
+        verts[vi++] = 0f; verts[vi++] = 0f;
+        verts[vi++] = x0 + nx; verts[vi++] = y0 + ny;
+        verts[vi++] = r0; verts[vi++] = g0; verts[vi++] = b0; verts[vi++] = a0;
+        verts[vi++] = 0f; verts[vi++] = 0f;
+        verts[vi++] = x1 - nx; verts[vi++] = y1 - ny;
+        verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1;
+        verts[vi++] = 0f; verts[vi++] = 0f;
+        verts[vi++] = x1 + nx; verts[vi++] = y1 + ny;
+        verts[vi++] = r1; verts[vi++] = g1; verts[vi++] = b1; verts[vi++] = a1;
+        verts[vi++] = 0f; verts[vi++] = 0f;
+        return vi;
+    }
+
+    // Spiral-arm particles (stefanbocane technique): four arms of
+    // orbiting particles with speed trails; beat pulses scatter them
+    // outward, drops explode them. CPU state, soft sprite heads.
+    private static final int SPIRAL_COUNT = 900;
+    private float[] spAngle;
+    private float[] spRadius;
+    private float[] spSpeed;
+    private float[] spSize;
+    private float[] spPx;
+    private float[] spPy;
+    private long spiralLastMs;
+
+    private void initSpiral() {
+        spAngle = new float[SPIRAL_COUNT];
+        spRadius = new float[SPIRAL_COUNT];
+        spSpeed = new float[SPIRAL_COUNT];
+        spSize = new float[SPIRAL_COUNT];
+        spPx = new float[SPIRAL_COUNT];
+        spPy = new float[SPIRAL_COUNT];
+        java.util.Random rnd = new java.util.Random(777L);
+        for (int i = 0; i < SPIRAL_COUNT; i++) {
+            int arm = i % 4;
+            spAngle[i] = arm * (float) (Math.PI / 2) + rnd.nextFloat() * 0.7f;
+            double r = Math.pow(rnd.nextDouble(), 1.5);
+            spRadius[i] = (float) r;
+            spSpeed[i] = 0.7f + rnd.nextFloat() * 0.6f;
+            spSize[i] = 0.007f + rnd.nextFloat() * 0.011f;
+        }
+    }
+
+    void drawSpiral() {
+        if (spAngle == null) {
+            initSpiral();
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = spiralLastMs == 0 ? 0.016f
+                : Math.min((nowMs - spiralLastMs) / 1000f, 0.1f);
+        spiralLastMs = nowMs;
+        float overall = 0;
+        for (int i = 0; i < BARS; i++) {
+            overall += smooth[i];
+        }
+        overall /= Math.max(1, BARS);
+        float vu01 = 0f;
+        if (PlaybackService.copyVuDb(vuTarget)) {
+            vu01 = clamp01((vuTarget[2] + 50f) / 45f);
+        }
+        float energy = clamp01(overall * 0.5f + vu01 * 0.75f);
+        float asp = viewW > 0 && viewH > 0 ? (float) viewH / viewW : 0.625f;
+        int vi = 0;
+        for (int i = 0; i < SPIRAL_COUNT; i++) {
+            float angVel = (0.30f / (0.18f + spRadius[i]) + energy * 0.55f) * spSpeed[i];
+            spAngle[i] += angVel * dt;
+            spRadius[i] += dt * (0.045f + beatPulse * 0.10f + dropFlash * 0.40f)
+                    * spSpeed[i];
+            boolean reset = false;
+            if (spRadius[i] > 1.05f) {
+                spRadius[i] = 0.03f;
+                reset = true;
+            }
+            float cx = (float) Math.cos(spAngle[i]) * spRadius[i] * 0.92f * asp;
+            float cy = (float) Math.sin(spAngle[i]) * spRadius[i] * 0.92f;
+            float shade = clamp01(1.05f - spRadius[i] * 0.75f + beatPulse * 0.25f);
+            gradient(shade, grad);
+            if (!reset) {
+                vi = segQuad(vi, spPx[i], spPy[i], cx, cy,
+                        grad[0], grad[1], grad[2], 0.35f,
+                        grad[0], grad[1], grad[2], 0.35f, 0.0016f);
+            }
+            spPx[i] = cx;
+            spPy[i] = cy;
+        }
+        drawColored(vi, -1);
+        vi = 0;
+        for (int i = 0; i < SPIRAL_COUNT; i++) {
+            float shade = clamp01(1.05f - spRadius[i] * 0.75f + beatPulse * 0.25f);
+            gradient(shade, grad);
+            float s = spSize[i] * (0.7f + energy * 0.6f + beatPulse * 0.5f);
+            float sx = s * (viewW > 0 && viewH > 0 ? (float) viewH / viewW : 1f);
+            vi = quad(vi, spPx[i] - sx, spPy[i] - s, spPx[i] + sx, spPy[i] + s,
+                    grad[0], grad[1], grad[2], 0.9f, grad[0], grad[1], grad[2], 0.9f);
+        }
+        drawColored(vi, -1, true);
+    }
+
+    void drawWarp() {
+        if (progWarp == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float overall = 0;
+        for (int i = 0; i < BARS; i++) {
+            overall += smooth[i];
+        }
+        overall /= Math.max(1, BARS);
+        float vu01 = 0f;
+        if (PlaybackService.copyVuDb(vuTarget)) {
+            vu01 = clamp01((vuTarget[2] + 50f) / 45f);
+        }
+        float energy = clamp01(overall * 0.5f + vu01 * 0.75f);
+        warpTimeSec += dt * (0.5f + energy * 2.0f + dropFlash * 2.5f);
+        GLES20.glUseProgram(progWarp);
+        if (uTimeWLoc >= 0) {
+            GLES20.glUniform1f(uTimeWLoc, warpTimeSec);
+        }
+        if (uResWLoc >= 0) {
+            GLES20.glUniform2f(uResWLoc, Math.max(1, viewW), Math.max(1, viewH));
+        }
+        if (uEnergyWLoc >= 0) {
+            GLES20.glUniform1f(uEnergyWLoc, energy);
+        }
+        if (uBeatWLoc >= 0) {
+            GLES20.glUniform1f(uBeatWLoc, beatPulse);
+        }
+        if (uColAWLoc >= 0) {
+            GLES20.glUniform3f(uColAWLoc, stops[2][0], stops[2][1], stops[2][2]);
+        }
+        if (uColBWLoc >= 0) {
+            GLES20.glUniform3f(uColBWLoc, stops[1][0], stops[1][1], stops[1][2]);
+        }
+        bindTexQuad(texVbo, aPosW, aUvW);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosW, aUvW);
+        GLES20.glUseProgram(0);
+    }
+
+    void drawBulb() {
+        if (progBulb == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float bass = 0;
+        float mid = 0;
+        float overall = 0;
+        for (int i = 0; i < BARS; i++) {
+            overall += smooth[i];
+            if (i < 6) {
+                bass += smooth[i];
+            } else if (i < 38) {
+                mid += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mid /= 24f;
+        overall /= Math.max(1, BARS);
+        bulbTimeSec += dt * (0.6f + overall * 1.2f + beatPulse * 0.5f);
+        GLES20.glUseProgram(progBulb);
+        if (uTimeBuLoc >= 0) {
+            GLES20.glUniform1f(uTimeBuLoc, bulbTimeSec);
+        }
+        if (uResBuLoc >= 0) {
+            GLES20.glUniform2f(uResBuLoc, Math.max(1, viewW), Math.max(1, viewH));
+        }
+        if (uBassBuLoc >= 0) {
+            GLES20.glUniform1f(uBassBuLoc, clamp01(bass));
+        }
+        if (uMidBuLoc >= 0) {
+            GLES20.glUniform1f(uMidBuLoc, clamp01(mid));
+        }
+        if (uBeatBuLoc >= 0) {
+            GLES20.glUniform1f(uBeatBuLoc, beatPulse);
+        }
+        if (uColABuLoc >= 0) {
+            GLES20.glUniform3f(uColABuLoc, stops[2][0], stops[2][1], stops[2][2]);
+        }
+        if (uColBBuLoc >= 0) {
+            GLES20.glUniform3f(uColBBuLoc, stops[1][0], stops[1][1], stops[1][2]);
+        }
+        if (uColCBuLoc >= 0) {
+            GLES20.glUniform3f(uColCBuLoc, stops[2][0], stops[2][1], stops[2][2]);
+        }
+        bindTexQuad(texVbo, aPosBu, aUvBu);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosBu, aUvBu);
+        GLES20.glUseProgram(0);
+    }
+
+    // Julia set with feedback trails (jzelos technique): escape-time
+    // fractal, c and zoom driven by live bands, decayed previous
+    // frame blended underneath through the feedback targets.
+    void drawJulia() {
+        if (progJulia == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float bass = 0;
+        float mid = 0;
+        for (int i = 0; i < BARS; i++) {
+            if (i < 6) {
+                bass += smooth[i];
+            } else if (i < 38) {
+                mid += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mid /= 24f;
+        juliaTimeSec += dt * (0.7f + bass * 0.8f);
+        float t = juliaTimeSec;
+        float cx = -0.8f + (float) Math.sin(t * 0.13) * 0.08f + bass * 0.05f;
+        float cy = 0.156f + (float) Math.cos(t * 0.17) * 0.05f + mid * 0.02f;
+        float zoom = 1.5f * (float) Math.exp(Math.sin(t * 0.07) * 0.35)
+                * (1f + beatPulse * 0.12f);
+        ensureFeedbackTarget();
+        if (fbTexA == 0 || fbQuadVbo == 0) {
+            // Direct draw without trail buffer.
+            GLES20.glUseProgram(progJulia);
+            setJuliaUniforms(cx, cy, zoom, 1f);
+            bindTexQuad(texVbo, aPosJ, aUvJ);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+            unbindTexQuad(aPosJ, aUvJ);
+            GLES20.glUseProgram(0);
+            return;
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int srcTex = fbFlip ? fbTexB : fbTexA;
+        int dstFbo = fbFlip ? fbFboA : fbFboB;
+        int dstTex = fbFlip ? fbTexA : fbTexB;
+        fbFlip = !fbFlip;
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, dstFbo);
+        GLES20.glViewport(0, 0, fbW2, fbH2);
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 0.96f);
+        bindTexQuad(fbQuadVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glUseProgram(progJulia);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        setJuliaUniforms(cx, cy, zoom, 0.5f);
+        bindTexQuad(texVbo, aPosJ, aUvJ);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosJ, aUvJ);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUseProgram(progTex);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
+        GLES20.glViewport(0, 0, viewW, viewH);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dstTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 1f);
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        GLES20.glUseProgram(0);
+    }
+
+    private void setJuliaUniforms(float cx, float cy, float zoom, float alpha) {
+        if (uResJLoc >= 0) {
+            GLES20.glUniform2f(uResJLoc, Math.max(1, viewW), Math.max(1, viewH));
+        }
+        if (uTimeJLoc >= 0) {
+            GLES20.glUniform1f(uTimeJLoc, juliaTimeSec);
+        }
+        if (uCLoc >= 0) {
+            GLES20.glUniform2f(uCLoc, cx, cy);
+        }
+        if (uZoomLoc >= 0) {
+            GLES20.glUniform1f(uZoomLoc, zoom);
+        }
+        if (uCenterJLoc >= 0) {
+            GLES20.glUniform2f(uCenterJLoc, 0f, 0f);
+        }
+        if (uAlphaJLoc >= 0) {
+            GLES20.glUniform1f(uAlphaJLoc, alpha);
+        }
+        if (uColAJLoc >= 0) {
+            GLES20.glUniform3f(uColAJLoc, stops[0][0], stops[0][1], stops[0][2]);
+        }
+        if (uColBJLoc >= 0) {
+            GLES20.glUniform3f(uColBJLoc, stops[1][0], stops[1][1], stops[1][2]);
+        }
+        if (uColCJLoc >= 0) {
+            GLES20.glUniform3f(uColCJLoc, stops[2][0], stops[2][1], stops[2][2]);
+        }
+    }
+
     void drawVu() {
+        vuStyle = settings.styleOf(VizMode.VU);
+        vuWinamp = vuStyle >= 5;
         long upd = PlaybackService.vuUpdatedMs();
         boolean fresh = upd > 0 && SystemClock.elapsedRealtime() - upd < 600;
         if (fresh) {
@@ -1490,8 +3708,22 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             float sx0 = x0 + s * segW + segW * 0.12f;
             float sx1 = x0 + (s + 1) * segW - segW * 0.12f;
             float dbLow = -60f + 60f * s / segs;
-            float[] col = dbLow < -12f ? ZONE_GREEN
-                    : dbLow < -3f ? ZONE_YELLOW : ZONE_RED;
+            float[] col;
+            if (vuWinamp) {
+                if (vuStyle == 8) {
+                    voiceprintColor((dbLow + 60f) / 60f, vuSegRgb);
+                } else if (vuStyle == 9) {
+                    rampAt(CYANPINK_PALETTE, (dbLow + 60f) / 60f, vuSegRgb);
+                } else if (vuStyle == 10) {
+                    rampAt(PULSEVIZ_PALETTE, (dbLow + 60f) / 60f, vuSegRgb);
+                } else {
+                    winampPaletteAt(17f - (dbLow + 60f) / 60f * 15f, vuSegRgb);
+                }
+                col = vuSegRgb;
+            } else {
+                col = dbLow < -12f ? ZONE_GREEN
+                        : dbLow < -3f ? ZONE_YELLOW : ZONE_RED;
+            }
             float midFrac = (s + 0.5f) / segs;
             float a = midFrac <= rmsFrac ? 1f : 0.15f;
             vi = quad(vi, sx0, y0 + 0.012f, sx1, y1 - 0.012f,

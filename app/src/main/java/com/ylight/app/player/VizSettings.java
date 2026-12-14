@@ -19,6 +19,16 @@ public final class VizSettings {
 
     public volatile int mode;
 
+    /** Bloom post-processing toggle (renderer-side, all modes). */
+    public volatile boolean bloom = true;
+
+    public void setBloom(boolean value) {
+        if (value != bloom) {
+            bloom = value;
+            notifyChanged();
+        }
+    }
+
     private final int[] styles;
     private Listener listener;
 

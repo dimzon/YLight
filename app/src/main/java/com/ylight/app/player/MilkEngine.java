@@ -10,12 +10,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.TreeMap;
 
+import com.ylight.app.player.gen.GeneratedEel;
+
 /**
  * Simplified CPU MilkDrop2 engine: parses bundled .milk presets ([preset00]
  * params plus per-frame/per-pixel/warp/comp EEL code fragments) and renders
  * a warp-feedback image at 192x144. This is an approximation of the DirectX
  * shader pipeline (warp transform, decay feedback, comp multipliers, wave
- * overlay) using the shared Eel interpreter, not a bit-exact port.
+ * overlay), not a bit-exact port. Preset code blocks were transpiled
+ * to Java at build time (see gen/GeneratedEel); no EEL interpreter.
  */
 public final class MilkEngine {
 
@@ -27,6 +30,7 @@ public final class MilkEngine {
     private static final float DEFAULT_DECAY = 0.98f;
 
     private final Eel.Context ctx = new Eel.Context();
+    private File presetDirRoot;
     private final List<File> presetFiles = new ArrayList<>();
     private int presetIndex = -1;
     private String presetName = "";
@@ -41,6 +45,75 @@ public final class MilkEngine {
     private int[] curr = new int[WIDTH * HEIGHT];
     private final float[] spec256 = new float[SPEC_POINTS];
     private final float[] wave256 = new float[SPEC_POINTS];
+
+    // Per-frame variable slots resolved once against the single
+    // long-lived context (the engine used to do ~18 HashMap lookups
+    // and 512 string concatenations per pixel/frame by name).
+    private int[] specSlots;
+    private int[] waveSlots;
+    private int slotX = -1;
+    private int slotY;
+    private int slotRad;
+    private int slotAng;
+    private int slotZoom;
+    private int slotRot;
+    private int slotCx;
+    private int slotCy;
+    private int slotDx;
+    private int slotDy;
+    private int slotWarp;
+    private int slotSx;
+    private int slotSy;
+    private int slotRed;
+    private int slotGreen;
+    private int slotBlue;
+    private int slotAlpha;
+    private int slotZoomExp;
+    private float[] radTable;
+    private float[] angTable;
+
+    private void ensureFrameSlots() {
+        if (slotX >= 0) {
+            return;
+        }
+        slotX = ctx.slotFor("x");
+        slotY = ctx.slotFor("y");
+        slotRad = ctx.slotFor("rad");
+        slotAng = ctx.slotFor("ang");
+        slotZoom = ctx.slotFor("zoom");
+        slotRot = ctx.slotFor("rot");
+        slotCx = ctx.slotFor("cx");
+        slotCy = ctx.slotFor("cy");
+        slotDx = ctx.slotFor("dx");
+        slotDy = ctx.slotFor("dy");
+        slotWarp = ctx.slotFor("warp");
+        slotSx = ctx.slotFor("sx");
+        slotSy = ctx.slotFor("sy");
+        slotRed = ctx.slotFor("red");
+        slotGreen = ctx.slotFor("green");
+        slotBlue = ctx.slotFor("blue");
+        slotAlpha = ctx.slotFor("alpha");
+        slotZoomExp = ctx.slotFor("fZoomExponent");
+        specSlots = new int[SPEC_POINTS];
+        waveSlots = new int[SPEC_POINTS];
+        for (int i = 0; i < SPEC_POINTS; i++) {
+            specSlots[i] = ctx.slotFor("spec_" + i);
+            waveSlots[i] = ctx.slotFor("wave_" + i);
+        }
+        radTable = new float[WIDTH * HEIGHT];
+        angTable = new float[WIDTH * HEIGHT];
+        for (int py = 0; py < HEIGHT; py++) {
+            float y01 = (py + 0.5f) / HEIGHT;
+            float y = y01 * 2f - 1f;
+            for (int px = 0; px < WIDTH; px++) {
+                float x01 = (px + 0.5f) / WIDTH;
+                float x = x01 * 2f - 1f;
+                int idx = py * WIDTH + px;
+                radTable[idx] = (float) Math.sqrt(x * x + y * y);
+                angTable[idx] = (float) Math.atan2(y, x);
+            }
+        }
+    }
 
     private float bass;
     private float mid;
@@ -69,6 +142,7 @@ public final class MilkEngine {
     }
 
     public void loadPresetDir(File dir) {
+        presetDirRoot = dir;
         List<File> found = new ArrayList<>();
         if (dir != null && dir.isDirectory()) {
             collect(dir, found);
@@ -105,7 +179,7 @@ public final class MilkEngine {
         }
         try {
             String text = readText(presetFiles.get(idx));
-            if (!parsePreset(text)) {
+            if (!parsePreset(text, relPresetPath(presetFiles.get(idx)))) {
                 return false;
             }
             presetIndex = idx;
@@ -158,7 +232,17 @@ public final class MilkEngine {
         return new String(out.toByteArray(), StandardCharsets.ISO_8859_1);
     }
 
-    private boolean parsePreset(String text) {
+    private String relPresetPath(File f) {
+        String root = presetDirRoot == null ? "" : presetDirRoot.getPath();
+        String p = f.getPath();
+        String r = root.isEmpty() || !p.startsWith(root) ? p : p.substring(root.length());
+        while (r.startsWith("/") || r.startsWith("\\")) {
+            r = r.substring(1);
+        }
+        return r.replace('\\', '/');
+    }
+
+    private boolean parsePreset(String text, String rel) {
         TreeMap<Integer, StringBuilder> frameInit = new TreeMap<>();
         TreeMap<Integer, StringBuilder> frame = new TreeMap<>();
         TreeMap<Integer, StringBuilder> warp = new TreeMap<>();
@@ -221,11 +305,13 @@ public final class MilkEngine {
             ctx.set("q" + i, 0f);
             ctx.set("t" + i, 0f);
         }
-        initCode = compileOrNull(joinFragments(frameInit));
-        frameCode = compileOrNull(joinFragments(frame));
-        warpCode = compileOrNull(joinFragments(warp));
-        pixelCode = compileOrNull(joinFragments(pixel));
-        compCode = compileOrNull(joinFragments(comp));
+        // Transpiled Java programs for the bundled preset of this path;
+        // unknown/user presets simply have no script programs.
+        initCode = GeneratedEel.program(rel + "|M|init");
+        frameCode = GeneratedEel.program(rel + "|M|frame");
+        warpCode = GeneratedEel.program(rel + "|M|warp");
+        pixelCode = GeneratedEel.program(rel + "|M|pixel");
+        compCode = GeneratedEel.program(rel + "|M|comp");
         presetLoaded = true;
         framesSinceLoad = 0;
         java.util.Arrays.fill(prev, 0xFF000000);
@@ -253,17 +339,6 @@ public final class MilkEngine {
             sb.append(part);
         }
         return sb.toString();
-    }
-
-    private static Eel.Program compileOrNull(String code) {
-        if (code == null || code.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Eel.compile(code);
-        } catch (RuntimeException e) {
-            return null;
-        }
     }
 
     private float param(String name, float fallback) {
@@ -301,9 +376,10 @@ public final class MilkEngine {
         ctx.set("bass_att", bassAtt);
         ctx.set("mid_att", midAtt);
         ctx.set("treb_att", trebAtt);
+        ensureFrameSlots();
         for (int i = 0; i < SPEC_POINTS; i++) {
-            ctx.set("spec_" + i, spec256[i]);
-            ctx.set("wave_" + i, wave256[i]);
+            ctx.values[specSlots[i]] = spec256[i];
+            ctx.values[waveSlots[i]] = wave256[i];
         }
         if (frameCode != null) {
             try {
@@ -327,19 +403,29 @@ public final class MilkEngine {
                 float x01 = (px + 0.5f) / WIDTH;
                 float x = x01 * 2f - 1f;
                 float y = y01 * 2f - 1f;
-                ctx.set("x", x);
-                ctx.set("y", y);
-                ctx.set("rad", (float) Math.sqrt(x * x + y * y));
-                ctx.set("ang", (float) Math.atan2(y, x));
-                ctx.set("zoom", param("zoom", 1f));
-                ctx.set("rot", param("rot", 0f));
-                ctx.set("cx", param("cx", 0.5f));
-                ctx.set("cy", param("cy", 0.5f));
-                ctx.set("dx", param("dx", 0f));
-                ctx.set("dy", param("dy", 0f));
-                ctx.set("warp", param("warp", 0f));
-                ctx.set("sx", param("sx", 1f));
-                ctx.set("sy", param("sy", 1f));
+                int pixIdx = py * WIDTH + px;
+                ctx.values[slotX] = x;
+                ctx.values[slotY] = y;
+                ctx.values[slotRad] = radTable[pixIdx];
+                ctx.values[slotAng] = angTable[pixIdx];
+                // param(name, fallback) with no f/n/b prefix is:
+                // value != 0 ? value : fallback (and the result is
+                // stored back), exactly as the old per-pixel code did.
+                if (ctx.values[slotZoom] == 0f) {
+                    ctx.values[slotZoom] = 1f;
+                }
+                if (ctx.values[slotCx] == 0f) {
+                    ctx.values[slotCx] = 0.5f;
+                }
+                if (ctx.values[slotCy] == 0f) {
+                    ctx.values[slotCy] = 0.5f;
+                }
+                if (ctx.values[slotSx] == 0f) {
+                    ctx.values[slotSx] = 1f;
+                }
+                if (ctx.values[slotSy] == 0f) {
+                    ctx.values[slotSy] = 1f;
+                }
                 if (warpCode != null) {
                     try {
                         warpCode.exec(ctx);
@@ -352,22 +438,24 @@ public final class MilkEngine {
                     } catch (RuntimeException ignored) {
                     }
                 }
-                float zoom = ctx.get("zoom");
-                float rot = ctx.get("rot");
-                float cx = ctx.get("cx");
-                float cy = ctx.get("cy");
-                float dx = ctx.get("dx");
-                float dy = ctx.get("dy");
-                float warp = ctx.get("warp");
-                float sx = ctx.get("sx");
-                float sy = ctx.get("sy");
+                float zoom = ctx.values[slotZoom];
+                float rot = ctx.values[slotRot];
+                float cx = ctx.values[slotCx];
+                float cy = ctx.values[slotCy];
+                float dx = ctx.values[slotDx];
+                float dy = ctx.values[slotDy];
+                float warp = ctx.values[slotWarp];
+                float sx = ctx.values[slotSx];
+                float sy = ctx.values[slotSy];
                 float ppx = (x01 - cx) * sx;
                 float ppy = (y01 - cy) * sy;
                 float cos = (float) Math.cos(rot);
                 float sin = (float) Math.sin(rot);
                 float rx = ppx * cos - ppy * sin;
                 float ry = ppx * sin + ppy * cos;
-                float zoomExp = param("fZoomExponent", 1f);
+                // f-prefixed param: hasParam is always true, so this
+                // is just the raw variable value.
+                float zoomExp = ctx.values[slotZoomExp];
                 if (zoomExp != 1f) {
                     float len = (float) Math.sqrt(rx * rx + ry * ry);
                     if (len > 0.0001f) {
@@ -378,15 +466,17 @@ public final class MilkEngine {
                 }
                 rx *= zoom;
                 ry *= zoom;
-                float suvX = cx + rx + dx
-                        + warp * (float) Math.sin((cy + ry) * Math.PI);
-                float suvY = cy + ry + dy
-                        + warp * (float) Math.cos((cx + rx) * Math.PI);
+                float suvX = cx + rx + dx;
+                float suvY = cy + ry + dy;
+                if (warp != 0f) {
+                    suvX += warp * (float) Math.sin((cy + ry) * Math.PI);
+                    suvY += warp * (float) Math.cos((cx + rx) * Math.PI);
+                }
                 int sampled = samplePrev(suvX, suvY);
-                ctx.set("red", 1f);
-                ctx.set("green", 1f);
-                ctx.set("blue", 1f);
-                ctx.set("alpha", 1f);
+                ctx.values[slotRed] = 1f;
+                ctx.values[slotGreen] = 1f;
+                ctx.values[slotBlue] = 1f;
+                ctx.values[slotAlpha] = 1f;
                 if (compCode != null) {
                     try {
                         compCode.exec(ctx);
@@ -396,9 +486,9 @@ public final class MilkEngine {
                 int sr = (sampled >> 16) & 0xFF;
                 int sg = (sampled >> 8) & 0xFF;
                 int sb = sampled & 0xFF;
-                int or = clamp255(Math.round(sr * ctx.get("red")));
-                int og = clamp255(Math.round(sg * ctx.get("green")));
-                int ob = clamp255(Math.round(sb * ctx.get("blue")));
+                int or = clamp255(Math.round(sr * ctx.values[slotRed]));
+                int og = clamp255(Math.round(sg * ctx.values[slotGreen]));
+                int ob = clamp255(Math.round(sb * ctx.values[slotBlue]));
                 if (gamma != 1f) {
                     or = clamp255((int) Math.round(
                             Math.pow(or / 255f, gamma) * 255f));

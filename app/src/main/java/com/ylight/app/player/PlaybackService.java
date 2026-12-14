@@ -574,6 +574,12 @@ public final class PlaybackService extends MediaSessionService {
         return svc != null && svc.spectrumProcessor.copyWaveform(out);
     }
 
+    /** Newest interleaved stereo samples (L,R,L,R,...) for the vectorscope. */
+    public static boolean copyStereoWaveform(float[] out) {
+        PlaybackService svc = instance;
+        return svc != null && svc.spectrumProcessor.copyStereoWaveform(out);
+    }
+
     public static long vuUpdatedMs() {
         PlaybackService svc = instance;
         return svc != null ? svc.spectrumProcessor.vuUpdatedMs() : 0;

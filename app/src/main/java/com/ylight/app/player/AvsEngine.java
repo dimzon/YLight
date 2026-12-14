@@ -9,7 +9,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.IdentityHashMap;
 import java.util.Random;
+
+import com.ylight.app.player.gen.GeneratedEel;
 
 /**
  * Subset AVS (Advanced Visualization Studio) engine: parses Winamp .avs
@@ -17,8 +20,9 @@ import java.util.Random;
  * common built-in effects into a low-res ARGB framebuffer. Effect ids
  * follow the registration order in rlib.cpp initfx(); external APE
  * effects that are not in this repository are skipped in place. EEL code
- * from presets (superscope/dynamic movement/color modifier) is executed
- * by {@link Eel}.
+ * from bundled presets (superscope/dynamic movement/color modifier) was
+ * transpiled to Java at build time (see gen/GeneratedEel); there is no
+ * EEL interpreter in the app.
  */
 public final class AvsEngine {
 
@@ -220,6 +224,30 @@ public final class AvsEngine {
         int bumpDepth;
         int bumpNF;
         boolean bumpInited;
+        // ColorMap state (e_colormap).
+        int cmKey;
+        int cmBlend;
+        int cmCycle;
+        int cmAlpha;
+        int cmSpeed;
+        boolean cmDontSkip;
+        boolean[] cmMapEnabled;
+        int[][] cmBaked;
+        int cmCurrent;
+        int cmNext;
+        int cmStep;
+        // Texer II config/state (e_texer2).
+        String texerImage;
+        int texerVersion;
+        boolean texerResize;
+        boolean texerWrap;
+        boolean texerColorize;
+        boolean texerInited;
+        int[][] texerVariants;
+        int texerW;
+        int texerH;
+        // MultiFilter toggle state.
+        boolean mfToggleState;
         // Interleave smoothed spacing state (cur_x/cur_y in r_interleave).
         float interCurX;
         float interCurY;
@@ -229,6 +257,18 @@ public final class AvsEngine {
     private int[] fb = new int[WIDTH * HEIGHT];
     private int[] fbout = new int[WIDTH * HEIGHT];
     private int[] prevSnapshot = new int[WIDTH * HEIGHT];
+    private int[] convoPad;
+    private int[] convoTapOff;
+    private int[] convoTapOff2;
+    private int[] convoTapVal;
+    private int[] mirrorBuf;
+    private float[] dmGridX;
+    private float[] dmGridY;
+    private float[] dmGridA;
+    private int[] dmColI0;
+    private float[] dmColFx;
+    private float[] dmColOneFx;
+    private int[] transColSrc;
     private final int[][] globalBuffers = new int[GLOBAL_BUFFERS][];
 
     private final float[] spec576 = new float[SPEC_POINTS];
@@ -248,8 +288,10 @@ public final class AvsEngine {
     private final Random random = new Random(1234);
 
     private List<Fx> effects = new ArrayList<>();
+    private List<Fx> flatEffectsCache;
     private ListHeader rootHeader = new ListHeader();
     private List<File> presetFiles = new ArrayList<>();
+    private File presetDirRoot;
     private int presetIndex = -1;
     private String presetName = "";
 
@@ -271,6 +313,7 @@ public final class AvsEngine {
 
     /** Scans a directory (recursively) for .avs presets, sorted by path. */
     public void loadPresetDir(File dir) {
+        presetDirRoot = dir;
         List<File> found = new ArrayList<>();
         if (dir != null && dir.isDirectory()) {
             collectAvs(dir, found);
@@ -290,6 +333,17 @@ public final class AvsEngine {
                 collectAvs(kid, out);
             } else if (kid.getName().toLowerCase().endsWith(".avs")) {
                 out.add(kid);
+            }
+        }
+    }
+
+    private void attachGlobals(List<Fx> list) {
+        for (Fx fx : list) {
+            if (fx.ctx != null) {
+                fx.ctx.globals = globals;
+            }
+            if (fx.subList != null) {
+                attachGlobals(fx.subList.effects);
             }
         }
     }
@@ -314,6 +368,9 @@ public final class AvsEngine {
             }
             rootHeader = parsed.header;
             effects = parsed.effects;
+            flatEffectsCache = null;
+            attachGlobals(effects);
+            attachGenerated(relPresetPath(presetFiles.get(idx)));
             presetIndex = idx;
             presetName = presetFiles.get(idx).getName();
             return true;
@@ -357,7 +414,21 @@ public final class AvsEngine {
         scope.ints = new int[]{2, 0};
         scope.colors = new int[]{0xFFFFFF};
         compileCodes(scope);
+        // Handwritten equivalents of the demo codeTexts above (the demo
+        // scope runs point code [0], frame code [1] and init code [3]).
+        scope.codeProgs[0] = ctx -> {
+            float d = ctx.get("i") + ctx.get("v") * 0.2f;
+            ctx.set("d", d);
+            float r = ctx.get("t") + ctx.get("i") * ctx.get("$PI") * 4f;
+            ctx.set("r", r);
+            ctx.set("x", (float) Math.cos(r) * d);
+            ctx.set("y", (float) Math.sin(r) * d);
+        };
+        scope.codeProgs[1] = ctx -> ctx.set("t", ctx.get("t") - 0.05f);
+        scope.codeProgs[3] = ctx -> ctx.set("n", 800f);
         effects.add(scope);
+        flatEffectsCache = null;
+        attachGlobals(effects);
     }
 
     // ---- preset parsing ----
@@ -478,6 +549,10 @@ public final class AvsEngine {
             case "Multiplier": return 1002;
             case "Holden04: Video Delay": return 1003;
             case "Holden05: Multi Delay": return 1004;
+            case "Acko.net: Texer II": return FX_TEXER2;
+            case "Color Map": return FX_COLORMAP;
+            case "Holden03: Convolution Filter": return FX_CONVOLUTION;
+            case "Jheriko : MULTIFILTER": return FX_MULTIFILTER;
             default: return -999;
         }
     }
@@ -576,6 +651,10 @@ public final class AvsEngine {
             case FX_DYNAMIC_COLOR_MOD:
             case FX_TRANS:
             case FX_BUMP:
+            case FX_TEXER2:
+            case FX_COLORMAP:
+            case FX_CONVOLUTION:
+            case FX_MULTIFILTER:
             case 1000:
             case 1001:
             case 1002:
@@ -594,14 +673,24 @@ public final class AvsEngine {
             parseCodesAndTail(fx, 768, 3);
         } else if (id == FX_BUMP) {
             parseBump(fx);
+        } else if (id == FX_COLORMAP) {
+            parseColormap(fx);
+        } else if (id == FX_CONVOLUTION) {
+            parseConvolution(fx);
+        } else if (id == FX_TEXER2) {
+            parseTexer2(fx);
         }
         if (id == FX_SUPER_SCOPE) {
+            // r_sscope load_config only reads what the chunk contains;
+            // absent tail ints keep the constructor defaults
+            // (which_ch=2, num_colors=1 white, mode=0 dots).
             int whichCh = fx.ints.length > 0 ? fx.ints[0] : 2;
-            int numColors = fx.ints.length > 1 ? fx.ints[1] : 0;
+            int numColors = fx.ints.length > 1 ? fx.ints[1] : 1;
             if (numColors < 0 || numColors > 16) {
                 numColors = 0;
             }
-            fx.colors = new int[numColors];
+            fx.colors = new int[Math.max(1, numColors)];
+            fx.colors[0] = 0xFFFFFF;
             for (int i = 0; i < numColors; i++) {
                 fx.colors[i] = fx.ints.length > 2 + i ? fx.ints[2 + i] : 0;
             }
@@ -615,6 +704,12 @@ public final class AvsEngine {
     // Named id used above but not in the initfx numbering.
     private static final int FX_SCATTER_ID = FX_SCatter;
     private static final int FX_BUMP = 29;
+    // grandchild/vis_avs integrated APEs (originals by Steven Wittens,
+    // Tom Holden, Semi Essessi; BSD license in that repository).
+    private static final int FX_TEXER2 = 1005;
+    private static final int FX_COLORMAP = 1006;
+    private static final int FX_CONVOLUTION = 1007;
+    private static final int FX_MULTIFILTER = 1008;
 
     // Bump config (r_bump.cpp load_config): 7 ints, 3 length-prefixed
     // code strings, then showlight/invert/oldstyle/buffern ints.
@@ -630,6 +725,121 @@ public final class AvsEngine {
         }
         for (int i = 7; i < 11; i++) {
             fx.ints[i] = cur.readInt();
+        }
+        compileCodes(fx);
+    }
+
+    // ColorMap legacy config (e_colormap.cpp load_legacy): key/blend/cycle
+    // ints, 4 flag bytes, 8 map headers (60 bytes each), then per-map
+    // color stops (position, color, id).
+    private static void parseColormap(Fx fx) {
+        Cursor cur = new Cursor(fx.data, 0, fx.data.length);
+        fx.cmKey = cur.readInt();
+        fx.cmBlend = cur.readInt();
+        fx.cmCycle = cur.readInt();
+        fx.cmAlpha = cur.remaining() > 0 ? fx.data[cur.pos++] & 0xFF : 0;
+        if (cur.remaining() > 0) {
+            cur.pos++; // unused byte
+        }
+        fx.cmDontSkip = cur.remaining() > 0 && fx.data[cur.pos++] != 0;
+        fx.cmSpeed = cur.remaining() > 0 ? fx.data[cur.pos++] & 0xFF : 0;
+        fx.cmMapEnabled = new boolean[8];
+        fx.cmBaked = new int[8][];
+        int[] mapLengths = new int[8];
+        for (int m = 0; m < 8; m++) {
+            fx.cmMapEnabled[m] = cur.readInt() != 0;
+            mapLengths[m] = Math.max(0, cur.readInt());
+            cur.readInt(); // map id (unused)
+            cur.pos += 48; // filepath (unused by renderer)
+        }
+        boolean foundFirst = false;
+        for (int m = 0; m < 8; m++) {
+            List<int[]> colors = new ArrayList<>();
+            for (int i = 0; i < mapLengths[m]; i++) {
+                int position = clamp255(cur.readInt());
+                int color = cur.readInt() & 0xFFFFFF;
+                cur.readInt(); // color id (unused)
+                colors.add(new int[]{position, color});
+            }
+            if (fx.cmMapEnabled[m] && !foundFirst) {
+                fx.cmCurrent = m;
+                foundFirst = true;
+            }
+            fx.cmBaked[m] = bakeColormap(colors);
+        }
+        if (!foundFirst) {
+            fx.cmCurrent = 0;
+        }
+        fx.cmNext = 0;
+        fx.cmStep = 0;
+    }
+
+    private static int[] bakeColormap(List<int[]> colors) {
+        int[] baked = new int[256];
+        if (colors.isEmpty()) {
+            return baked;
+        }
+        colors.sort((a, b) -> Integer.compare(a[0], b[0]));
+        int idx = 0;
+        int[] first = colors.get(0);
+        while (idx < first[0] && idx < 256) {
+            baked[idx++] = first[1];
+        }
+        for (int i = 0; i + 1 < colors.size(); i++) {
+            int[] from = colors.get(i);
+            int[] to = colors.get(i + 1);
+            int w = to[0] - from[0];
+            while (idx < to[0] && idx < 256) {
+                int rel = idx - from[0];
+                int lerp = w != 0 ? (int) (256f * rel / (float) w) : 0;
+                baked[idx] = blendAdjustableLut(from[1], to[1], lerp);
+                idx++;
+            }
+        }
+        int[] last = colors.get(colors.size() - 1);
+        while (idx < 256) {
+            baked[idx++] = last[1];
+        }
+        return baked;
+    }
+
+    // Convolution legacy config (e_convolution.cpp load_legacy):
+    // enabled, wrap, absolute, two_pass, kernel[49], bias, scale.
+    private static void parseConvolution(Fx fx) {
+        Cursor cur = new Cursor(fx.data, 0, fx.data.length);
+        fx.ints = new int[55];
+        for (int i = 0; i < fx.ints.length; i++) {
+            fx.ints[i] = cur.readInt();
+        }
+        if (fx.ints[54] == 0) {
+            fx.ints[54] = 1;
+        }
+    }
+
+    // Texer II legacy config (e_texer2.cpp load_legacy): version int,
+    // 260-byte image path, resize/wrap/colorize/unused ints, then
+    // init/frame/beat/point length-prefixed code strings.
+    private static void parseTexer2(Fx fx) {
+        Cursor cur = new Cursor(fx.data, 0, fx.data.length);
+        fx.texerVersion = cur.readInt();
+        if (fx.texerVersion < 0 || fx.texerVersion > 1) {
+            fx.texerVersion = 0;
+        }
+        int imgBytes = Math.min(cur.remaining(), 260);
+        int end = cur.pos;
+        while (end < cur.pos + imgBytes && fx.data[end] != 0) {
+            end++;
+        }
+        fx.texerImage = new String(fx.data, cur.pos, end - cur.pos,
+                StandardCharsets.ISO_8859_1);
+        cur.pos += imgBytes;
+        fx.texerResize = cur.readInt() != 0;
+        fx.texerWrap = cur.readInt() != 0;
+        fx.texerColorize = cur.readInt() != 0;
+        cur.readInt(); // unused
+        fx.codeTexts = new String[4];
+        for (int i = 0; i < 4; i++) {
+            fx.codeTexts[i] = cur.readString();
         }
         compileCodes(fx);
     }
@@ -660,14 +870,51 @@ public final class AvsEngine {
         compileCodes(fx);
     }
 
+    private static final Eel.Program NOOP_PROGRAM = ctx -> {
+    };
+
     private static void compileCodes(Fx fx) {
+        // Placeholder no-ops; loadPreset replaces them with the
+        // transpiled Java programs for bundled presets.
         fx.codeProgs = new Eel.Program[fx.codeTexts.length];
-        for (int i = 0; i < fx.codeTexts.length; i++) {
-            try {
-                fx.codeProgs[i] = Eel.compile(fx.codeTexts[i]);
-            } catch (RuntimeException e) {
-                fx.codeProgs[i] = ctx -> {
-                };
+        Arrays.fill(fx.codeProgs, NOOP_PROGRAM);
+    }
+
+    private final IdentityHashMap<ListHeader, Eel.Program> headerFramePrograms =
+            new IdentityHashMap<>();
+
+    private String relPresetPath(File f) {
+        String root = presetDirRoot == null ? "" : presetDirRoot.getPath();
+        String p = f.getPath();
+        String r = root.isEmpty() || !p.startsWith(root) ? p : p.substring(root.length());
+        while (r.startsWith("/") || r.startsWith("\\")) {
+            r = r.substring(1);
+        }
+        return r.replace('\\', '/');
+    }
+
+    private void attachGenerated(String rel) {
+        headerFramePrograms.clear();
+        Eel.Program root = GeneratedEel.program(rel + "|HR|frame");
+        headerFramePrograms.put(rootHeader, root != null ? root : NOOP_PROGRAM);
+        attachGeneratedList(effects, rel, "");
+    }
+
+    private void attachGeneratedList(List<Fx> list, String rel, String prefix) {
+        for (int i = 0; i < list.size(); i++) {
+            Fx fx = list.get(i);
+            String path = prefix.isEmpty() ? Integer.toString(i) : prefix + "." + i;
+            if (fx.codeProgs != null) {
+                for (int b = 0; b < fx.codeProgs.length; b++) {
+                    Eel.Program p = GeneratedEel.program(rel + "|F" + path + "|" + b);
+                    fx.codeProgs[b] = p != null ? p : NOOP_PROGRAM;
+                }
+            }
+            if (fx.subList != null) {
+                Eel.Program sp = GeneratedEel.program(rel + "|H" + path + "|frame");
+                headerFramePrograms.put(fx.subList.header,
+                        sp != null ? sp : NOOP_PROGRAM);
+                attachGeneratedList(fx.subList.effects, rel, path);
             }
         }
     }
@@ -732,9 +979,12 @@ public final class AvsEngine {
     }
 
     private List<Fx> allEffects() {
-        List<Fx> out = new ArrayList<>(effects);
-        collect(effects, out);
-        return out;
+        if (flatEffectsCache == null) {
+            List<Fx> out = new ArrayList<>(effects);
+            collect(effects, out);
+            flatEffectsCache = out;
+        }
+        return flatEffectsCache;
     }
 
     private void collect(List<Fx> list, List<Fx> out) {
@@ -806,16 +1056,26 @@ public final class AvsEngine {
         ctx.set("clear", (header.mode & 1) != 0 ? 1f : 0f);
         ctx.set("alphain", header.inblend / 255f);
         ctx.set("alphaout", header.outblend / 255f);
-        try {
-            Eel.compile(header.codeFrame).exec(ctx);
-        } catch (RuntimeException ignored) {
+        Eel.Program frameProgram = headerFramePrograms.get(header);
+        if (frameProgram != null) {
+            try {
+                frameProgram.exec(ctx);
+            } catch (RuntimeException ignored) {
+            }
         }
         return ctx;
     }
 
+    // Shared EEL global registers (reg00-reg99 + gmegabuf) for this engine
+    // instance; attached to every effect/list context after preset load.
+    private final Eel.Globals globals = new Eel.Globals();
+
     private Eel.Context listCodeCtx(ListHeader header) {
         // One context per header object is kept in a transient field via ctx cache map.
-        return headerCodeCtx.computeIfAbsent(header, h -> new Eel.Context());
+        Eel.Context ctx = headerCodeCtx.computeIfAbsent(header,
+                h -> new Eel.Context());
+        ctx.globals = globals;
+        return ctx;
     }
 
     private final java.util.IdentityHashMap<ListHeader, Eel.Context> headerCodeCtx =
@@ -1125,27 +1385,205 @@ public final class AvsEngine {
         }
     }
 
-    private void drawLine(int x0, int y0, int x1, int y1, int argb, int width) {
+    // Faithful port of linedraw.cpp line(): Bresenham with clipping to
+    // the framebuffer and lw clamped to [1,255]. The previous unclipped
+    // DDA rasterized every step of off-screen segments (preset 26 cost
+    // 4.8 s/frame) and did not match the reference pixels.
+    private void drawLine(int x1, int y1, int x2, int y2, int color, int lw) {
         int blendKind = lineBlendMode & 0xFF;
-        int radius = Math.max(0, (width - 1) / 2);
-        int dx = x1 - x0;
-        int dy = y1 - y0;
-        int steps = Math.max(Math.abs(dx), Math.abs(dy)) * 2 + 1;
-        for (int s = 0; s <= steps; s++) {
-            float f = steps == 0 ? 0f : s / (float) steps;
-            int px = Math.round(x0 + dx * f);
-            int py = Math.round(y0 + dy * f);
-            for (int oy = -radius; oy <= radius; oy++) {
-                for (int ox = -radius; ox <= radius; ox++) {
-                    plotBlend(px + ox, py + oy, argb, blendKind);
+        if ((color & 0xFFFFFF) == 0 && blendKind == 1) {
+            return;
+        }
+        int[] buf = fb;
+        int dy = Math.abs(y2 - y1);
+        int dx = Math.abs(x2 - x1);
+        if (lw < 1) {
+            lw = 1;
+        } else if (lw > 255) {
+            lw = 255;
+        }
+        int lw2 = lw / 2;
+        if (dx == 0) {
+            x1 -= lw2;
+            if (x1 + lw >= 0 && x1 < WIDTH) {
+                int d = Math.max(Math.min(y1, y2), 0);
+                int ye = Math.min(Math.max(y1, y2), HEIGHT - 1);
+                if (x1 < 0) {
+                    lw += x1;
+                    x1 = 0;
+                }
+                if (x1 + lw >= WIDTH) {
+                    lw = WIDTH - x1;
+                }
+                int offs = d * WIDTH + x1;
+                int stride = WIDTH - lw;
+                if (lw > 0) {
+                    while (d++ < ye) {
+                        int x = lw;
+                        while (x-- > 0) {
+                            blendAt(buf, offs++, color, blendKind);
+                        }
+                        offs += stride;
+                    }
+                }
+            }
+            return;
+        }
+        if (y1 == y2) {
+            y1 -= lw2;
+            if (y1 + lw >= 0 && y1 < HEIGHT) {
+                int d = Math.max(Math.min(x1, x2), 0);
+                int xe = Math.min(Math.max(x1, x2), WIDTH - 1);
+                if (y1 < 0) {
+                    lw += y1;
+                    y1 = 0;
+                }
+                if (y1 + lw >= HEIGHT) {
+                    lw = HEIGHT - y1;
+                }
+                int offs = y1 * WIDTH + d;
+                int stride = WIDTH - (xe - d);
+                int y = lw;
+                while (y-- > 0) {
+                    int lt = d;
+                    while (lt++ < xe) {
+                        blendAt(buf, offs++, color, blendKind);
+                    }
+                    offs += stride;
+                }
+            }
+            return;
+        }
+        if (dy <= dx) {
+            if (x2 < x1) {
+                int t = x1; x1 = x2; x2 = t;
+                t = y1; y1 = y2; y2 = t;
+            }
+            int yincr = y2 > y1 ? 1 : -1;
+            int offsincr = y2 > y1 ? WIDTH : -WIDTH;
+            y1 -= lw2;
+            int offs = y1 * WIDTH + x1;
+            int d = dy + dy - dx;
+            int eincr = dy + dy;
+            int neincr = d - dx;
+            if (x2 >= 0 && x1 < WIDTH) {
+                if (x1 < 0) {
+                    int v = yincr * -x1;
+                    if (dx != 0) {
+                        v = (v * dy) / dx;
+                    }
+                    y1 += v;
+                    offs += v * WIDTH - x1;
+                    x1 = 0;
+                }
+                if (x2 > WIDTH) {
+                    x2 = WIDTH;
+                }
+                while (x1 < x2) {
+                    int yp = y1;
+                    int ype = y1 + lw;
+                    int noffs = offs;
+                    if (yp < 0) {
+                        noffs -= yp * WIDTH;
+                        yp = 0;
+                    }
+                    if (ype > HEIGHT) {
+                        ype = HEIGHT;
+                    }
+                    while (yp++ < ype) {
+                        blendAt(buf, noffs, color, blendKind);
+                        noffs += WIDTH;
+                    }
+                    if (d < 0) {
+                        d += eincr;
+                    } else {
+                        d += neincr;
+                        y1 += yincr;
+                        offs += offsincr;
+                    }
+                    offs++;
+                    x1++;
+                }
+            }
+        } else {
+            if (y2 < y1) {
+                int t = x1; x1 = x2; x2 = t;
+                t = y1; y1 = y2; y2 = t;
+            }
+            int yincr = x2 > x1 ? 1 : -1;
+            int d = dx + dx - dy;
+            int eincr = dx + dx;
+            int neincr = d - dy;
+            x1 -= lw2;
+            int offs = y1 * WIDTH + x1;
+            if (y2 >= 0 && y1 < HEIGHT) {
+                if (y1 < 0) {
+                    int v = yincr * -y1;
+                    if (dy != 0) {
+                        v = (v * dx) / dy;
+                    }
+                    x1 += v;
+                    offs += v - y1 * WIDTH;
+                    y1 = 0;
+                }
+                if (y2 > HEIGHT) {
+                    y2 = HEIGHT;
+                }
+                while (y1 < y2) {
+                    int xp = x1;
+                    int xpe = x1 + lw;
+                    int noffs = offs;
+                    if (xp < 0) {
+                        noffs -= xp;
+                        xp = 0;
+                    }
+                    if (xpe > WIDTH) {
+                        xpe = WIDTH;
+                    }
+                    while (xp++ < xpe) {
+                        blendAt(buf, noffs++, color, blendKind);
+                    }
+                    if (d < 0) {
+                        d += eincr;
+                    } else {
+                        d += neincr;
+                        x1 += yincr;
+                        offs += yincr;
+                    }
+                    offs += WIDTH;
+                    y1++;
                 }
             }
         }
     }
 
+    private void blendAt(int[] buf, int i, int color, int blendKind) {
+        switch (blendKind) {
+            case 1:
+                buf[i] = blendAdd(buf[i], color);
+                break;
+            case 2:
+                buf[i] = blendMax(buf[i], color);
+                break;
+            case 3:
+                buf[i] = blendAvg(buf[i], color);
+                break;
+            default:
+                buf[i] = color;
+                break;
+        }
+    }
+
     private int sampleBilinear(int[] src, float fx, float fy) {
-        int x0 = (int) Math.floor(fx);
-        int y0 = (int) Math.floor(fy);
+        // (int) cast truncates toward zero; adjust to floor for negatives.
+        int x0 = (int) fx;
+        if (fx < 0f && fx > -2147483648f && fx < x0) {
+            x0--;
+        }
+        int y0 = (int) fy;
+        if (fy < 0f && fy > -2147483648f && fy < y0) {
+            y0--;
+        }
         float tx = fx - x0;
         float ty = fy - y0;
         int x1 = x0 + 1;
@@ -1196,6 +1634,10 @@ public final class AvsEngine {
             case FX_BRIGHTNESS: return fxBrightness(fx);
             case FX_COLOR_FADE: return fxColorFade(fx);
             case FX_BUMP: return fxBump(fx);
+            case FX_COLORMAP: return fxColormap(fx);
+            case FX_CONVOLUTION: return fxConvolution(fx);
+            case FX_MULTIFILTER: return fxMultiFilter(fx);
+            case FX_TEXER2: return fxTexer2(fx);
             case FX_ONETONE: return fxOnetone(fx);
             case FX_GRAIN: return fxGrain(fx);
             case FX_CONTRAST: return fxContrast(fx);
@@ -1299,11 +1741,16 @@ public final class AvsEngine {
         return false;
     }
 
+    private static final int[][] BLUR_TAPS_4 = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
+    private static final int[][] BLUR_TAPS_8 = {
+            {-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+
     private boolean fxBlur(Fx fx) {
         if (intAt(fx, 0) == 0) {
             return false;
         }
         int roundmode = intAt(fx, 1);
+        int[][] taps = roundmode == 0 ? BLUR_TAPS_4 : BLUR_TAPS_8;
         for (int y = 0; y < HEIGHT; y++) {
             for (int x = 0; x < WIDTH; x++) {
                 int c = fb[y * WIDTH + x];
@@ -1316,12 +1763,11 @@ public final class AvsEngine {
                 int wr = 0;
                 int wg = 0;
                 int wb = 0;
-                int[][] taps = roundmode == 0
-                        ? new int[][]{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}
-                        : new int[][]{{-1, -1}, {0, -1}, {1, -1}, {-1, 0},
-                                {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+                boolean interior = x > 0 && x < WIDTH - 1 && y > 0 && y < HEIGHT - 1;
+                int base = y * WIDTH + x;
                 for (int[] tap : taps) {
-                    int cc = sampleClamp(fb, x + tap[0], y + tap[1]);
+                    int cc = interior ? fb[base + tap[1] * WIDTH + tap[0]]
+                            : sampleClamp(fb, x + tap[0], y + tap[1]);
                     wr += (cc >> 16) & 0xFF;
                     wg += (cc >> 8) & 0xFF;
                     wb += cc & 0xFF;
@@ -1488,27 +1934,9 @@ public final class AvsEngine {
         int color = cycleColor(fx);
         Eel.Context ctx = fx.ctx;
         setCommonVars(ctx);
-        boolean hasPointCode = fx.codeTexts != null
-                && fx.codeTexts[0] != null && !fx.codeTexts[0].trim().isEmpty();
-        if (!hasPointCode) {
-            // Default plot: wave/spectrum trace.
-            int prevX = 0;
-            int prevY = 0;
-            boolean first = true;
-            for (int x = 0; x < WIDTH; x++) {
-                float v = waveform ? waveAt(x / (float) WIDTH)
-                        : specAt(x / (float) WIDTH) * 2f - 1f;
-                int y = Math.round((1f - (v * 0.5f + 0.5f)) * (HEIGHT - 1));
-                if (!first) {
-                    drawLine(prevX, prevY, x, y, color,
-                            Math.max(1, (lineBlendMode >> 16) & 0xFF));
-                }
-                prevX = x;
-                prevY = y;
-                first = false;
-            }
-            return false;
-        }
+        // No point code: original still runs init/frame/beat code and the
+        // point loop (points stay wherever x/y vars are). Empty point
+        // programs compile to no-ops, so just fall through to the loop.
         ctx.set("n", 100f);
         ctx.set("x", 0f);
         ctx.set("y", 0f);
@@ -1597,9 +2025,15 @@ public final class AvsEngine {
         if (beat && fx.codeProgs != null && fx.codeProgs.length > 2) {
             fx.codeProgs[2].exec(ctx);
         }
-        float[][] gridX = new float[gy][gx];
-        float[][] gridY = new float[gy][gx];
-        float[][] gridA = new float[gy][gx];
+        int gridSize = gx * gy;
+        if (dmGridX == null || dmGridX.length < gridSize) {
+            dmGridX = new float[gridSize];
+            dmGridY = new float[gridSize];
+            dmGridA = new float[gridSize];
+        }
+        float[] gridX = dmGridX;
+        float[] gridY = dmGridY;
+        float[] gridA = dmGridA;
         float maxD = (float) (Math.sqrt((double) WIDTH * WIDTH
                 + (double) HEIGHT * HEIGHT) * 0.5);
         for (int j = 0; j < gy; j++) {
@@ -1628,9 +2062,10 @@ public final class AvsEngine {
                     sx = Math.max(0f, Math.min(WIDTH - 1, sx));
                     sy = Math.max(0f, Math.min(HEIGHT - 1, sy));
                 }
-                gridX[j][i] = sx;
-                gridY[j][i] = sy;
-                gridA[j][i] = clamp01(ctx.get("alpha"));
+                int gi = j * gx + i;
+                gridX[gi] = sx;
+                gridY[gi] = sy;
+                gridA[gi] = clamp01(ctx.get("alpha"));
             }
         }
         int[] src = fb;
@@ -1640,50 +2075,70 @@ public final class AvsEngine {
                 src = buf;
             }
         }
+        // Per-column interpolation weights are identical for every row;
+        // computing them once per call removes a float division and a
+        // cast from each of the WIDTH*HEIGHT pixel iterations.
+        if (dmColI0 == null) {
+            dmColI0 = new int[WIDTH];
+            dmColFx = new float[WIDTH];
+            dmColOneFx = new float[WIDTH];
+        }
+        for (int x = 0; x < WIDTH; x++) {
+            float gxf = gx > 1 ? x * (float) (gx - 1) / (WIDTH - 1) : 0f;
+            int i0 = Math.min((int) gxf, gx - 2);
+            float fx2 = gxf - i0;
+            dmColI0[x] = i0;
+            dmColFx[x] = fx2;
+            dmColOneFx[x] = 1f - fx2;
+        }
         for (int y = 0; y < HEIGHT; y++) {
             float gyf = gy > 1 ? y * (float) (gy - 1) / (HEIGHT - 1) : 0f;
             int j0 = Math.min((int) gyf, gy - 2);
             float fy = gyf - j0;
+            float oneFy = 1f - fy;
             for (int x = 0; x < WIDTH; x++) {
-                float gxf = gx > 1 ? x * (float) (gx - 1) / (WIDTH - 1) : 0f;
-                int i0 = Math.min((int) gxf, gx - 2);
-                float fx2 = gxf - i0;
-                float sx = bilinearGrid(gridX, i0, j0, fx2, fy);
-                float sy = bilinearGrid(gridY, i0, j0, fx2, fy);
-                float al = bilinearGrid(gridA, i0, j0, fx2, fy);
-                int sampled;
+                int i0 = dmColI0[x];
+                float fx2 = dmColFx[x];
+                float oneFx = dmColOneFx[x];
+                int gb = j0 * gx + i0;
+                float al = gridA[gb] * oneFx * oneFy + gridA[gb + 1] * fx2 * oneFy
+                        + gridA[gb + gx] * oneFx * fy + gridA[gb + gx + 1] * fx2 * fy;
+                int idx = y * WIDTH + x;
+                if (nomove != 0) {
+                    // r_dmove nomove path modifies the framebuffer in
+                    // place: sequential source (global buffer when
+                    // buffern set, else fade toward black), blended by
+                    // the per-pixel alpha field; warp coords ignored.
+                    int srcPix = buffern > 0 ? src[idx] : 0xFF000000;
+                    fb[idx] = blendAdj(fb[idx], srcPix,
+                            Math.round(al * 255f));
+                    continue;
+                }
+                float sx = gridX[gb] * oneFx * oneFy + gridX[gb + 1] * fx2 * oneFy
+                        + gridX[gb + gx] * oneFx * fy + gridX[gb + gx + 1] * fx2 * fy;
+                float sy = gridY[gb] * oneFx * oneFy + gridY[gb + 1] * fx2 * oneFy
+                        + gridY[gb + gx] * oneFx * fy + gridY[gb + gx + 1] * fx2 * fy;
                 if (wrap != 0) {
                     sx = ((sx % WIDTH) + WIDTH) % WIDTH;
                     sy = ((sy % HEIGHT) + HEIGHT) % HEIGHT;
                 }
-                if (nomove != 0) {
-                    sampled = src[y * WIDTH + x];
-                } else if (subpixel != 0) {
+                int sampled;
+                if (subpixel != 0) {
                     sampled = sampleBilinear(src, sx, sy);
                 } else {
-                    sampled = sampleClamp(src,
-                            Math.round(Math.max(0f, Math.min(WIDTH - 1, sx))),
-                            Math.round(Math.max(0f, Math.min(HEIGHT - 1, sy))));
+                    int cx = Math.max(0, Math.min(WIDTH - 1, Math.round(sx)));
+                    int cy = Math.max(0, Math.min(HEIGHT - 1, Math.round(sy)));
+                    sampled = src[cy * WIDTH + cx];
                 }
                 int out = sampled;
                 if (blend != 0) {
-                    out = blendAdj(fb[y * WIDTH + x], sampled,
+                    out = blendAdj(fb[idx], sampled,
                             Math.round(al * 255f));
                 }
-                fbout[y * WIDTH + x] = out;
+                fbout[idx] = out;
             }
         }
         return nomove == 0;
-    }
-
-    private static float bilinearGrid(float[][] grid, int i0, int j0,
-                                      float fx, float fy) {
-        float v00 = grid[j0][i0];
-        float v10 = grid[j0][i0 + 1];
-        float v01 = grid[j0 + 1][i0];
-        float v11 = grid[j0 + 1][i0 + 1];
-        return v00 * (1 - fx) * (1 - fy) + v10 * fx * (1 - fy)
-                + v01 * (1 - fx) * fy + v11 * fx * fy;
     }
 
     private boolean fxDdm(Fx fx) {
@@ -1795,7 +2250,11 @@ public final class AvsEngine {
         }
         int halfW = WIDTH / 2;
         int halfH = HEIGHT / 2;
-        int[] orig = Arrays.copyOf(fb, fb.length);
+        if (mirrorBuf == null || mirrorBuf.length < fb.length) {
+            mirrorBuf = new int[fb.length];
+        }
+        int[] orig = mirrorBuf;
+        System.arraycopy(fb, 0, orig, 0, fb.length);
         if ((mirrorMode & MIRROR_VERTICAL_1) != 0) {
             for (int y = 0; y < HEIGHT; y++) {
                 for (int x = 0; x < halfW; x++) {
@@ -2081,6 +2540,731 @@ public final class AvsEngine {
         return 0xFF000000 | (b << 16) | (g << 8) | r;
     }
 
+    private boolean fxColormap(Fx fx) {
+        if (fx.cmBaked == null) {
+            return false;
+        }
+        int[] map = animateColormap(fx);
+        for (int i = 0; i < fb.length; i++) {
+            int p = fb[i];
+            int mapped = map[colormapKey(fx.cmKey, p)] & 0xFFFFFF;
+            int out;
+            switch (fx.cmBlend) {
+                case 1:
+                    out = blendAdd(p, mapped);
+                    break;
+                case 2:
+                    out = blendMax(p, mapped);
+                    break;
+                case 3:
+                    out = blendMin(p, mapped);
+                    break;
+                case 4:
+                    out = blendAvg(p, mapped);
+                    break;
+                case 5:
+                    // SUB1: framebuffer minus mapped (helper semantics).
+                    out = blendSub(p, mapped);
+                    break;
+                case 6:
+                    // SUB2: mapped minus framebuffer. (grandchild port
+                    // writes this into a temp and loses it; intended
+                    // semantics by helper naming is the mirror of SUB1.)
+                    out = blendSub(mapped, p);
+                    break;
+                case 7:
+                    out = blendMul(p, mapped);
+                    break;
+                case 8:
+                    out = (p ^ mapped) | 0xFF000000;
+                    break;
+                case 9:
+                    out = blendAdjustableLut(mapped, p, fx.cmAlpha);
+                    break;
+                default:
+                    out = mapped | 0xFF000000;
+                    break;
+            }
+            fb[i] = out;
+        }
+        return false;
+    }
+
+    private int[] animateColormap(Fx fx) {
+        fx.cmNext = ((fx.cmNext % 8) + 8) % 8;
+        if (fx.cmCycle == 0) {
+            fx.cmStep = 0;
+            return fx.cmBaked[fx.cmCurrent];
+        }
+        fx.cmStep = Math.min(fx.cmStep + fx.cmSpeed, 256);
+        if (beat && (!fx.cmDontSkip || fx.cmStep == 256)) {
+            boolean anyEnabled = false;
+            for (boolean en : fx.cmMapEnabled) {
+                if (en) {
+                    anyEnabled = true;
+                    break;
+                }
+            }
+            if (anyEnabled) {
+                do {
+                    if (fx.cmCycle == 1) {
+                        fx.cmNext = random.nextInt(8);
+                    } else {
+                        fx.cmNext = (fx.cmNext + 1) % 8;
+                    }
+                } while (!fx.cmMapEnabled[fx.cmNext]);
+            }
+            fx.cmStep = 0;
+        }
+        if (fx.cmStep == 256) {
+            fx.cmCurrent = fx.cmNext;
+            return fx.cmBaked[fx.cmCurrent];
+        }
+        if (fx.cmStep == 0 || fx.cmCurrent == fx.cmNext) {
+            return fx.cmBaked[fx.cmCurrent];
+        }
+        int[] tween = new int[256];
+        int[] from = fx.cmBaked[fx.cmCurrent];
+        int[] to = fx.cmBaked[fx.cmNext];
+        for (int i = 0; i < 256; i++) {
+            tween[i] = blendAdjustableLut(from[i], to[i], fx.cmStep);
+        }
+        return tween;
+    }
+
+    private static int colormapKey(int mode, int pixel) {
+        int r = (pixel >> 16) & 0xFF;
+        int g = (pixel >> 8) & 0xFF;
+        int b = pixel & 0xFF;
+        switch (mode) {
+            case 0:
+                return r;
+            case 1:
+                return g;
+            case 2:
+                return b;
+            case 3:
+                return Math.min((r + g + b) / 2, 255);
+            case 4:
+                return Math.max(r, Math.max(g, b));
+            default:
+                return (r + g + b) / 3;
+        }
+    }
+
+    // blend_adjustable_1px (blend.cpp): per-channel
+    // lut[src1][v] + lut[src2][255-v] with lut[a][b] = a*b/255.
+    private static int blendAdjustableLut(int src1, int src2, int param) {
+        int v = param & 0xFF;
+        int iv = 0xFF - v;
+        int r = (((src1 >> 16) & 0xFF) * v) / 255
+                + (((src2 >> 16) & 0xFF) * iv) / 255;
+        int g = (((src1 >> 8) & 0xFF) * v) / 255
+                + (((src2 >> 8) & 0xFF) * iv) / 255;
+        int b = ((src1 & 0xFF) * v) / 255
+                + ((src2 & 0xFF) * iv) / 255;
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private boolean fxConvolution(Fx fx) {
+        if (intAt(fx, 0) != 1) {
+            return false;
+        }
+        boolean wrap = intAt(fx, 1) == 1;
+        boolean absolute = intAt(fx, 2) == 1;
+        boolean twoPass = intAt(fx, 3) == 1;
+        int bias = intAt(fx, 53);
+        int scale = intAt(fx, 54);
+        if (scale == 0) {
+            scale = 1;
+        }
+        // Edge-padded source copy (clamp-to-edge) + nonzero-tap lists:
+        // the naive per-tap clamping dominated frame time on CPU renders.
+        int padW = WIDTH + 6;
+        if (convoPad == null || convoPad.length < padW * (HEIGHT + 6)) {
+            convoPad = new int[padW * (HEIGHT + 6)];
+        }
+        int[] padded = convoPad;
+        for (int y = 0; y < HEIGHT + 6; y++) {
+            int sy = Math.max(0, Math.min(HEIGHT - 1, y - 3));
+            int srcRow = sy * WIDTH;
+            int dstRow = y * padW;
+            System.arraycopy(fb, srcRow, padded, dstRow + 3, WIDTH);
+            int first = fb[srcRow];
+            int last = fb[srcRow + WIDTH - 1];
+            padded[dstRow] = first;
+            padded[dstRow + 1] = first;
+            padded[dstRow + 2] = first;
+            padded[dstRow + WIDTH + 3] = last;
+            padded[dstRow + WIDTH + 4] = last;
+            padded[dstRow + WIDTH + 5] = last;
+        }
+        if (convoTapOff == null) {
+            convoTapOff = new int[49];
+            convoTapOff2 = new int[49];
+            convoTapVal = new int[49];
+        }
+        int[] tapOff = convoTapOff;
+        int[] tapOff2 = convoTapOff2;
+        int[] tapVal = convoTapVal;
+        int tapCount = 0;
+        for (int ky = 0; ky < 7; ky++) {
+            for (int kx = 0; kx < 7; kx++) {
+                int kv = fx.ints[4 + ky * 7 + kx];
+                if (kv == 0) {
+                    continue;
+                }
+                tapOff[tapCount] = (ky - 3) * padW + (kx - 3);
+                tapOff2[tapCount] = (kx - 3) * padW + (3 - ky);
+                tapVal[tapCount] = kv;
+                tapCount++;
+            }
+        }
+        long bias256 = (long) bias * 256L;
+        for (int y = 0; y < HEIGHT; y++) {
+            int base = (y + 3) * padW + 3;
+            for (int x = 0; x < WIDTH; x++) {
+                long accR = bias256;
+                long accG = bias256;
+                long accB = bias256;
+                int idx = base + x;
+                for (int t = 0; t < tapCount; t++) {
+                    int kv = tapVal[t];
+                    int p = padded[idx + tapOff[t]];
+                    accR += (long) kv * ((p >> 16) & 0xFF);
+                    accG += (long) kv * ((p >> 8) & 0xFF);
+                    accB += (long) kv * (p & 0xFF);
+                    if (twoPass) {
+                        int p2 = padded[idx + tapOff2[t]];
+                        accR += (long) kv * ((p2 >> 16) & 0xFF);
+                        accG += (long) kv * ((p2 >> 8) & 0xFF);
+                        accB += (long) kv * (p2 & 0xFF);
+                    }
+                }
+                if (twoPass) {
+                    accR += bias256;
+                    accG += bias256;
+                    accB += bias256;
+                }
+                fbout[y * WIDTH + x] = 0xFF000000
+                        | (convoFinish(accR, scale, wrap, absolute) << 16)
+                        | (convoFinish(accG, scale, wrap, absolute) << 8)
+                        | convoFinish(accB, scale, wrap, absolute);
+            }
+        }
+        return true;
+    }
+
+    private static int convoFinish(long acc, int scale, boolean wrap,
+                                   boolean absolute) {
+        long v = acc / scale;
+        if (absolute) {
+            v = Math.abs(v);
+        }
+        if (wrap && !absolute) {
+            return (int) (v & 0xFF);
+        }
+        if (v < 0) {
+            return 0;
+        }
+        return v > 255 ? 255 : (int) v;
+    }
+
+    private boolean fxMultiFilter(Fx fx) {
+        if (intAt(fx, 0) == 0) {
+            return false;
+        }
+        int effect = intAt(fx, 1);
+        boolean toggleOnBeat = intAt(fx, 2) != 0;
+        if (toggleOnBeat) {
+            if (beat) {
+                fx.mfToggleState = !fx.mfToggleState;
+            }
+            if (!fx.mfToggleState) {
+                return false;
+            }
+        }
+        if (effect == 3) {
+            // Infinite root + border convolution (in-place sequential,
+            // exactly as e_multifilter.cpp infroot_borderconvo).
+            for (int y = 0; y < HEIGHT; y++) {
+                for (int x = 0; x < WIDTH; x++) {
+                    int i = y * WIDTH + x;
+                    if ((fb[i] & 0xFFFFFF) != 0) {
+                        fb[i] = 0xFFFFFFFF;
+                        if (y > 0) {
+                            fb[i - WIDTH] = 0xFFFFFFFF;
+                        }
+                        if (x > 0) {
+                            fb[i - 1] = 0xFFFFFFFF;
+                        }
+                    } else {
+                        fb[i] = 0xFF000000;
+                    }
+                }
+            }
+            return false;
+        }
+        int passes = effect == 1 ? 2 : effect == 2 ? 3 : 1;
+        for (int i = 0; i < fb.length; i++) {
+            int c = fb[i];
+            int r = (c >> 16) & 0xFF;
+            int g = (c >> 8) & 0xFF;
+            int b = c & 0xFF;
+            for (int p = 0; p < passes; p++) {
+                r = chromeChannel(r);
+                g = chromeChannel(g);
+                b = chromeChannel(b);
+            }
+            fb[i] = 0xFF000000 | (r << 16) | (g << 8) | b;
+        }
+        return false;
+    }
+
+    private static int chromeChannel(int v) {
+        return v < 128 ? v * 2 : 510 - v * 2;
+    }
+
+    private boolean fxTexer2(Fx fx) {
+        ensureTexerImage(fx);
+        if (fx.texerVariants == null) {
+            return false;
+        }
+        Eel.Context ctx = fx.ctx;
+        setCommonVars(ctx);
+        ctx.set("i", 0f);
+        ctx.set("x", 0f);
+        ctx.set("y", 0f);
+        ctx.set("v", 0f);
+        ctx.set("iw", fx.texerW);
+        ctx.set("ih", fx.texerH);
+        ctx.set("sizex", 1f);
+        ctx.set("sizey", 1f);
+        ctx.set("red", 1f);
+        ctx.set("green", 1f);
+        ctx.set("blue", 1f);
+        ctx.set("skip", 0f);
+        if (!fx.texerInited) {
+            ctx.set("n", 0f);
+            if (fx.codeProgs != null && fx.codeProgs.length > 0) {
+                fx.codeProgs[0].exec(ctx);
+            }
+            fx.texerInited = true;
+        }
+        if (fx.codeProgs != null && fx.codeProgs.length > 1) {
+            fx.codeProgs[1].exec(ctx);
+        }
+        if (beat && fx.codeProgs != null && fx.codeProgs.length > 2) {
+            fx.codeProgs[2].exec(ctx);
+        }
+        int n = (int) Math.round(ctx.get("n"));
+        n = Math.max(0, Math.min(65536, n));
+        if (n <= 0) {
+            return false;
+        }
+        double step = 1.0 / (n - 1);
+        double iVal = 0.0;
+        for (int j = 0; j < n; j++) {
+            ctx.set("i", (float) iVal);
+            iVal += step;
+            ctx.set("skip", 0f);
+            int widx = j * 575 / n;
+            float s = ctx.arrayGet("wave", widx);
+            ctx.set("v", s * 0.5f + 0.5f);
+            if (fx.codeProgs != null && fx.codeProgs.length > 3) {
+                fx.codeProgs[3].exec(ctx);
+            }
+            if (ctx.get("skip") != 0f) {
+                continue;
+            }
+            double szx = Math.abs(ctx.get("sizex"));
+            double szy = Math.abs(ctx.get("sizey"));
+            if (szx <= .01 || szy <= .01) {
+                continue;
+            }
+            int color = texerColorComponent(ctx.get("blue"))
+                    | (texerColorComponent(ctx.get("green")) << 8)
+                    | (texerColorComponent(ctx.get("red")) << 16);
+            if (!fx.texerColorize) {
+                color = 0xFFFFFF;
+            }
+            int variant = 0;
+            if (ctx.get("sizex") < 0 && ctx.get("sizey") > 0) {
+                variant = 2;
+            } else if (ctx.get("sizex") > 0 && ctx.get("sizey") < 0) {
+                variant = 1;
+            } else if (ctx.get("sizex") < 0 && ctx.get("sizey") < 0) {
+                variant = 3;
+            }
+            double x = ctx.get("x");
+            double y = ctx.get("y");
+            double wx = x;
+            double wy = y;
+            if (fx.texerWrap) {
+                double ovx;
+                double ovy;
+                if (fx.texerVersion == 0) {
+                    wx = x - wrapOnceDiff(x);
+                    wy = y - wrapOnceDiff(y);
+                    ovx = overlapsEdge(x, szx, fx.texerW, WIDTH) ? 1 : 0;
+                    ovy = overlapsEdge(y, szy, fx.texerH, HEIGHT) ? 1 : 0;
+                } else {
+                    wx = x - wrapDiff(x);
+                    wy = y - wrapDiff(y);
+                    ovx = overlapsEdge(wx, szx, fx.texerW, WIDTH) ? 1 : 0;
+                    ovy = overlapsEdge(wy, szy, fx.texerH, HEIGHT) ? 1 : 0;
+                }
+                double signX2 = wx > 0 ? 2.0 : -2.0;
+                double signY2 = wy > 0 ? 2.0 : -2.0;
+                if (ovx != 0) {
+                    drawTexerParticle(fx, variant, wx - signX2, wy,
+                            szx, szy, color);
+                }
+                if (ovy != 0) {
+                    drawTexerParticle(fx, variant, wx, wy - signY2,
+                            szx, szy, color);
+                }
+                if (ovx != 0 && ovy != 0) {
+                    drawTexerParticle(fx, variant, wx - signX2, wy - signY2,
+                            szx, szy, color);
+                }
+            }
+            drawTexerParticle(fx, variant, wx, wy, szx, szy, color);
+        }
+        return false;
+    }
+
+    private static int texerColorComponent(float v) {
+        int c = (int) Math.round(255f * v);
+        return c < 0 ? 0 : Math.min(c, 255);
+    }
+
+    private static double wrapDiff(double x) {
+        double q = Math.floor(Math.abs(x) / 2.0 + 0.5);
+        return Math.signum(x) * q * 2.0;
+    }
+
+    private static double wrapOnceDiff(double x) {
+        return x > 1.0 ? 2.0 : x < -1.0 ? -2.0 : 0.0;
+    }
+
+    private static boolean overlapsEdge(double coord, double imgSize,
+                                        int imgPx, int screenPx) {
+        double relHalf = imgSize * (imgPx - 1) / (double) screenPx;
+        double a = Math.abs(coord);
+        return (a + relHalf > 1.0) && (a - relHalf < 1.0);
+    }
+
+    private void drawTexerParticle(Fx fx, int variant, double x, double y,
+                                   double szx, double szy, int colorRgb) {
+        int[] tex = fx.texerVariants[variant];
+        int tw = fx.texerW;
+        int th = fx.texerH;
+        int wDec = WIDTH - 1;
+        int hDec = HEIGHT - 1;
+        int iwDec = tw - 1;
+        int ihDec = th - 1;
+        int kind = lineBlendMode & 0xFF;
+        int adjAlpha = (lineBlendMode >> 8) & 0xFF;
+        if (fx.texerResize) {
+            double left = -iwDec * .5 * szx + 0.5 + (x * .5 + .5) * wDec;
+            double top = -ihDec * .5 * szy + 0.5 + (y * .5 + .5) * hDec;
+            double right = (iwDec - 1) * .5 * szx + 0.5 + (x * .5 + .5) * wDec;
+            double bottom = (ihDec - 1) * .5 * szy + 0.5
+                    + (y * .5 + .5) * hDec;
+            int l = (int) Math.round(left);
+            int t = (int) Math.round(top);
+            int r = (int) Math.round(right);
+            int b = (int) Math.round(bottom);
+            if (r < 0 || l > wDec || b < 0 || t > hDec) {
+                return;
+            }
+            double x0 = (0.5 - fractional(left + 0.5)) / (right - left);
+            double y0 = (0.5 - fractional(top + 0.5)) / (bottom - top);
+            if (left < 0) {
+                x0 = -left / (right - left);
+                l = 0;
+            }
+            if (top < 0) {
+                y0 = -top / (bottom - top);
+                t = 0;
+            }
+            if (right > wDec) {
+                r = wDec;
+            }
+            if (bottom > hDec) {
+                b = hDec;
+            }
+            if (r <= l || b <= t) {
+                return;
+            }
+            double fx0 = x0 * iwDec;
+            double fy0 = y0 * ihDec;
+            double scx = (iwDec - 1) / (right - left + 1);
+            double scy = (ihDec - 1) / (bottom - top + 1);
+            for (int py = t; py <= b; py++) {
+                double vv = fy0 + 0.5 + (py - t) * scy;
+                for (int px = l; px <= r; px++) {
+                    double uu = fx0 + 0.5 + (px - l) * scx;
+                    int filtered = sampleTexerBilinear(tex, tw, th, uu, vv,
+                            colorRgb, fx.texerColorize);
+                    int idx = py * WIDTH + px;
+                    fb[idx] = texerBlendPixel(fb[idx], filtered, kind, adjAlpha);
+                }
+            }
+            return;
+        }
+        int l = (int) Math.round((x * .5 + .5) * wDec) - iwDec / 2;
+        int t = (int) Math.round((y * .5 + .5) * hDec) - ihDec / 2;
+        int r = l + iwDec - 1;
+        int b = t + ihDec - 1;
+        if (r < 0 || l > wDec || b < 0 || t > hDec) {
+            return;
+        }
+        double x0 = 0.0;
+        double y0 = 0.0;
+        if (l < 0) {
+            x0 = -(double) l / (double) (r - l);
+            l = 0;
+        }
+        if (t < 0) {
+            y0 = -(double) t / (double) (b - t);
+            t = 0;
+        }
+        if (r > wDec) {
+            r = wDec;
+        }
+        if (b > hDec) {
+            b = hDec;
+        }
+        if (r <= l || b <= t) {
+            return;
+        }
+        int cx0 = (int) Math.round(x0 * iwDec);
+        int cy0 = (int) Math.round(y0 * ihDec);
+        for (int py = t; py <= b; py++) {
+            int ty = cy0 + (py - t);
+            if (ty < 0 || ty >= th) {
+                continue;
+            }
+            for (int px = l; px <= r; px++) {
+                int tx = cx0 + (px - l);
+                if (tx < 0 || tx >= tw) {
+                    continue;
+                }
+                int texel = tex[ty * tw + tx];
+                int filtered = fx.texerColorize
+                        ? filterTexel(texel, colorRgb) : texel;
+                int idx = py * WIDTH + px;
+                fb[idx] = texerBlendPixel(fb[idx], filtered, kind, adjAlpha);
+            }
+        }
+    }
+
+    private static double fractional(double f) {
+        return f - (int) f;
+    }
+
+    private static int filterTexel(int texel, int colorRgb) {
+        int r = (((texel >> 16) & 0xFF) * ((colorRgb >> 16) & 0xFF)) >> 8;
+        int g = (((texel >> 8) & 0xFF) * ((colorRgb >> 8) & 0xFF)) >> 8;
+        int b = ((texel & 0xFF) * (colorRgb & 0xFF)) >> 8;
+        return (r << 16) | (g << 8) | b;
+    }
+
+    private static int sampleTexerBilinear(int[] tex, int tw, int th,
+                                           double u, double v, int colorRgb,
+                                           boolean colorize) {
+        double cu = u < 0 ? 0 : Math.min(u, tw - 1);
+        double cv = v < 0 ? 0 : Math.min(v, th - 1);
+        int x0 = (int) Math.floor(cu);
+        int y0 = (int) Math.floor(cv);
+        int x1 = Math.min(x0 + 1, tw - 1);
+        int y1 = Math.min(y0 + 1, th - 1);
+        double fu = cu - x0;
+        double fv = cv - y0;
+        int a = tex[y0 * tw + x0];
+        int bpx = tex[y0 * tw + x1];
+        int c = tex[y1 * tw + x0];
+        int d = tex[y1 * tw + x1];
+        int packed = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            double top = ((a >> shift) & 0xFF) * (1 - fu)
+                    + ((bpx >> shift) & 0xFF) * fu;
+            double bot = ((c >> shift) & 0xFF) * (1 - fu)
+                    + ((d >> shift) & 0xFF) * fu;
+            int val = (int) Math.round(top * (1 - fv) + bot * fv);
+            packed |= val << shift;
+        }
+        return colorize ? filterTexel(packed, colorRgb) : packed;
+    }
+
+    private static int texerBlendPixel(int fbPix, int filtered, int kind,
+                                       int adjAlpha) {
+        int f = filtered & 0xFFFFFF;
+        switch (kind) {
+            case 1:
+                return blendAdd(fbPix, f);
+            case 2:
+                return blendMax(fbPix, f);
+            case 3:
+                return blendAvg(fbPix, f);
+            case 4:
+                return blendSub(fbPix, f);
+            case 5:
+                return blendSub(f, fbPix);
+            case 6: {
+                int r = (((fbPix >> 16) & 0xFF) * ((f >> 16) & 0xFF)) >> 8;
+                int g = (((fbPix >> 8) & 0xFF) * ((f >> 8) & 0xFF)) >> 8;
+                int b = ((fbPix & 0xFF) * (f & 0xFF)) >> 8;
+                return 0xFF000000 | (r << 16) | (g << 8) | b;
+            }
+            case 7: {
+                int a = adjAlpha & 0xFF;
+                int r = (((fbPix >> 16) & 0xFF) * a
+                        + ((f >> 16) & 0xFF) * (256 - a)) >> 8;
+                int g = (((fbPix >> 8) & 0xFF) * a
+                        + ((f >> 8) & 0xFF) * (256 - a)) >> 8;
+                int b = ((fbPix & 0xFF) * a + (f & 0xFF) * (256 - a)) >> 8;
+                return 0xFF000000 | (r << 16) | (g << 8) | b;
+            }
+            case 8:
+                return (fbPix ^ f) | 0xFF000000;
+            case 9:
+                return blendMin(fbPix, f);
+            default:
+                return f | 0xFF000000;
+        }
+    }
+
+    private void ensureTexerImage(Fx fx) {
+        if (fx.texerVariants != null) {
+            return;
+        }
+        File imgFile = null;
+        String name = fx.texerImage;
+        if (name != null && !name.isEmpty()
+                && !"(default image)".equals(name)) {
+            imgFile = findTexerFile(baseName(name));
+        }
+        if (imgFile == null) {
+            imgFile = findTexerFile("avsres_texer_circle_heavyblur_21x21.bmp");
+        }
+        int[][] decoded = imgFile != null ? decodeBmp(imgFile) : null;
+        int[] pixels;
+        int w;
+        int h;
+        if (decoded != null) {
+            w = decoded[0][0];
+            h = decoded[0][1];
+            pixels = decoded[1];
+        } else {
+            w = 21;
+            h = 21;
+            pixels = new int[w * h];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    double dx = x - 10;
+                    double dy = y - 10;
+                    double dist = Math.sqrt(dx * dx + dy * dy);
+                    double fall = Math.max(0.0, 1.0 - (dist / 10.5) * (dist / 10.5));
+                    int v = (int) Math.round(255 * fall);
+                    pixels[y * w + x] = (v << 16) | (v << 8) | v;
+                }
+            }
+        }
+        fx.texerW = w;
+        fx.texerH = h;
+        int[] flipped = new int[pixels.length];
+        int[] mirrored = new int[pixels.length];
+        int[] rot180 = new int[pixels.length];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int v = pixels[y * w + x];
+                flipped[(h - 1 - y) * w + x] = v;
+                mirrored[y * w + (w - 1 - x)] = v;
+                rot180[(h - 1 - y) * w + (w - 1 - x)] = v;
+            }
+        }
+        fx.texerVariants = new int[][]{pixels, flipped, mirrored, rot180};
+    }
+
+    private static String baseName(String path) {
+        String p = path.replace('\\', '/');
+        int slash = p.lastIndexOf('/');
+        return slash >= 0 ? p.substring(slash + 1) : p;
+    }
+
+    private File findTexerFile(String name) {
+        if (presetDirRoot == null || name == null || name.isEmpty()) {
+            return null;
+        }
+        List<File> found = new ArrayList<>();
+        collectNamed(presetDirRoot, name, found);
+        Collections.sort(found, (a, b) -> a.getPath().compareTo(b.getPath()));
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    private static void collectNamed(File dir, String name, List<File> out) {
+        File[] kids = dir.listFiles();
+        if (kids == null) {
+            return;
+        }
+        for (File kid : kids) {
+            if (kid.isDirectory()) {
+                collectNamed(kid, name, out);
+            } else if (kid.getName().equalsIgnoreCase(name)) {
+                out.add(kid);
+            }
+        }
+    }
+
+    // Minimal uncompressed BMP loader (24/32bpp BI_RGB), returns
+    // {{width, height}, pixels} with pixels as 0x00RRGGBB, or null.
+    private static int[][] decodeBmp(File file) {
+        byte[] d;
+        try {
+            d = java.nio.file.Files.readAllBytes(file.toPath());
+        } catch (IOException e) {
+            return null;
+        }
+        if (d.length < 54 || d[0] != 'B' || d[1] != 'M') {
+            return null;
+        }
+        int offset = le32(d, 10);
+        int headerSize = le32(d, 14);
+        if (headerSize < 40) {
+            return null;
+        }
+        int w = le32(d, 18);
+        int hRaw = le32(d, 22);
+        int bpp = d[28] & 0xFF | ((d[29] & 0xFF) << 8);
+        int compression = le32(d, 30);
+        if (w <= 0 || hRaw == 0 || (bpp != 24 && bpp != 32) || compression != 0) {
+            return null;
+        }
+        boolean topDown = hRaw < 0;
+        int h = Math.abs(hRaw);
+        int stride = ((bpp * w + 31) / 32) * 4;
+        int bytesPerPixel = bpp / 8;
+        int[] pixels = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            int row = topDown ? y : h - 1 - y;
+            int base = offset + row * stride;
+            if (base + w * bytesPerPixel > d.length) {
+                return null;
+            }
+            for (int x = 0; x < w; x++) {
+                int o = base + x * bytesPerPixel;
+                int b = d[o] & 0xFF;
+                int g = d[o + 1] & 0xFF;
+                int r = d[o + 2] & 0xFF;
+                pixels[y * w + x] = (r << 16) | (g << 8) | b;
+            }
+        }
+        return new int[][]{{w, h}, pixels};
+    }
+
     private boolean fxOnetone(Fx fx) {
         if (intAt(fx, 0) == 0) {
             return false;
@@ -2238,7 +3422,7 @@ public final class AvsEngine {
         int ty = (int) fx.interCurY;
         int xos = tx > 0 ? (WIDTH % tx) / 2 : 0;
         int yp = ty > 0 ? (HEIGHT % ty) / 2 : 0;
-        boolean ystat = false;
+        boolean ystat = ty == 0; // r_interleave: if (!ty) ystat=1;
         for (int j = 0; j < HEIGHT; j++) {
             if (ty != 0 && ++yp >= ty) {
                 ystat = !ystat;
@@ -2417,9 +3601,9 @@ public final class AvsEngine {
         float wx = ((sx % WIDTH) + WIDTH) % WIDTH;
         float wy = ((sy % HEIGHT) + HEIGHT) % HEIGHT;
         if (subpixel) {
-            // Bilinear with wrapped neighbours.
-            int x0 = (int) Math.floor(wx);
-            int y0 = (int) Math.floor(wy);
+            // Bilinear with wrapped neighbours (wx/wy are >= 0 here).
+            int x0 = (int) wx;
+            int y0 = (int) wy;
             float tx = wx - x0;
             float ty = wy - y0;
             int x1 = (x0 + 1) % WIDTH;
@@ -2533,26 +3717,55 @@ public final class AvsEngine {
         }
         fx.transProgress = Math.min(1f, fx.transProgress + 0.04f);
         float p = fx.transProgress;
+        if (effect == 1) {
+            int split = (int) Math.ceil(p * WIDTH);
+            if (split < 0) {
+                split = 0;
+            } else if (split > WIDTH) {
+                split = WIDTH;
+            }
+            for (int y = 0; y < HEIGHT; y++) {
+                int row = y * WIDTH;
+                System.arraycopy(fb, row, fbout, row, split);
+                System.arraycopy(prevSnapshot, row + split, fbout, row + split,
+                        WIDTH - split);
+            }
+            return true;
+        }
+        if (effect == 2) {
+            if (transColSrc == null) {
+                transColSrc = new int[WIDTH];
+            }
+            float shift = (1f - p) * WIDTH;
+            for (int x = 0; x < WIDTH; x++) {
+                int sx = Math.round(x - shift);
+                transColSrc[x] = sx >= 0 && sx < WIDTH ? sx : -1;
+            }
+            for (int y = 0; y < HEIGHT; y++) {
+                int row = y * WIDTH;
+                for (int x = 0; x < WIDTH; x++) {
+                    int sx = transColSrc[x];
+                    fbout[row + x] = sx >= 0 ? fb[row + sx] : prevSnapshot[row + x];
+                }
+            }
+            return true;
+        }
+        float q = 1f - p;
         for (int y = 0; y < HEIGHT; y++) {
             for (int x = 0; x < WIDTH; x++) {
                 int i = y * WIDTH + x;
                 int cur = fb[i];
                 int prev = prevSnapshot[i];
                 int out;
-                if (effect == 1) {
-                    out = x < p * WIDTH ? cur : prev;
-                } else if (effect == 2) {
-                    int sx = (int) Math.round(x - (1f - p) * WIDTH);
-                    out = sx >= 0 && sx < WIDTH ? fb[y * WIDTH + sx] : prev;
-                } else {
+                {
                     int r = Math.round(
                             (((cur >> 16) & 0xFF) * p
-                                    + ((prev >> 16) & 0xFF) * (1f - p)));
+                                    + ((prev >> 16) & 0xFF) * q));
                     int g = Math.round(
                             (((cur >> 8) & 0xFF) * p
-                                    + ((prev >> 8) & 0xFF) * (1f - p)));
+                                    + ((prev >> 8) & 0xFF) * q));
                     int b = Math.round(
-                            ((cur & 0xFF) * p + (prev & 0xFF) * (1f - p)));
+                            ((cur & 0xFF) * p + (prev & 0xFF) * q));
                     out = 0xFF000000 | (r << 16) | (g << 8) | b;
                 }
                 fbout[i] = out;
@@ -3056,35 +4269,52 @@ public final class AvsEngine {
         return false;
     }
 
+    private static final int[] CHAN_MODES = {
+            CHAN_RGB, CHAN_RBG, CHAN_GBR, CHAN_GRB, CHAN_BRG, CHAN_BGR};
+    private static final int[] CHAN_PERM_RBG = {0, 2, 1};
+    private static final int[] CHAN_PERM_GBR = {1, 2, 0};
+    private static final int[] CHAN_PERM_GRB = {1, 0, 2};
+    private static final int[] CHAN_PERM_BRG = {2, 0, 1};
+    private static final int[] CHAN_PERM_BGR = {2, 1, 0};
+
     private boolean fxChannelShift(Fx fx) {
         int mode = intAt(fx, 0);
         int onbeat = intAt(fx, 1);
-        int[] modes = {CHAN_RGB, CHAN_RBG, CHAN_GBR, CHAN_GRB, CHAN_BRG, CHAN_BGR};
         if (onbeat != 0 && beat) {
-            mode = modes[random.nextInt(modes.length)];
+            mode = CHAN_MODES[random.nextInt(CHAN_MODES.length)];
             fx.ints[0] = mode;
         }
         int[] perm;
         switch (mode) {
-            case CHAN_RBG: perm = new int[]{0, 2, 1}; break;
-            case CHAN_GBR: perm = new int[]{1, 2, 0}; break;
-            case CHAN_GRB: perm = new int[]{1, 0, 2}; break;
-            case CHAN_BRG: perm = new int[]{2, 0, 1}; break;
-            case CHAN_BGR: perm = new int[]{2, 1, 0}; break;
+            case CHAN_RBG: perm = CHAN_PERM_RBG; break;
+            case CHAN_GBR: perm = CHAN_PERM_GBR; break;
+            case CHAN_GRB: perm = CHAN_PERM_GRB; break;
+            case CHAN_BRG: perm = CHAN_PERM_BRG; break;
+            case CHAN_BGR: perm = CHAN_PERM_BGR; break;
             default: return false;
         }
+        int p0 = perm[0];
+        int p1 = perm[1];
+        int p2 = perm[2];
         for (int i = 0; i < fb.length; i++) {
             int c = fb[i];
-            int[] ch = {(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF};
-            fb[i] = 0xFF000000 | (ch[perm[0]] << 16) | (ch[perm[1]] << 8)
-                    | ch[perm[2]];
+            int r = (c >> 16) & 0xFF;
+            int g = (c >> 8) & 0xFF;
+            int b = c & 0xFF;
+            int nr = p0 == 0 ? r : p0 == 1 ? g : b;
+            int ng = p1 == 0 ? r : p1 == 1 ? g : b;
+            int nb = p2 == 0 ? r : p2 == 1 ? g : b;
+            fb[i] = 0xFF000000 | (nr << 16) | (ng << 8) | nb;
         }
         return false;
     }
 
+    private static final float[] MULTIPLIER_FACTORS = {
+            1f, 8f, 4f, 2f, 0.5f, 0.25f, 0.125f, 1f};
+
     private boolean fxMultiplier(Fx fx) {
         int ml = intAt(fx, 0);
-        float[] factors = {1f, 8f, 4f, 2f, 0.5f, 0.25f, 0.125f, 1f};
+        float[] factors = MULTIPLIER_FACTORS;
         if (ml == 0 || ml == 7) {
             for (int i = 0; i < fb.length; i++) {
                 int c = fb[i] & 0xFFFFFF;

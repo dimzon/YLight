@@ -32,6 +32,8 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
     private ByteBuffer pending;
 
     private final float[] ring = new float[RING];
+    private final float[] ringL = new float[RING];
+    private final float[] ringR = new float[RING];
     private int ringPos;
     private long totalSamples;
     private long analyzedAt = -1;
@@ -174,6 +176,23 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
         }
     }
 
+    /** Copies newest interleaved stereo samples (L,R,L,R,...). */
+    public boolean copyStereoWaveform(float[] out) {
+        synchronized (ringLock) {
+            if (totalSamples < 256) {
+                return false;
+            }
+            int frames = (int) Math.min(out.length / 2, totalSamples);
+            int start = (int) ((totalSamples - frames) % RING);
+            for (int i = 0; i < frames; i++) {
+                int idx = (start + i) % RING;
+                out[2 * i] = ringL[idx];
+                out[2 * i + 1] = ringR[idx];
+            }
+            return true;
+        }
+    }
+
     /** Copies peak/RMS levels in dBFS: [peakL, peakR, rmsL, rmsR]. */
     public boolean copyVuDb(float[] out) {
         synchronized (vuLock) {
@@ -266,6 +285,8 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
                 sq0 += (double) s0 * s0;
                 sq1 += (double) s1 * s1;
                 ring[ringPos] = sum / channels;
+                ringL[ringPos] = s0;
+                ringR[ringPos] = s1;
                 ringPos = (ringPos + 1) % RING;
                 totalSamples++;
             }
