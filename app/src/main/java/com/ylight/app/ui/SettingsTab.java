@@ -53,6 +53,7 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button filesAccess;
     private final Button orientationButton;
     private final Button audioFocusButton;
+    private final Button fontButton;
     private final Switch cacheAuto;
     private final Switch cacheMobile;
     private final Button cacheLimit;
@@ -87,6 +88,7 @@ public final class SettingsTab implements LoginController.Listener {
         filesAccess = view.findViewById(R.id.settings_files_access);
         orientationButton = view.findViewById(R.id.settings_orientation);
         audioFocusButton = view.findViewById(R.id.settings_audio_focus);
+        fontButton = view.findViewById(R.id.settings_font);
         cacheAuto = view.findViewById(R.id.settings_cache_auto);
         cacheMobile = view.findViewById(R.id.settings_cache_mobile);
         cacheLimit = view.findViewById(R.id.settings_cache_limit);
@@ -297,6 +299,25 @@ public final class SettingsTab implements LoginController.Listener {
                                         PlaybackService.applyAudioFocusMode();
                                         updateAudioFocusLabel();
                                         dialog.dismiss();
+                                    }
+                                })
+                        .show();
+            }
+        });
+        updateFontLabel();
+        fontButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.settings_font_title)
+                        .setSingleChoiceItems(fontLabels(),
+                                AppWiring.fontMode(),
+                                new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface dialog, int which) {
+                                        AppWiring.setFontMode(which);
+                                        dialog.dismiss();
+                                        activity.recreate();
                                     }
                                 })
                         .show();
@@ -674,6 +695,20 @@ public final class SettingsTab implements LoginController.Listener {
         int mode = AppWiring.audioFocusMode();
         audioFocusButton.setText(activity.getString(R.string.settings_audio_focus,
                 audioFocusLabels()[mode]));
+    }
+
+    private String[] fontLabels() {
+        return new String[]{
+                activity.getString(R.string.font_system),
+                activity.getString(R.string.font_play),
+                activity.getString(R.string.font_pt_sans_narrow),
+        };
+    }
+
+    private void updateFontLabel() {
+        int mode = AppWiring.fontMode();
+        fontButton.setText(activity.getString(R.string.settings_font,
+                fontLabels()[mode]));
     }
 
     private void updateDownloadFormatLabel() {

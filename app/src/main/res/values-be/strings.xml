@@ -201,6 +201,11 @@
     <string name="playlist_added_library">Дададзена ў бібліятэку</string>
     <string name="playlist_removed_library">Выдалена з бібліятэкі</string>
     <string name="playlist_add_library_failed">Не ўдалося дадаць плэйліст</string>
+    <string name="settings_font">Шрыфт: %1$s</string>
+    <string name="settings_font_title">Шрыфт</string>
+    <string name="font_system">Сістэмны</string>
+    <string name="font_play">Play</string>
+    <string name="font_pt_sans_narrow">PT Sans Narrow</string>
     <string name="settings_audio_focus">Аўдыёфокус: %1$s</string>
     <string name="settings_audio_focus_title">Аўдыёфокус</string>
     <string name="audio_focus_pause">Паўза пры страце фокусу</string>

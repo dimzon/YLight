@@ -25,6 +25,7 @@ public final class AppWiring {
     private static final String KEY_DOWNLOAD_FORMAT = "download_format";
     private static final String KEY_ORIENTATION_MODE = "orientation_mode";
     private static final String KEY_AUDIO_FOCUS_MODE = "audio_focus_mode";
+    private static final String KEY_FONT_MODE = "font_mode";
     private static final String KEY_VIZ_OVERLAY = "viz_overlay_enabled";
     private static final String KEY_VIZ_MODE = "viz_mode";
     private static final String KEY_VIZ_THEME = "viz_theme";
@@ -405,6 +406,31 @@ public final class AppWiring {
     public static void setAudioFocusMode(int mode) {
         if (settings != null) {
             settings.edit().putInt(KEY_AUDIO_FOCUS_MODE,
+                    Math.max(0, Math.min(2, mode))).apply();
+        }
+    }
+
+    /** UI font: 0 system, 1 Play, 2 PT Sans Narrow. See {@link Themes}. */
+    public static int fontMode() {
+        return settings != null
+                ? Math.max(0, Math.min(2, settings.getInt(KEY_FONT_MODE, 0)))
+                : 0;
+    }
+
+    /** Font mode read straight from persisted prefs, for theme selection in onCreate. */
+    public static int fontModeFromDisk(android.content.Context context) {
+        try {
+            return Math.max(0, Math.min(2, context.getSharedPreferences(
+                    "ylight_settings", android.content.Context.MODE_PRIVATE)
+                    .getInt(KEY_FONT_MODE, 0)));
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    public static void setFontMode(int mode) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_FONT_MODE,
                     Math.max(0, Math.min(2, mode))).apply();
         }
     }

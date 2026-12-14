@@ -140,6 +140,11 @@
     <string name="playlist_added_library">Added to library</string>
     <string name="playlist_removed_library">Removed from library</string>
     <string name="playlist_add_library_failed">Could not add playlist</string>
+    <string name="settings_font">Font: %1$s</string>
+    <string name="settings_font_title">Font</string>
+    <string name="font_system">System</string>
+    <string name="font_play">Play</string>
+    <string name="font_pt_sans_narrow">PT Sans Narrow</string>
     <string name="settings_audio_focus">Audio focus: %1$s</string>
     <string name="settings_audio_focus_title">Audio focus</string>
     <string name="audio_focus_pause">Pause when focus is lost</string>

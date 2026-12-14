@@ -39,3 +39,9 @@ Apache License 2.0 — https://square.github.io/okhttp/
 
 ## AndroidX Media3
 Apache License 2.0 — https://github.com/androidx/media
+
+## Fonts (SIL Open Font License 1.1)
+The optional Play and PT Sans Narrow UI fonts in `app/src/main/res/font/`
+are taken from the sibling Rutorushka project. Full license texts ship in
+`app/src/main/assets/fonts/OFL-Play.txt` and
+`app/src/main/assets/fonts/OFL-PT-Sans-Narrow.txt`.

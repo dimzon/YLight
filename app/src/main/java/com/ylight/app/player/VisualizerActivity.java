@@ -169,7 +169,7 @@ public final class VisualizerActivity extends Activity
             boolean active = i == spectrumRenderer.mode;
             modeButtons[i].setTextColor(active ? accent : 0xFFE8E8E8);
             modeButtons[i].setTypeface(active
-                    ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                    ? com.ylight.app.Fonts.bold(this) : com.ylight.app.Fonts.regular(this));
         }
     }
 

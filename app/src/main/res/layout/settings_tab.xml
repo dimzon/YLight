@@ -164,6 +164,13 @@
         android:layout_marginTop="8dp"
         android:text="@string/settings_audio_focus_title" />
 
+    <Button
+        android:id="@+id/settings_font"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_font_title" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"

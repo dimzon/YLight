@@ -29,6 +29,41 @@
         <item name="android:colorAccent">#A0522D</item>
     </style>
 
+    <!-- Font variants: parent accent style (resolves light/night accent),
+         only the default font family differs. Defined once here; the
+         accent parent picks up the values-night colors after dark. -->
+    <style name="Theme.YLight.AccentTeal.Play" parent="Theme.YLight.AccentTeal">
+        <item name="android:fontFamily">@font/play</item>
+    </style>
+
+    <style name="Theme.YLight.AccentGold.Play" parent="Theme.YLight.AccentGold">
+        <item name="android:fontFamily">@font/play</item>
+    </style>
+
+    <style name="Theme.YLight.AccentRed.Play" parent="Theme.YLight.AccentRed">
+        <item name="android:fontFamily">@font/play</item>
+    </style>
+
+    <style name="Theme.YLight.AccentCopper.Play" parent="Theme.YLight.AccentCopper">
+        <item name="android:fontFamily">@font/play</item>
+    </style>
+
+    <style name="Theme.YLight.AccentTeal.PTNarrow" parent="Theme.YLight.AccentTeal">
+        <item name="android:fontFamily">@font/pt_sans_narrow</item>
+    </style>
+
+    <style name="Theme.YLight.AccentGold.PTNarrow" parent="Theme.YLight.AccentGold">
+        <item name="android:fontFamily">@font/pt_sans_narrow</item>
+    </style>
+
+    <style name="Theme.YLight.AccentRed.PTNarrow" parent="Theme.YLight.AccentRed">
+        <item name="android:fontFamily">@font/pt_sans_narrow</item>
+    </style>
+
+    <style name="Theme.YLight.AccentCopper.PTNarrow" parent="Theme.YLight.AccentCopper">
+        <item name="android:fontFamily">@font/pt_sans_narrow</item>
+    </style>
+
     <style name="TabItem">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>

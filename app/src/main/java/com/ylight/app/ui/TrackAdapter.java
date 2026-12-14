@@ -11,6 +11,7 @@ import android.widget.BaseAdapter;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import com.ylight.app.Fonts;
 import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
@@ -210,7 +211,7 @@ public final class TrackAdapter extends BaseAdapter {
                 row.setForeground(highlightDrawable(accent));
             }
             holder.title.setTextColor(accent);
-            holder.title.setTypeface(Typeface.DEFAULT_BOLD);
+            holder.title.setTypeface(Fonts.bold(activity));
         } else {
             if (row.getForeground() != null) {
                 row.setForeground(null);
@@ -218,7 +219,7 @@ public final class TrackAdapter extends BaseAdapter {
             holder.title.setTextColor(activity.getColor(header
                     ? R.color.text_secondary : R.color.text_primary));
             holder.title.setTypeface(header
-                    ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                    ? Fonts.bold(activity) : Fonts.regular(activity));
         }
         boolean downloaded = !header && downloadedIds.contains(track.videoId);
         boolean cached = !downloaded && !header && cachedIds.contains(track.videoId);

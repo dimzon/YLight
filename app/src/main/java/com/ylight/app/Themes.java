@@ -33,6 +33,19 @@ public final class Themes {
             R.style.Theme_YLight_AccentTeal, R.style.Theme_YLight_AccentGold,
             R.style.Theme_YLight_AccentRed, R.style.Theme_YLight_AccentCopper};
 
+    /** Font choices (stored in prefs); system is the default. */
+    public static final int FONT_SYSTEM = 0;
+    public static final int FONT_PLAY = 1;
+    public static final int FONT_PT_SANS_NARROW = 2;
+
+    // FONT_THEMES[font - 1][accent]: accent parent + fontFamily override.
+    private static final int[][] FONT_THEMES = {
+            {R.style.Theme_YLight_AccentTeal_Play, R.style.Theme_YLight_AccentGold_Play,
+                    R.style.Theme_YLight_AccentRed_Play, R.style.Theme_YLight_AccentCopper_Play},
+            {R.style.Theme_YLight_AccentTeal_PTNarrow, R.style.Theme_YLight_AccentGold_PTNarrow,
+                    R.style.Theme_YLight_AccentRed_PTNarrow, R.style.Theme_YLight_AccentCopper_PTNarrow},
+    };
+
     private Themes() {
     }
 
@@ -49,6 +62,11 @@ public final class Themes {
                 ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
         config.uiMode = night | (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK);
         return base.createConfigurationContext(config);
+    }
+
+    /** Clamps a stored font index into range. */
+    public static int clampFont(int index) {
+        return index == FONT_PLAY || index == FONT_PT_SANS_NARROW ? index : FONT_SYSTEM;
     }
 
     /** Clamps a stored accent index into range. */
@@ -90,6 +108,8 @@ public final class Themes {
      * Read from disk because onCreate can run before AppWiring.init.
      */
     public static int accentThemeRes(Context context) {
-        return ACCENT_THEMES[clampAccent(AppWiring.accentIndexFromDisk(context))];
+        int accent = clampAccent(AppWiring.accentIndexFromDisk(context));
+        int font = clampFont(AppWiring.fontModeFromDisk(context));
+        return font == FONT_SYSTEM ? ACCENT_THEMES[accent] : FONT_THEMES[font - 1][accent];
     }
 }

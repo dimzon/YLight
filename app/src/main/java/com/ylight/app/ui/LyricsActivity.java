@@ -252,7 +252,8 @@ public final class LyricsActivity extends Activity {
             }
             boolean active = synced != null && position == activeIndex;
             row.setText(synced != null ? synced.get(position).text : plain.get(position));
-            row.setTypeface(active ? android.graphics.Typeface.DEFAULT_BOLD : null);
+            row.setTypeface(active ? com.ylight.app.Fonts.bold(LyricsActivity.this)
+                    : com.ylight.app.Fonts.regular(LyricsActivity.this));
             row.setTextColor(active ? Themes.accentColor(LyricsActivity.this)
                     : getColor(R.color.text_primary));
             return row;

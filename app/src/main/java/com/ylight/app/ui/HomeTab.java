@@ -201,7 +201,7 @@ public final class HomeTab {
         TextView header = new TextView(activity);
         header.setText(text);
         header.setTextSize(18);
-        header.setTypeface(Typeface.DEFAULT_BOLD);
+        header.setTypeface(com.ylight.app.Fonts.bold(activity));
         header.setPadding(8, 16, 8, 8);
         sections.addView(header);
     }
@@ -326,7 +326,7 @@ public final class HomeTab {
             TextView header = new TextView(activity);
             header.setText(shelf.title);
             header.setTextSize(18);
-            header.setTypeface(Typeface.DEFAULT_BOLD);
+            header.setTypeface(com.ylight.app.Fonts.bold(activity));
             header.setPadding(8, 16, 8, 8);
             sections.addView(header);
 
@@ -359,7 +359,7 @@ public final class HomeTab {
         TextView title = new TextView(activity);
         title.setText(card.title != null ? card.title : card.browseId);
         title.setTextSize(15);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTypeface(com.ylight.app.Fonts.bold(activity));
         title.setTextColor(activity.getColor(R.color.card_title));
         title.setMaxLines(2);
         layout.addView(title);
