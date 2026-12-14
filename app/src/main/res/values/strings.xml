@@ -74,6 +74,8 @@
     <string name="viz_mode_winamp_scope">Winamp Scope</string>
     <string name="viz_mode_tinyprint">Tiny Voiceprint</string>
     <string name="viz_mode_tinycombo">Tiny Analyzer+Scope</string>
+    <string name="viz_mode_avs">AVS</string>
+    <string name="viz_mode_milk">MilkDrop</string>
     <string name="viz_classic_style">Style</string>
     <string name="player_drag_handle">Drag to reorder</string>
     <string name="player_info_bitrate">Bitrate: %1$s</string>

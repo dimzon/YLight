@@ -5,6 +5,8 @@ import android.graphics.Typeface;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -32,7 +34,15 @@ public final class VisualizerActivity extends Activity
     private TextView titleView;
     private SpectrumRenderer spectrumRenderer;
     private final SpectrumSource spectrumSource = new SpectrumSource();
-    private final TextView[] modeButtons = new TextView[7];
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable renderTick = new Runnable() {
+        @Override
+        public void run() {
+            glView.requestRender();
+            main.postDelayed(this, spectrumRenderer.isIdle() ? 250 : 16);
+        }
+    };
+    private TextView[] modeButtons;
     private TextView themeButton;
 
     @Override
@@ -54,14 +64,13 @@ public final class VisualizerActivity extends Activity
         root.setBackgroundColor(0xFF0A100E);
 
         spectrumRenderer = new SpectrumRenderer(
-                Themes.accentColor(this), false, spectrumSource);
-        spectrumRenderer.mode = com.ylight.app.AppWiring.vizMode();
-        spectrumRenderer.theme = com.ylight.app.AppWiring.vizTheme();
+                Themes.accentColor(this), false, spectrumSource,
+                com.ylight.app.AppWiring.vizSettings());
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(2);
         glView.setEGLConfigChooser(8, 8, 8, 8, 0, 0);
         glView.setRenderer(spectrumRenderer);
-        glView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        glView.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         glView.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
                 finish();
@@ -88,28 +97,28 @@ public final class VisualizerActivity extends Activity
         LinearLayout modes = new LinearLayout(this);
         modes.setOrientation(LinearLayout.VERTICAL);
         modes.setGravity(Gravity.CENTER_VERTICAL);
-        int[] labelRes = {
-                R.string.viz_mode_bars, R.string.viz_mode_flame,
-                R.string.viz_mode_spectrum, R.string.viz_mode_spectro,
-                R.string.viz_mode_waterfall, R.string.viz_mode_waveform,
-                R.string.viz_mode_vu};
-        for (int i = 0; i < labelRes.length; i++) {
-            TextView b = modeButton(getString(labelRes[i]));
-            final int idx = i;
-            b.setOnClickListener(v -> selectMode(idx));
+        VizMode[] modesList = VizMode.values();
+        modeButtons = new TextView[modesList.length];
+        for (VizMode modeDef : modesList) {
+            TextView b = modeButton(getString(modeDef.labelRes));
+            b.setOnClickListener(v -> selectMode(modeDef));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, 0, dp(6));
             modes.addView(b, lp);
-            modeButtons[i] = b;
+            modeButtons[modeDef.id] = b;
         }
         themeButton = modeButton(themeLabel());
         themeButton.setOnClickListener(v -> {
-            spectrumRenderer.theme =
-                    (spectrumRenderer.theme + 1) % SpectrumRenderer.THEME_NAMES.length;
-            com.ylight.app.AppWiring.setVizTheme(spectrumRenderer.theme);
+            VizSettings settings = spectrumRenderer.settings();
+            VizMode current = VizMode.byId(settings.mode);
+            if (current.hasStyles()) {
+                settings.setStyleOf(current,
+                        (settings.styleOf(current) + 1) % current.styleCount());
+            }
             themeButton.setText(themeLabel());
+            glView.requestRender();
         });
         LinearLayout.LayoutParams themeLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -153,20 +162,23 @@ public final class VisualizerActivity extends Activity
     }
 
     private String themeLabel() {
-        return getString(R.string.settings_theme) + ": "
-                + spectrumRenderer.THEME_NAMES[spectrumRenderer.theme];
+        VizSettings settings = spectrumRenderer.settings();
+        VizMode current = VizMode.byId(settings.mode);
+        return getString(R.string.viz_classic_style) + ": "
+                + current.styleName(settings.styleOf(current));
     }
 
-    private void selectMode(int mode) {
-        spectrumRenderer.mode = mode;
-        com.ylight.app.AppWiring.setVizMode(mode);
+    private void selectMode(VizMode modeDef) {
+        spectrumRenderer.settings().setMode(modeDef.id);
+        themeButton.setText(themeLabel());
         updateModeButtons();
+        glView.requestRender();
     }
 
     private void updateModeButtons() {
         int accent = Themes.accentColor(this);
         for (int i = 0; i < modeButtons.length; i++) {
-            boolean active = i == spectrumRenderer.mode;
+            boolean active = i == spectrumRenderer.settings().mode;
             modeButtons[i].setTextColor(active ? accent : 0xFFE8E8E8);
             modeButtons[i].setTypeface(active
                     ? com.ylight.app.Fonts.bold(this) : com.ylight.app.Fonts.regular(this));
@@ -216,10 +228,12 @@ public final class VisualizerActivity extends Activity
         glView.onResume();
         hideSystemBars();
         spectrumSource.ensure();
+        main.post(renderTick);
     }
 
     @Override
     protected void onPause() {
+        main.removeCallbacks(renderTick);
         glView.onPause();
         spectrumSource.release();
         super.onPause();

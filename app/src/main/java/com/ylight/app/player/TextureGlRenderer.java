@@ -199,6 +199,13 @@ public final class TextureGlRenderer implements TextureView.SurfaceTextureListen
                         h = ch;
                         renderer.onSurfaceChanged(null, w, h);
                     }
+                    if (renderer instanceof SpectrumRenderer
+                            && ((SpectrumRenderer) renderer).isIdle()) {
+                        synchronized (lock) {
+                            lock.wait(100);
+                        }
+                        continue;
+                    }
                     renderer.onDrawFrame(null);
                     if (!EGL14.eglSwapBuffers(display, surface)) {
                         break;

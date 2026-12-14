@@ -74,6 +74,8 @@
     <string name="viz_mode_winamp_scope">Winamp осциллограф</string>
     <string name="viz_mode_tinyprint">Tiny voiceprint</string>
     <string name="viz_mode_tinycombo">Tiny спектр+осциллограф</string>
+    <string name="viz_mode_avs">AVS</string>
+    <string name="viz_mode_milk">MilkDrop</string>
     <string name="viz_classic_style">Стиль</string>
     <string name="player_drag_handle">Перетащить для сортировки</string>
     <string name="player_info_bitrate">Битрейт: %1$s</string>

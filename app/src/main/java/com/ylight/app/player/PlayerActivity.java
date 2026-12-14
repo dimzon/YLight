@@ -120,9 +120,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         vizFullscreen = findViewById(R.id.player_viz_fullscreen);
         glPlayerViz = findViewById(R.id.player_viz_gl);
         vizRenderer = new SpectrumRenderer(
-                Themes.accentColor(this), true, vizSource);
-        vizRenderer.mode = com.ylight.app.AppWiring.vizMode();
-        vizRenderer.theme = com.ylight.app.AppWiring.vizTheme();
+                Themes.accentColor(this), true, vizSource,
+                com.ylight.app.AppWiring.vizSettings());
         vizGl = new TextureGlRenderer(vizRenderer);
         glPlayerViz.setSurfaceTextureListener(vizGl);
         showInfo = AppWiring.playerInfoEnabled();
@@ -366,12 +365,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     @Override
     protected void onResume() {
         super.onResume();
-        // Fullscreen visualizer has its own renderer instance; pick up its
-        // mode/theme choices live instead of only after a restart.
-        if (vizRenderer != null) {
-            vizRenderer.mode = com.ylight.app.AppWiring.vizMode();
-            vizRenderer.theme = com.ylight.app.AppWiring.vizTheme();
-        }
+        // Fullscreen and overlay share one VizSettings instance; nothing to resync.
         if (vizOverlayOn) {
             vizGl.resume();
             vizSource.ensure();

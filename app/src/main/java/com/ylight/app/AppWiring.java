@@ -29,6 +29,8 @@ public final class AppWiring {
     private static final String KEY_VIZ_OVERLAY = "viz_overlay_enabled";
     private static final String KEY_VIZ_MODE = "viz_mode";
     private static final String KEY_VIZ_THEME = "viz_theme";
+    private static final String KEY_VIZ_CLASSIC_STYLE = "viz_classic_style";
+    private static final String KEY_VIZ_STYLES = "viz_styles";
     private static final String KEY_CACHE_LIMIT = "cache_limit_bytes";
     private static final String KEY_AUTO_CACHE = "auto_cache";
     private static final String KEY_CACHE_ON_MOBILE = "cache_on_mobile";
@@ -124,6 +126,7 @@ public final class AppWiring {
     private static SqliteStore store;
     private static LibraryRepository library;
     private static SharedPreferences settings;
+    private static com.ylight.app.player.VizSettings vizSettings;
     private static SearchHistoryRepository searchHistory;
     private static Context appContext;
 
@@ -175,6 +178,7 @@ public final class AppWiring {
 
         settings = appContext.getSharedPreferences("ylight_settings",
                 Context.MODE_PRIVATE);
+        vizSettings = null;
         migrateQualitySettings();
         applyProxy();
         installCookieStore(appContext);
@@ -551,26 +555,61 @@ public final class AppWiring {
         }
     }
 
+    public static synchronized com.ylight.app.player.VizSettings vizSettings() {
+        if (vizSettings == null) {
+            com.ylight.app.player.VizMode[] modes =
+                    com.ylight.app.player.VizMode.values();
+            int[] styles = new int[modes.length];
+            String saved = settings != null
+                    ? settings.getString(KEY_VIZ_STYLES, null) : null;
+            if (saved != null) {
+                String[] parts = saved.split(",");
+                for (int i = 0; i < Math.min(parts.length, styles.length); i++) {
+                    try {
+                        styles[i] = Integer.parseInt(parts[i].trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            } else if (settings != null) {
+                // Migrate the old global theme/classic-style keys once.
+                int legacyTheme = settings.getInt(KEY_VIZ_THEME, 0);
+                int legacyClassic = settings.getInt(KEY_VIZ_CLASSIC_STYLE, 0);
+                for (com.ylight.app.player.VizMode modeDef : modes) {
+                    styles[modeDef.id] = modeDef.isClassic()
+                            ? legacyClassic : legacyTheme;
+                }
+            }
+            com.ylight.app.player.VizSettings created =
+                    new com.ylight.app.player.VizSettings(
+                            settings != null ? settings.getInt(KEY_VIZ_MODE, 0) : 0,
+                            styles);
+            created.setListener(changed -> {
+                if (settings != null) {
+                    StringBuilder joined = new StringBuilder();
+                    int[] values = changed.stylesCopy();
+                    for (int i = 0; i < values.length; i++) {
+                        if (i > 0) {
+                            joined.append(',');
+                        }
+                        joined.append(values[i]);
+                    }
+                    settings.edit()
+                            .putInt(KEY_VIZ_MODE, changed.mode)
+                            .putString(KEY_VIZ_STYLES, joined.toString())
+                            .apply();
+                }
+            });
+            vizSettings = created;
+        }
+        return vizSettings;
+    }
+
     public static int vizMode() {
-        return settings != null
-                ? Math.max(0, Math.min(6, settings.getInt(KEY_VIZ_MODE, 0))) : 0;
+        return vizSettings().mode;
     }
 
     public static void setVizMode(int mode) {
-        if (settings != null) {
-            settings.edit().putInt(KEY_VIZ_MODE,
-                    Math.max(0, Math.min(6, mode))).apply();
-        }
-    }
-
-    public static int vizTheme() {
-        return settings != null ? Math.max(0, settings.getInt(KEY_VIZ_THEME, 0)) : 0;
-    }
-
-    public static void setVizTheme(int theme) {
-        if (settings != null) {
-            settings.edit().putInt(KEY_VIZ_THEME, Math.max(0, theme)).apply();
-        }
+        vizSettings().setMode(mode);
     }
 
     /** Old builds had one quality for every network; seed both new keys. */

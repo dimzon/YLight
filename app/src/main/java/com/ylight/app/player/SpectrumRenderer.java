@@ -2,9 +2,11 @@ package com.ylight.app.player;
 
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
+import android.os.Environment;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
@@ -23,13 +25,21 @@ import javax.microedition.khronos.opengles.GL10;
  */
 public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
-    public static final int MODE_BARS = 0;
-    public static final int MODE_FLAME = 1;
-    public static final int MODE_CURVE = 2;
-    public static final int MODE_SPECTRO = 3;
-    public static final int MODE_WATERFALL = 4;
-    public static final int MODE_WAVEFORM = 5;
-    public static final int MODE_VU = 6;
+    // Mode ids live in VizMode (persisted preferences; never renumber).
+
+    public static final String[] CLASSIC_SPEC_STYLE_NAMES = {
+            "GRADIENT", "FIRE", "SOLID", "GRADIENT 75", "FIRE 75", "SOLID 75"};
+    public static final String[] CLASSIC_SCOPE_STYLE_NAMES = {
+            "DOTS", "LINE", "SOLID"};
+
+    // Classic Winamp vis palette (draw.cpp ppal2 / skin viscolor.txt override).
+    private static final int[] WINAMP_PALETTE = {
+            0x000000, 0x181829, 0xEF3110, 0xCE2910,
+            0xD65A00, 0xD66600, 0xD67300, 0xC67B08,
+            0xDEA518, 0xD6B521, 0xBDDE29, 0x94DE21,
+            0x29CE10, 0x32BE10, 0x39B510, 0x319C08,
+            0x299400, 0x188408, 0xFFFFFF, 0xD6D6DE,
+            0xB5BDBD, 0xA0AAAF, 0x949CA5, 0x969696};
 
     public static final String[] THEME_NAMES = {
             "MIDNIGHT", "PHOSPHOR", "EMBER", "VAPOR", "ARCTIC"};
@@ -79,8 +89,78 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private static final int FALL_K = 64;
     private static final int MAX_VERTS = 80000;
 
-    volatile int mode = MODE_BARS;
-    volatile int theme;
+    private final VizSettings settings;
+
+    private static final float CLASSIC_X0 = -0.94f;
+    private static final float CLASSIC_W = 1.88f;
+    private static final float CLASSIC_BASE_Y = -0.78f;
+    private static final float CLASSIC_H = 1.42f;
+    private static final int CLASSIC_COLS = 76;
+    private static final int CLASSIC_ROWS = 16;
+    private static final int CLASSIC_GROUP_WIDTH = 4;
+    private static final int CLASSIC_GROUPS = CLASSIC_COLS / CLASSIC_GROUP_WIDTH;
+    private static final int CLASSIC_SCOPE_POINTS = CLASSIC_COLS - 1;
+    private static final int CLASSIC_WAVE_FULL_SCALE = 32;
+    // TinyVis (vis_nsfs): voiceprint palette stops and analyzer defaults.
+    private static final int TINY_COLUMNS = 128;
+    private static final float TINY_FALLOFF_STEP = 16f / 127f;
+    private static final float TINY_PEAK_TIMER_RATE = 8f;
+    private static final float TINY_SCOPE_FRACTION = 0.33f;
+    // TinyVis reference formulas consume linear FFT bytes, while our
+    // levels carry SpectrumAudioProcessor's display curve (ratio^EXP).
+    // Inverting it here avoids double gamma = hard saturation at the top.
+    private static final float LEVEL_RESTORE_EXP =
+            1f / SpectrumAudioProcessor.LEVEL_CURVE_EXP;
+    private static final int LEVEL_STEPS = 256;
+    private static final float LEVEL_STEP_MAX = 255.99f;
+    private static final int[][] TINY_PRINT_STOPS = {
+            {34, 29, 54}, {251, 125, 0}, {255, 160, 66},
+            {242, 237, 21}, {255, 255, 0}};
+    private static final int[][] TINY_ANALYZER_STOPS = {
+            {200, 0, 0}, {250, 0, 25}, {243, 65, 5},
+            {237, 163, 7}, {250, 250, 0}, {255, 255, 255}};
+    // AVS/MilkDrop CPU engines: preset folders on shared storage and the
+    // preset auto-cycle interval (matches MilkDrop's 12 s cycle).
+    private static final String AVS_PRESET_DIR = "ylight/avspresets";
+    private static final String MILK_PRESET_DIR = "ylight/milkpresets";
+    private static final long FX_PRESET_CYCLE_MS = 12_000L;
+    private static final int RGBA_CHANNELS = 4;
+    private static final int FX_TEX_MAX_BYTES =
+            AvsEngine.WIDTH * AvsEngine.HEIGHT * RGBA_CHANNELS;
+    // Winamp defaults: fo[2] bar falloff, pfo[2] peak falloff multiplier.
+    private static final int CLASSIC_FALLOFF = 12;
+    private static final float CLASSIC_PEAK_FALLOFF = 1.2f;
+    private static final float CLASSIC_PEAK_VELOCITY = 3f;
+    // Palette roles (draw.cpp ppal2): spectrum bottom, fire top, peak dot, oscilloscope base.
+    private static final int WINAMP_PALETTE_SPEC_BOTTOM = 17;
+    private static final int WINAMP_PALETTE_FIRE_TOP = 3;
+    private static final int WINAMP_PALETTE_OSC_BASE = 18;
+    private static final int WINAMP_PALETTE_PEAK = WINAMP_PALETTE.length - 1;
+
+    private final int[] classicBarPos = new int[BARS]; // 1/16 units
+    private final int[] classicPeakPos = new int[BARS]; // 1/256 units
+    private final float[] classicPeakVel = new float[BARS];
+    private final float[] tinyBarPos = new float[TINY_COLUMNS];
+    private final float[] tinyPeak = new float[TINY_COLUMNS];
+    private final float[] tinyPeakTimer = new float[TINY_COLUMNS];
+    private boolean tinyLutActive;
+    // Display-level index -> linear-ratio index (built with the tiny LUT).
+    private final byte[] tinyRestore = new byte[LEVEL_STEPS];
+    private AvsEngine avsEngine;
+    private MilkEngine milkEngine;
+    private int lastAvsPreset = -1;
+    private long lastAvsCycleMs;
+    private int fxTexId;
+    private int fxVbo;
+    private int fxTexW;
+    private int fxTexH;
+    private final ByteBuffer fxTexData = ByteBuffer.allocateDirect(FX_TEX_MAX_BYTES)
+            .order(ByteOrder.nativeOrder());
+    private final byte[] fxArr = new byte[FX_TEX_MAX_BYTES];
+    private boolean classicWasFull;
+    private long lastClassicMs;
+
+    // Mode dispatch lives in the VizMode registry.
 
     private final boolean transparent;
     private final SpectrumSource source;
@@ -155,10 +235,20 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private volatile android.graphics.Bitmap pendingArtwork;
     private volatile boolean artTexReady;
     private int waterfallIndexCount;
+    private float lastMaxSmooth = 1f;
+    private int drawnMode = -1;
+    private int drawnStyle = -1;
+    private int vboCapacity;
 
     public SpectrumRenderer(int accent, boolean transparent, SpectrumSource source) {
+        this(accent, transparent, source, null);
+    }
+
+    public SpectrumRenderer(int accent, boolean transparent, SpectrumSource source,
+                            VizSettings settings) {
         this.transparent = transparent;
         this.source = source;
+        this.settings = settings != null ? settings : new VizSettings(0, null);
         float r = ((accent >> 16) & 0xFF) / 255f;
         float g = ((accent >> 8) & 0xFF) / 255f;
         float b = (accent & 0xFF) / 255f;
@@ -170,6 +260,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         colHigh[1] = g + (1f - g) * 0.45f;
         colHigh[2] = b + (1f - b) * 0.45f;
         colHigh[3] = 1f;
+    }
+
+    public VizSettings settings() {
+        return settings;
     }
 
     private int compile(int type, String src) {
@@ -230,12 +324,14 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             uTexLoc = GLES20.glGetUniformLocation(progTex, "uTex");
             uDimLoc = GLES20.glGetUniformLocation(progTex, "uDim");
         }
-        int[] ids = new int[4];
-        GLES20.glGenBuffers(4, ids, 0);
+        int[] ids = new int[5];
+        GLES20.glGenBuffers(5, ids, 0);
         vbo = ids[0];
+        vboCapacity = 0;
         texVbo = ids[1];
         ibo = ids[2];
         artVbo = ids[3];
+        fxVbo = ids[4];
 
         float[] quad = {
                 -1f, -1f, 0f, 0f,
@@ -250,6 +346,22 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         quadBuf.position(0);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, texVbo);
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, quad.length * 4, quadBuf,
+                GLES20.GL_STATIC_DRAW);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+
+        float[] fxQuad = {
+                -1f, -1f, 0f, 1f,
+                1f, -1f, 1f, 1f,
+                1f, 1f, 1f, 0f,
+                -1f, -1f, 0f, 1f,
+                1f, 1f, 1f, 0f,
+                -1f, 1f, 0f, 0f};
+        FloatBuffer fxQuadBuf = ByteBuffer.allocateDirect(fxQuad.length * 4)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer();
+        fxQuadBuf.put(fxQuad);
+        fxQuadBuf.position(0);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, fxVbo);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, fxQuad.length * 4, fxQuadBuf,
                 GLES20.GL_STATIC_DRAW);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
 
@@ -312,6 +424,27 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 ByteBuffer.allocateDirect(4));
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
 
+        // FX framebuffer texture (AVS/MilkDrop): reallocated (glTexImage2D)
+        // when the engine frame size changes, sub-imaged otherwise.
+        int[] fxIds = new int[1];
+        GLES20.glGenTextures(1, fxIds, 0);
+        fxTexId = fxIds[0];
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fxTexId);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, 1, 1, 0,
+                GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE,
+                ByteBuffer.allocateDirect(RGBA_CHANNELS));
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        fxTexW = 0;
+        fxTexH = 0;
+
         GLES20.glEnable(GLES20.GL_BLEND);
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
     }
@@ -324,8 +457,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glViewport(0, 0, width, height);
     }
 
-    private void buildStops() {
-        int[] pal = PALETTES[theme % PALETTES.length];
+    private void buildStops(int style) {
+        int[] pal = PALETTES[style % PALETTES.length];
         for (int s = 0; s < 3; s++) {
             stops[s][0] = ((pal[s] >> 16) & 0xFF) / 255f;
             stops[s][1] = ((pal[s] >> 8) & 0xFF) / 255f;
@@ -376,15 +509,24 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     }
 
     private void rebuildTex() {
+        int startCol = (int) (histCount % HIST_W);
         for (int f = 0; f < HIST_H; f++) {
+            int srcCol = startCol;
             for (int t = 0; t < HIST_W; t++) {
-                float lvl = f < BARS ? hist[f * HIST_W + t] : 0f;
-                int idx = (int) (clamp01(lvl) * 255.99f);
+                if (srcCol >= HIST_W) {
+                    srcCol -= HIST_W;
+                }
+                float lvl = f < BARS ? hist[f * HIST_W + srcCol] : 0f;
+                int idx = (int) (clamp01(lvl) * LEVEL_STEP_MAX);
+                if (tinyLutActive) {
+                    idx = tinyRestore[idx] & 0xFF;
+                }
                 int o = (f * HIST_W + t) * 4;
                 texArr[o] = lut[idx * 4];
                 texArr[o + 1] = lut[idx * 4 + 1];
                 texArr[o + 2] = lut[idx * 4 + 2];
                 texArr[o + 3] = lut[idx * 4 + 3];
+                srcCol++;
             }
         }
         texData.clear();
@@ -473,7 +615,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         artQuadDirty = false;
     }
 
-    private void drawArtworkBackground() {
+    void drawArtworkBackground() {
         if (!transparent || !artTexReady || progTex == 0 || aPosT < 0) {
             return;
         }
@@ -498,20 +640,61 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glUseProgram(0);
     }
 
+    /**
+     * True when nothing needs redrawing: playback is stopped/paused,
+     * the spectrum tap is stale and the smoothed levels have decayed
+     * to silence. Mode/style changes and pending artwork force a
+     * frame so the UI stays responsive while paused.
+     */
+    public boolean isIdle() {
+        if (pendingArtwork != null) {
+            return false;
+        }
+        VizMode current = VizMode.byId(settings.mode);
+        if (drawnMode != current.id || drawnStyle != settings.styleOf(current)) {
+            return false;
+        }
+        // No PlaybackService.isPlaying() here: ExoPlayer may only be
+        // touched on the application thread, and this runs on viz-gl.
+        // Tap freshness is enough: while playing it updates every hop.
+        long upd = PlaybackService.spectrumUpdatedMs();
+        boolean stale = upd == 0
+                || SystemClock.elapsedRealtime() - upd > 700;
+        return stale && lastMaxSmooth < 0.02f;
+    }
+
     @Override
     public void onDrawFrame(GL10 gl) {
-        if (theme != lastTheme) {
-            buildStops();
-            lastTheme = theme;
+        VizMode vizMode = VizMode.byId(settings.mode);
+        int styleParam = settings.styleOf(vizMode);
+        boolean histTextureMode = vizMode == VizMode.SPECTRO
+                || vizMode == VizMode.TINYPRINT;
+        boolean textureMode = histTextureMode
+                || vizMode == VizMode.AVS || vizMode == VizMode.MILK;
+        if (vizMode == VizMode.TINYPRINT) {
+            if (!tinyLutActive) {
+                buildTinyLut();
+                tinyLutActive = true;
+            }
+        } else {
+            if (tinyLutActive) {
+                tinyLutActive = false;
+                lastTheme = -1;
+            }
+            if (styleParam != lastTheme) {
+                buildStops(styleParam);
+                lastTheme = styleParam;
+            }
         }
         if (transparent) {
             GLES20.glClearColor(0f, 0f, 0f, 0f);
+        } else if (vizMode.isClassic()) {
+            GLES20.glClearColor(0f, 0f, 0f, 1f);
         } else {
             GLES20.glClearColor(stops[0][0], stops[0][1], stops[0][2], 1f);
         }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
-        int m = mode;
-        if (m == MODE_SPECTRO) {
+        if (textureMode) {
             if (progTex == 0) {
                 return;
             }
@@ -523,59 +706,55 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (upd > 0 && upd != lastHistUpd) {
             pushHist(target);
             lastHistUpd = upd;
-            if (m == MODE_SPECTRO) {
+            if (histTextureMode) {
                 rebuildTex();
             }
         }
+        float maxSmooth = 0f;
         for (int i = 0; i < BARS; i++) {
             smooth[i] += (target[i] > smooth[i] ? 0.45f : 0.16f)
                     * (target[i] - smooth[i]);
+            if (smooth[i] > maxSmooth) {
+                maxSmooth = smooth[i];
+            }
             if (target[i] > peaks[i]) {
                 peaks[i] = target[i];
             } else {
                 peaks[i] *= 0.985f;
             }
         }
+        lastMaxSmooth = maxSmooth;
+        if (isIdle()) {
+            drawnMode = vizMode.id;
+            drawnStyle = styleParam;
+            return;
+        }
         uploadArtworkIfPending();
-        if (m != MODE_SPECTRO) {
+        if (!textureMode) {
             drawArtworkBackground();
         }
-        switch (m) {
-            case MODE_SPECTRO:
-                drawSpectro();
-                break;
-            case MODE_WATERFALL:
-                drawWaterfall();
-                break;
-            case MODE_WAVEFORM:
-                drawWaveform();
-                break;
-            case MODE_VU:
-                drawVu();
-                break;
-            case MODE_BARS:
-                drawBars();
-                break;
-            case MODE_FLAME:
-                drawFlame();
-                break;
-            default:
-                drawCurve();
-                break;
-        }
+        drawnMode = vizMode.id;
+        drawnStyle = styleParam;
+        vizMode.draw(this);
     }
 
-    private void drawColored(int vi, int indexCount) {
+    void drawColored(int vi, int indexCount) {
         drawColored(vi, indexCount, false);
     }
 
-    private void drawColored(int vi, int indexCount, boolean soft) {
+    void drawColored(int vi, int indexCount, boolean soft) {
         buffer.position(0);
         buffer.put(verts, 0, vi);
         buffer.position(0);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo);
-        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, vi * 4, buffer,
-                GLES20.GL_DYNAMIC_DRAW);
+        int bytes = vi * 4;
+        if (bytes <= vboCapacity) {
+            GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, bytes, buffer);
+        } else {
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, bytes, buffer,
+                    GLES20.GL_DYNAMIC_DRAW);
+            vboCapacity = bytes;
+        }
         int stride = STRIDE * 4;
         GLES20.glEnableVertexAttribArray(aPosC);
         GLES20.glVertexAttribPointer(aPosC, 2, GLES20.GL_FLOAT, false, stride, 0);
@@ -618,7 +797,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         return vi;
     }
 
-    private void drawBars() {
+    void drawBars() {
         float x0All = -0.94f;
         float step = 1.88f / BARS;
         float baseY = -0.78f;
@@ -644,7 +823,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         drawColored(vi, -1);
     }
 
-    private void drawFlame() {
+    void drawFlame() {
         long nowMs = System.nanoTime() / 1_000_000L;
         float dt = lastFlameMs == 0 ? 0.016f
                 : Math.min((nowMs - lastFlameMs) / 1000f, 0.05f);
@@ -744,7 +923,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         drawColored(vi, -1, true);
     }
 
-    private void drawCurve() {
+    void drawCurve() {
         int sub = 4;
         int pts = (BARS - 1) * sub + 1;
         for (int i = 0; i < pts; i++) {
@@ -795,7 +974,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         drawColored(vi, -1);
     }
 
-    private void drawSpectro() {
+    void drawSpectro() {
         GLES20.glUseProgram(progTex);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
@@ -814,7 +993,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glUseProgram(0);
     }
 
-    private void drawWaterfall() {
+    void drawWaterfall() {
         int vi = 0;
         for (int k = 0; k < FALL_K; k++) {
             long frame = histCount - 1 - k;
@@ -837,7 +1016,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         drawColored(vi, waterfallIndexCount);
     }
 
-    private void drawWaveform() {
+    void drawWaveform() {
         boolean ok = PlaybackService.copyWaveform(waveScratch);
         if (!ok) {
             Arrays.fill(waveScratch, 0f);
@@ -871,7 +1050,411 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         return v < -1f ? -1f : v > 1f ? 1f : v;
     }
 
-    private void drawVu() {
+    private int palQuad(int vi, float x0, float y0, float x1, float y1, int palIdx) {
+        int rgb = WINAMP_PALETTE[Math.max(0, Math.min(WINAMP_PALETTE.length - 1, palIdx))];
+        float r = ((rgb >> 16) & 0xFF) / 255f;
+        float g = ((rgb >> 8) & 0xFF) / 255f;
+        float b = (rgb & 0xFF) / 255f;
+        return quad(vi, x0, y0, x1, y1, r, g, b, 1f, r, g, b, 1f);
+    }
+
+    private int drawClassicBackground(int vi) {
+        float cw = CLASSIC_W / CLASSIC_COLS;
+        float chf = CLASSIC_H / CLASSIC_ROWS;
+        if (!transparent) {
+            vi = palQuad(vi, CLASSIC_X0, CLASSIC_BASE_Y,
+                    CLASSIC_X0 + CLASSIC_W, CLASSIC_BASE_Y + CLASSIC_H, 0);
+        }
+        for (int row = 0; row < CLASSIC_ROWS; row += 2) {
+            for (int col = 0; col < CLASSIC_COLS; col += 2) {
+                float x0 = CLASSIC_X0 + col * cw;
+                float y0 = CLASSIC_BASE_Y + row * chf;
+                vi = palQuad(vi, x0, y0, x0 + cw, y0 + chf, 1);
+            }
+        }
+        return vi;
+    }
+
+    private float classicDtScale() {
+        long nowMs = System.nanoTime() / 1_000_000L;
+        if (lastClassicMs == 0) {
+            lastClassicMs = nowMs;
+            return 1f;
+        }
+        float s = (nowMs - lastClassicMs) / 16.6667f;
+        lastClassicMs = nowMs;
+        return s < 0f ? 0f : Math.min(s, 4f);
+    }
+
+    private static int classicCellIndex(int baseStyle, int row, int v) {
+        int idx;
+        if (baseStyle == 1) {
+            idx = WINAMP_PALETTE_FIRE_TOP + (v - 1 - row);
+        } else if (baseStyle == 2) {
+            idx = WINAMP_PALETTE_SPEC_BOTTOM - v;
+        } else {
+            idx = WINAMP_PALETTE_SPEC_BOTTOM - row;
+        }
+        return Math.max(0, Math.min(WINAMP_PALETTE.length - 1, idx));
+    }
+
+    void drawWinampSpec() {
+        int style = settings.styleOf(VizMode.WINAMP_SPEC);
+        boolean full = style >= 3;
+        int baseStyle = style % 3;
+        if (full != classicWasFull) {
+            Arrays.fill(classicBarPos, 0);
+            Arrays.fill(classicPeakPos, 0);
+            Arrays.fill(classicPeakVel, 0f);
+            classicWasFull = full;
+        }
+        float scale = classicDtScale();
+        float cw = CLASSIC_W / CLASSIC_COLS;
+        float chf = CLASSIC_H / CLASSIC_ROWS;
+        int bars = full ? BARS : CLASSIC_GROUPS;
+        int vi = drawClassicBackground(0);
+        for (int i = 0; i < bars; i++) {
+            int vRaw;
+            if (full) {
+                vRaw = Math.round(clamp01(target[i]) * (CLASSIC_ROWS - 1));
+            } else {
+                int lo = i * BARS / CLASSIC_GROUPS;
+                int hi = (i + 1) * BARS / CLASSIC_GROUPS;
+                float sum = 0f;
+                for (int b = lo; b < hi; b++) {
+                    sum += target[b];
+                }
+                float avg = hi > lo ? sum / (hi - lo) : 0f;
+                vRaw = Math.round(clamp01(avg) * (CLASSIC_ROWS - 1));
+            }
+            if (vRaw < 0) {
+                vRaw = 0;
+            } else if (vRaw > CLASSIC_ROWS - 1) {
+                vRaw = CLASSIC_ROWS - 1;
+            }
+            int pos = classicBarPos[i];
+            if ((vRaw << 4) < pos) {
+                pos -= (int) (CLASSIC_FALLOFF * scale);
+                if (pos < 0) {
+                    pos = 0;
+                }
+            } else {
+                pos = vRaw << 4;
+            }
+            classicBarPos[i] = pos;
+            int v = pos >> 4;
+            if (v > CLASSIC_ROWS - 1) {
+                v = CLASSIC_ROWS - 1;
+            }
+            int peak = classicPeakPos[i];
+            float vel = classicPeakVel[i];
+            if (v * 256 >= peak) {
+                peak = v * 256;
+                vel = CLASSIC_PEAK_VELOCITY;
+            }
+            float x0;
+            float x1;
+            if (full) {
+                float step = CLASSIC_W / BARS;
+                x0 = CLASSIC_X0 + i * step;
+                x1 = x0 + step;
+            } else {
+                int col0 = i * CLASSIC_GROUP_WIDTH;
+                x0 = CLASSIC_X0 + col0 * cw;
+                x1 = CLASSIC_X0 + (col0 + CLASSIC_GROUP_WIDTH - 1) * cw;
+            }
+            for (int row = 0; row < v; row++) {
+                float y0 = CLASSIC_BASE_Y + row * chf;
+                vi = palQuad(vi, x0, y0, x1, y0 + chf,
+                        classicCellIndex(baseStyle, row, v));
+            }
+            int peakRow = peak >> 8;
+            if (peakRow >= 0 && peakRow <= CLASSIC_ROWS - 1) {
+                float py = CLASSIC_BASE_Y + peakRow * chf;
+                vi = palQuad(vi, x0, py, x1, py + chf, WINAMP_PALETTE_PEAK);
+            }
+            peak -= (int) (vel * scale);
+            vel *= (float) Math.pow(CLASSIC_PEAK_FALLOFF, scale);
+            if (peak < 0) {
+                peak = 0;
+            }
+            classicPeakPos[i] = peak;
+            classicPeakVel[i] = vel;
+        }
+        drawColored(vi, -1);
+    }
+
+    void drawWinampScope() {
+        int vi = drawClassicBackground(0);
+        boolean ok = PlaybackService.copyWaveform(waveScratch);
+        if (!ok) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        int style = settings.styleOf(VizMode.WINAMP_SCOPE) % 3;
+        float cw = CLASSIC_W / CLASSIC_COLS;
+        float chf = CLASSIC_H / CLASSIC_ROWS;
+        int lastV = -1;
+        for (int i = 0; i < CLASSIC_SCOPE_POINTS; i++) {
+            int idx = (int) ((long) i * waveScratch.length / CLASSIC_SCOPE_POINTS);
+            float s = idx < waveScratch.length ? waveScratch[idx] : 0f;
+            int b = Math.round(clampUnit(s) * CLASSIC_WAVE_FULL_SCALE);
+            if (b < -CLASSIC_WAVE_FULL_SCALE) {
+                b = -CLASSIC_WAVE_FULL_SCALE;
+            } else if (b > CLASSIC_WAVE_FULL_SCALE - 1) {
+                b = CLASSIC_WAVE_FULL_SCALE - 1;
+            }
+            int v = b + CLASSIC_ROWS / 2;
+            if (v < 0) {
+                v = 0;
+            } else if (v > CLASSIC_ROWS - 1) {
+                v = CLASSIC_ROWS - 1;
+            }
+            int cIdx = WINAMP_PALETTE_OSC_BASE
+                    + Math.abs(v / 2 - CLASSIC_ROWS / 4);
+            float x0 = CLASSIC_X0 + i * cw;
+            float x1 = x0 + cw;
+            if (style == 0 || lastV < 0) {
+                float y0 = CLASSIC_BASE_Y + v * chf;
+                vi = palQuad(vi, x0, y0, x1, y0 + chf, cIdx);
+            } else if (style == 1) {
+                int lo = Math.min(lastV, v);
+                int hi = Math.max(lastV, v);
+                for (int r = lo; r <= hi; r++) {
+                    float y0 = CLASSIC_BASE_Y + r * chf;
+                    vi = palQuad(vi, x0, y0, x1, y0 + chf, cIdx);
+                }
+            } else {
+                int lo = v >= CLASSIC_ROWS / 2 ? CLASSIC_ROWS / 2 : v;
+                int hi = v >= CLASSIC_ROWS / 2 ? v : CLASSIC_ROWS / 2 - 1;
+                for (int r = lo; r <= hi; r++) {
+                    float y0 = CLASSIC_BASE_Y + r * chf;
+                    vi = palQuad(vi, x0, y0, x1, y0 + chf, cIdx);
+                }
+            }
+            lastV = v;
+        }
+        drawColored(vi, -1);
+    }
+
+    private void buildTinyLut() {
+        for (int i = 0; i < 256; i++) {
+            float r;
+            float g;
+            float b;
+            if (i == 0) {
+                r = 0f;
+                g = 0f;
+                b = 0f;
+            } else if (i > 240) {
+                r = 1f;
+                g = 1f;
+                b = 1f;
+            } else {
+                int seg = Math.min((i - 1) / 60, TINY_PRINT_STOPS.length - 2);
+                float f = (i - 1 - seg * 60) / 60f;
+                int[] a = TINY_PRINT_STOPS[seg];
+                int[] c = TINY_PRINT_STOPS[seg + 1];
+                r = (a[0] + (c[0] - a[0]) * f) / 255f;
+                g = (a[1] + (c[1] - a[1]) * f) / 255f;
+                b = (a[2] + (c[2] - a[2]) * f) / 255f;
+            }
+            lut[i * 4] = (byte) (r * 255f);
+            lut[i * 4 + 1] = (byte) (g * 255f);
+            lut[i * 4 + 2] = (byte) (b * 255f);
+            lut[i * 4 + 3] = (byte) 0xFF;
+            float restored = (float) Math.pow(i / LEVEL_STEP_MAX,
+                    LEVEL_RESTORE_EXP);
+            tinyRestore[i] = (byte) Math.round(restored * LEVEL_STEP_MAX);
+        }
+    }
+
+    private static float tinyStop(int[][] stops, float t, int ch) {
+        float c = clamp01(t) * (stops.length - 1);
+        int i = Math.min((int) c, stops.length - 2);
+        float f = c - i;
+        return (stops[i][ch] + (stops[i + 1][ch] - stops[i][ch]) * f) / 255f;
+    }
+
+    void drawTinyPrint() {
+        drawSpectro();
+    }
+
+    void drawTinyCombo() {
+        float scale = classicDtScale();
+        float step = CLASSIC_W / TINY_COLUMNS;
+        float botR = tinyStop(TINY_ANALYZER_STOPS, 0f, 0);
+        float botG = tinyStop(TINY_ANALYZER_STOPS, 0f, 1);
+        float botB = tinyStop(TINY_ANALYZER_STOPS, 0f, 2);
+        int vi = 0;
+        for (int col = 0; col < TINY_COLUMNS; col++) {
+            float frac = TINY_COLUMNS > 1 ? col / (float) (TINY_COLUMNS - 1) : 0f;
+            float bandPos = frac * (BARS - 1);
+            int b0 = (int) bandPos;
+            int b1 = Math.min(b0 + 1, BARS - 1);
+            float bf = bandPos - b0;
+            float level = target[b0] * (1f - bf) + target[b1] * bf;
+            float linear = (float) Math.pow(clamp01(level),
+                    LEVEL_RESTORE_EXP);
+            float tilt = 0.5f + 5f * frac;
+            float hNorm = clamp01(linear * 255f * tilt / 127f);
+            float fallen = Math.max(hNorm,
+                    tinyBarPos[col] - TINY_FALLOFF_STEP * scale);
+            tinyBarPos[col] = fallen;
+            tinyPeakTimer[col] = Math.min(255f,
+                    tinyPeakTimer[col] + TINY_PEAK_TIMER_RATE * scale);
+            float peak2 = tinyPeak[col];
+            if (peak2 < tinyPeakTimer[col] / 32f) {
+                peak2 = 0f;
+            } else {
+                peak2 -= (tinyPeakTimer[col] / 32f) * scale;
+            }
+            float lUnits = fallen * 127f;
+            if (lUnits * 2 > peak2) {
+                tinyPeakTimer[col] = 0f;
+                peak2 = lUnits * 2;
+            }
+            tinyPeak[col] = peak2;
+            float x0 = CLASSIC_X0 + col * step;
+            float x1 = x0 + step * 0.9f;
+            float topR = tinyStop(TINY_ANALYZER_STOPS, fallen, 0);
+            float topG = tinyStop(TINY_ANALYZER_STOPS, fallen, 1);
+            float topB = tinyStop(TINY_ANALYZER_STOPS, fallen, 2);
+            vi = quad(vi, x0, CLASSIC_BASE_Y, x1,
+                    CLASSIC_BASE_Y + fallen * CLASSIC_H,
+                    botR, botG, botB, 1f, topR, topG, topB, 1f);
+            float peakNorm = (peak2 / 2f) / 127f;
+            if (peakNorm >= fallen && peakNorm <= 1f) {
+                float py = CLASSIC_BASE_Y + peakNorm * CLASSIC_H;
+                vi = quad(vi, x0, py, x1, py + 0.012f,
+                        1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f);
+            }
+        }
+        boolean ok = PlaybackService.copyWaveform(waveScratch);
+        if (!ok) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        float centerY = CLASSIC_BASE_Y + CLASSIC_H * 0.5f;
+        float amp = CLASSIC_H * TINY_SCOPE_FRACTION * 0.5f;
+        int points = TINY_COLUMNS * 2;
+        float prevX = CLASSIC_X0;
+        float prevY = centerY;
+        boolean first = true;
+        for (int i = 0; i < points; i++) {
+            float fx = CLASSIC_X0 + CLASSIC_W * i / (float) (points - 1);
+            int idx = (int) ((long) i * waveScratch.length / points);
+            float s = idx < waveScratch.length ? clampUnit(waveScratch[idx]) : 0f;
+            float y = centerY + s * amp;
+            if (!first) {
+                float y0 = Math.min(prevY, y) - 0.004f;
+                float y1 = Math.max(prevY, y) + 0.004f;
+                vi = quad(vi, prevX, y0, fx, y1,
+                        1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f);
+            }
+            prevX = fx;
+            prevY = y;
+            first = false;
+        }
+        drawColored(vi, -1);
+    }
+
+    private void ensureAvsEngine() {
+        if (avsEngine != null) {
+            return;
+        }
+        avsEngine = new AvsEngine();
+        avsEngine.loadPresetDir(new File(
+                Environment.getExternalStorageDirectory(), AVS_PRESET_DIR));
+        lastAvsPreset = 0;
+        avsEngine.loadPreset(lastAvsPreset);
+        lastAvsCycleMs = SystemClock.elapsedRealtime();
+    }
+
+    private void ensureMilkEngine() {
+        if (milkEngine != null) {
+            return;
+        }
+        milkEngine = new MilkEngine();
+        milkEngine.loadPresetDir(new File(
+                Environment.getExternalStorageDirectory(), MILK_PRESET_DIR));
+    }
+
+    void drawAvs() {
+        ensureAvsEngine();
+        if (avsEngine.presetCount() > 1) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastAvsCycleMs >= FX_PRESET_CYCLE_MS) {
+                lastAvsCycleMs = now;
+                lastAvsPreset = (lastAvsPreset + 1) % avsEngine.presetCount();
+                avsEngine.loadPreset(lastAvsPreset);
+            }
+        }
+        boolean ok = PlaybackService.copyWaveform(waveScratch);
+        if (!ok) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        int[] frame = avsEngine.frame(target, waveScratch);
+        uploadFxTexture(frame, avsEngine.width(), avsEngine.height());
+        drawFxTexture();
+    }
+
+    void drawMilk() {
+        ensureMilkEngine();
+        boolean ok = PlaybackService.copyWaveform(waveScratch);
+        if (!ok) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        int[] frame = milkEngine.frame(target, waveScratch);
+        uploadFxTexture(frame, milkEngine.width(), milkEngine.height());
+        drawFxTexture();
+    }
+
+    private void uploadFxTexture(int[] argb, int w, int h) {
+        int pixels = Math.min(argb.length, w * h);
+        for (int i = 0; i < pixels; i++) {
+            int c = argb[i];
+            int o = i * RGBA_CHANNELS;
+            fxArr[o] = (byte) ((c >> 16) & 0xFF);
+            fxArr[o + 1] = (byte) ((c >> 8) & 0xFF);
+            fxArr[o + 2] = (byte) (c & 0xFF);
+            fxArr[o + 3] = (byte) 0xFF;
+        }
+        int bytes = pixels * RGBA_CHANNELS;
+        fxTexData.clear();
+        fxTexData.put(fxArr, 0, bytes);
+        fxTexData.position(0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fxTexId);
+        if (w != fxTexW || h != fxTexH) {
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA,
+                    w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, fxTexData);
+            fxTexW = w;
+            fxTexH = h;
+        } else {
+            GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h,
+                    GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, fxTexData);
+        }
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+    }
+
+    private void drawFxTexture() {
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fxTexId);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 1f);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, fxVbo);
+        GLES20.glEnableVertexAttribArray(aPosT);
+        GLES20.glVertexAttribPointer(aPosT, 2, GLES20.GL_FLOAT, false, 16, 0);
+        GLES20.glEnableVertexAttribArray(aUvT);
+        GLES20.glVertexAttribPointer(aUvT, 2, GLES20.GL_FLOAT, false, 16, 8);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        GLES20.glDisableVertexAttribArray(aPosT);
+        GLES20.glDisableVertexAttribArray(aUvT);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        GLES20.glUseProgram(0);
+    }
+
+    void drawVu() {
         long upd = PlaybackService.vuUpdatedMs();
         boolean fresh = upd > 0 && SystemClock.elapsedRealtime() - upd < 600;
         if (fresh) {

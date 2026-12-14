@@ -19,6 +19,9 @@ import java.util.Arrays;
 public final class SpectrumAudioProcessor implements AudioProcessor {
 
     public static final int BARS = 56;
+    // Display curve applied to linear magnitude ratios: level = ratio^EXP.
+    // Reference-exact modes (TinyVis) invert it to recover the linear ratio.
+    public static final float LEVEL_CURVE_EXP = 0.65f;
     private static final int WINDOW = 2048;
     private static final int HOP = 512;
     private static final int RING = 8192;
@@ -37,6 +40,9 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
     private final float[] im = new float[WINDOW];
     private final float[] hann = new float[WINDOW];
     private final float[] scratchBins = new float[BARS];
+    private int[] bandLo;
+    private int[] bandHi;
+    private int bandRate = -1;
 
     private final Object ringLock = new Object();
     private final Object vuLock = new Object();
@@ -69,7 +75,27 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
                 || format.encoding == C.ENCODING_PCM_FLOAT
                 || format.encoding == C.ENCODING_PCM_32BIT;
         resetRing();
+        buildBands(format.sampleRate);
         return format;
+    }
+
+    private void buildBands(int sampleRate) {
+        if (sampleRate <= 0 || sampleRate == bandRate) {
+            return;
+        }
+        int bins = WINDOW / 2 - 1;
+        float freqPerBin = sampleRate / (float) WINDOW;
+        bandLo = new int[BARS];
+        bandHi = new int[BARS];
+        for (int b = 0; b < BARS; b++) {
+            double f0 = 30.0 * Math.pow(400.0, (double) b / BARS);
+            double f1 = 30.0 * Math.pow(400.0, (double) (b + 1) / BARS);
+            int lo = Math.max(1, (int) (f0 / freqPerBin));
+            int hi = Math.min(bins - 1, (int) (f1 / freqPerBin));
+            bandLo[b] = lo;
+            bandHi[b] = Math.max(hi, lo);
+        }
+        bandRate = sampleRate;
     }
 
     @Override
@@ -282,17 +308,13 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
         }
         fft(re, im);
         int sampleRate = inputFormat.sampleRate;
-        int bins = WINDOW / 2 - 1;
-        float freqPerBin = sampleRate / (float) WINDOW;
+        if (bandLo == null || bandRate != sampleRate) {
+            buildBands(sampleRate);
+        }
         float maxAvg = 0f;
         for (int b = 0; b < BARS; b++) {
-            double f0 = 30.0 * Math.pow(400.0, (double) b / BARS);
-            double f1 = 30.0 * Math.pow(400.0, (double) (b + 1) / BARS);
-            int lo = Math.max(1, (int) (f0 / freqPerBin));
-            int hi = Math.min(bins - 1, (int) (f1 / freqPerBin));
-            if (hi < lo) {
-                hi = lo;
-            }
+            int lo = bandLo[b];
+            int hi = bandHi[b];
             double sum = 0;
             int n = 0;
             for (int i = lo; i <= hi; i++) {
@@ -313,7 +335,7 @@ public final class SpectrumAudioProcessor implements AudioProcessor {
                 if (v > 1f) {
                     v = 1f;
                 }
-                levels[b] = (float) Math.pow(v, 0.65);
+                levels[b] = (float) Math.pow(v, LEVEL_CURVE_EXP);
             }
         }
         updatedMs = SystemClock.elapsedRealtime();

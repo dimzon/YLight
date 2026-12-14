@@ -21,6 +21,10 @@ public final class SpectrumSource {
     private byte[] fft;
     private float peakRef = 1f;
     private final float[] scratch = new float[BARS];
+    private int[] bandLo;
+    private int[] bandHi;
+    private int bandKeyFftLen = -1;
+    private int bandKeyRate = -1;
 
     /** (Re)creates the HAL Visualizer when the audio session changes. */
     public void ensure() {
@@ -116,15 +120,25 @@ public final class SpectrumSource {
             }
             int bins = fft.length / 2 - 1;
             float freqPerBin = sampleRate / fft.length;
+            if (bandLo == null || bandKeyFftLen != fft.length
+                    || bandKeyRate != srMilli) {
+                bandLo = new int[BARS];
+                bandHi = new int[BARS];
+                for (int b = 0; b < BARS; b++) {
+                    double f0 = 30.0 * Math.pow(400.0, (double) b / BARS);
+                    double f1 = 30.0 * Math.pow(400.0, (double) (b + 1) / BARS);
+                    int lo = Math.max(1, (int) (f0 / freqPerBin));
+                    int hi = Math.min(bins - 1, (int) (f1 / freqPerBin));
+                    bandLo[b] = lo;
+                    bandHi[b] = Math.max(hi, lo);
+                }
+                bandKeyFftLen = fft.length;
+                bandKeyRate = srMilli;
+            }
             float maxAvg = 0f;
             for (int b = 0; b < BARS; b++) {
-                double f0 = 30.0 * Math.pow(400.0, (double) b / BARS);
-                double f1 = 30.0 * Math.pow(400.0, (double) (b + 1) / BARS);
-                int lo = Math.max(1, (int) (f0 / freqPerBin));
-                int hi = Math.min(bins - 1, (int) (f1 / freqPerBin));
-                if (hi < lo) {
-                    hi = lo;
-                }
+                int lo = bandLo[b];
+                int hi = bandHi[b];
                 double sum = 0;
                 int n = 0;
                 for (int i = lo; i <= hi; i++) {
