@@ -1,9 +1,12 @@
 package com.ylight.app.player;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +35,10 @@ public final class MilkEngine {
     private final Eel.Context ctx = new Eel.Context();
     private File presetDirRoot;
     private final List<File> presetFiles = new ArrayList<>();
+    // Bundled mode: preset relative paths from the classpath index
+    // (src/main/resources/presets/milk/index.txt), read via the
+    // classloader; no files on the device.
+    private List<String> bundledPresets;
     private int presetIndex = -1;
     private String presetName = "";
     private Eel.Program initCode;
@@ -138,11 +145,13 @@ public final class MilkEngine {
     }
 
     public int presetCount() {
-        return presetFiles.size();
+        return bundledPresets != null ? bundledPresets.size()
+                : presetFiles.size();
     }
 
     public void loadPresetDir(File dir) {
         presetDirRoot = dir;
+        bundledPresets = null;
         List<File> found = new ArrayList<>();
         if (dir != null && dir.isDirectory()) {
             collect(dir, found);
@@ -151,6 +160,48 @@ public final class MilkEngine {
         presetFiles.clear();
         presetFiles.addAll(found);
         presetIndex = -1;
+    }
+
+    /**
+     * Loads the bundled preset index from classpath resources
+     * (presets/milk/index.txt, same relative-path order as the
+     * directory scan). Used by the app; loadPresetDir remains for
+     * desktop bench tools.
+     */
+    public boolean loadBundledPresets() {
+        List<String> lines = readResourceLines("presets/milk/index.txt");
+        if (lines == null || lines.isEmpty()) {
+            return false;
+        }
+        presetDirRoot = null;
+        presetFiles.clear();
+        bundledPresets = lines;
+        presetIndex = -1;
+        presetLoaded = false;
+        return true;
+    }
+
+    private static List<String> readResourceLines(String path) {
+        InputStream in = MilkEngine.class.getClassLoader()
+                .getResourceAsStream(path);
+        if (in == null) {
+            return null;
+        }
+        List<String> out = new ArrayList<>();
+        try {
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(in, StandardCharsets.UTF_8));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.isEmpty()) {
+                    out.add(line);
+                }
+            }
+            reader.close();
+        } catch (IOException e) {
+            return null;
+        }
+        return out;
     }
 
     private static void collect(File dir, List<File> out) {
@@ -168,25 +219,49 @@ public final class MilkEngine {
     }
 
     public boolean loadPreset(int index) {
-        if (presetFiles.isEmpty()) {
+        int count = presetCount();
+        if (count == 0) {
             loadBuiltinPreset();
             return false;
         }
-        int idx = ((index % presetFiles.size()) + presetFiles.size())
-                % presetFiles.size();
+        int idx = ((index % count) + count) % count;
         if (idx == presetIndex && presetLoaded) {
             return true;
         }
+        String rel = bundledPresets != null ? bundledPresets.get(idx)
+                : relPresetPath(presetFiles.get(idx));
         try {
-            String text = readText(presetFiles.get(idx));
-            if (!parsePreset(text, relPresetPath(presetFiles.get(idx)))) {
+            String text = bundledPresets != null
+                    ? readResourceText(rel)
+                    : readText(presetFiles.get(idx));
+            if (text == null || !parsePreset(text, rel)) {
                 return false;
             }
             presetIndex = idx;
-            presetName = presetFiles.get(idx).getName();
+            int slash = rel.lastIndexOf('/');
+            presetName = slash >= 0 ? rel.substring(slash + 1) : rel;
             return true;
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    private static String readResourceText(String rel) throws IOException {
+        InputStream in = MilkEngine.class.getClassLoader()
+                .getResourceAsStream("presets/milk/" + rel);
+        if (in == null) {
+            return null;
+        }
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            return new String(out.toByteArray(), StandardCharsets.ISO_8859_1);
+        } finally {
+            in.close();
         }
     }
 
@@ -356,10 +431,10 @@ public final class MilkEngine {
         if (startMs < 0) {
             startMs = System.currentTimeMillis();
             if (!presetLoaded) {
-                loadPreset(presetFiles.isEmpty() ? 0 : 0);
+                loadPreset(0);
             }
         }
-        if (!presetFiles.isEmpty()
+        if (presetCount() > 0
                 && framesSinceLoad++ >= AUTO_CYCLE_FRAMES) {
             loadPreset(presetIndex + 1);
             framesSinceLoad = 0;

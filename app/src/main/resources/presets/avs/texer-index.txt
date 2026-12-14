@@ -1,0 +1,16 @@
+avsres_texer_circle_edgeonly_19x19.bmp
+avsres_texer_circle_edgeonly_29x29.bmp
+avsres_texer_circle_heavyblur_19x19.bmp
+avsres_texer_circle_heavyblur_21x21.bmp
+avsres_texer_circle_sharp_19x19.bmp
+flow3.0-5.bmp
+skupers_lp6_02.bmp
+skupers_lp7_01.bmp
+sv_architectimage_256.bmp
+sv_architectimage_buffer.bmp
+sv_texer_simplefade.bmp
+tug_3dpack_texer4.bmp
+tug_bit2_texer5.bmp
+tug_ti_texer2.bmp
+whacko6-06.bmp
+whacko6-07.bmp

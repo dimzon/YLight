@@ -1,15 +1,21 @@
 package com.ylight.app.player;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.IdentityHashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 
 import com.ylight.app.player.gen.GeneratedEel;
@@ -292,6 +298,11 @@ public final class AvsEngine {
     private ListHeader rootHeader = new ListHeader();
     private List<File> presetFiles = new ArrayList<>();
     private File presetDirRoot;
+    // Bundled mode: preset relative paths from the classpath index
+    // (src/main/resources/presets/avs/index.txt), read via the
+    // classloader; no files on the device.
+    private List<String> bundledPresets;
+    private Map<String, String> bundledTexer;
     private int presetIndex = -1;
     private String presetName = "";
 
@@ -308,12 +319,15 @@ public final class AvsEngine {
     }
 
     public int presetCount() {
-        return presetFiles.size();
+        return bundledPresets != null ? bundledPresets.size()
+                : presetFiles.size();
     }
 
     /** Scans a directory (recursively) for .avs presets, sorted by path. */
     public void loadPresetDir(File dir) {
         presetDirRoot = dir;
+        bundledPresets = null;
+        bundledTexer = null;
         List<File> found = new ArrayList<>();
         if (dir != null && dir.isDirectory()) {
             collectAvs(dir, found);
@@ -321,6 +335,87 @@ public final class AvsEngine {
         Collections.sort(found, (a, b) -> a.getPath().compareTo(b.getPath()));
         presetFiles = found;
         presetIndex = -1;
+    }
+
+    /**
+     * Loads the bundled preset index from classpath resources
+     * (presets/avs/index.txt, same relative-path order as the
+     * directory scan) plus the Texer image index. Used by the app;
+     * loadPresetDir remains for desktop bench tools.
+     */
+    public boolean loadBundledPresets() {
+        List<String> lines = readResourceLines("presets/avs/index.txt");
+        if (lines == null || lines.isEmpty()) {
+            return false;
+        }
+        presetDirRoot = null;
+        presetFiles = new ArrayList<>();
+        bundledPresets = lines;
+        bundledTexer = new HashMap<>();
+        List<String> texer = readResourceLines("presets/avs/texer-index.txt");
+        if (texer != null) {
+            for (String rel : texer) {
+                String key = baseName(rel).toLowerCase(Locale.ROOT);
+                if (!bundledTexer.containsKey(key)) {
+                    bundledTexer.put(key, rel);
+                }
+            }
+        }
+        presetIndex = -1;
+        return true;
+    }
+
+    private static List<String> readResourceLines(String path) {
+        InputStream in = AvsEngine.class.getClassLoader()
+                .getResourceAsStream(path);
+        if (in == null) {
+            return null;
+        }
+        List<String> out = new ArrayList<>();
+        try {
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(in, StandardCharsets.UTF_8));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.isEmpty()) {
+                    out.add(line);
+                }
+            }
+            reader.close();
+        } catch (IOException e) {
+            return null;
+        }
+        return out;
+    }
+
+    private static byte[] readResourceLimited(String rel, int max)
+            throws IOException {
+        InputStream in = AvsEngine.class.getClassLoader()
+                .getResourceAsStream("presets/avs/" + rel);
+        if (in == null) {
+            return null;
+        }
+        try {
+            return readStreamLimited(in, max);
+        } finally {
+            in.close();
+        }
+    }
+
+    private static byte[] readStreamLimited(InputStream in, int max)
+            throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int total = 0;
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            total += n;
+            if (total > max) {
+                break;
+            }
+            out.write(buf, 0, n);
+        }
+        return out.toByteArray();
     }
 
     private static void collectAvs(File dir, List<File> out) {
@@ -350,18 +445,24 @@ public final class AvsEngine {
 
     /** Loads the preset at the given index (mod count); falls back to a built-in demo. */
     public boolean loadPreset(int index) {
-        if (presetFiles.isEmpty()) {
+        int count = presetCount();
+        if (count == 0) {
             loadDemoPreset();
             return false;
         }
-        int idx = ((index % presetFiles.size()) + presetFiles.size())
-                % presetFiles.size();
+        int idx = ((index % count) + count) % count;
         if (idx == presetIndex) {
             return true;
         }
+        String rel = bundledPresets != null ? bundledPresets.get(idx)
+                : relPresetPath(presetFiles.get(idx));
         try {
-            byte[] data = readFileLimited(presetFiles.get(idx),
-                    MAX_PRESET_BYTES);
+            byte[] data = bundledPresets != null
+                    ? readResourceLimited(rel, MAX_PRESET_BYTES)
+                    : readFileLimited(presetFiles.get(idx), MAX_PRESET_BYTES);
+            if (data == null) {
+                return false;
+            }
             ParsedList parsed = parsePresetFile(data);
             if (parsed == null) {
                 return false;
@@ -370,9 +471,9 @@ public final class AvsEngine {
             effects = parsed.effects;
             flatEffectsCache = null;
             attachGlobals(effects);
-            attachGenerated(relPresetPath(presetFiles.get(idx)));
+            attachGenerated(rel);
             presetIndex = idx;
-            presetName = presetFiles.get(idx).getName();
+            presetName = baseName(rel);
             return true;
         } catch (IOException e) {
             return false;
@@ -3141,16 +3242,17 @@ public final class AvsEngine {
         if (fx.texerVariants != null) {
             return;
         }
-        File imgFile = null;
+        byte[] imgBytes = null;
         String name = fx.texerImage;
         if (name != null && !name.isEmpty()
                 && !"(default image)".equals(name)) {
-            imgFile = findTexerFile(baseName(name));
+            imgBytes = readTexerBytes(baseName(name));
         }
-        if (imgFile == null) {
-            imgFile = findTexerFile("avsres_texer_circle_heavyblur_21x21.bmp");
+        if (imgBytes == null) {
+            imgBytes = readTexerBytes(
+                    "avsres_texer_circle_heavyblur_21x21.bmp");
         }
-        int[][] decoded = imgFile != null ? decodeBmp(imgFile) : null;
+        int[][] decoded = imgBytes != null ? decodeBmp(imgBytes) : null;
         int[] pixels;
         int w;
         int h;
@@ -3195,6 +3297,33 @@ public final class AvsEngine {
         return slash >= 0 ? p.substring(slash + 1) : p;
     }
 
+    private byte[] readTexerBytes(String name) {
+        if (name == null || name.isEmpty()) {
+            return null;
+        }
+        if (bundledPresets != null) {
+            String rel = bundledTexer == null ? null
+                    : bundledTexer.get(name.toLowerCase(Locale.ROOT));
+            if (rel == null) {
+                return null;
+            }
+            try {
+                return readResourceLimited(rel, MAX_PRESET_BYTES);
+            } catch (IOException e) {
+                return null;
+            }
+        }
+        File file = findTexerFile(name);
+        if (file == null) {
+            return null;
+        }
+        try {
+            return readFileLimited(file, MAX_PRESET_BYTES);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     private File findTexerFile(String name) {
         if (presetDirRoot == null || name == null || name.isEmpty()) {
             return null;
@@ -3221,14 +3350,8 @@ public final class AvsEngine {
 
     // Minimal uncompressed BMP loader (24/32bpp BI_RGB), returns
     // {{width, height}, pixels} with pixels as 0x00RRGGBB, or null.
-    private static int[][] decodeBmp(File file) {
-        byte[] d;
-        try {
-            d = java.nio.file.Files.readAllBytes(file.toPath());
-        } catch (IOException e) {
-            return null;
-        }
-        if (d.length < 54 || d[0] != 'B' || d[1] != 'M') {
+    private static int[][] decodeBmp(byte[] d) {
+        if (d == null || d.length < 54 || d[0] != 'B' || d[1] != 'M') {
             return null;
         }
         int offset = le32(d, 10);

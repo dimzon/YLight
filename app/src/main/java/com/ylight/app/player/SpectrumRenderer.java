@@ -2,11 +2,9 @@ package com.ylight.app.player;
 
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
-import android.os.Environment;
 import android.os.SystemClock;
 import android.util.Log;
 
-import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
@@ -521,10 +519,9 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private static final int[][] TINY_ANALYZER_STOPS = {
             {200, 0, 0}, {250, 0, 25}, {243, 65, 5},
             {237, 163, 7}, {250, 250, 0}, {255, 255, 255}};
-    // AVS/MilkDrop CPU engines: preset folders on shared storage and the
-    // preset auto-cycle interval (matches MilkDrop's 12 s cycle).
-    private static final String AVS_PRESET_DIR = "ylight/avspresets";
-    private static final String MILK_PRESET_DIR = "ylight/milkpresets";
+    // AVS/MilkDrop CPU engines: presets are bundled in classpath
+    // resources (no user presets); the auto-cycle interval matches
+    // MilkDrop's 12 s cycle.
     private static final long FX_PRESET_CYCLE_MS = 12_000L;
     private static final int RGBA_CHANNELS = 4;
     private static final int FX_TEX_MAX_BYTES =
@@ -2439,8 +2436,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             return;
         }
         avsEngine = new AvsEngine();
-        avsEngine.loadPresetDir(new File(
-                Environment.getExternalStorageDirectory(), AVS_PRESET_DIR));
+        avsEngine.loadBundledPresets();
         lastAvsPreset = 0;
         avsEngine.loadPreset(lastAvsPreset);
         lastAvsCycleMs = SystemClock.elapsedRealtime();
@@ -2451,8 +2447,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             return;
         }
         milkEngine = new MilkEngine();
-        milkEngine.loadPresetDir(new File(
-                Environment.getExternalStorageDirectory(), MILK_PRESET_DIR));
+        milkEngine.loadBundledPresets();
     }
 
     void drawAvs() {
