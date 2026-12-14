@@ -70,6 +70,11 @@
     <string name="viz_mode_waterfall">Водопад</string>
     <string name="viz_mode_waveform">Осциллограмма</string>
     <string name="viz_mode_vu">VU-индикаторы</string>
+    <string name="viz_mode_winamp_spec">Winamp спектр</string>
+    <string name="viz_mode_winamp_scope">Winamp осциллограф</string>
+    <string name="viz_mode_tinyprint">Tiny voiceprint</string>
+    <string name="viz_mode_tinycombo">Tiny спектр+осциллограф</string>
+    <string name="viz_classic_style">Стиль</string>
     <string name="player_drag_handle">Перетащить для сортировки</string>
     <string name="player_info_bitrate">Битрейт: %1$s</string>
     <string name="player_info_codec">Кодек: %1$s</string>
@@ -175,6 +180,8 @@
     <string name="action_dislike">Не нравится</string>
     <string name="action_remove_dislike">Убрать дизлайк</string>
     <string name="player_like_none">Без оценки</string>
+    <string name="track_badge_downloaded">Скачано</string>
+    <string name="track_badge_cached">В кэше</string>
     <string name="player_like_liked">Нравится</string>
     <string name="player_like_disliked">Не нравится</string>
     <string name="action_add_to_playlist">В плейлист</string>

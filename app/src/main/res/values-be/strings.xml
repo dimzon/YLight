@@ -80,6 +80,8 @@
     <string name="action_dislike">Не падабаецца</string>
     <string name="action_remove_dislike">Прыбраць дызлайк</string>
     <string name="player_like_none">Без ацэнкі</string>
+    <string name="track_badge_downloaded">Спампавана</string>
+    <string name="track_badge_cached">У кэшы</string>
     <string name="player_like_liked">Спадабаецца</string>
     <string name="player_like_disliked">Не падабаецца</string>
     <string name="action_add_to_playlist">У плэйліст</string>

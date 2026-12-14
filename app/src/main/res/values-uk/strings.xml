@@ -80,6 +80,8 @@
     <string name="action_dislike">Не подобається</string>
     <string name="action_remove_dislike">Прибрати дизлайк</string>
     <string name="player_like_none">Без оцінки</string>
+    <string name="track_badge_downloaded">Завантажено</string>
+    <string name="track_badge_cached">У кеші</string>
     <string name="player_like_liked">Подобається</string>
     <string name="player_like_disliked">Не подобається</string>
     <string name="action_add_to_playlist">До плейлиста</string>

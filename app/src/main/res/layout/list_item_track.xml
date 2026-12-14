@@ -13,7 +13,8 @@
     <FrameLayout
         android:id="@+id/track_thumb_frame"
         android:layout_width="48dp"
-        android:layout_height="48dp">
+        android:layout_height="48dp"
+        android:background="@color/tab_bg">
 
         <ImageView
             android:id="@+id/track_thumb"
@@ -74,6 +75,15 @@
             android:maxLines="1"
             android:ellipsize="end" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/track_duration"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="13sp"
+        android:visibility="gone" />
 
     <ImageView
         android:id="@+id/track_drag"

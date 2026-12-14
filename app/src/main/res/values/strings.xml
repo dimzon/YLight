@@ -70,6 +70,11 @@
     <string name="viz_mode_waterfall">Waterfall</string>
     <string name="viz_mode_waveform">Waveform</string>
     <string name="viz_mode_vu">VU meters</string>
+    <string name="viz_mode_winamp_spec">Winamp Spectrum</string>
+    <string name="viz_mode_winamp_scope">Winamp Scope</string>
+    <string name="viz_mode_tinyprint">Tiny Voiceprint</string>
+    <string name="viz_mode_tinycombo">Tiny Analyzer+Scope</string>
+    <string name="viz_classic_style">Style</string>
     <string name="player_drag_handle">Drag to reorder</string>
     <string name="player_info_bitrate">Bitrate: %1$s</string>
     <string name="player_info_codec">Codec: %1$s</string>
@@ -175,6 +180,8 @@
     <string name="action_dislike">Dislike</string>
     <string name="action_remove_dislike">Remove dislike</string>
     <string name="player_like_none">No rating</string>
+    <string name="track_badge_downloaded">Downloaded</string>
+    <string name="track_badge_cached">Cached</string>
     <string name="player_like_liked">Liked</string>
     <string name="player_like_disliked">Disliked</string>
     <string name="action_add_to_playlist">Add to playlist</string>

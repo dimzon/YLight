@@ -76,6 +76,7 @@ public final class TrackAdapter extends BaseAdapter {
         downloadedIds.clear();
         cachedIds.clear();
         if (tracks.isEmpty()) {
+            notifyDataSetChanged();
             return;
         }
         List<String> ids = new ArrayList<>(tracks.size());
@@ -98,6 +99,7 @@ public final class TrackAdapter extends BaseAdapter {
             }
         } catch (Exception ignored) {
         }
+        notifyDataSetChanged();
     }
 
     private android.graphics.drawable.Drawable highlightDrawable(int accent) {
@@ -143,29 +145,60 @@ public final class TrackAdapter extends BaseAdapter {
         return null;
     }
 
+    private static final class Holder {
+        TextView title;
+        TextView subtitle;
+        TextView duration;
+        ImageView thumb;
+        View thumbFrame;
+        ImageView badgeDownloaded;
+        ImageView badgeCached;
+        View text;
+        ImageView drag;
+    }
+
     @Override
     public View getView(int position, View convertView, ViewGroup parent) {
         View row = convertView;
+        Holder holder;
         if (row == null) {
             row = LayoutInflater.from(activity)
                     .inflate(R.layout.list_item_track, parent, false);
+            holder = new Holder();
+            holder.title = row.findViewById(R.id.track_title);
+            holder.subtitle = row.findViewById(R.id.track_subtitle);
+            holder.duration = row.findViewById(R.id.track_duration);
+            holder.thumb = row.findViewById(R.id.track_thumb);
+            holder.thumbFrame = row.findViewById(R.id.track_thumb_frame);
+            holder.badgeDownloaded = row.findViewById(R.id.track_badge_downloaded);
+            holder.badgeCached = row.findViewById(R.id.track_badge_cached);
+            holder.text = row.findViewById(R.id.track_text);
+            holder.drag = row.findViewById(R.id.track_drag);
+            row.setTag(holder);
+        } else {
+            holder = (Holder) row.getTag();
         }
         Track track = tracks.get(position);
-        TextView title = row.findViewById(R.id.track_title);
-        TextView subtitle = row.findViewById(R.id.track_subtitle);
-        ImageView thumb = row.findViewById(R.id.track_thumb);
-        title.setText(track.title != null ? track.title : track.videoId);
-        String sub = track.author != null ? track.author : "";
-        if (track.durationText != null) {
-            sub = sub.isEmpty() ? track.durationText : sub + " · " + track.durationText;
+        // Library section headers ride through this adapter with an empty id.
+        boolean header = track.videoId == null || track.videoId.isEmpty();
+        holder.title.setText(track.title != null ? track.title : track.videoId);
+        holder.title.setTextSize(header ? 14 : 16);
+        holder.subtitle.setText(!header && track.author != null ? track.author : "");
+        holder.subtitle.setVisibility(header ? View.GONE : View.VISIBLE);
+        boolean hasDuration = !header && track.durationText != null
+                && !track.durationText.isEmpty();
+        holder.duration.setVisibility(hasDuration ? View.VISIBLE : View.GONE);
+        if (hasDuration) {
+            holder.duration.setText(track.durationText);
         }
-        subtitle.setText(sub);
         boolean current = false;
-        try {
-            Track now = PlaybackService.currentTrack();
-            current = now != null && track.videoId != null
-                    && track.videoId.equals(now.videoId);
-        } catch (Exception ignored) {
+        if (!header) {
+            try {
+                Track now = PlaybackService.currentTrack();
+                current = now != null && track.videoId != null
+                        && track.videoId.equals(now.videoId);
+            } catch (Exception ignored) {
+            }
         }
         int accent = Themes.accentColor(activity);
         // Highlight via foreground, never by replacing the row
@@ -176,41 +209,43 @@ public final class TrackAdapter extends BaseAdapter {
             if (row.getForeground() != highlightDrawable(accent)) {
                 row.setForeground(highlightDrawable(accent));
             }
-            title.setTextColor(accent);
-            title.setTypeface(Typeface.DEFAULT_BOLD);
+            holder.title.setTextColor(accent);
+            holder.title.setTypeface(Typeface.DEFAULT_BOLD);
         } else {
             if (row.getForeground() != null) {
                 row.setForeground(null);
             }
-            title.setTextColor(activity.getColor(R.color.text_primary));
-            title.setTypeface(Typeface.DEFAULT);
+            holder.title.setTextColor(activity.getColor(header
+                    ? R.color.text_secondary : R.color.text_primary));
+            holder.title.setTypeface(header
+                    ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         }
-        boolean downloaded = downloadedIds.contains(track.videoId);
-        boolean cached = !downloaded && cachedIds.contains(track.videoId);
-        ImageView dlBadge = row.findViewById(R.id.track_badge_downloaded);
-        dlBadge.setVisibility(downloaded ? View.VISIBLE : View.GONE);
+        boolean downloaded = !header && downloadedIds.contains(track.videoId);
+        boolean cached = !downloaded && !header && cachedIds.contains(track.videoId);
+        holder.badgeDownloaded.setVisibility(downloaded ? View.VISIBLE : View.GONE);
+        holder.badgeDownloaded.setContentDescription(downloaded
+                ? activity.getString(R.string.track_badge_downloaded) : null);
         if (downloaded) {
-            dlBadge.setColorFilter(accent);
+            holder.badgeDownloaded.setColorFilter(accent);
         }
-        ImageView cacheBadge = row.findViewById(R.id.track_badge_cached);
-        cacheBadge.setVisibility(cached ? View.VISIBLE : View.GONE);
+        holder.badgeCached.setVisibility(cached ? View.VISIBLE : View.GONE);
+        holder.badgeCached.setContentDescription(cached
+                ? activity.getString(R.string.track_badge_cached) : null);
         if (cached) {
-            cacheBadge.setColorFilter(activity.getColor(R.color.text_secondary));
+            holder.badgeCached.setColorFilter(activity.getColor(R.color.text_secondary));
         }
-        String thumbUrl = thumbUrlFor(track, "mqdefault");
+        String thumbUrl = !header ? thumbUrlFor(track, "mqdefault") : null;
         boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();
-        thumb.setVisibility(hasThumb ? View.VISIBLE : View.GONE);
-        View thumbFrame = row.findViewById(R.id.track_thumb_frame);
+        holder.thumb.setVisibility(hasThumb ? View.VISIBLE : View.GONE);
         boolean showFrame = hasThumb || downloaded || cached;
-        thumbFrame.setVisibility(showFrame ? View.VISIBLE : View.GONE);
-        View text = row.findViewById(R.id.track_text);
+        holder.thumbFrame.setVisibility(showFrame ? View.VISIBLE : View.GONE);
         int textStart = showFrame
                 ? (int) (12 * row.getResources().getDisplayMetrics().density) : 0;
-        text.setPaddingRelative(textStart, 0, 0, 0);
+        holder.text.setPaddingRelative(textStart, 0, 0, 0);
         if (hasThumb) {
-            ImageLoader.load(thumbUrl, thumb);
+            ImageLoader.load(thumbUrl, holder.thumb);
         } else {
-            ImageLoader.load(null, thumb);
+            ImageLoader.load(null, holder.thumb);
         }
         final Track clickable = track;
         final int itemPosition = position;
@@ -236,25 +271,25 @@ public final class TrackAdapter extends BaseAdapter {
                 return false;
             }
         });
-        ImageView drag = row.findViewById(R.id.track_drag);
-        drag.setVisibility(dragHandleEnabled ? View.VISIBLE : View.GONE);
-        if (dragHandleEnabled) {
-            drag.setOnTouchListener(new View.OnTouchListener() {
+        boolean showDrag = dragHandleEnabled && !header;
+        holder.drag.setVisibility(showDrag ? View.VISIBLE : View.GONE);
+        if (showDrag) {
+            holder.drag.setOnTouchListener(new View.OnTouchListener() {
                 @Override
                 public boolean onTouch(View v, MotionEvent event) {
                     return dragTouch != null && dragTouch.onDragTouch(v, event, itemPosition);
                 }
             });
             // The handle's own gestures never open the row menu.
-            drag.setOnLongClickListener(new View.OnLongClickListener() {
+            holder.drag.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
                 public boolean onLongClick(View v) {
                     return true;
                 }
             });
         } else {
-            drag.setOnTouchListener(null);
-            drag.setOnLongClickListener(null);
+            holder.drag.setOnTouchListener(null);
+            holder.drag.setOnLongClickListener(null);
         }
         return row;
     }

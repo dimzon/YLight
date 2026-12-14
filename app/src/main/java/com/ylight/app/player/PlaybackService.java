@@ -2117,6 +2117,16 @@ public final class PlaybackService extends MediaSessionService {
         return semi > 0 ? mimeType.substring(0, semi) : mimeType;
     }
 
+    private static String formatDuration(long durationMs) {
+        long totalSeconds = durationMs / 1000;
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
+        return hours > 0
+                ? String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+                : String.format(java.util.Locale.US, "%d:%02d", minutes, seconds);
+    }
+
     /** Adds the track to Recently played (thumbnail/duration come from the queue). */
     private void recordHistory(MediaItem item) {
         if (item == null || item.mediaId == null || item.mediaId.isEmpty()) {
@@ -2132,16 +2142,24 @@ public final class PlaybackService extends MediaSessionService {
         String author = item.mediaMetadata != null && item.mediaMetadata.artist != null
                 ? String.valueOf(item.mediaMetadata.artist) : null;
         String thumb = null;
+        String durationText = null;
         synchronized (queue) {
             for (Track track : queue) {
                 if (track.videoId.equals(item.mediaId)) {
                     thumb = track.thumbnailUrl;
+                    durationText = track.durationText;
                     break;
                 }
             }
         }
+        if (durationText == null && player != null) {
+            long durationMs = player.getDuration();
+            if (durationMs > 0 && durationMs != C.TIME_UNSET) {
+                durationText = formatDuration(durationMs);
+            }
+        }
         repository.addHistory(new com.ylight.app.library.LibraryRepository.Item(
-                item.mediaId, title, author, null, thumb, null, null,
+                item.mediaId, title, author, durationText, thumb, null, null,
                 System.currentTimeMillis()));
     }
 
