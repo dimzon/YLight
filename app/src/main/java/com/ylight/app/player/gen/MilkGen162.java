@@ -5,26 +5,9 @@ import java.util.Map;
 public final class MilkGen162 {
 private MilkGen162() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Goody - Vertigo - revisited.milk|M|frame", new P0());
-m.put("Goody - Vertigo - revisited.milk|M|pixel", new P2());
+m.put("Goody - Vertigo.milk|M|pixel", new P1());
 }
-public static final class P0 implements Eel.Program {
-private Eel.Context _ctx;
-private int _s0;
-private int _s1;
-private int _s2;
-public void exec(Eel.Context ctx) {
-if (ctx != _ctx) {
-_ctx = ctx;
-_s0 = ctx.slotFor("time");
-_s1 = ctx.slotFor("q1");
-_s2 = ctx.slotFor("q2");
-}
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", ((0.02f) * (((float) Math.sin((((ctx.values[_s0])) * (0.3f)))))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((0.12f) * (((float) Math.cos((((ctx.values[_s0])) * (0.4f)))))))));
-}
-}
-public static final class P2 implements Eel.Program {
+public static final class P1 implements Eel.Program {
 private Eel.Context _ctx;
 private int _s0;
 private int _s1;

@@ -5,7 +5,7 @@ import java.util.Map;
 public final class MilkGen131 {
 private MilkGen131() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Geiss - Explosion 2.milk|M|frame", new P0());
+m.put("Geiss - Explosion 3.milk|M|frame", new P0());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;
@@ -60,7 +60,7 @@ _s21 = ctx.slotFor("q7");
 float _t0;
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", ((((0.75f) + (((0.25f) * (((float) Math.sin(((((0.437f) * ((ctx.values[_s0])))) + (1.0f))))))))) + (((0.15f) * (((float) Math.sin(((((0.197f) * ((ctx.values[_s0])))) + (4.0f)))))))))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((((0.75f) + (((0.25f) * (((float) Math.sin(((((0.544f) * ((ctx.values[_s0])))) + (2.0f))))))))) + (((0.15f) * (((float) Math.sin(((((0.143f) * ((ctx.values[_s0])))) + (5.0f)))))))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", ((((0.75f) + (((0.25f) * (((float) Math.sin(((((0.751f) * ((ctx.values[_s0])))) + (3.0f))))))))) + (((0.15f) * (((float) Math.sin(((((0.117f) * ((ctx.values[_s0])))) + (6.0f)))))))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", ((((0.95f) + (((0.25f) * (((float) Math.sin(((((0.751f) * ((ctx.values[_s0])))) + (3.0f))))))))) + (((0.15f) * (((float) Math.sin(((((0.117f) * ((ctx.values[_s0])))) + (6.0f)))))))))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", (((ctx.values[_s4])) + (((0.01f) * (((((0.6f) * (((float) Math.sin(((0.381f) * ((ctx.values[_s0])))))))) + (((0.4f) * (((float) Math.sin(((0.579f) * ((ctx.values[_s0]))))))))))))))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s5, "=", (((ctx.values[_s5])) + (((0.21f) * (((((0.6f) * (((float) Math.sin(((0.374f) * ((ctx.values[_s0])))))))) + (((0.4f) * (((float) Math.sin(((0.294f) * ((ctx.values[_s0]))))))))))))))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s6, "=", (((ctx.values[_s6])) + (((0.21f) * (((((0.6f) * (((float) Math.sin(((0.393f) * ((ctx.values[_s0])))))))) + (((0.4f) * (((float) Math.sin(((0.223f) * ((ctx.values[_s0]))))))))))))))));

@@ -5,12 +5,160 @@ import java.util.Map;
 public final class AvsGen031 {
 private AvsGen031() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Community Picks/degnic - spirit realm (plasmoid rmx).avs|F1.0.0|0", new P0());
-m.put("Community Picks/degnic - spirit realm (plasmoid rmx).avs|F1.0.0|1", new P1());
-m.put("Community Picks/degnic - spirit realm (plasmoid rmx).avs|F1.0.0|2", new P2());
-m.put("Community Picks/degnic - spirit realm (plasmoid rmx).avs|F1.0.0|3", new P3());
+m.put("Community Picks/duo - alien intercourse 4.avs|F3.1|0", new P0());
+m.put("Community Picks/duo - alien intercourse 4.avs|F3.1|2", new P1());
+m.put("Community Picks/duo - alien intercourse 4.avs|F3.1|3", new P2());
+m.put("Community Picks/duo - alien intercourse 4.avs|F3.2|0", new P3());
+m.put("Community Picks/duo - alien intercourse 4.avs|F3.2|1", new P4());
+m.put("Community Picks/duo - alien intercourse 4.avs|F3.2|2", new P5());
+m.put("Community Picks/duo - alien intercourse 4.avs|F3.2|3", new P6());
+m.put("Community Picks/duo - alien intercourse 4.avs|F4|0", new P7());
+m.put("Community Picks/duo - alien intercourse 4.avs|F4|1", new P8());
+m.put("Community Picks/duo - alien intercourse 4.avs|F4|2", new P9());
 }
 public static final class P0 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+private int _s1;
+private int _s2;
+private int _s3;
+private int _s4;
+private int _s5;
+private int _s6;
+private int _s7;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("v1");
+_s1 = ctx.slotFor("v");
+_s2 = ctx.slotFor("v2");
+_s3 = ctx.slotFor("i");
+_s4 = ctx.slotFor("x");
+_s5 = ctx.slotFor("bc");
+_s6 = ctx.slotFor("y1");
+_s7 = ctx.slotFor("y");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", ((((((ctx.values[_s0])) == (2.0f)) ? 1f : 0f)) != 0f ? (0.0f) : ((((ctx.values[_s0])) + (1.0f)))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((((((ctx.values[_s0])) < (1.0f)) ? 1f : 0f)) != 0f ? ((ctx.values[_s1])) : ((ctx.values[_s2]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", (((((ctx.values[_s3])) * (2.0f))) - (1.0f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s6, "=", ((((((ctx.values[_s5])) > (15.0f)) ? 1f : 0f)) != 0f ? ((((((ctx.values[_s1])) * (0.4f))) + (0.5f))) : ((((ctx.values[_s2])) + (0.3f)))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s7, "=", ((((((ctx.values[_s5])) < (0.0f)) ? 1f : 0f)) != 0f ? ((((Math.min((ctx.values[_s1]), (((-((ctx.values[_s7])))) - ((((((EelRuntime.sgn((ctx.values[_s1])))) * (0.1f))) * (0.5f))))))) + (2.0f))) : ((ctx.values[_s6]))))));
+}
+}
+public static final class P1 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+private int _s1;
+private int _s2;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("bc");
+_s1 = ctx.slotFor("lmt");
+_s2 = ctx.slotFor("n");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", ((((((ctx.values[_s0])) == ((ctx.values[_s1]))) ? 1f : 0f)) != 0f ? ((-(10.0f))) : ((((ctx.values[_s0])) + (1.0f)))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((((((ctx.values[_s0])) < (0.0f)) ? 1f : 0f)) != 0f ? (((5.0f) + ((EelRuntime.rand(ctx, 10.0f))))) : (30.0f)))));
+}
+}
+public static final class P2 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+private int _s1;
+private int _s2;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("n");
+_s1 = ctx.slotFor("bc");
+_s2 = ctx.slotFor("lmt");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", 30.0f)));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", 0.0f)));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", 25.0f)));
+}
+}
+public static final class P3 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+private int _s1;
+private int _s2;
+private int _s3;
+private int _s4;
+private int _s5;
+private int _s6;
+private int _s7;
+private int _s8;
+private int _s9;
+private int _s10;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("v1");
+_s1 = ctx.slotFor("v");
+_s2 = ctx.slotFor("v2");
+_s3 = ctx.slotFor("x");
+_s4 = ctx.slotFor("i");
+_s5 = ctx.slotFor("y");
+_s6 = ctx.slotFor("col");
+_s7 = ctx.slotFor("b");
+_s8 = ctx.slotFor("red");
+_s9 = ctx.slotFor("green");
+_s10 = ctx.slotFor("blue");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", ((((((ctx.values[_s0])) == (3.0f)) ? 1f : 0f)) != 0f ? (0.0f) : ((((ctx.values[_s0])) + (1.0f)))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((((((ctx.values[_s0])) < (1.0f)) ? 1f : 0f)) != 0f ? ((ctx.values[_s1])) : ((ctx.values[_s2]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", (((ctx.values[_s2])) * (0.5f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s5, "=", (((ctx.values[_s4])) - (0.1f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s6, "=", (((ctx.values[_s0])) != 0f ? (1.0f) : (0.0f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s8, "=", (((ctx.values[_s6])) * ((ctx.values[_s7]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s9, "=", (((ctx.values[_s6])) * ((ctx.values[_s7]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s10, "=", (((ctx.values[_s6])) * ((ctx.values[_s7]))))));
+}
+}
+public static final class P4 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+private int _s1;
+private int _s2;
+private int _s3;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("v1");
+_s1 = ctx.slotFor("v2");
+_s2 = ctx.slotFor("pf");
+_s3 = ctx.slotFor("pfs");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", 0.0f)));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", 0.0f)));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", (((ctx.values[_s2])) + ((ctx.values[_s3]))))));
+}
+}
+public static final class P5 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("pfs");
+}
+float _t0;
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", (((ctx.values[_s0])) != 0f ? (0.0f) : (((_t0 = (100.0f)) != 0f ? ((EelRuntime.rand(ctx, 10.0f))) / _t0 : 0f))))));
+}
+}
+public static final class P6 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("n");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", 30.0f)));
+}
+}
+public static final class P7 implements Eel.Program {
 private Eel.Context _ctx;
 private int _s0;
 private int _s1;
@@ -31,92 +179,44 @@ private int _s15;
 private int _s16;
 private int _s17;
 private int _s18;
-private int _s19;
-private int _s20;
-private int _s21;
-private int _s22;
-private int _s23;
-private int _s24;
-private int _s25;
-private int _s26;
-private int _s27;
-private int _s28;
-private int _s29;
-private int _s30;
-private int _s31;
-private int _s32;
-private int _s33;
-private int _s34;
-private int _s35;
 public void exec(Eel.Context ctx) {
 if (ctx != _ctx) {
 _ctx = ctx;
-_s0 = ctx.slotFor("i");
-_s1 = ctx.slotFor("pi");
-_s2 = ctx.slotFor("r");
-_s3 = ctx.slotFor("r2");
-_s4 = ctx.slotFor("r3");
-_s5 = ctx.slotFor("rx");
-_s6 = ctx.slotFor("redf");
-_s7 = ctx.slotFor("x1");
-_s8 = ctx.slotFor("rz");
-_s9 = ctx.slotFor("ry");
-_s10 = ctx.slotFor("bluef");
-_s11 = ctx.slotFor("y1");
-_s12 = ctx.slotFor("greenf");
-_s13 = ctx.slotFor("z1");
-_s14 = ctx.slotFor("cz");
-_s15 = ctx.slotFor("sz");
-_s16 = ctx.slotFor("x1d");
-_s17 = ctx.slotFor("y1d");
-_s18 = ctx.slotFor("cx");
-_s19 = ctx.slotFor("sx");
-_s20 = ctx.slotFor("y2d");
-_s21 = ctx.slotFor("z2d");
-_s22 = ctx.slotFor("cy");
-_s23 = ctx.slotFor("sy");
-_s24 = ctx.slotFor("x3d");
-_s25 = ctx.slotFor("z3d");
-_s26 = ctx.slotFor("zi");
-_s27 = ctx.slotFor("x");
-_s28 = ctx.slotFor("y");
-_s29 = ctx.slotFor("alpha");
-_s30 = ctx.slotFor("hue");
-_s31 = ctx.slotFor("lum");
-_s32 = ctx.slotFor("sat");
-_s33 = ctx.slotFor("red");
-_s34 = ctx.slotFor("blue");
-_s35 = ctx.slotFor("green");
+_s0 = ctx.slotFor("y");
+_s1 = ctx.slotFor("rs");
+_s2 = ctx.slotFor("dc");
+_s3 = ctx.slotFor("x");
+_s4 = ctx.slotFor("rc");
+_s5 = ctx.slotFor("ds");
+_s6 = ctx.slotFor("d");
+_s7 = ctx.slotFor("r1");
+_s8 = ctx.slotFor("bdA");
+_s9 = ctx.slotFor("r2");
+_s10 = ctx.slotFor("bdB");
+_s11 = ctx.slotFor("r3");
+_s12 = ctx.slotFor("bd");
+_s13 = ctx.slotFor("pfz");
+_s14 = ctx.slotFor("mr");
+_s15 = ctx.slotFor("r");
+_s16 = ctx.slotFor("a1");
+_s17 = ctx.slotFor("a2");
+_s18 = ctx.slotFor("alpha");
 }
 float _t0;
 float _t1;
-float _t2;
-float _t3;
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", (((((ctx.values[_s0])) * ((ctx.values[_s1])))) * (4.0f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", (((((ctx.values[_s0])) * ((ctx.values[_s1])))) * (2.0f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", (((((ctx.values[_s0])) * ((ctx.values[_s1])))) * (99.0f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s7, "=", ((((((float) Math.cos((((ctx.values[_s2])) - ((ctx.values[_s5])))))) * (((float) Math.sin((((ctx.values[_s4])) + ((ctx.values[_s6])))))))) * (4.0f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s11, "=", ((((((((float) Math.sin((((ctx.values[_s2])) - ((ctx.values[_s8])))))) * (((float) Math.sin((((ctx.values[_s3])) + ((ctx.values[_s9])))))))) * (((float) Math.sin((((ctx.values[_s4])) + ((ctx.values[_s10])))))))) * (4.0f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s13, "=", ((((float) Math.cos((((ctx.values[_s4])) + ((ctx.values[_s12])))))) * (4.0f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s16, "=", (((((ctx.values[_s7])) * ((ctx.values[_s14])))) - ((((ctx.values[_s11])) * ((ctx.values[_s15]))))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s17, "=", (((((ctx.values[_s7])) * ((ctx.values[_s15])))) + ((((ctx.values[_s11])) * ((ctx.values[_s14]))))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s20, "=", (((((ctx.values[_s17])) * ((ctx.values[_s18])))) - ((((ctx.values[_s13])) * ((ctx.values[_s19]))))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s21, "=", (((((ctx.values[_s17])) * ((ctx.values[_s19])))) + ((((ctx.values[_s13])) * ((ctx.values[_s18]))))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s24, "=", (((((ctx.values[_s16])) * ((ctx.values[_s22])))) - ((((ctx.values[_s21])) * ((ctx.values[_s23]))))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s25, "=", (((((ctx.values[_s16])) * ((ctx.values[_s23])))) + ((((ctx.values[_s21])) * ((ctx.values[_s22]))))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s26, "=", ((_t0 = ((((ctx.values[_s25])) + (3.0f)))) != 0f ? (1.0f) / _t0 : 0f))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s27, "=", ((((((((ctx.values[_s25])) + (3.0f))) > (0.1f)) ? 1f : 0f)) != 0f ? ((((ctx.values[_s24])) * ((ctx.values[_s26])))) : ((ctx.values[_s27]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s28, "=", ((((((((ctx.values[_s25])) + (3.0f))) > (0.1f)) ? 1f : 0f)) != 0f ? ((((ctx.values[_s20])) * ((ctx.values[_s26])))) : ((ctx.values[_s28]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s29, "=", ((((((((ctx.values[_s25])) + (2.4f))) < (0.0f)) ? 1f : 0f)) != 0f ? (0.0f) : (1.0f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s30, "=", (((((ctx.values[_s0])) * ((ctx.values[_s1])))) * (99.0f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s31, "=", 1.0f)));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s32, "=", 0.0f)));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s33, "=", ((_t1 = (3.0f)) != 0f ? ((((ctx.values[_s29])) * (((((((((((float) Math.sin((ctx.values[_s30])))) + (1.0f))) * ((ctx.values[_s31])))) * (0.5f))) + ((ctx.values[_s32])))))) / _t1 : 0f))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s34, "=", ((_t2 = (3.0f)) != 0f ? ((((ctx.values[_s29])) * (((((((((((float) Math.sin((((ctx.values[_s30])) + (2.09f))))) + (1.0f))) * ((ctx.values[_s31])))) * (0.5f))) + ((ctx.values[_s32])))))) / _t2 : 0f))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s35, "=", ((_t3 = (3.0f)) != 0f ? ((((ctx.values[_s29])) * (((((((((((float) Math.sin((((ctx.values[_s30])) + (4.18f))))) + (1.0f))) * ((ctx.values[_s31])))) * (0.5f))) + ((ctx.values[_s32])))))) / _t3 : 0f))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s6, "=", ((_t0 = (((((0.7f) + ((((((ctx.values[_s0])) * ((ctx.values[_s1])))) * ((ctx.values[_s2])))))) + ((((((ctx.values[_s3])) * ((ctx.values[_s4])))) * ((ctx.values[_s5]))))))) != 0f ? ((ctx.values[_s6])) / _t0 : 0f))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s8, "=", (((ctx.values[_s7])) != 0f ? ((EelRuntime.sqr((((ctx.values[_s6])) + ((ctx.values[_s6])))))) : ((EelRuntime.sqr((((ctx.values[_s6])) + ((ctx.values[_s6]))))))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s10, "=", (((ctx.values[_s9])) != 0f ? ((EelRuntime.sqr((((ctx.values[_s6])) * (2.0f))))) : ((ctx.values[_s8]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s12, "=", (((ctx.values[_s11])) != 0f ? ((EelRuntime.sqr((((ctx.values[_s6])) + ((((ctx.values[_s6])) * (0.4f))))))) : ((ctx.values[_s10]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s6, "=", ((((((_t1 = ((ctx.values[_s12]))) != 0f ? ((ctx.values[_s6])) / _t1 : 0f)) - (0.1f))) + (((float) Math.sin((((ctx.values[_s13])) * (0.3f)))))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s14, "=", (((ctx.values[_s2])) - ((Math.abs((((ctx.values[_s1])) + ((((ctx.values[_s4])) * ((((ctx.values[_s6])) * ((ctx.values[_s4]))))))))))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s15, "=", (((((((ctx.values[_s15])) + ((ctx.values[_s15])))) + ((ctx.values[_s14])))) - ((((ctx.values[_s5])) * (0.1f)))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s16, "=", (((((((ctx.values[_s3])) * ((ctx.values[_s3])))) + ((((ctx.values[_s0])) * ((ctx.values[_s0])))))) + (0.01f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s17, "=", ((float) Math.sin((((ctx.values[_s6])) - (0.2f)))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s18, "=", (Math.min((ctx.values[_s16]), (ctx.values[_s17]))))));
 }
 }
-public static final class P1 implements Eel.Program {
+public static final class P8 implements Eel.Program {
 private Eel.Context _ctx;
 private int _s0;
 private int _s1;
@@ -128,52 +228,30 @@ private int _s6;
 private int _s7;
 private int _s8;
 private int _s9;
-private int _s10;
-private int _s11;
-private int _s12;
-private int _s13;
-private int _s14;
-private int _s15;
-private int _s16;
-private int _s17;
 public void exec(Eel.Context ctx) {
 if (ctx != _ctx) {
 _ctx = ctx;
-_s0 = ctx.slotFor("redf");
-_s1 = ctx.slotFor("redr");
-_s2 = ctx.slotFor("greenf");
-_s3 = ctx.slotFor("greenr");
-_s4 = ctx.slotFor("bluef");
-_s5 = ctx.slotFor("bluer");
-_s6 = ctx.slotFor("rx");
-_s7 = ctx.slotFor("rxo");
-_s8 = ctx.slotFor("ry");
-_s9 = ctx.slotFor("ryo");
-_s10 = ctx.slotFor("rz");
-_s11 = ctx.slotFor("rzo");
-_s12 = ctx.slotFor("cx");
-_s13 = ctx.slotFor("sx");
-_s14 = ctx.slotFor("cy");
-_s15 = ctx.slotFor("sy");
-_s16 = ctx.slotFor("cz");
-_s17 = ctx.slotFor("sz");
+_s0 = ctx.slotFor("pfd");
+_s1 = ctx.slotFor("pbd");
+_s2 = ctx.slotFor("ds");
+_s3 = ctx.slotFor("dc");
+_s4 = ctx.slotFor("pfr");
+_s5 = ctx.slotFor("pbr");
+_s6 = ctx.slotFor("rs");
+_s7 = ctx.slotFor("rc");
+_s8 = ctx.slotFor("pfz");
+_s9 = ctx.slotFor("pbz");
 }
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", (((ctx.values[_s0])) + ((ctx.values[_s1]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", (((ctx.values[_s2])) + ((ctx.values[_s3]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", (((ctx.values[_s4])) + ((ctx.values[_s5]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s6, "=", (((ctx.values[_s6])) + ((ctx.values[_s7]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s8, "=", (((ctx.values[_s8])) + ((ctx.values[_s9]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s10, "=", (((ctx.values[_s10])) + ((ctx.values[_s11]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s11, "=", (((ctx.values[_s11])) * (0.97f)))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s12, "=", ((float) Math.cos((ctx.values[_s6]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s13, "=", ((float) Math.sin((ctx.values[_s6]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s14, "=", ((float) Math.cos((ctx.values[_s8]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s15, "=", ((float) Math.sin((ctx.values[_s8]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s16, "=", ((float) Math.cos((ctx.values[_s10]))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s17, "=", ((float) Math.sin((ctx.values[_s10]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((float) Math.sin((ctx.values[_s0]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", ((float) Math.cos((ctx.values[_s0]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", (((((ctx.values[_s4])) + ((ctx.values[_s5])))) - ((((ctx.values[_s4])) * (0.1f)))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s6, "=", ((float) Math.sin((ctx.values[_s4]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s7, "=", ((float) Math.cos((ctx.values[_s4]))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s8, "=", (((((ctx.values[_s8])) + ((ctx.values[_s9])))) - ((((ctx.values[_s8])) * (0.2f)))))));
 }
 }
-public static final class P2 implements Eel.Program {
+public static final class P9 implements Eel.Program {
 private Eel.Context _ctx;
 private int _s0;
 private int _s1;
@@ -181,51 +259,28 @@ private int _s2;
 private int _s3;
 private int _s4;
 private int _s5;
+private int _s6;
 public void exec(Eel.Context ctx) {
 if (ctx != _ctx) {
 _ctx = ctx;
-_s0 = ctx.slotFor("redr");
-_s1 = ctx.slotFor("greenr");
-_s2 = ctx.slotFor("bluer");
-_s3 = ctx.slotFor("rxo");
-_s4 = ctx.slotFor("ryo");
-_s5 = ctx.slotFor("rzo");
+_s0 = ctx.slotFor("pbd");
+_s1 = ctx.slotFor("pbr");
+_s2 = ctx.slotFor("pbz");
+_s3 = ctx.slotFor("rdn");
+_s4 = ctx.slotFor("r1");
+_s5 = ctx.slotFor("r2");
+_s6 = ctx.slotFor("r3");
 }
 float _t0;
 float _t1;
 float _t2;
-float _t3;
-float _t4;
-float _t5;
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", ((_t0 = (8.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 0.1f, 0.02f))) / _t0 : 0f))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", ((_t1 = (8.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 0.9f, 0.02f))) / _t1 : 0f))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((_t2 = (8.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 0.4f, 0.02f))) / _t2 : 0f))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", ((_t3 = (15.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 0.5f, 0.02f))) / _t3 : 0f))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", ((_t4 = (15.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 0.3f, 0.02f))) / _t4 : 0f))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s5, "=", (((-((Math.abs(((_t5 = (4.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 0.7f, 0.02f))) / _t5 : 0f)))))) - (0.05f)))));
-}
-}
-public static final class P3 implements Eel.Program {
-private Eel.Context _ctx;
-private int _s0;
-private int _s1;
-private int _s2;
-private int _s3;
-private int _s4;
-public void exec(Eel.Context ctx) {
-if (ctx != _ctx) {
-_ctx = ctx;
-_s0 = ctx.slotFor("n");
-_s1 = ctx.slotFor("pi");
-_s2 = ctx.slotFor("ix");
-_s3 = ctx.slotFor("iy");
-_s4 = ctx.slotFor("iz");
-}
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", 299.0f)));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", ((float) Math.acos(EelRuntime.clamp((-(1.0f)), -1f, 1f))))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", 3.0f)));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", 4.0f)));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", 5.0f)));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", ((((_t0 = (300.0f)) != 0f ? ((EelRuntime.rand(ctx, 50.0f))) / _t0 : 0f)) - (0.01f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", ((_t1 = (100.0f)) != 0f ? ((EelRuntime.rand(ctx, 50.0f))) / _t1 : 0f))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((((_t2 = (150.0f)) != 0f ? ((EelRuntime.rand(ctx, 50.0f))) / _t2 : 0f)) - (0.01f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", (EelRuntime.rand(ctx, 4.0f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", ((((((ctx.values[_s3])) == (1.0f)) ? 1f : 0f)) != 0f ? (1.0f) : (0.0f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s5, "=", ((((((ctx.values[_s3])) == (2.0f)) ? 1f : 0f)) != 0f ? (1.0f) : (0.0f)))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s6, "=", ((((((ctx.values[_s3])) == (3.0f)) ? 1f : 0f)) != 0f ? (1.0f) : (0.0f)))));
 }
 }
 }

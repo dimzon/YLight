@@ -5,7 +5,7 @@ import java.util.Map;
 public final class MilkGen092 {
 private MilkGen092() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Flexi - molten neon fire spirit.milk|M|init", new P0());
+m.put("Flexi - oldschool tree.milk|M|init", new P0());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

@@ -44,6 +44,7 @@ public final class VisualizerActivity extends Activity
     };
     private TextView[] modeButtons;
     private TextView themeButton;
+    private TextView bloomButton;
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -125,6 +126,18 @@ public final class VisualizerActivity extends Activity
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         themeLp.setMargins(0, dp(10), 0, 0);
         modes.addView(themeButton, themeLp);
+        bloomButton = modeButton(bloomLabel());
+        bloomButton.setOnClickListener(v -> {
+            VizSettings settings = spectrumRenderer.settings();
+            settings.setBloom(!settings.bloom);
+            bloomButton.setText(bloomLabel());
+            glView.requestRender();
+        });
+        LinearLayout.LayoutParams bloomLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        bloomLp.setMargins(0, dp(6), 0, 0);
+        modes.addView(bloomButton, bloomLp);
         FrameLayout.LayoutParams modesLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -159,6 +172,11 @@ public final class VisualizerActivity extends Activity
         b.setBackgroundColor(0x66000000);
         b.setSingleLine(true);
         return b;
+    }
+
+    private String bloomLabel() {
+        return getString(spectrumRenderer.settings().bloom
+                ? R.string.viz_bloom_on : R.string.viz_bloom_off);
     }
 
     private String themeLabel() {

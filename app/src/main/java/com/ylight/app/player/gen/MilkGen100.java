@@ -5,8 +5,8 @@ import java.util.Map;
 public final class MilkGen100 {
 private MilkGen100() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Flexi - smashing fractals [Geiss' bas relief finish].milk|M|init", new P0());
-m.put("Flexi - smashing fractals [Geiss' bas relief finish].milk|M|frame", new P1());
+m.put("Flexi - smashing fractals [acid etching mix].milk|M|init", new P0());
+m.put("Flexi - smashing fractals [acid etching mix].milk|M|frame", new P1());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

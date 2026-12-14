@@ -5,7 +5,7 @@ import java.util.Map;
 public final class MilkGen445 {
 private MilkGen445() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("affected/shifter - digi.milk|M|frame", new P0());
+m.put("affected/shifter - robotopia.milk|M|frame", new P0());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;
@@ -39,7 +39,6 @@ private int _s26;
 private int _s27;
 private int _s28;
 private int _s29;
-private int _s30;
 public void exec(Eel.Context ctx) {
 if (ctx != _ctx) {
 _ctx = ctx;
@@ -73,7 +72,6 @@ _s26 = ctx.slotFor("itar");
 _s27 = ctx.slotFor("cma");
 _s28 = ctx.slotFor("q6");
 _s29 = ctx.slotFor("monitor");
-_s30 = ctx.slotFor("decay");
 }
 float _t0;
 float _t1;
@@ -108,7 +106,6 @@ EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s27, "=", ((((((((ctx.values
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s26, "=", (((((ctx.values[_s26])) + ((ctx.values[_s3])))) * (((1.0f) - (((((ctx.values[_s26])) > (5.0f)) ? 1f : 0f))))))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s28, "=", ((float) (int) ((((ctx.values[_s12])) * (5.0f)))))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s29, "=", (ctx.values[_s28]))));
-EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s30, "=", 1.0f)));
 }
 }
 }

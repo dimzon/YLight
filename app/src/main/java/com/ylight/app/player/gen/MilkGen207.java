@@ -5,9 +5,9 @@ import java.util.Map;
 public final class MilkGen207 {
 private MilkGen207() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("ORB - Planetary Alignment Acid Burn.milk|M|init", new P0());
-m.put("ORB - Planetary Alignment Acid Burn.milk|M|frame", new P1());
-m.put("ORB - Planetary Alignment Acid Burn.milk|M|pixel", new P3());
+m.put("ORB - Planetary Alignment.milk|M|init", new P0());
+m.put("ORB - Planetary Alignment.milk|M|frame", new P1());
+m.put("ORB - Planetary Alignment.milk|M|pixel", new P3());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

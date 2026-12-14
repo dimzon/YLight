@@ -5,9 +5,9 @@ import java.util.Map;
 public final class MilkGen089 {
 private MilkGen089() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Flexi - mindblob 2.0 [stahlregens glass texture garden mix].milk|M|init", new P0());
-m.put("Flexi - mindblob 2.0 [stahlregens glass texture garden mix].milk|M|frame", new P1());
-m.put("Flexi - mindblob 2.0 [stahlregens glass texture garden mix].milk|M|pixel", new P3());
+m.put("Flexi - mindblob 2.0.milk|M|init", new P0());
+m.put("Flexi - mindblob 2.0.milk|M|frame", new P1());
+m.put("Flexi - mindblob 2.0.milk|M|pixel", new P3());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

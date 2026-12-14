@@ -5,7 +5,7 @@ import java.util.Map;
 public final class MilkGen181 {
 private MilkGen181() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Krash & Rovastar - Cerebral Demons - Phat + Eo.S. Killer Death Bunny Remix.milk|M|frame", new P0());
+m.put("Krash & Rovastar - Cerebral Demons - Phat + Eo.S. Moire Remix.milk|M|frame", new P0());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

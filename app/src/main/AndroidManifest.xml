@@ -68,6 +68,12 @@
             android:configChanges="orientation|screenSize|uiMode" />
 
         <activity
+            android:name=".player.PerfSmokeActivity"
+            android:exported="true"
+            android:label="PerfSmoke"
+            android:configChanges="orientation|screenSize|uiMode" />
+
+        <activity
             android:name=".ui.CollectionActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"

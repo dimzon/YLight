@@ -5,9 +5,9 @@ import java.util.Map;
 public final class MilkGen192 {
 private MilkGen192() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("ORB - Acid Cycle [flexi composite].milk|M|init", new P0());
-m.put("ORB - Acid Cycle [flexi composite].milk|M|frame", new P1());
-m.put("ORB - Acid Cycle [flexi composite].milk|M|pixel", new P3());
+m.put("ORB - Acid Cycle.milk|M|init", new P0());
+m.put("ORB - Acid Cycle.milk|M|frame", new P1());
+m.put("ORB - Acid Cycle.milk|M|pixel", new P3());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

@@ -5,8 +5,8 @@ import java.util.Map;
 public final class MilkGen488 {
 private MilkGen488() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("flexi - bouncing icecubes [good morning edit].milk|M|init", new P0());
-m.put("flexi - bouncing icecubes [good morning edit].milk|M|frame", new P1());
+m.put("flexi - smouldering.milk|M|init", new P0());
+m.put("flexi - smouldering.milk|M|frame", new P1());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

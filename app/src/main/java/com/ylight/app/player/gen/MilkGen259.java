@@ -5,7 +5,7 @@ import java.util.Map;
 public final class MilkGen259 {
 private MilkGen259() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Rovastar + Loadus + Geiss - FractalDrop (Spinning Mix).milk|M|frame", new P0());
+m.put("Rovastar + Loadus + Geiss - Tone-mapped FractalDrop 7c.milk|M|frame", new P0());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

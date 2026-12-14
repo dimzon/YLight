@@ -5,9 +5,9 @@ import java.util.Map;
 public final class MilkGen094 {
 private MilkGen094() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Flexi - predator-prey-spirals [geiss' laplacian finish].milk|M|init", new P0());
-m.put("Flexi - predator-prey-spirals [geiss' laplacian finish].milk|M|frame", new P1());
-m.put("Flexi - predator-prey-spirals [geiss' laplacian finish].milk|M|pixel", new P3());
+m.put("Flexi - predator-prey-spirals [stahlregens gelatine finish].milk|M|init", new P0());
+m.put("Flexi - predator-prey-spirals [stahlregens gelatine finish].milk|M|frame", new P1());
+m.put("Flexi - predator-prey-spirals [stahlregens gelatine finish].milk|M|pixel", new P3());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

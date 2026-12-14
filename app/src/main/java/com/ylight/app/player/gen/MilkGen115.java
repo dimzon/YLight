@@ -5,8 +5,8 @@ import java.util.Map;
 public final class MilkGen115 {
 private MilkGen115() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Forum collaboration thread - second try #6 [Goody(2), Stahlregen (3), fed (1)].milk|M|frame", new P0());
-m.put("Forum collaboration thread - second try #6 [Goody(2), Stahlregen (3), fed (1)].milk|M|pixel", new P2());
+m.put("Forum collaboration thread - second try #6c1.5 [Goody(2), Stahlregen (3.5), fed (1)].milk|M|frame", new P0());
+m.put("Forum collaboration thread - second try #6c1.5 [Goody(2), Stahlregen (3.5), fed (1)].milk|M|pixel", new P2());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

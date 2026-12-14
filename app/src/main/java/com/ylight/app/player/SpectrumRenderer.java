@@ -325,9 +325,9 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "mat2 rotm(float a){ float s=sin(a); float c=cos(a);"
                     + " return mat2(c,-s,s,c); }\n"
                     + "float mandelbulb(vec3 p, out float trap){\n"
-                    + " vec3 z=p; float dr=1.0; float r=0.0; int iter=10;\n"
+                    + " vec3 z=p; float dr=1.0; float r=0.0; int iter=7;\n"
                     + " float power=8.0+uBass*1.4+sin(uTime*0.2)*0.35;\n"
-                    + " for(int i=0;i<10;i++){\n"
+                    + " for(int i=0;i<7;i++){\n"
                     + "  r=length(z);\n"
                     + "  if(r>2.0){ iter=i; break; }\n"
                     + "  float theta=acos(clamp(z.z/r,-1.0,1.0));\n"
@@ -338,7 +338,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "  z=zr*vec3(sin(theta)*cos(phi),sin(phi)*sin(theta),cos(theta));\n"
                     + "  z+=p;\n"
                     + " }\n"
-                    + " trap=clamp(float(iter)/10.0,0.0,1.0);\n"
+                    + " trap=clamp(float(iter)/7.0,0.0,1.0);\n"
                     + " return 0.5*log(max(r,1e-4))*r/dr;\n"
                     + "}\n"
                     + "float getDist(vec3 p, out float trap){\n"
@@ -361,7 +361,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + " vec3 rd=normalize(vec3(uv.x*0.72,uv.y*0.72-0.24,-1.0));\n"
                     + " vec3 bg=mix(vec3(0.004,0.006,0.012),vec3(0.016,0.02,0.032),0.5+0.5*rd.y);\n"
                     + " float dO=0.0; float trap=0.0; float hit=0.0;\n"
-                    + " for(int i=0;i<48;i++){\n"
+                    + " for(int i=0;i<20;i++){\n"
                     + "  vec3 p=ro+rd*dO;\n"
                     + "  float dS=getDist(p,trap);\n"
                     + "  dO+=dS;\n"
@@ -375,13 +375,6 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "  vec3 ld=normalize(vec3(0.6,0.75,0.45));\n"
                     + "  float dif=max(dot(n,ld),0.0);\n"
                     + "  float ao=1.0;\n"
-                    + "  float sca=1.0;\n"
-                    + "  for(int i=0;i<3;i++){\n"
-                    + "   float hh=0.02+0.12*float(i)/2.0;\n"
-                    + "   float dd=getDistOnly(p+n*hh);\n"
-                    + "   ao+=(hh-dd)*sca; sca*=0.82;\n"
-                    + "  }\n"
-                    + "  ao=clamp(1.0-1.4*ao,0.15,1.0);\n"
                     + "  vec3 alb=mix(uColB*0.30,uColA,trap);\n"
                     + "  vec3 vdir=normalize(ro-p);\n"
                     + "  float fres=pow(1.0-max(dot(n,vdir),0.0),2.6);\n"
@@ -421,9 +414,9 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + " vec2 z=uv/uZoom+uCenter;\n"
                     + " vec2 dz=vec2(1.0,0.0);\n"
                     + " bool escaped=false;\n"
-                    + " float smoothIter=160.0;\n"
+                    + " float smoothIter=110.0;\n"
                     + " float trap2=dot(z,z);\n"
-                    + " for(int i=0;i<160;i++){\n"
+                    + " for(int i=0;i<110;i++){\n"
                     + "  vec2 nz=vec2(z.x*z.x-z.y*z.y,z.x*z.y*2.0)+uC;\n"
                     + "  dz=vec2(2.0*(z.x*dz.x-z.y*dz.y),2.0*(z.x*dz.y+z.y*dz.x));\n"
                     + "  z=nz;\n"
@@ -1386,7 +1379,13 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
      * to silence. Mode/style changes and pending artwork force a
      * frame so the UI stays responsive while paused.
      */
+    // PerfSmokeActivity hook: forces full draws without a live tap.
+    boolean perfSmokeForce;
+
     public boolean isIdle() {
+        if (perfSmokeForce) {
+            return false;
+        }
         if (pendingArtwork != null) {
             return false;
         }
@@ -3154,12 +3153,13 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         float overallEff = clamp01(overall * 0.5f + vu01 * 0.75f);
         auroraTimeSec += dt * (0.55f + overallEff * 1.5f);
         // Beat state is updated centrally in onDrawFrame.
+        int savedFbo = beginHalfShader();
         GLES20.glUseProgram(progAurora);
         if (uTimeAuLoc >= 0) {
             GLES20.glUniform1f(uTimeAuLoc, auroraTimeSec);
         }
         if (uResAuLoc >= 0) {
-            GLES20.glUniform2f(uResAuLoc, Math.max(1, viewW), Math.max(1, viewH));
+            GLES20.glUniform2f(uResAuLoc, halfW, halfH);
         }
         if (uBassAuLoc >= 0) {
             GLES20.glUniform1f(uBassAuLoc, bassEff);
@@ -3188,7 +3188,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         bindTexQuad(texVbo, aPosAu, aUvAu);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
         unbindTexQuad(aPosAu, aUvAu);
-        GLES20.glUseProgram(0);
+        endHalfShader(savedFbo);
     }
 
     private long lastAuroraMs;
@@ -3217,12 +3217,13 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         float overallEff = clamp01(overall * 0.5f + vu01 * 0.75f);
         orbTimeSec += dt * (0.6f + overallEff * 1.3f);
+        int savedFbo = beginHalfShader();
         GLES20.glUseProgram(progOrb);
         if (uTimeOLoc >= 0) {
             GLES20.glUniform1f(uTimeOLoc, orbTimeSec);
         }
         if (uResOLoc >= 0) {
-            GLES20.glUniform2f(uResOLoc, Math.max(1, viewW), Math.max(1, viewH));
+            GLES20.glUniform2f(uResOLoc, halfW, halfH);
         }
         if (uBassOLoc >= 0) {
             GLES20.glUniform1f(uBassOLoc, clamp01(bass * 0.55f + vu01 * 0.6f));
@@ -3248,7 +3249,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
         unbindTexQuad(aPosO, aUvO);
         GLES20.glDisable(GLES20.GL_BLEND);
-        GLES20.glUseProgram(0);
+        endHalfShader(savedFbo);
     }
 
     private float helixPhase;
@@ -3487,12 +3488,13 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         float energy = clamp01(overall * 0.5f + vu01 * 0.75f);
         warpTimeSec += dt * (0.5f + energy * 2.0f + dropFlash * 2.5f);
+        int savedFbo = beginHalfShader();
         GLES20.glUseProgram(progWarp);
         if (uTimeWLoc >= 0) {
             GLES20.glUniform1f(uTimeWLoc, warpTimeSec);
         }
         if (uResWLoc >= 0) {
-            GLES20.glUniform2f(uResWLoc, Math.max(1, viewW), Math.max(1, viewH));
+            GLES20.glUniform2f(uResWLoc, halfW, halfH);
         }
         if (uEnergyWLoc >= 0) {
             GLES20.glUniform1f(uEnergyWLoc, energy);
@@ -3509,13 +3511,124 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         bindTexQuad(texVbo, aPosW, aUvW);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
         unbindTexQuad(aPosW, aUvW);
+        endHalfShader(savedFbo);
+    }
+
+    private int bulbFbo;
+    private int bulbTex;
+    private int bulbW;
+    private int bulbH;
+    private int halfFbo;
+    private int halfTex;
+    private int halfW;
+    private int halfH;
+    private int juliaFboA;
+    private int juliaTexA;
+    private int juliaFboB;
+    private int juliaTexB;
+    private int juliaW;
+    private int juliaH;
+    private boolean juliaFlip;
+
+    private void ensureHalfTarget() {
+        int w = Math.max(1, viewW / 4);
+        int h = Math.max(1, viewH / 4);
+        if (halfTex != 0 && halfW == w && halfH == h) {
+            return;
+        }
+        if (halfTex == 0) {
+            int[] tex = new int[1];
+            GLES20.glGenTextures(1, tex, 0);
+            int[] fbos = new int[1];
+            GLES20.glGenFramebuffers(1, fbos, 0);
+            halfTex = tex[0];
+            halfFbo = fbos[0];
+        }
+        setupFeedbackTarget(halfFbo, halfTex, w, h);
+        halfW = w;
+        halfH = h;
+    }
+
+    private void ensureJuliaTargets() {
+        int w = Math.max(1, viewW / 3);
+        int h = Math.max(1, viewH / 3);
+        if (juliaTexA != 0 && juliaW == w && juliaH == h) {
+            return;
+        }
+        if (juliaTexA == 0) {
+            int[] tex = new int[2];
+            GLES20.glGenTextures(2, tex, 0);
+            int[] fbos = new int[2];
+            GLES20.glGenFramebuffers(2, fbos, 0);
+            juliaTexA = tex[0];
+            juliaTexB = tex[1];
+            juliaFboA = fbos[0];
+            juliaFboB = fbos[1];
+        }
+        setupFeedbackTarget(juliaFboA, juliaTexA, w, h);
+        setupFeedbackTarget(juliaFboB, juliaTexB, w, h);
+        juliaW = w;
+        juliaH = h;
+    }
+
+    private int beginHalfShader() {
+        ensureHalfTarget();
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int saved = fbBindingScratch[0];
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, halfFbo);
+        GLES20.glViewport(0, 0, halfW, halfH);
+        return saved;
+    }
+
+    private void endHalfShader(int savedFbo) {
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
+        GLES20.glViewport(0, 0, viewW, viewH);
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, halfTex);
+        if (uTexLoc >= 0) {
+            GLES20.glUniform1i(uTexLoc, 0);
+        }
+        if (uDimLoc >= 0) {
+            GLES20.glUniform1f(uDimLoc, 1f);
+        }
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
         GLES20.glUseProgram(0);
+    }
+
+    private void ensureBulbTarget() {
+        int bw = Math.max(1, viewW / 8);
+        int bh = Math.max(1, viewH / 8);
+        if (bulbTex != 0 && bulbW == bw && bulbH == bh) {
+            return;
+        }
+        if (bulbTex == 0) {
+            int[] tex = new int[1];
+            GLES20.glGenTextures(1, tex, 0);
+            int[] fbos = new int[1];
+            GLES20.glGenFramebuffers(1, fbos, 0);
+            bulbTex = tex[0];
+            bulbFbo = fbos[0];
+        }
+        setupFeedbackTarget(bulbFbo, bulbTex, bw, bh);
+        bulbW = bw;
+        bulbH = bh;
     }
 
     void drawBulb() {
         if (progBulb == 0) {
             return;
         }
+        // Raymarch at half resolution (heaviest fragment shader in
+        // the app), upscaled on present.
+        ensureBulbTarget();
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bulbFbo);
+        GLES20.glViewport(0, 0, bulbW, bulbH);
         long nowMs = System.nanoTime() / 1_000_000L;
         float dt = lastAuroraMs == 0 ? 0.016f
                 : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
@@ -3539,7 +3652,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             GLES20.glUniform1f(uTimeBuLoc, bulbTimeSec);
         }
         if (uResBuLoc >= 0) {
-            GLES20.glUniform2f(uResBuLoc, Math.max(1, viewW), Math.max(1, viewH));
+            GLES20.glUniform2f(uResBuLoc, bulbW, bulbH);
         }
         if (uBassBuLoc >= 0) {
             GLES20.glUniform1f(uBassBuLoc, clamp01(bass));
@@ -3562,6 +3675,22 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         bindTexQuad(texVbo, aPosBu, aUvBu);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
         unbindTexQuad(aPosBu, aUvBu);
+        // Present half-res result upscaled into the bound target.
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
+        GLES20.glViewport(0, 0, viewW, viewH);
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bulbTex);
+        if (uTexLoc >= 0) {
+            GLES20.glUniform1i(uTexLoc, 0);
+        }
+        if (uDimLoc >= 0) {
+            GLES20.glUniform1f(uDimLoc, 1f);
+        }
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
         GLES20.glUseProgram(0);
     }
 
@@ -3592,8 +3721,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         float cy = 0.156f + (float) Math.cos(t * 0.17) * 0.05f + mid * 0.02f;
         float zoom = 1.5f * (float) Math.exp(Math.sin(t * 0.07) * 0.35)
                 * (1f + beatPulse * 0.12f);
-        ensureFeedbackTarget();
-        if (fbTexA == 0 || fbQuadVbo == 0) {
+        // Trails run on dedicated half-resolution targets (escape-time
+        // loop is the second-heaviest fragment cost after the bulb).
+        ensureJuliaTargets();
+        if (juliaTexA == 0) {
             // Direct draw without trail buffer.
             GLES20.glUseProgram(progJulia);
             setJuliaUniforms(cx, cy, zoom, 1f);
@@ -3605,18 +3736,18 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
         int savedFbo = fbBindingScratch[0];
-        int srcTex = fbFlip ? fbTexB : fbTexA;
-        int dstFbo = fbFlip ? fbFboA : fbFboB;
-        int dstTex = fbFlip ? fbTexA : fbTexB;
-        fbFlip = !fbFlip;
+        int srcTex = juliaFlip ? juliaTexB : juliaTexA;
+        int dstFbo = juliaFlip ? juliaFboA : juliaFboB;
+        int dstTex = juliaFlip ? juliaTexA : juliaTexB;
+        juliaFlip = !juliaFlip;
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, dstFbo);
-        GLES20.glViewport(0, 0, fbW2, fbH2);
+        GLES20.glViewport(0, 0, juliaW, juliaH);
         GLES20.glUseProgram(progTex);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex);
         GLES20.glUniform1i(uTexLoc, 0);
         GLES20.glUniform1f(uDimLoc, 0.96f);
-        bindTexQuad(fbQuadVbo);
+        bindTexQuad(texVbo);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
         unbindTexQuad();
         GLES20.glUseProgram(progJulia);
@@ -3642,7 +3773,9 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     private void setJuliaUniforms(float cx, float cy, float zoom, float alpha) {
         if (uResJLoc >= 0) {
-            GLES20.glUniform2f(uResJLoc, Math.max(1, viewW), Math.max(1, viewH));
+            int rw = juliaTexA != 0 ? juliaW : Math.max(1, viewW);
+            int rh = juliaTexA != 0 ? juliaH : Math.max(1, viewH);
+            GLES20.glUniform2f(uResJLoc, Math.max(1, rw), Math.max(1, rh));
         }
         if (uTimeJLoc >= 0) {
             GLES20.glUniform1f(uTimeJLoc, juliaTimeSec);

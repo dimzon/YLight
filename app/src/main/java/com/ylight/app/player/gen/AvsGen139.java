@@ -5,7 +5,7 @@ import java.util.Map;
 public final class AvsGen139 {
 private AvsGen139() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Winamp 5 Picks/mig - Mist Wisps.avs|F8|0", new P0());
+m.put("Winamp 5 Picks/mig - Slyde - Tri.avs|F9|0", new P0());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;

@@ -5,7 +5,7 @@ import java.util.Map;
 public final class MilkGen241 {
 private MilkGen241() {}
 public static void register(Map<String, Eel.Program> m) {
-m.put("Reenen Geiss - Soft Triple Feedback.milk|M|frame", new P0());
+m.put("Reenen Geiss - Triple Feedback_phat_edit.milk|M|frame", new P0());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;
