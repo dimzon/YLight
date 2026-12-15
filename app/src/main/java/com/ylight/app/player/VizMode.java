@@ -107,7 +107,8 @@ public enum VizMode {
     SPIRAL(21, R.string.viz_mode_spiral, SpectrumRenderer::drawSpiral),
     WARP(22, R.string.viz_mode_warp, SpectrumRenderer::drawWarp),
     BULB(23, R.string.viz_mode_bulb, SpectrumRenderer::drawBulb),
-    JULIA(24, R.string.viz_mode_julia, SpectrumRenderer::drawJulia);
+    JULIA(24, R.string.viz_mode_julia, SpectrumRenderer::drawJulia),
+    PULSE_JULIA(25, R.string.viz_mode_julia_pulse, SpectrumRenderer::drawJuliaPulse);
 
     public final int id;
     public final int labelRes;

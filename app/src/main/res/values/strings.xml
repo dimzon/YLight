@@ -88,6 +88,7 @@
     <string name="viz_mode_warp">Warp</string>
     <string name="viz_mode_bulb">Mandelbulb</string>
     <string name="viz_mode_julia">Julia</string>
+    <string name="viz_mode_julia_pulse">Julia Pulse</string>
     <string name="viz_bloom_on">Bloom: ON</string>
     <string name="viz_bloom_off">Bloom: OFF</string>
     <string name="viz_classic_style">Style</string>

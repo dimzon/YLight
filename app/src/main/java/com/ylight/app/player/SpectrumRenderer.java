@@ -386,6 +386,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "uniform float uZoom;\n"
                     + "uniform vec2 uCenter;\n"
                     + "uniform float uAlpha;\n"
+                    + "uniform float uShift;\n"
                     + "uniform vec3 uColA;\n"
                     + "uniform vec3 uColB;\n"
                     + "uniform vec3 uColC;\n"
@@ -418,10 +419,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + " }\n"
                     + " vec3 color;\n"
                     + " if(!escaped){\n"
-                    + "  float t=fract(sqrt(trap2)*1.6+uTime*0.01+0.5);\n"
+                    + "  float t=fract(sqrt(trap2)*1.6+uTime*0.01+0.5+uShift);\n"
                     + "  color=pal(t)*0.65;\n"
                     + " } else {\n"
-                    + "  float t=fract(smoothIter*0.015+uTime*0.01);\n"
+                    + "  float t=fract(smoothIter*0.015+uTime*0.01+uShift);\n"
                     + "  color=pal(t);\n"
                     + "  float zMag=length(z);\n"
                     + "  float dzMag=max(length(dz),1e-6);\n"
@@ -634,8 +635,26 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private int uColAJLoc = -1;
     private int uColBJLoc = -1;
     private int uColCJLoc = -1;
+    private int uShiftJLoc = -1;
+    private int progJuliaPulse;
+    private int aPosJP = -1;
+    private int aUvJP = -1;
+    private int uResJPLoc = -1;
+    private int uTimeJPLoc = -1;
+    private int uCJPLoc = -1;
+    private int uZoomJPLoc = -1;
+    private int uCenterJPLoc = -1;
+    private int uAlphaJPLoc = -1;
+    private int uShiftJPLoc = -1;
+    private int uColAJPLoc = -1;
+    private int uColBJPLoc = -1;
+    private int uColCJPLoc = -1;
     private float bulbTimeSec;
     private float juliaTimeSec;
+    private float juliaPulseTimeSec;
+    private float juliaPaletteShift;
+    private float juliaPaletteTarget;
+    private float prevBeatPulseJulia;
     private int progBright;
     private int aPosBr = -1;
     private int aUvBr = -1;
@@ -957,6 +976,22 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             uColAJLoc = GLES20.glGetUniformLocation(progJulia, "uColA");
             uColBJLoc = GLES20.glGetUniformLocation(progJulia, "uColB");
             uColCJLoc = GLES20.glGetUniformLocation(progJulia, "uColC");
+            uShiftJLoc = GLES20.glGetUniformLocation(progJulia, "uShift");
+        }
+        progJuliaPulse = linkProgram(VERT_TEX, FRAG_JULIA);
+        if (progJuliaPulse != 0) {
+            aPosJP = GLES20.glGetAttribLocation(progJuliaPulse, "aPos");
+            aUvJP = GLES20.glGetAttribLocation(progJuliaPulse, "aUv");
+            uResJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uRes");
+            uTimeJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uTime");
+            uCJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uC");
+            uZoomJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uZoom");
+            uCenterJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uCenter");
+            uAlphaJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uAlpha");
+            uShiftJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uShift");
+            uColAJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uColA");
+            uColBJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uColB");
+            uColCJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uColC");
         }
         progBright = linkProgram(VERT_TEX, FRAG_BRIGHT);
         if (progBright != 0) {
@@ -3929,6 +3964,133 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         if (uColCJLoc >= 0) {
             GLES20.glUniform3f(uColCJLoc, stops[2][0], stops[2][1], stops[2][2]);
+        }
+        if (uShiftJLoc >= 0) {
+            GLES20.glUniform1f(uShiftJLoc, 0f);
+        }
+    }
+
+    // Julia set with tracker-style palette cycling (early demoscene
+    // technique): the palette offset steps by 1/16 of a cycle on
+    // every beat (rising edge of the beat pulse, like pattern rows
+    // in a tracker-synced demo), glides quickly to the new step,
+    // and drifts slowly between beats. Geometry evolution and the
+    // feedback trails are shared with the plain Julia mode.
+    void drawJuliaPulse() {
+        if (progJuliaPulse == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float bass = 0;
+        float mid = 0;
+        for (int i = 0; i < BARS; i++) {
+            if (i < 6) {
+                bass += smooth[i];
+            } else if (i < 38) {
+                mid += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mid /= 24f;
+        juliaPulseTimeSec += dt * (0.7f + bass * 0.8f);
+        // Beat-stepped palette cycling with a short glide to target.
+        if (prevBeatPulseJulia <= 0.5f && beatPulse > 0.5f) {
+            juliaPaletteTarget += 1f / 16f;
+        }
+        prevBeatPulseJulia = beatPulse;
+        juliaPaletteTarget += dt * 0.01f;
+        juliaPaletteTarget -= (float) Math.floor(juliaPaletteTarget);
+        float diff = juliaPaletteTarget - juliaPaletteShift;
+        diff -= (float) Math.floor(diff + 0.5f);
+        juliaPaletteShift += diff * Math.min(1f, dt * 8f);
+        juliaPaletteShift -= (float) Math.floor(juliaPaletteShift);
+        float t = juliaPulseTimeSec;
+        float cx = -0.8f + (float) Math.sin(t * 0.13) * 0.08f + bass * 0.05f;
+        float cy = 0.156f + (float) Math.cos(t * 0.17) * 0.05f + mid * 0.02f;
+        float zoom = 1.5f * (float) Math.exp(Math.sin(t * 0.07) * 0.35)
+                * (1f + beatPulse * 0.12f);
+        ensureJuliaTargets();
+        if (juliaTexA == 0) {
+            GLES20.glUseProgram(progJuliaPulse);
+            setJuliaPulseUniforms(cx, cy, zoom, 1f);
+            bindTexQuad(texVbo, aPosJP, aUvJP);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+            unbindTexQuad(aPosJP, aUvJP);
+            GLES20.glUseProgram(0);
+            return;
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int srcTex = juliaFlip ? juliaTexB : juliaTexA;
+        int dstFbo = juliaFlip ? juliaFboA : juliaFboB;
+        int dstTex = juliaFlip ? juliaTexA : juliaTexB;
+        juliaFlip = !juliaFlip;
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, dstFbo);
+        GLES20.glViewport(0, 0, juliaW, juliaH);
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 0.96f);
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glUseProgram(progJuliaPulse);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        setJuliaPulseUniforms(cx, cy, zoom, 0.5f);
+        bindTexQuad(texVbo, aPosJP, aUvJP);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(aPosJP, aUvJP);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUseProgram(progTex);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
+        GLES20.glViewport(0, 0, viewW, viewH);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dstTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 1f);
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        GLES20.glUseProgram(0);
+    }
+
+    private void setJuliaPulseUniforms(float cx, float cy, float zoom,
+                                       float alpha) {
+        if (uResJPLoc >= 0) {
+            int rw = juliaTexA != 0 ? juliaW : Math.max(1, viewW);
+            int rh = juliaTexA != 0 ? juliaH : Math.max(1, viewH);
+            GLES20.glUniform2f(uResJPLoc, Math.max(1, rw), Math.max(1, rh));
+        }
+        if (uTimeJPLoc >= 0) {
+            GLES20.glUniform1f(uTimeJPLoc, juliaPulseTimeSec);
+        }
+        if (uCJPLoc >= 0) {
+            GLES20.glUniform2f(uCJPLoc, cx, cy);
+        }
+        if (uZoomJPLoc >= 0) {
+            GLES20.glUniform1f(uZoomJPLoc, zoom);
+        }
+        if (uCenterJPLoc >= 0) {
+            GLES20.glUniform2f(uCenterJPLoc, 0f, 0f);
+        }
+        if (uAlphaJPLoc >= 0) {
+            GLES20.glUniform1f(uAlphaJPLoc, alpha);
+        }
+        if (uShiftJPLoc >= 0) {
+            GLES20.glUniform1f(uShiftJPLoc, juliaPaletteShift);
+        }
+        if (uColAJPLoc >= 0) {
+            GLES20.glUniform3f(uColAJPLoc, stops[0][0], stops[0][1], stops[0][2]);
+        }
+        if (uColBJPLoc >= 0) {
+            GLES20.glUniform3f(uColBJPLoc, stops[1][0], stops[1][1], stops[1][2]);
+        }
+        if (uColCJPLoc >= 0) {
+            GLES20.glUniform3f(uColCJPLoc, stops[2][0], stops[2][1], stops[2][2]);
         }
     }
 

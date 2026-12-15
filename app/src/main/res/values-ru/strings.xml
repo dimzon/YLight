@@ -88,6 +88,7 @@
     <string name="viz_mode_warp">Туннель</string>
     <string name="viz_mode_bulb">Мандельбульб</string>
     <string name="viz_mode_julia">Жюлиа</string>
+    <string name="viz_mode_julia_pulse">Жюлиа пульс</string>
     <string name="viz_bloom_on">Блум: ВКЛ</string>
     <string name="viz_bloom_off">Блум: ВЫКЛ</string>
     <string name="viz_classic_style">Стиль</string>
