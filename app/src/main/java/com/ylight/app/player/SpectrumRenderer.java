@@ -39,12 +39,16 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             0x299400, 0x188408, 0xFFFFFF, 0xD6D6DE,
             0xB5BDBD, 0xA0AAAF, 0x949CA5, 0x969696};
 
-    // Global palette variants (UI labels): every ramp is generated
-    // from the current accent color in buildStops(), so the palette
-    // follows app theme changes automatically instead of being a set
-    // of fixed named themes. Shared by all palette-supporting modes.
+    // Global palette variants (UI labels), shared by all
+    // palette-supporting modes. Indices 0..2 are generated from the
+    // current accent color in buildAccentStops() and follow app theme
+    // changes automatically; indices 3..8 are the fixed Winamp and
+    // extra ramps (gradient stops in buildStops(), plus per-mode
+    // coloring branches in drawBars/drawFlame/drawVu via palette + 2).
     public static final String[] PALETTE_NAMES = {
-            "ACCENT", "COMPLEMENT", "ANALOGOUS"};
+            "ACCENT", "COMPLEMENT", "ANALOGOUS",
+            "WINAMP GRADIENT", "WINAMP FIRE", "WINAMP SOLID",
+            "VOICEPRINT", "CYAN PINK", "PULSEVIZ"};
 
     private static final String VERT =
             "attribute vec2 aPos;\n"
@@ -1116,6 +1120,78 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
      * follows the current app accent automatically.
      */
     private void buildStops(int palette) {
+        if (palette < 3) {
+            buildAccentStops(palette);
+        } else if (palette == 8) {
+            // pulseviz palette: black -> blue -> magenta -> yellow -> white.
+            stopCount = PULSEVIZ_PALETTE.length;
+            for (int k = 0; k < stopCount; k++) {
+                int rgb = PULSEVIZ_PALETTE[k];
+                stops[k][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[k][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[k][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = false;
+            bgRgb[0] = stops[0][0];
+            bgRgb[1] = stops[0][1];
+            bgRgb[2] = stops[0][2];
+        } else if (palette == 7) {
+            // Cyan-to-pink ramp, dark stops first so silence stays dark.
+            stopCount = CYANPINK_PALETTE.length + 2;
+            for (int k = 0; k < stopCount; k++) {
+                int rgb = k < 2 ? WINAMP_PALETTE[k] : CYANPINK_PALETTE[k - 2];
+                stops[k][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[k][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[k][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = false;
+            bgRgb[0] = stops[0][0];
+            bgRgb[1] = stops[0][1];
+            bgRgb[2] = stops[0][2];
+        } else if (palette == 6) {
+            // Voiceprint palette: black -> purple -> orange -> yellow -> white.
+            stopCount = TINY_FULL.length;
+            for (int k = 0; k < stopCount; k++) {
+                int rgb = TINY_FULL[k];
+                stops[k][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[k][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[k][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = false;
+            bgRgb[0] = stops[0][0];
+            bgRgb[1] = stops[0][1];
+            bgRgb[2] = stops[0][2];
+        } else {
+            // Winamp palette stretched over the value range: GRADIENT
+            // descends 17->2 (green to red), FIRE ascends 2->18 (red
+            // to white), SOLID = gradient steps (quantized).
+            int from = palette == 4 ? 2 : WINAMP_PALETTE_SPEC_BOTTOM;
+            int to = palette == 4 ? 18 : 2;
+            int rampLen = Math.abs(to - from) + 1;
+            stopCount = rampLen + 2;
+            for (int k = 0; k < stopCount; k++) {
+                int rgb = k < 2 ? WINAMP_PALETTE[k]
+                        : WINAMP_PALETTE[from < to ? from + (k - 2) : from - (k - 2)];
+                stops[k][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[k][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[k][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = palette == 5;
+            int bg = WINAMP_PALETTE[0];
+            bgRgb[0] = ((bg >> 16) & 0xFF) / 255f;
+            bgRgb[1] = ((bg >> 8) & 0xFF) / 255f;
+            bgRgb[2] = (bg & 0xFF) / 255f;
+        }
+        for (int i = 0; i < 256; i++) {
+            gradient(i / 255f, grad);
+            lut[i * 4] = (byte) (grad[0] * 255f);
+            lut[i * 4 + 1] = (byte) (grad[1] * 255f);
+            lut[i * 4 + 2] = (byte) (grad[2] * 255f);
+            lut[i * 4 + 3] = (byte) 0xFF;
+        }
+    }
+
+    private void buildAccentStops(int palette) {
         float[] hsv = new float[3];
         rgbToHsv((effectiveAccent >> 16) & 0xFF,
                 (effectiveAccent >> 8) & 0xFF, effectiveAccent & 0xFF, hsv);
@@ -1159,13 +1235,6 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         bgRgb[0] = stops[0][0];
         bgRgb[1] = stops[0][1];
         bgRgb[2] = stops[0][2];
-        for (int i = 0; i < 256; i++) {
-            gradient(i / 255f, grad);
-            lut[i * 4] = (byte) (grad[0] * 255f);
-            lut[i * 4 + 1] = (byte) (grad[1] * 255f);
-            lut[i * 4 + 2] = (byte) (grad[2] * 255f);
-            lut[i * 4 + 3] = (byte) 0xFF;
-        }
     }
 
     // Local HSV conversions for palette generation (keeps the
@@ -1586,25 +1655,122 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private final float[] barsBot = new float[3];
     private final float[] barsTop = new float[3];
 
+    // Continuous analogue of classicCellIndex(): the 24-color Winamp
+    // palette stretched over the bar (u: 0 at base, 1 at bar top;
+    // level: absolute bar height 0..1) with interpolation between
+    // neighbouring palette entries for smooth gradients.
+    private void winampBarsColor(int style, float u, float level, float[] out) {
+        float idx;
+        if (style == 5) {
+            // GRADIENT: absolute rows, green (17) at base to red (2) at full.
+            idx = WINAMP_PALETTE_SPEC_BOTTOM - (u * level) * 15f;
+        } else if (style == 6) {
+            // FIRE: relative to the bar top, brightest at the base.
+            idx = 2f + level * 16f * (1f - u);
+        } else {
+            // SOLID: one colour per bar, by absolute level.
+            idx = WINAMP_PALETTE_SPEC_BOTTOM - level * 15f;
+        }
+        winampPaletteAt(idx, out);
+    }
+
+    // Voiceprint ramp endpoints expanded from TINY_PRINT_STOPS:
+    // black, the four stops, white.
+    private static final int[] TINY_FULL = {
+            0x000000, 0x221D36, 0xFB7D00, 0xFFA042, 0xF2ED15, 0xFFFFFF};
+
+    private void voiceprintColor(float t, float[] out) {
+        rampAt(TINY_FULL, t, out);
+    }
+
+    // Cyan-to-pink ramp sampled from the reference screenshot palette.
+    private static final int[] CYANPINK_PALETTE = {
+            0x00D5FF, 0x3D7BFF, 0x9D4DFF, 0xFF5FD2};
+
+    private static final int[] PULSEVIZ_PALETTE = {
+            0x000000, 0x00007F, 0xFF00FF, 0xFFFF00, 0xFFFFFF};
+
+    private void rampAt(int[] palette, float t, float[] out) {
+        float c = t < 0f ? 0f : t > 1f ? 1f : t;
+        float pos = c * (palette.length - 1);
+        int i = Math.min((int) pos, palette.length - 2);
+        float f = pos - i;
+        int c0 = palette[i];
+        int c1 = palette[i + 1];
+        out[0] = (((c0 >> 16) & 0xFF) + (((c1 >> 16) & 0xFF) - ((c0 >> 16) & 0xFF)) * f) / 255f;
+        out[1] = (((c0 >> 8) & 0xFF) + (((c1 >> 8) & 0xFF) - ((c0 >> 8) & 0xFF)) * f) / 255f;
+        out[2] = (((c0 & 0xFF)) + (((c1 & 0xFF)) - ((c0 & 0xFF))) * f) / 255f;
+    }
+
+    private void winampPaletteAt(float idx, float[] out) {
+        if (idx < 0f) {
+            idx = 0f;
+        } else if (idx > WINAMP_PALETTE.length - 1) {
+            idx = WINAMP_PALETTE.length - 1;
+        }
+        int i0 = (int) idx;
+        int i1 = Math.min(i0 + 1, WINAMP_PALETTE.length - 1);
+        float f = idx - i0;
+        int c0 = WINAMP_PALETTE[i0];
+        int c1 = WINAMP_PALETTE[i1];
+        out[0] = (((c0 >> 16) & 0xFF) + (((c1 >> 16) & 0xFF) - ((c0 >> 16) & 0xFF)) * f) / 255f;
+        out[1] = (((c0 >> 8) & 0xFF) + (((c1 >> 8) & 0xFF) - ((c0 >> 8) & 0xFF)) * f) / 255f;
+        out[2] = (((c0 & 0xFF)) + (((c1 & 0xFF)) - ((c0 & 0xFF))) * f) / 255f;
+    }
+
     void drawBars() {
+        int style = settings.palette + 2;
+        boolean winamp = settings.palette >= 3;
         float x0All = -0.94f;
         float step = 1.88f / BARS;
         float baseY = -0.78f;
         float maxH = 1.72f;
         int vi = 0;
-        gradient(0f, barsBot);
         for (int i = 0; i < BARS; i++) {
             float h = Math.max((float) Math.pow(smooth[i], 0.85) * maxH, 0.012f);
             float x0 = x0All + i * step + step * 0.09f;
             float x1 = x0All + (i + 1) * step - step * 0.09f;
-            gradient(smooth[i], barsTop);
+            float br;
+            float bg;
+            float bb;
+            float tr;
+            float tg;
+            float tb;
+            if (winamp) {
+                if (style == 8) {
+                    voiceprintColor(0f, barsBot);
+                    voiceprintColor(smooth[i], barsTop);
+                } else if (style == 9) {
+                    rampAt(CYANPINK_PALETTE, 0f, barsBot);
+                    rampAt(CYANPINK_PALETTE, smooth[i], barsTop);
+                } else if (style == 10) {
+                    rampAt(PULSEVIZ_PALETTE, 0f, barsBot);
+                    rampAt(PULSEVIZ_PALETTE, smooth[i], barsTop);
+                } else {
+                    winampBarsColor(style, 0f, smooth[i], barsBot);
+                    winampBarsColor(style, 1f, smooth[i], barsTop);
+                }
+                br = barsBot[0];
+                bg = barsBot[1];
+                bb = barsBot[2];
+                tr = barsTop[0];
+                tg = barsTop[1];
+                tb = barsTop[2];
+            } else {
+                gradient(0f, barsBot);
+                gradient(smooth[i], barsTop);
+                br = barsBot[0];
+                bg = barsBot[1];
+                bb = barsBot[2];
+                tr = barsTop[0];
+                tg = barsTop[1];
+                tb = barsTop[2];
+            }
             vi = quad(vi, x0, baseY, x1, baseY + h,
-                    barsBot[0], barsBot[1], barsBot[2], 1f,
-                    barsTop[0], barsTop[1], barsTop[2], 1f);
+                    br, bg, bb, 1f, tr, tg, tb, 1f);
             float ra = 0.05f + smooth[i] * 0.25f;
             vi = quad(vi, x0, baseY - h * 0.38f, x1, baseY,
-                    barsBot[0], barsBot[1], barsBot[2], ra,
-                    barsTop[0], barsTop[1], barsTop[2], ra);
+                    br, bg, bb, ra, tr, tg, tb, ra);
             float py = baseY + (float) Math.pow(peaks[i], 0.85) * maxH;
             vi = quad(vi, x0, py, x1, py + 0.014f,
                     1f, 1f, 1f, 0.85f, 1f, 1f, 1f, 0.85f);
@@ -1660,17 +1826,38 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             fX[p] += fVx[p] * dt;
             fY[p] += fVy[p] * dt;
         }
+        int flameStyle = settings.palette + 2;
+        boolean flameWinamp = settings.palette >= 3;
         int vi = 0;
-        gradient(0f, barsBot);
         // Dim bars under the flames for structure.
         for (int i = 0; i < BARS; i++) {
             float h = Math.max((float) Math.pow(smooth[i], 0.85) * maxH, 0.012f);
             float x0 = -0.94f + i * step + step * 0.09f;
             float x1 = -0.94f + (i + 1) * step - step * 0.09f;
-            gradient(smooth[i], barsTop);
-            vi = quad(vi, x0, baseY, x1, baseY + h,
-                    barsBot[0], barsBot[1], barsBot[2], 0.35f,
-                    barsTop[0], barsTop[1], barsTop[2], 0.35f);
+            if (flameWinamp) {
+                if (flameStyle == 8) {
+                    voiceprintColor(0f, barsBot);
+                    voiceprintColor(smooth[i], barsTop);
+                } else if (flameStyle == 9) {
+                    rampAt(CYANPINK_PALETTE, 0f, barsBot);
+                    rampAt(CYANPINK_PALETTE, smooth[i], barsTop);
+                } else if (flameStyle == 10) {
+                    rampAt(PULSEVIZ_PALETTE, 0f, barsBot);
+                    rampAt(PULSEVIZ_PALETTE, smooth[i], barsTop);
+                } else {
+                    winampBarsColor(flameStyle, 0f, smooth[i], barsBot);
+                    winampBarsColor(flameStyle, 1f, smooth[i], barsTop);
+                }
+                vi = quad(vi, x0, baseY, x1, baseY + h,
+                        barsBot[0], barsBot[1], barsBot[2], 0.35f,
+                        barsTop[0], barsTop[1], barsTop[2], 0.35f);
+            } else {
+                gradient(0f, barsBot);
+                gradient(smooth[i], barsTop);
+                vi = quad(vi, x0, baseY, x1, baseY + h,
+                        barsBot[0], barsBot[1], barsBot[2], 0.35f,
+                        barsTop[0], barsTop[1], barsTop[2], 0.35f);
+            }
         }
         drawColored(vi, -1);
         vi = 0;
@@ -1686,12 +1873,44 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 float sizeGrow = (float) Math.pow(Math.sin(Math.PI
                         * clamp01(ageFrac * 1.1f)), 0.7);
                 float s = fSize[p] * (0.55f + sizeGrow) * scalePass;
-                // Young/hot particles take the palette top (pale),
-                // old ones fade back down the accent ramp.
-                gradient(1f - ageFrac, barsBot);
-                float r = barsBot[0];
-                float g = barsBot[1];
-                float b = barsBot[2];
+                float r;
+                float g;
+                float b;
+                if (flameWinamp) {
+                    if (flameStyle == 8) {
+                        // Voiceprint: hot/young = white-yellow, old = purple.
+                        voiceprintColor(1f - ageFrac, barsBot);
+                    } else if (flameStyle == 9) {
+                        rampAt(CYANPINK_PALETTE, 1f - ageFrac, barsBot);
+                    } else if (flameStyle == 10) {
+                        rampAt(PULSEVIZ_PALETTE, 1f - ageFrac, barsBot);
+                    } else {
+                        winampBarsColor(flameStyle, ageFrac, 1f, barsBot);
+                        if (flameStyle == 7) {
+                            // SOLID: pure palette steps, no interpolation.
+                            float idx = Math.round(WINAMP_PALETTE_SPEC_BOTTOM - ageFrac * 15f);
+                            winampPaletteAt(idx, barsBot);
+                        }
+                    }
+                    r = barsBot[0];
+                    g = barsBot[1];
+                    b = barsBot[2];
+                } else if (ageFrac < 0.35f) {
+                    float t = ageFrac / 0.35f;
+                    r = 1f;
+                    g = 0.96f - 0.18f * t;
+                    b = 0.85f - 0.60f * t;
+                } else if (ageFrac < 0.7f) {
+                    float t = (ageFrac - 0.35f) / 0.35f;
+                    r = 1f;
+                    g = 0.78f - 0.36f * t;
+                    b = 0.25f - 0.17f * t;
+                } else {
+                    float t = (ageFrac - 0.7f) / 0.3f;
+                    r = 1f - 0.45f * t;
+                    g = 0.42f - 0.34f * t;
+                    b = 0.08f - 0.06f * t;
+                }
                 float a = alphaPass * lifeCurve;
                 float sx = s * aspect;
                 vi = quad(vi, fX[p] - sx, fY[p] - s, fX[p] + sx, fY[p] + s,
@@ -2502,7 +2721,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         drawColored(vi, -1);
     }
 
+    private boolean vuWinamp;
+    private int vuStyle;
     private final float[] vuSegRgb = new float[3];
+    private static final float[] ZONE_GREEN = {0.12f, 0.85f, 0.35f};
+    private static final float[] ZONE_YELLOW = {0.95f, 0.80f, 0.15f};
+    private static final float[] ZONE_RED = {0.92f, 0.22f, 0.18f};
 
     private float[] terrainPx;
     private float[] terrainPy;
@@ -3681,6 +3905,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     }
 
     void drawVu() {
+        vuStyle = settings.palette + 2;
+        vuWinamp = settings.palette >= 3;
         long upd = PlaybackService.vuUpdatedMs();
         boolean fresh = upd > 0 && SystemClock.elapsedRealtime() - upd < 600;
         if (fresh) {
@@ -3716,8 +3942,22 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             float sx0 = x0 + s * segW + segW * 0.12f;
             float sx1 = x0 + (s + 1) * segW - segW * 0.12f;
             float dbLow = -60f + 60f * s / segs;
-            gradient((dbLow + 60f) / 60f, vuSegRgb);
-            float[] col = vuSegRgb;
+            float[] col;
+            if (vuWinamp) {
+                if (vuStyle == 8) {
+                    voiceprintColor((dbLow + 60f) / 60f, vuSegRgb);
+                } else if (vuStyle == 9) {
+                    rampAt(CYANPINK_PALETTE, (dbLow + 60f) / 60f, vuSegRgb);
+                } else if (vuStyle == 10) {
+                    rampAt(PULSEVIZ_PALETTE, (dbLow + 60f) / 60f, vuSegRgb);
+                } else {
+                    winampPaletteAt(17f - (dbLow + 60f) / 60f * 15f, vuSegRgb);
+                }
+                col = vuSegRgb;
+            } else {
+                col = dbLow < -12f ? ZONE_GREEN
+                        : dbLow < -3f ? ZONE_YELLOW : ZONE_RED;
+            }
             float midFrac = (s + 0.5f) / segs;
             float a = midFrac <= rmsFrac ? 1f : 0.15f;
             vi = quad(vi, sx0, y0 + 0.012f, sx1, y1 - 0.012f,
