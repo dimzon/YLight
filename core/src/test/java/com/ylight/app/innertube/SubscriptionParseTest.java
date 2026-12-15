@@ -37,8 +37,9 @@ public class SubscriptionParseTest {
         JSONObject root = new JSONObject(readResource("feedsubs.json"));
         YtMusic.SubscriptionFeed feed = YtMusic.parseSubscriptions(root);
 
-        // 44 tiles captured; 15 shorts are filtered out for the audio client.
-        assertEquals("videos", 29, feed.videos.size());
+        // 44 tiles captured; 15 shorts and 1 upcoming premiere are filtered
+        // out for the audio client (neither is a playable track).
+        assertEquals("videos", 28, feed.videos.size());
         // 558 tabs in the response, minus the "All" tab that carries no channel params.
         assertEquals("channels", 556, feed.channels.size());
 

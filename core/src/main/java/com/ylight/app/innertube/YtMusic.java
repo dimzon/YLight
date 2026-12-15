@@ -509,6 +509,14 @@ public final class YtMusic {
 
     private static Track parseResponsiveListItem(JSONObject item) {
         try {
+            // Album/artist/playlist rows carry a browse endpoint at the item
+            // level and are collection cards (see parseResponsiveCard), never
+            // tracks — even if some nested field mentions a video. Song rows
+            // carry watch endpoints or none at the item level.
+            JSONObject nav = item.optJSONObject("navigationEndpoint");
+            if (nav != null && nav.optJSONObject("browseEndpoint") != null) {
+                return null;
+            }
             String title = null;
             String author = null;
             String duration = null;
@@ -2499,11 +2507,19 @@ public final class YtMusic {
     /** One playlist row in the new TV vertical-list layout. */
     private static Track playlistVideoFromTile(JSONObject tile,
                                                java.util.Set<String> seen) {
+        String contentType = tile.optString("contentType", null);
+        if (contentType != null && !TileItem.CONTENT_TYPE_VIDEO.equals(contentType)) {
+            return null; // shorts/playlist/channel tile inside the page tree
+        }
         JSONObject command = tile.optJSONObject("onSelectCommand");
         JSONObject watch = command != null
                 ? command.optJSONObject("watchEndpoint") : null;
         if (watch == null) {
             return null;
+        }
+        String watchPlaylistId = watch.optString("playlistId", null);
+        if (watchPlaylistId != null && watchPlaylistId.startsWith("RD")) {
+            return null; // mix/radio seed tile, not a playlist row
         }
         String videoId = watch.optString("videoId", null);
         if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
@@ -2935,10 +2951,25 @@ public final class YtMusic {
         }
         TileItem tile = wrapper.getTileItem();
         if (tile != null) {
-            if (tile.isShorts()) {
-                return null; // audio-only client: shorts are noise
+            if (tile.isShorts() || tile.isLive() || tile.isUpcoming() || tile.isMovie()) {
+                return null; // audio-only client: not tracks
             }
-            String videoId = tile.getVideoId();
+            String contentType = tile.getContentType();
+            if (TileItem.CONTENT_TYPE_CHANNEL.equals(contentType)
+                    || TileItem.CONTENT_TYPE_PLAYLIST.equals(contentType)
+                    || TileItem.CONTENT_TYPE_SHORTS.equals(contentType)) {
+                return null; // channel/playlist tile, not a playable row
+            }
+            String videoId = tile.getOnSelectVideoId();
+            if (videoId == null || videoId.isEmpty()) {
+                // Menu/contentId fallbacks describe the tile's menu or a
+                // movie, not the tile itself. Only a VIDEO-typed tile may
+                // fall back, where the menu Play id is its own video.
+                if (!TileItem.CONTENT_TYPE_VIDEO.equals(contentType)) {
+                    return null;
+                }
+                videoId = tile.getVideoId();
+            }
             if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
                 return null;
             }
@@ -2955,6 +2986,9 @@ public final class YtMusic {
         }
         VideoItem video = wrapper.getVideoItem();
         if (video != null) {
+            if (video.isLive() || video.isUpcoming() || video.isMovie()) {
+                return null; // streams/premieres/movies are not tracks
+            }
             String videoId = video.getVideoId();
             if (videoId == null || videoId.isEmpty() || !seen.add(videoId)) {
                 return null;

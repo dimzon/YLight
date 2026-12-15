@@ -8,6 +8,7 @@ import android.widget.Toast;
 
 import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.TrackQueue;
 import com.ylight.app.player.PlaybackService;
 
 import java.util.ArrayList;
@@ -30,13 +31,19 @@ public final class PlayPrompt {
         if (tracks == null || tracks.isEmpty() || index < 0 || index >= tracks.size()) {
             return;
         }
-        final Track selected = track != null ? track : tracks.get(index);
-        if (!confirmEnabled(activity) || !PlaybackService.hasQueue()) {
-            PlaybackService.playNow(new ArrayList<Track>(tracks), index);
+        // UI lists may mix in non-playable rows (search cards, headers):
+        // sanitize and remap the tapped index before anything can play.
+        final List<Track> queue = TrackQueue.sanitize(tracks);
+        if (queue.isEmpty()) {
             return;
         }
-        final List<Track> queue = new ArrayList<Track>(tracks);
-        final int startIndex = index;
+        final int startIndex = Math.max(0, Math.min(
+                TrackQueue.mappedIndex(tracks, index), queue.size() - 1));
+        final Track selected = queue.get(startIndex);
+        if (!confirmEnabled(activity) || !PlaybackService.hasQueue()) {
+            PlaybackService.playNow(new ArrayList<Track>(queue), startIndex);
+            return;
+        }
         String[] items = {
                 activity.getString(R.string.queue_play),
                 activity.getString(R.string.queue_play_next),
@@ -71,7 +78,10 @@ public final class PlayPrompt {
         if (tracks == null || tracks.isEmpty()) {
             return;
         }
-        final List<Track> queue = new ArrayList<Track>(tracks);
+        final List<Track> queue = TrackQueue.sanitize(tracks);
+        if (queue.isEmpty()) {
+            return;
+        }
         if (!confirmEnabled(activity) || !PlaybackService.hasQueue()) {
             PlaybackService.playNow(queue, 0);
             return;

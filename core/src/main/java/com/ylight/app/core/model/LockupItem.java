@@ -4,6 +4,7 @@
  * See THIRD_PARTY_NOTICES.md. */
 package com.ylight.app.core.model;
 
+import com.ylight.app.DeepLinks;
 import com.ylight.app.core.jsonpath.JsonPath;
 
 import java.util.List;
@@ -89,8 +90,14 @@ public class LockupItem {
             return false;
         }
         if (mContentType != null) {
-            return mContentType.contains("VIDEO") || mContentType.contains("MUSIC");
+            // LOCKUP_CONTENT_TYPE_MUSIC_PLAYLIST and friends are collections,
+            // not songs: the collection markers win over the MUSIC suffix.
+            if (mContentType.contains("PLAYLIST") || mContentType.contains("CHANNEL")
+                    || mContentType.contains("SHORT")) {
+                return false;
+            }
+            return mContentType.contains("VIDEO") || mContentType.endsWith("MUSIC");
         }
-        return mContentId.length() == 11;
+        return DeepLinks.isVideoId(mContentId);
     }
 }

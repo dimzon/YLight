@@ -64,11 +64,14 @@ public class MusicParseTest {
         // The captured geo-limited response contains only artist profiles.
         // Inject a watch endpoint into the first flattened item (section 1 is
         // itemSectionRenderer -> musicResponsiveListItemRenderer directly) to
-        // exercise the new traversal branch.
+        // exercise the new traversal branch. The item-level browse endpoint
+        // is removed too: artist rows keep it, song rows never carry it
+        // (and browse rows are collection cards, not tracks).
         JSONObject item = sections.getJSONObject(1)
                 .getJSONObject("itemSectionRenderer")
                 .getJSONArray("contents").getJSONObject(0)
                 .getJSONObject("musicResponsiveListItemRenderer");
+        item.remove("navigationEndpoint");
         org.json.JSONArray runs = item.getJSONArray("flexColumns").getJSONObject(0)
                 .getJSONObject("musicResponsiveListItemFlexColumnRenderer")
                 .getJSONObject("text").getJSONArray("runs");

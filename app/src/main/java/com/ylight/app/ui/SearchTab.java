@@ -16,6 +16,7 @@ import android.widget.Toast;
 import com.ylight.app.AppWiring;
 import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.TrackQueue;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.player.PlaybackService;
 import com.ylight.app.search.SuggestionRows;
@@ -149,8 +150,17 @@ public final class SearchTab {
                             row.videoId.substring("album:".length()), row.title));
                     return;
                 }
-                List<Track> snapshot = new ArrayList<Track>(adapter.tracks);
-                PlayPrompt.play(activity, row, snapshot, position);
+                // The adapter list mixes channel:/server:/album: card rows
+                // in front of the tracks; the queue snapshot must contain
+                // playable tracks only, with the tapped index remapped.
+                List<Track> snapshot = TrackQueue.sanitize(adapter.tracks);
+                if (snapshot.isEmpty()) {
+                    return;
+                }
+                int cleanIndex = Math.max(0, Math.min(
+                        TrackQueue.mappedIndex(adapter.tracks, position),
+                        snapshot.size() - 1));
+                PlayPrompt.play(activity, row, snapshot, cleanIndex);
             }
         });
     }

@@ -13,6 +13,7 @@ public class TileItem {
     public static final String CONTENT_TYPE_CHANNEL = "TILE_CONTENT_TYPE_CHANNEL";
     public static final String CONTENT_TYPE_PLAYLIST = "TILE_CONTENT_TYPE_PLAYLIST";
     public static final String CONTENT_TYPE_VIDEO = "TILE_CONTENT_TYPE_VIDEO";
+    public static final String CONTENT_TYPE_SHORTS = "TILE_CONTENT_TYPE_SHORTS";
     private static final String BADGE_STYLE_LIVE = "LIVE";
     private static final String BADGE_STYLE_SHORTS = "SHORTS";
     private static final String BADGE_STYLE_UPCOMING = "UPCOMING";
@@ -39,6 +40,10 @@ public class TileItem {
             "$.onSelectCommand.showMenuCommand.contentId" // rent movie
     })
     private String mVideoId;
+
+    /** Primary tap target only (no reel/menu/contentId fallbacks). */
+    @JsonPath("$.onSelectCommand.watchEndpoint.videoId")
+    private String mOnSelectVideoId;
 
     @JsonPath("$.onSelectCommand.watchEndpoint.startTimeSeconds")
     private int mStartTimeSeconds;
@@ -86,6 +91,11 @@ public class TileItem {
 
     public String getVideoId() {
         return mVideoId != null ? mVideoId : ServiceHelper.getFirst(mVideoIds);
+    }
+
+    /** Video id of the tile's own tap action, or null for browse/reel tiles. */
+    public String getOnSelectVideoId() {
+        return mOnSelectVideoId;
     }
 
     public String getTitle() {
