@@ -106,6 +106,61 @@ public final class YtMusic {
         }
     }
 
+    /**
+     * The All-tab MUSIC response carries no durations for list items
+     * (verified on the wire: no fixedColumns/lengthText/lengthSeconds
+     * anywhere in it). The Songs-filtered MUSIC search returns them
+     * as the trailing run of the second flex column
+     * ("Artist • Album • 4:23"), which the existing parser already
+     * extracts. Fill missing durations by videoId from that response.
+     * Best-effort: any failure leaves the All-tab results untouched.
+     */
+    private static void enrichSongDurations(String query, List<Track> tracks) {
+        boolean anyMissing = false;
+        for (Track t : tracks) {
+            if (t.durationText == null || t.durationText.isEmpty()) {
+                anyMissing = true;
+                break;
+            }
+        }
+        if (!anyMissing) {
+            return;
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("query", query);
+            body.put("params", "EgWKAQIIAw==");
+            body.put("suggestStats", new JSONObject());
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.MUSIC, "search", body);
+            List<Track> songs = parseSearchShelves(response);
+            java.util.Map<String, String> byId = new java.util.HashMap<>();
+            for (Track s : songs) {
+                if (s.videoId != null && s.durationText != null
+                        && !s.durationText.isEmpty()) {
+                    byId.put(s.videoId, s.durationText);
+                }
+            }
+            int filled = 0;
+            for (int i = 0; i < tracks.size(); i++) {
+                Track t = tracks.get(i);
+                if ((t.durationText == null || t.durationText.isEmpty())
+                        && t.videoId != null) {
+                    String d = byId.get(t.videoId);
+                    if (d != null) {
+                        tracks.set(i, new Track(t.videoId, t.title, t.author,
+                                d, t.thumbnailUrl));
+                        filled++;
+                    }
+                }
+            }
+            YLog.i(TAG, "duration enrichment from songs search: filled "
+                    + filled + "/" + tracks.size());
+        } catch (Exception e) {
+            YLog.w(TAG, "duration enrichment failed: " + e);
+        }
+    }
+
     /** General YTM search; shelf order already groups Songs/Videos/Albums/Artists. */
     public static List<Track> search(String query) throws IOException {
         return searchResult(query).tracks;
@@ -120,6 +175,7 @@ public final class YtMusic {
                     .call(InnerTubeClients.MUSIC, "search", body);
             List<Track> tracks = parseSearchShelves(response);
             if (!tracks.isEmpty()) {
+                enrichSongDurations(query, tracks);
                 List<MixCard> cards = new ArrayList<MixCard>();
                 collectSearchCards(response, cards,
                         new java.util.HashSet<String>(), 0);
