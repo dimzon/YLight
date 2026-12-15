@@ -79,6 +79,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private float dragStartRawY;
     private int dragRowHeightPx;
     private View dragRowView;
+    private int dragPointerId = -1;
+    private AlertDialog openDialog;
+    private volatile int vizArtGeneration;
     private SeekBar seekBar;
     private ListView queueList;
     private TrackAdapter queueAdapter;
@@ -205,7 +208,16 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             @Override
             public void onItemClick(android.widget.AdapterView<?> parent, View v,
                                     int position, long id) {
-                PlaybackService.playAtQueueIndex(position);
+                // Resolve against the live queue: the adapter snapshot can
+                // lag a background replacement by up to one tick.
+                if (position < 0 || position >= queueAdapter.tracks.size()) {
+                    return;
+                }
+                Track tapped = queueAdapter.tracks.get(position);
+                int live = PlaybackService.indexOfVideoId(tapped.videoId);
+                if (live >= 0) {
+                    PlaybackService.playAtQueueIndex(live);
+                }
             }
         });
         queueList.setOnItemLongClickListener(new android.widget.AdapterView.OnItemLongClickListener() {
@@ -234,30 +246,45 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 actions.add(4);
                 labels.add(getString(R.string.queue_more));
                 actions.add(5);
-                new AlertDialog.Builder(PlayerActivity.this)
+                AlertDialog dialog = new AlertDialog.Builder(PlayerActivity.this)
                         .setTitle(track.title != null ? track.title : track.videoId)
                         .setItems(labels.toArray(new String[0]),
                                 new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
                                 int action = actions.get(which);
-                                if (action == 0) {
-                                    PlaybackService.playAtQueueIndex(position);
-                                } else if (action == 1) {
-                                    PlaybackService.playNext(position);
-                                } else if (action == 2) {
-                                    PlaybackService.moveQueueItem(position, position - 1);
-                                } else if (action == 3) {
-                                    PlaybackService.moveQueueItem(position, position + 1);
-                                } else if (action == 4) {
-                                    PlaybackService.removeFromQueue(position);
-                                } else {
+                                if (action == 5) {
                                     TrackActions.show(PlayerActivity.this, track);
+                                } else {
+                                    // Re-resolve by identity: background queue
+                                    // mutations while this dialog was open may
+                                    // have shifted every index.
+                                    int live = PlaybackService.indexOfVideoId(track.videoId);
+                                    if (live >= 0) {
+                                        if (action == 0) {
+                                            PlaybackService.playAtQueueIndex(live);
+                                        } else if (action == 1) {
+                                            PlaybackService.playNext(live);
+                                        } else if (action == 2 && live > 0) {
+                                            PlaybackService.moveQueueItem(live, live - 1);
+                                        } else if (action == 3) {
+                                            PlaybackService.moveQueueItem(live, live + 1);
+                                        } else if (action == 4) {
+                                            PlaybackService.removeFromQueue(live);
+                                        }
+                                    }
                                 }
                                 refresh();
                             }
                         })
-                        .show();
+                        .create();
+                openDialog = dialog;
+                dialog.setOnDismissListener(d -> {
+                    if (openDialog == dialog) {
+                        openDialog = null;
+                    }
+                });
+                dialog.show();
                 return true;
             }
         });
@@ -285,7 +312,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             public void onClick(View v) {
                 final float[] speeds = {0.75f, 1f, 1.25f, 1.5f, 2f};
                 String[] labels = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
-                new AlertDialog.Builder(PlayerActivity.this)
+                AlertDialog dialog = new AlertDialog.Builder(PlayerActivity.this)
                         .setTitle(R.string.player_speed_title)
                         .setItems(labels, new DialogInterface.OnClickListener() {
                             @Override
@@ -294,7 +321,14 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                                 refresh();
                             }
                         })
-                        .show();
+                        .create();
+                openDialog = dialog;
+                dialog.setOnDismissListener(d -> {
+                    if (openDialog == dialog) {
+                        openDialog = null;
+                    }
+                });
+                dialog.show();
             }
         });
         sleepView.setOnClickListener(new View.OnClickListener() {
@@ -308,7 +342,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                         getString(R.string.player_sleep_minutes, 45),
                         getString(R.string.player_sleep_minutes, 60)
                 };
-                new AlertDialog.Builder(PlayerActivity.this)
+                AlertDialog dialog = new AlertDialog.Builder(PlayerActivity.this)
                         .setTitle(R.string.player_sleep)
                         .setItems(labels, new DialogInterface.OnClickListener() {
                             @Override
@@ -318,7 +352,14 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                                 refresh();
                             }
                         })
-                        .show();
+                        .create();
+                openDialog = dialog;
+                dialog.setOnDismissListener(d -> {
+                    if (openDialog == dialog) {
+                        openDialog = null;
+                    }
+                });
+                dialog.show();
             }
         });
         radioView.setOnClickListener(new View.OnClickListener() {
@@ -392,11 +433,21 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 new ComponentName(this, PlaybackService.class));
         controllerFuture = new MediaController.Builder(this, token).buildAsync();
         PlaybackService.addListener(this);
+        // Force a full resync (badges, accent, highlight) on return: the
+        // service may have restarted with a reset queueVersion while this
+        // activity instance survived.
+        lastQueueIndex = -2;
+        lastQueueSize = -1;
+        lastQueueVersion = -1;
         main.post(tick);
     }
 
     @Override
     protected void onStop() {
+        if (openDialog != null) {
+            openDialog.dismiss();
+            openDialog = null;
+        }
         PlaybackService.removeListener(this);
         main.removeCallbacks(tick);
         if (controllerFuture != null) {
@@ -411,6 +462,18 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         refresh();
     }
 
+    @Override
+    protected void onDestroy() {
+        if (openDialog != null) {
+            openDialog.dismiss();
+            openDialog = null;
+        }
+        if (vizGl != null) {
+            vizGl.shutdown();
+        }
+        super.onDestroy();
+    }
+
     private void loadVizArtwork() {
         String artUrl = null;
         try {
@@ -421,13 +484,17 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         } catch (Exception ignored) {
         }
         final String url = artUrl;
+        final int generation = ++vizArtGeneration;
         if (url == null || url.isEmpty()) {
             vizRenderer.setArtwork(null);
             return;
         }
         new Thread(() -> {
             android.graphics.Bitmap bmp = ImageLoader.loadBitmapSync(this, url);
-            vizRenderer.setArtwork(bmp);
+            // Rapid skips complete out of order: drop stale loads.
+            if (generation == vizArtGeneration) {
+                vizRenderer.setArtwork(bmp);
+            }
         }, "viz-artwork").start();
     }
 
@@ -599,12 +666,21 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             durationLabel.setText("--:--");
         }
 
-        int index = PlaybackService.queueIndex();
-        List<Track> snapshot = PlaybackService.queueSnapshot();
-        int version = PlaybackService.queueVersion();
+        PlaybackService.QueueState state = PlaybackService.queueState();
+        int index = state.index;
+        List<Track> snapshot = state.tracks;
+        int version = state.version;
         if (index != lastQueueIndex || snapshot.size() != lastQueueSize
                 || version != lastQueueVersion) {
+            if (dragFromPosition >= 0) {
+                // Defer the rebind until the drag ends: recycling the
+                // dragged row mid-gesture loses its offset/identity.
+                // lastQueue* stay stale, so the next tick resyncs.
+                return;
+            }
             boolean indexChanged = index != lastQueueIndex;
+            boolean contentChanged = snapshot.size() != lastQueueSize
+                    || version != lastQueueVersion;
             // Follow the current track only when it is not already on
             // screen: pinning it to the top on every change (including
             // taps on visible rows) made the queue jump under the finger.
@@ -615,8 +691,15 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             lastQueueIndex = index;
             lastQueueSize = snapshot.size();
             lastQueueVersion = version;
-            queueAdapter.setTracks(snapshot);
-            if (indexChanged && !currentVisible && dragFromPosition < 0
+            queueAdapter.setCurrentIndex(index);
+            if (contentChanged) {
+                queueAdapter.setTracks(snapshot);
+            } else {
+                // Index-only change (auto-advance): highlight moves, the
+                // id set did not - skip the badge DB queries.
+                queueAdapter.notifyHighlightOnly();
+            }
+            if (indexChanged && !currentVisible
                     && index >= 0 && index < snapshot.size()) {
                 queueList.setSelection(index);
             }
@@ -684,8 +767,12 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         android.view.ViewGroup row = (android.view.ViewGroup) handle.getParent();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (dragFromPosition >= 0) {
+                    return true; // second finger: do not hijack the drag
+                }
                 dragFromPosition = position;
-                dragStartRawY = event.getRawY();
+                dragPointerId = event.getPointerId(event.getActionIndex());
+                dragStartRawY = event.getRawY(event.getActionIndex());
                 dragRowView = row;
                 row.requestDisallowInterceptTouchEvent(true);
                 dragRowHeightPx = row.getHeight() > 0 ? row.getHeight()
@@ -693,31 +780,50 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 row.setTranslationZ(16 * getResources().getDisplayMetrics().density);
                 handle.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
                 return true;
-            case MotionEvent.ACTION_MOVE:
-                if (dragRowView != null) {
-                    dragRowView.setTranslationY(event.getRawY() - dragStartRawY);
+            case MotionEvent.ACTION_MOVE: {
+                int pointerIndex = event.findPointerIndex(dragPointerId);
+                if (pointerIndex < 0 || dragRowView == null) {
+                    return true;
+                }
+                float rawY = event.getRawY(pointerIndex);
+                dragRowView.setTranslationY(rawY - dragStartRawY);
+                // Edge auto-scroll: the intercepted touch never reaches
+                // the list, so scroll it ourselves near the edges.
+                int[] loc = new int[2];
+                queueList.getLocationOnScreen(loc);
+                int edgePx = (int) (56 * getResources().getDisplayMetrics().density);
+                if (rawY < loc[1] + edgePx
+                        && queueList.getFirstVisiblePosition() > 0) {
+                    queueList.smoothScrollBy(-dragRowHeightPx, 80);
+                } else if (rawY > loc[1] + queueList.getHeight() - edgePx
+                        && queueList.getLastVisiblePosition()
+                                < queueAdapter.tracks.size() - 1) {
+                    queueList.smoothScrollBy(dragRowHeightPx, 80);
                 }
                 return true;
-            case MotionEvent.ACTION_UP:
-                if (dragFromPosition >= 0) {
-                    int dy = (int) Math.round(event.getRawY() - dragStartRawY);
-                    int target = dragFromPosition + (dragRowHeightPx > 0
-                            ? Math.round((float) dy / dragRowHeightPx) : 0);
-                    target = Math.max(0, Math.min(target, queueAdapter.tracks.size() - 1));
-                    int from = dragFromPosition;
-                    endQueueDrag();
-                    row.requestDisallowInterceptTouchEvent(false);
-                    dragFromPosition = -1;
-                    if (target != from) {
-                        PlaybackService.moveQueueItem(from, target);
-                    }
-                    refresh();
+            }
+            case MotionEvent.ACTION_UP: {
+                if (dragFromPosition < 0
+                        || event.getPointerId(event.getActionIndex()) != dragPointerId) {
+                    return true;
                 }
+                int dy = (int) Math.round(
+                        event.getRawY(event.getActionIndex()) - dragStartRawY);
+                int target = dragFromPosition + (dragRowHeightPx > 0
+                        ? Math.round((float) dy / dragRowHeightPx) : 0);
+                target = Math.max(0, Math.min(target, queueAdapter.tracks.size() - 1));
+                int from = dragFromPosition;
+                endQueueDrag();
+                row.requestDisallowInterceptTouchEvent(false);
+                if (target != from) {
+                    PlaybackService.moveQueueItem(from, target);
+                }
+                refresh();
                 return true;
+            }
             case MotionEvent.ACTION_CANCEL:
                 endQueueDrag();
                 row.requestDisallowInterceptTouchEvent(false);
-                dragFromPosition = -1;
                 return true;
             default:
                 return dragFromPosition >= 0;
@@ -730,6 +836,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             dragRowView.setTranslationZ(0);
             dragRowView = null;
         }
+        dragFromPosition = -1;
+        dragPointerId = -1;
     }
 
     private static void tint(ImageView view, int color) {

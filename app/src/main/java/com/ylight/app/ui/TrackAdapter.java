@@ -36,6 +36,10 @@ public final class TrackAdapter extends BaseAdapter {
     private final Set<String> cachedIds = new HashSet<>();
     private android.graphics.drawable.Drawable highlightDrawable;
     private int highlightAccent;
+    /** Live queue index of the current track when known (>= 0): highlight
+     *  by position so duplicate videoIds do not all look "playing".
+     *  -2 = fall back to videoId equality (non-queue lists). */
+    private int currentIndex = -2;
 
     public interface OnTrackLongClick {
         void onLongClick(Track track, int position);
@@ -69,6 +73,16 @@ public final class TrackAdapter extends BaseAdapter {
         this.tracks.clear();
         this.tracks.addAll(tracks);
         refreshBadges();
+        notifyDataSetChanged();
+    }
+
+    public void setCurrentIndex(int index) {
+        this.currentIndex = index;
+    }
+
+    /** Rebind visible rows (highlight moved) without re-running the
+     *  badge DB queries: the id set did not change. */
+    public void notifyHighlightOnly() {
         notifyDataSetChanged();
     }
 
@@ -179,6 +193,9 @@ public final class TrackAdapter extends BaseAdapter {
         } else {
             holder = (Holder) row.getTag();
         }
+        // Recycled rows must not inherit drag offsets from a previous bind.
+        row.setTranslationY(0);
+        row.setTranslationZ(0);
         Track track = tracks.get(position);
         // Library section headers ride through this adapter with an empty id.
         boolean header = track.videoId == null || track.videoId.isEmpty();
@@ -194,11 +211,15 @@ public final class TrackAdapter extends BaseAdapter {
         }
         boolean current = false;
         if (!header) {
-            try {
-                Track now = PlaybackService.currentTrack();
-                current = now != null && track.videoId != null
-                        && track.videoId.equals(now.videoId);
-            } catch (Exception ignored) {
+            if (currentIndex >= 0) {
+                current = position == currentIndex;
+            } else {
+                try {
+                    Track now = PlaybackService.currentTrack();
+                    current = now != null && track.videoId != null
+                            && track.videoId.equals(now.videoId);
+                } catch (Exception ignored) {
+                }
             }
         }
         int accent = Themes.accentColor(activity);

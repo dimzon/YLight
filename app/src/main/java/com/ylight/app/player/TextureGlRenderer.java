@@ -51,6 +51,17 @@ public final class TextureGlRenderer implements TextureView.SurfaceTextureListen
         }
     }
 
+    /** Terminal stop for owner teardown: thread exits even when the
+     *  surface is already gone (onSurfaceTextureDestroyed only joins
+     *  with a timeout and cannot wake a parked thread by itself). */
+    public void shutdown() {
+        synchronized (lock) {
+            stopRequested = true;
+            resumed = false;
+            lock.notifyAll();
+        }
+    }
+
     private void startThreadLocked() {
         if (thread == null || !thread.isAlive()) {
             stopRequested = false;

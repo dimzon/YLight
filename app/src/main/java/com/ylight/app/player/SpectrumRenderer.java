@@ -758,10 +758,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         this(accent, transparent, source, null);
     }
 
-    private int accentColor;
+    private volatile int accentColor;
     // Accent actually used for palette generation; the artwork accent
     // overrides it while artwork is shown behind the overlay.
-    private int effectiveAccent;
+    private volatile int effectiveAccent;
 
     public SpectrumRenderer(int accent, boolean transparent, SpectrumSource source,
                             VizSettings settings) {

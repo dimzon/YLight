@@ -137,7 +137,7 @@ public final class PlaybackService extends MediaSessionService {
             new java.util.concurrent.atomic.AtomicInteger();
     /** Bumped on every queue mutation so the UI can notice reorders. */
     private volatile int queueVersion;
-    private boolean resolving;
+    private volatile boolean resolving;
     /** True between the instant UI claim and the resolved item landing. */
     private volatile boolean loadingItem;
     /** Uptime deadline until which STATE_ENDED must not auto-advance:
@@ -304,8 +304,13 @@ public final class PlaybackService extends MediaSessionService {
                 if (userRepeatMode == Player.REPEAT_MODE_ONE
                         && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                     // Repeat-one: the auto-advance into the appended next
-                    // window item must bounce back to the current track.
-                    int prev = player.getCurrentMediaItemIndex() - 1;
+                    // window item must bounce back to the track that just
+                    // ended. The player's previous-item index follows
+                    // playback (shuffle) order; timeline index-1 does not.
+                    int prev = player.getPreviousMediaItemIndex();
+                    if (prev < 0) {
+                        prev = player.getCurrentMediaItemIndex() - 1;
+                    }
                     if (prev >= 0) {
                         player.seekTo(prev, 0);
                         player.play();
@@ -372,6 +377,9 @@ public final class PlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         savePlaybackState(true);
+        // Invalidate in-flight start/append completions so they drop
+        // instead of touching the released player.
+        queueGeneration.incrementAndGet();
         instance = null;
         stopForeground(true);
         main.removeCallbacks(clockTicker);
@@ -473,6 +481,10 @@ public final class PlaybackService extends MediaSessionService {
             }
             return;
         }
+        // Claim immediately (like requestRadio) so a tap during the fetch
+        // supersedes the mix instead of being overwritten when it lands.
+        final int generation = isOnMainThread()
+                ? svc.claimPlayback(java.util.Collections.singletonList(track), 0) : -1;
         svc.executor.execute(new Runnable() {
             @Override
             public void run() {
@@ -490,7 +502,14 @@ public final class PlaybackService extends MediaSessionService {
                     Log.w(TAG, "mix fetch failed for " + track.videoId + ": " + e);
                 }
                 if (!queue.isEmpty()) {
-                    startQueueAsync(svc, queue, 0, false, -1);
+                    startQueueAsync(svc, queue, 0, false, generation);
+                } else if (generation == svc.queueGeneration.get()) {
+                    svc.main.post(() -> {
+                        if (generation == svc.queueGeneration.get()) {
+                            svc.loadingItem = false;
+                            notifyChanged();
+                        }
+                    });
                 }
             }
         });
@@ -539,6 +558,15 @@ public final class PlaybackService extends MediaSessionService {
                 }
                 if (!queue.isEmpty()) {
                     startQueueAsync(svc, queue, 0, false, generation);
+                } else if (generation == svc.queueGeneration.get()) {
+                    // Claim already cleared the old queue/player; do not
+                    // leave loadingItem stuck on an empty result.
+                    svc.main.post(() -> {
+                        if (generation == svc.queueGeneration.get()) {
+                            svc.loadingItem = false;
+                            notifyChanged();
+                        }
+                    });
                 }
             }
         });
@@ -737,6 +765,18 @@ public final class PlaybackService extends MediaSessionService {
             svc.player.seekToNextMediaItem();
             svc.player.prepare();
             svc.player.play();
+            return;
+        }
+        // Lookahead not appended yet (still resolving / dropped): fall back
+        // to the logical next queue item instead of doing nothing.
+        int logicalNext = -1;
+        synchronized (svc.queue) {
+            if (svc.queueIndex + 1 < svc.queue.size()) {
+                logicalNext = svc.queueIndex + 1;
+            }
+        }
+        if (logicalNext >= 0) {
+            playAtQueueIndex(logicalNext);
         }
     }
 
@@ -746,14 +786,33 @@ public final class PlaybackService extends MediaSessionService {
         if (svc == null || svc.player == null) {
             return;
         }
-        if (svc.player.getCurrentPosition() > 3_000
-                || !svc.player.hasPreviousMediaItem()) {
+        if (svc.player.getCurrentPosition() > 3_000) {
             svc.player.seekTo(0);
-        } else {
+            return;
+        }
+        if (svc.player.hasPreviousMediaItem()) {
             svc.player.seekToPreviousMediaItem();
             svc.player.prepare();
             svc.player.play();
+            return;
         }
+        // Window starts at the current track (e.g. after a tap): fall back
+        // to the logical previous item. Under shuffle the window-relative
+        // check above already follows shuffle order, so only fall back
+        // in sequential mode.
+        if (!svc.player.getShuffleModeEnabled()) {
+            int logicalPrev = -1;
+            synchronized (svc.queue) {
+                if (svc.queueIndex > 0) {
+                    logicalPrev = svc.queueIndex - 1;
+                }
+            }
+            if (logicalPrev >= 0) {
+                playAtQueueIndex(logicalPrev);
+                return;
+            }
+        }
+        svc.player.seekTo(0);
     }
 
     // ------------------------------------------------- full player surface
@@ -849,6 +908,45 @@ public final class PlaybackService extends MediaSessionService {
     public static int queueVersion() {
         PlaybackService svc = instance;
         return svc != null ? svc.queueVersion : 0;
+    }
+
+    /** Atomic (tracks, index, version) tuple for UI refresh: reading the
+     *  three values separately can pair a new version with a stale
+     *  snapshot when a background mutation lands in between. */
+    public static final class QueueState {
+        public final List<Track> tracks;
+        public final int index;
+        public final int version;
+
+        QueueState(List<Track> tracks, int index, int version) {
+            this.tracks = tracks;
+            this.index = index;
+            this.version = version;
+        }
+    }
+
+    public static QueueState queueState() {
+        PlaybackService svc = instance;
+        if (svc == null) {
+            return new QueueState(new ArrayList<Track>(), -1, 0);
+        }
+        synchronized (svc.queue) {
+            return new QueueState(new ArrayList<Track>(svc.queue),
+                    svc.queueIndex, svc.queueVersion);
+        }
+    }
+
+    /** Live index of a videoId (first match), or -1. Lets UI re-resolve a
+     *  captured track after background queue mutations instead of acting
+     *  on a stale adapter position. */
+    public static int indexOfVideoId(String videoId) {
+        PlaybackService svc = instance;
+        if (svc == null || videoId == null) {
+            return -1;
+        }
+        synchronized (svc.queue) {
+            return svc.indexOf(videoId);
+        }
     }
 
     public static long currentPositionMs() {
@@ -1179,9 +1277,12 @@ public final class PlaybackService extends MediaSessionService {
             current = Math.max(-1, Math.min(current, queue.size() - 1));
             int target = current + 1;
             queue.addAll(target, toInsert);
-            // The resolved next window item no longer matches the logical
-            // queue; drop it so appendNextIfNeeded resolves the inserted head.
-            if (player.getMediaItemCount() > player.getCurrentMediaItemIndex() + 1) {
+            // Resolved window items after current no longer match the
+            // logical queue; drop ALL of them so appendNextIfNeeded
+            // resolves the inserted head (prior play-next inserts can
+            // leave a window of 3+ items: [current, X, oldNext]).
+            while (player.getMediaItemCount()
+                    > player.getCurrentMediaItemIndex() + 1) {
                 player.removeMediaItem(player.getCurrentMediaItemIndex() + 1);
             }
             if (player.getMediaItemCount() > 0) {
@@ -1222,11 +1323,13 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     private void removeOnMain(int index) {
+        boolean removedCurrent = false;
         synchronized (queue) {
             if (index < 0 || index >= queue.size() || player == null) {
                 return;
             }
             int current = playerQueueOffset + player.getCurrentMediaItemIndex();
+            removedCurrent = index == current;
             int mediaIndex = index - playerQueueOffset;
             boolean inWindow = mediaIndex >= 0 && mediaIndex < player.getMediaItemCount();
             queue.remove(index);
@@ -1236,17 +1339,36 @@ public final class PlaybackService extends MediaSessionService {
                 suppressAdvanceBriefly();
                 player.removeMediaItem(mediaIndex);
             }
-            if (index < current) {
+            if (queue.isEmpty()) {
+                queueIndex = -1;
+            } else if (index < current) {
                 queueIndex = current - 1;
             } else if (index > current) {
                 queueIndex = current;
             } else {
-                queueIndex = Math.min(current, Math.max(0, queue.size() - 1));
+                queueIndex = Math.min(current, queue.size() - 1);
             }
             queueVersion++;
         }
         notifyChanged();
         savePlaybackState(true);
+        // If the removed track was the last/only window item, the player
+        // may now be empty while queueIndex points at a logical successor
+        // that was never loaded: resolve it explicitly. Otherwise make
+        // sure a fresh lookahead is appended for the new logical next.
+        if (player != null && player.getMediaItemCount() == 0) {
+            int recoverIndex = -1;
+            synchronized (queue) {
+                if (queueIndex >= 0 && queueIndex < queue.size()) {
+                    recoverIndex = queueIndex;
+                }
+            }
+            if (recoverIndex >= 0 && removedCurrent) {
+                playAtQueueIndex(recoverIndex);
+                return;
+            }
+        }
+        appendNextIfNeeded();
     }
 
     private void playNextOnMain(final int index) {
@@ -1273,6 +1395,7 @@ public final class PlaybackService extends MediaSessionService {
             savePlaybackState(true);
             return;
         }
+        final int generation = queueGeneration.get();
         executor.execute(new Runnable() {
             @Override
             public void run() {
@@ -1282,6 +1405,9 @@ public final class PlaybackService extends MediaSessionService {
                     main.post(new Runnable() {
                         @Override
                         public void run() {
+                            if (generation != queueGeneration.get()) {
+                                return; // a newer claim superseded this play-next
+                            }
                             synchronized (queue) {
                                 moveAfterCurrent(track.videoId, item);
                             }
@@ -1439,10 +1565,17 @@ public final class PlaybackService extends MediaSessionService {
         // "focus jumps to the next track" bug). Require a real end:
         // last window item, position at the duration.
         if (loadingItem
-                || android.os.SystemClock.uptimeMillis() < suppressAdvanceUntilMs
                 || player == null || player.getMediaItemCount() == 0
                 || player.getCurrentMediaItemIndex()
                         != player.getMediaItemCount() - 1) {
+            return;
+        }
+        if (android.os.SystemClock.uptimeMillis() < suppressAdvanceUntilMs) {
+            // A real track end inside the suppression window must not be
+            // lost (STATE_ENDED fires once): re-check after it expires.
+            // The re-entry revalidates everything (position at duration
+            // etc.), so a transient ENDED still does not advance.
+            main.postDelayed(this::advanceAfterEnd, 1600);
             return;
         }
         long duration = player.getDuration();
@@ -1461,10 +1594,12 @@ public final class PlaybackService extends MediaSessionService {
             if (queue.isEmpty()) {
                 return;
             }
-            if (userRepeatMode == Player.REPEAT_MODE_ALL) {
-                next = 0;
-            } else if (queueIndex + 1 < queue.size()) {
+            if (queueIndex + 1 < queue.size()) {
                 next = queueIndex + 1;
+            } else if (userRepeatMode == Player.REPEAT_MODE_ALL) {
+                // Wrap only from the logical end; reaching ENDED early
+                // (lookahead append missing) must not skip successors.
+                next = 0;
             } else {
                 next = -1;
             }
@@ -1478,12 +1613,19 @@ public final class PlaybackService extends MediaSessionService {
             synchronized (queue) {
                 last = queue.get(queue.size() - 1);
             }
+            final int generation = queueGeneration.get();
             executor.execute(() -> {
                 try {
                     java.util.List<Track> radio =
                             com.ylight.app.innertube.YtMusic.radio(last.videoId);
+                    if (generation != queueGeneration.get()) {
+                        return; // superseded by a newer claim while fetching
+                    }
                     int firstNew = -1;
                     synchronized (queue) {
+                        if (generation != queueGeneration.get()) {
+                            return;
+                        }
                         for (Track t : radio) {
                             if (!containsVideo(t.videoId)) {
                                 if (firstNew < 0) {
@@ -1496,7 +1638,8 @@ public final class PlaybackService extends MediaSessionService {
                             queueVersion++;
                         }
                     }
-                    if (firstNew >= 0) {
+                    if (firstNew >= 0
+                            && generation == queueGeneration.get()) {
                         playAtQueueIndex(firstNew);
                     }
                 } catch (Exception e) {
@@ -1523,6 +1666,16 @@ public final class PlaybackService extends MediaSessionService {
             } else if (!focusPaused
                     && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
                 abandonAudioFocus();
+            }
+        }
+
+        @Override
+        public void onRepeatModeChanged(int repeatMode) {
+            // Repeat is manual (userRepeatMode): an external controller
+            // (system media controls) must not re-enable native window
+            // repeat behind the UI's back.
+            if (repeatMode != Player.REPEAT_MODE_OFF && player != null) {
+                player.setRepeatMode(Player.REPEAT_MODE_OFF);
             }
         }
 
@@ -1620,6 +1773,9 @@ public final class PlaybackService extends MediaSessionService {
         }
         loadingItem = true;
         suppressAdvanceBriefly();
+        // A stale in-flight append for the previous queue must not block
+        // the new start's lookahead; its completion is generation-guarded.
+        resolving = false;
         if (player != null) {
             player.pause();
             player.clearMediaItems();
@@ -1672,10 +1828,26 @@ public final class PlaybackService extends MediaSessionService {
                 return; // superseded before this start began
             }
             loadingItem = true;
-            queue.clear();
-            queue.addAll(tracks);
-            if (claimedGeneration < 0) {
-                queueVersion++;
+            // Claimed path already installed this snapshot on main; only
+            // replace it when it differs, so queue edits made during the
+            // thread-start window are not silently reverted.
+            boolean alreadyInstalled = claimedGeneration >= 0
+                    && queue.size() == tracks.size();
+            if (alreadyInstalled) {
+                for (int i = 0; i < tracks.size(); i++) {
+                    if (!java.util.Objects.equals(
+                            tracks.get(i).videoId, queue.get(i).videoId)) {
+                        alreadyInstalled = false;
+                        break;
+                    }
+                }
+            }
+            if (!alreadyInstalled) {
+                queue.clear();
+                queue.addAll(tracks);
+                if (claimedGeneration < 0) {
+                    queueVersion++;
+                }
             }
         }
         final int start = startIndex;
@@ -1685,10 +1857,14 @@ public final class PlaybackService extends MediaSessionService {
         try {
             holder.info = StreamResolver.resolve(first.videoId);
         } catch (Exception e) {
-            if (generation == queueGeneration.get()) {
-                loadingItem = false;
-                main.post(() -> toastError(e));
-            }
+            // Reset on main with a generation check: clearing loadingItem
+            // directly here could clobber a newer claim's flag.
+            main.post(() -> {
+                if (generation == queueGeneration.get()) {
+                    loadingItem = false;
+                    toastError(e);
+                }
+            });
             return;
         }
         if (generation != queueGeneration.get()) {
@@ -1697,12 +1873,32 @@ public final class PlaybackService extends MediaSessionService {
 
         MediaItem item = toMediaItem(first, holder.info);
         main.post(() -> {
-            if (generation != queueGeneration.get()) {
+            if (generation != queueGeneration.get() || player == null) {
                 return;
             }
+            // Queue edits during resolve may have moved/removed the tapped
+            // track; re-derive its index by identity instead of trusting
+            // the captured start position.
+            int actualStart;
+            synchronized (queue) {
+                int found = -1;
+                for (int i = 0; i < queue.size(); i++) {
+                    if (first.videoId != null
+                            && first.videoId.equals(queue.get(i).videoId)) {
+                        found = i;
+                        break;
+                    }
+                }
+                if (found < 0) {
+                    loadingItem = false;
+                    notifyChanged();
+                    return;
+                }
+                actualStart = found;
+            }
             loadingItem = false;
-            queueIndex = start;
-            playerQueueOffset = start;
+            queueIndex = actualStart;
+            playerQueueOffset = actualStart;
             player.setMediaItem(item);
             player.prepare();
             player.play();
@@ -1745,45 +1941,67 @@ public final class PlaybackService extends MediaSessionService {
 
     /** When the player approaches the last window, resolve and append one more. */
     private void appendNextIfNeeded() {
-        if (resolving || player == null) {
+        if (resolving || player == null || loadingItem) {
             return;
         }
         int current = player.getCurrentMediaItemIndex();
-        if (current < player.getMediaItemCount() - 1) {
-            return; // next window already exists
+        int count = player.getMediaItemCount();
+        if (count == 0 || current < count - 1) {
+            return; // empty player, or next window already exists
         }
-        int nextQueueIndex = playerQueueOffset + current + 1;
+        final int nextQueueIndex = playerQueueOffset + current + 1;
+        final Track next;
+        final int generationAtDispatch;
         synchronized (queue) {
-            if (nextQueueIndex >= queue.size()) {
+            if (nextQueueIndex < 0 || nextQueueIndex >= queue.size()) {
                 return;
             }
-        }
-        resolving = true;
-        final Track next;
-        synchronized (queue) {
             next = queue.get(nextQueueIndex);
+            generationAtDispatch = queueGeneration.get();
+            // Set under the lock so a concurrent claim cannot lose it.
+            resolving = true;
         }
-        final int generation = queueGeneration.get();
         executor.execute(() -> {
             try {
                 StreamInfo info = StreamResolver.resolve(next.videoId);
                 MediaItem item = toMediaItem(next, info);
-                if (generation != queueGeneration.get()) {
+                if (generationAtDispatch != queueGeneration.get()) {
                     resolving = false;
+                    // The new start may already have applied its item;
+                    // retry once so its lookahead is not lost.
+                    main.post(this::appendNextIfNeeded);
                     return;
                 }
                 synchronized (queue) {
                     if (nextQueueIndex >= queue.size()
                             || !queue.get(nextQueueIndex).videoId.equals(next.videoId)) {
                         resolving = false;
+                        main.post(this::appendNextIfNeeded);
                         return;
                     }
                 }
                 main.post(() -> {
-                    if (player != null && generation == queueGeneration.get()) {
-                        player.addMediaItem(item);
+                    boolean added = false;
+                    if (player != null && generationAtDispatch == queueGeneration.get()) {
+                        synchronized (queue) {
+                            // Revalidate on main: queue mutations since the
+                            // executor check (remove/move/insert) must not
+                            // let a stale item into the window.
+                            int cur = player.getCurrentMediaItemIndex();
+                            int want = playerQueueOffset + cur + 1;
+                            if (player.getCurrentMediaItemIndex()
+                                        == player.getMediaItemCount() - 1
+                                    && want >= 0 && want < queue.size()
+                                    && next.videoId.equals(queue.get(want).videoId)) {
+                                player.addMediaItem(item);
+                                added = true;
+                            }
+                        }
                     }
                     resolving = false;
+                    if (!added && generationAtDispatch == queueGeneration.get()) {
+                        appendNextIfNeeded();
+                    }
                 });
             } catch (Exception e) {
                 Log.w(TAG, "resolve failed for " + next.videoId + ": " + e);
@@ -2183,9 +2401,6 @@ public final class PlaybackService extends MediaSessionService {
         List<Track> snapshot;
         int index;
         synchronized (queue) {
-            if (queue.isEmpty()) {
-                return;
-            }
             snapshot = new ArrayList<Track>(queue);
             index = queueIndex;
         }
@@ -2199,12 +2414,16 @@ public final class PlaybackService extends MediaSessionService {
                     track.videoId, track.title, track.author, track.durationText,
                     track.thumbnailUrl, null, null, now));
         }
-        if (items.isEmpty()) {
-            return;
-        }
         com.ylight.app.library.LibraryRepository repository =
                 com.ylight.app.library.LibraryProvider.get();
         if (repository == null) {
+            return;
+        }
+        if (items.isEmpty()) {
+            // Persist the empty queue: otherwise the last non-empty
+            // snapshot resurrects on restart after the user cleared it.
+            lastQueueSaveMs = now;
+            executor.execute(() -> repository.clearQueue());
             return;
         }
         final int current = Math.max(0, Math.min(index, items.size() - 1));
