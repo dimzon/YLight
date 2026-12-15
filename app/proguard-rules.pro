@@ -18,6 +18,16 @@
 # Keep the reflector itself and its annotation lookups.
 -keep class com.ylight.app.core.jsonpath.PathBinder { *; }
 
+# Transpiled EEL programs for the bundled AVS/Milk presets are loaded
+# reflectively by GeneratedEel: Class.forName("com.ylight.app.player
+# .gen.AvsGenNNN") followed by the static register(Map) method. The
+# gen classes are referenced only by those string names, so without
+# these keeps R8 strips/renames them; the reflective load then fails
+# silently and every preset falls back to no-op EEL code (verified:
+# release dex contained zero gen class descriptors before this rule).
+-keep class com.ylight.app.player.gen.AvsGen* { *; }
+-keep class com.ylight.app.player.gen.MilkGen* { *; }
+
 # Rhino (TV player n transform). It loads classes and message bundles by
 # name; shrinking by usage breaks it at runtime (verified with R8).
 -keep class org.mozilla.javascript.** { *; }
