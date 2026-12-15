@@ -39,7 +39,6 @@ public final class AppWiring {
     private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_ACCENT_COLOR = "accent_color";
     private static final String KEY_NETWORK_MODE = "network_mode";
-    private static final String KEY_PROXY_ENABLED = "proxy_enabled";
     private static final String KEY_PROXY_HOST = "proxy_host";
     private static final String KEY_PROXY_PORT = "proxy_port";
     private static final String KEY_RADIO_SEED = "radio_seed_enabled";
@@ -235,21 +234,15 @@ public final class AppWiring {
 
     /**
      * Network mode: 0 system (plain networking, no proxy, no bypass),
-     * 1 tricks (DPI bypass), 2 HTTP proxy, 3 SOCKS proxy. Older builds only
-     * had the boolean proxy switch; the first read migrates it.
+     * 1 tricks (YouTube Music access without restrictions; the default),
+     * 2 HTTP proxy, 3 SOCKS proxy.
      */
     public static int networkMode() {
         if (settings == null) {
-            return com.ylight.app.core.UserSettings.NETWORK_SYSTEM;
-        }
-        if (!settings.contains(KEY_NETWORK_MODE)) {
-            int migrated = settings.getBoolean(KEY_PROXY_ENABLED, false)
-                    ? com.ylight.app.core.UserSettings.NETWORK_HTTP
-                    : com.ylight.app.core.UserSettings.NETWORK_SYSTEM;
-            settings.edit().putInt(KEY_NETWORK_MODE, migrated).apply();
+            return com.ylight.app.core.UserSettings.NETWORK_TRICKS;
         }
         return settings.getInt(KEY_NETWORK_MODE,
-                com.ylight.app.core.UserSettings.NETWORK_SYSTEM);
+                com.ylight.app.core.UserSettings.NETWORK_TRICKS);
     }
 
     public static boolean isProxyMode() {
@@ -281,9 +274,7 @@ public final class AppWiring {
             return;
         }
         android.content.SharedPreferences.Editor editor = settings.edit()
-                .putInt(KEY_NETWORK_MODE, mode)
-                .putBoolean(KEY_PROXY_ENABLED, mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
-                        || mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS);
+                .putInt(KEY_NETWORK_MODE, mode);
         if (host != null) {
             editor.putString(KEY_PROXY_HOST, host.trim());
         }

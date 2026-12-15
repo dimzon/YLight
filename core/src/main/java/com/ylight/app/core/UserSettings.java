@@ -14,7 +14,7 @@ public interface UserSettings {
 
     /** Network stack: plain system networking, no app-level proxy or bypass. */
     int NETWORK_SYSTEM = 0;
-    /** DPI bypass (DoH + the ClientHello tricks); no proxy. */
+    /** YouTube Music access without restrictions (DoH + ClientHello tricks); the default. */
     int NETWORK_TRICKS = 1;
     /** Everything through an HTTP CONNECT proxy. */
     int NETWORK_HTTP = 2;
@@ -23,7 +23,7 @@ public interface UserSettings {
 
     /** How the app reaches the network; see the NETWORK_* constants. */
     default int networkMode() {
-        return NETWORK_SYSTEM;
+        return NETWORK_TRICKS;
     }
 
     /** Proxy endpoint for NETWORK_HTTP / NETWORK_SOCKS. */
