@@ -17,6 +17,11 @@ import java.util.Set;
  * googleapis.com / googleusercontent.com take a {@code <random>.io} decoy: a
  * non-Google name makes the frontend fall back to the *.googleapis.com /
  * *.googleusercontent.com certificate, which is what those hosts need.
+ *
+ * <p>GitHub hosts (the self-update check/download) take the google.com decoy
+ * too: captured on the wire, GitHub's frontends route by Host and present the
+ * same certificate whatever SNI was sent (github.com / *.github.com /
+ * *.githubusercontent.com), so the real hostname still verifies normally.
  */
 public final class FakeSni {
 
@@ -24,32 +29,33 @@ public final class FakeSni {
     private static final int LABEL_LENGTH = 20;
 
     /** Hosts that go through DoH and (mostly) get a decoy SNI. */
-    private static final Set<String> GOOGLE_HOSTS;
+    private static final Set<String> BYPASS_HOSTS;
 
     /** Hosts whose real SNI is blocked, so the decoy is mandatory. */
     private static final Set<String> SPOOFED;
 
     static {
-        Set<String> google = new LinkedHashSet<String>();
-        google.add("youtube.com");
-        google.add("youtube-nocookie.com");
-        google.add("googlevideo.com");
-        google.add("ytimg.com");
-        google.add("ggpht.com");
-        google.add("googleapis.com");
-        google.add("googleusercontent.com");
-        google.add("gstatic.com");
-        google.add("google.com");
-        GOOGLE_HOSTS = Collections.unmodifiableSet(google);
+        Set<String> hosts = new LinkedHashSet<String>();
+        hosts.add("youtube.com");
+        hosts.add("youtube-nocookie.com");
+        hosts.add("googlevideo.com");
+        hosts.add("ytimg.com");
+        hosts.add("ggpht.com");
+        hosts.add("googleapis.com");
+        hosts.add("googleusercontent.com");
+        hosts.add("gstatic.com");
+        hosts.add("google.com");
+        // Self-update: api.github.com (suffix of github.com), github.com
+        // itself (first download hop) and the release-asset redirect hosts
+        // objects./release-assets.githubusercontent.com.
+        hosts.add("github.com");
+        hosts.add("githubusercontent.com");
+        BYPASS_HOSTS = Collections.unmodifiableSet(hosts);
 
-        Set<String> spoofed = new LinkedHashSet<String>();
-        spoofed.add("youtube.com");
-        spoofed.add("youtube-nocookie.com");
-        spoofed.add("googlevideo.com");
-        spoofed.add("ytimg.com");
-        spoofed.add("ggpht.com");
-        spoofed.add("googleapis.com");
-        spoofed.add("googleusercontent.com");
+        Set<String> spoofed = new LinkedHashSet<String>(hosts);
+        // gstatic.com / google.com themselves keep their real SNI.
+        spoofed.remove("gstatic.com");
+        spoofed.remove("google.com");
         SPOOFED = Collections.unmodifiableSet(spoofed);
     }
 
@@ -57,8 +63,13 @@ public final class FakeSni {
     }
 
     /** True for hosts resolved via DoH and routed around DPI. */
+    public static boolean isBypassHost(String host) {
+        return host != null && matches(BYPASS_HOSTS, host);
+    }
+
+    /** Kept for call-site compatibility; see {@link #isBypassHost}. */
     public static boolean isGoogleHost(String host) {
-        return host != null && matches(GOOGLE_HOSTS, host);
+        return isBypassHost(host);
     }
 
     /** True when the decoy SNI is required (real one is filtered). */

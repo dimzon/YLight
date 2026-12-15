@@ -2,6 +2,7 @@ package com.ylight.app.ui;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -9,6 +10,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -25,11 +27,17 @@ import com.ylight.app.LoginController;
 import com.ylight.app.R;
 import com.ylight.app.cache.CacheManager;
 import com.ylight.app.player.PlaybackService;
+import com.ylight.app.update.UpdateChecker;
+
+import androidx.core.content.FileProvider;
+
+import java.io.File;
 
 import java.util.Locale;
 
 /** Settings view: renders account state and forwards intents to controllers. */
-public final class SettingsTab implements LoginController.Listener {
+public final class SettingsTab implements LoginController.Listener,
+        UpdateController.Listener {
 
     private final Activity activity;
     private final View view;
@@ -63,6 +71,10 @@ public final class SettingsTab implements LoginController.Listener {
     private final Button accent;
     private final Button clearYoutubeHistory;
     private final Button networkButton;
+    private final TextView currentVersionView;
+    private final Button updateButton;
+    private final UpdateController updater;
+    private ProgressDialog progressDialog;
     private final LoginController login = new LoginController();
     private final HistoryController history = new HistoryController();
     private boolean bindingSwitch;
@@ -98,6 +110,9 @@ public final class SettingsTab implements LoginController.Listener {
         accent = view.findViewById(R.id.settings_accent_color);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
         networkButton = view.findViewById(R.id.settings_network);
+        currentVersionView = view.findViewById(R.id.settings_current_version);
+        updateButton = view.findViewById(R.id.settings_update);
+        updater = new UpdateController(activity);
 
         signIn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -383,6 +398,16 @@ public final class SettingsTab implements LoginController.Listener {
             @Override
             public void onClick(View v) {
                 showNetworkDialog();
+            }
+        });
+        currentVersionView.setText(activity.getString(
+                R.string.settings_current_version,
+                UpdateController.installedVersion(activity)));
+        setUpdateIdle();
+        updateButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                updater.check(SettingsTab.this);
             }
         });
         login.refresh(this);
@@ -816,6 +841,211 @@ public final class SettingsTab implements LoginController.Listener {
                         })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();
+    }
+
+    // ----------------------------------------------------- self-update
+
+    @Override
+    public void onChecking() {
+        updateButton.setEnabled(false);
+        updateButton.setText(R.string.settings_update_checking);
+    }
+
+    @Override
+    public void onUpToDate(String installedVersion) {
+        setUpdateIdle();
+        Toast.makeText(activity, activity.getString(
+                R.string.settings_update_latest, installedVersion),
+                Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onUpdateAvailable(final UpdateChecker.Release release,
+                                  String installedVersion) {
+        setUpdateIdle();
+        String head = release.apkSize > 0
+                ? activity.getString(R.string.settings_update_available_size,
+                        release.versionName, formatBytes(release.apkSize))
+                : activity.getString(R.string.settings_update_available,
+                        release.versionName);
+        String notes = release.notes != null ? release.notes.trim() : "";
+        if (notes.length() > 1200) {
+            notes = notes.substring(0, 1200) + "…";
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_update_available_title)
+                .setMessage(notes.isEmpty() ? head : head + "\n\n" + notes)
+                .setPositiveButton(R.string.settings_update_download_install, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        // Keep this dialog up when the install permission is
+                        // missing: after granting it in system settings the
+                        // user simply taps the button again.
+                        if (!canInstallPackages()) {
+                            showInstallPermissionDialog();
+                            return;
+                        }
+                        dialog.dismiss();
+                        updater.download(release, SettingsTab.this);
+                    }
+                });
+    }
+
+    @Override
+    public void onDownloadStarted() {
+        updateButton.setEnabled(false);
+        updateButton.setText(R.string.settings_update_downloading);
+        progressDialog = new ProgressDialog(activity);
+        progressDialog.setTitle(R.string.settings_update_downloading);
+        progressDialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progressDialog.setIndeterminate(true);
+        progressDialog.setCancelable(true);
+        progressDialog.setOnCancelListener(new DialogInterface.OnCancelListener() {
+            @Override
+            public void onCancel(DialogInterface dialog) {
+                updater.cancelDownload();
+            }
+        });
+        progressDialog.show();
+    }
+
+    @Override
+    public void onDownloadProgress(long done, long total) {
+        if (progressDialog == null || !progressDialog.isShowing()) {
+            return;
+        }
+        if (total > 0) {
+            progressDialog.setIndeterminate(false);
+            progressDialog.setMax(100);
+            progressDialog.setProgress(
+                    (int) Math.min(100, done * 100 / total));
+        } else {
+            progressDialog.setIndeterminate(true);
+        }
+    }
+
+    @Override
+    public void onDownloaded(File apk, UpdateChecker.Release release) {
+        dismissProgress();
+        setUpdateIdle();
+        installApk(apk, release);
+    }
+
+    @Override
+    public void onDownloadCancelled() {
+        dismissProgress();
+        setUpdateIdle();
+    }
+
+    @Override
+    public void onCheckFailed(String message) {
+        setUpdateIdle();
+        showUpdateError(activity.getString(
+                R.string.settings_update_failed_check, message),
+                UpdateChecker.RELEASES_URL);
+    }
+
+    @Override
+    public void onDownloadFailed(String message, String pageUrl) {
+        dismissProgress();
+        setUpdateIdle();
+        showUpdateError(message, pageUrl);
+    }
+
+    private void setUpdateIdle() {
+        updateButton.setEnabled(true);
+        updateButton.setText(activity.getString(R.string.settings_update)
+                + ": " + UpdateController.installedVersion(activity));
+    }
+
+    private void dismissProgress() {
+        if (progressDialog != null) {
+            progressDialog.dismiss();
+            progressDialog = null;
+        }
+    }
+
+    private boolean canInstallPackages() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || activity.getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void showInstallPermissionDialog() {
+        new AlertDialog.Builder(activity)
+                .setMessage(R.string.settings_update_install_permission)
+                .setPositiveButton(R.string.settings_update_open_settings,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                openInstallSettings();
+                            }
+                        })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void openInstallSettings() {
+        try {
+            activity.startActivity(new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.getPackageName())));
+        } catch (RuntimeException e) {
+            try {
+                activity.startActivity(new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES));
+            } catch (RuntimeException e2) {
+                Toast.makeText(activity, activity.getString(
+                        R.string.settings_update_install_failed,
+                        e2.getMessage()), Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void installApk(File apk, UpdateChecker.Release release) {
+        if (!canInstallPackages()) {
+            showInstallPermissionDialog();
+            return;
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(activity,
+                    activity.getPackageName() + ".files", apk);
+            Intent intent = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            activity.startActivity(intent);
+        } catch (RuntimeException e) {
+            showUpdateError(activity.getString(
+                    R.string.settings_update_install_failed, e.getMessage()),
+                    release != null ? release.htmlUrl : null);
+        }
+    }
+
+    private void showUpdateError(String message, final String pageUrl) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_update_failed_title)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null);
+        if (pageUrl != null && !pageUrl.isEmpty()) {
+            builder.setNeutralButton(R.string.settings_update_open_page,
+                    new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            try {
+                                activity.startActivity(new Intent(
+                                        Intent.ACTION_VIEW, Uri.parse(pageUrl)));
+                            } catch (RuntimeException e) {
+                                Toast.makeText(activity,
+                                        String.valueOf(e.getMessage()),
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    });
+        }
+        builder.show();
     }
 
     private void updateThemeLabel() {

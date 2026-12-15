@@ -257,4 +257,19 @@
     <string name="settings_network_http">HTTP-проксі</string>
     <string name="settings_network_socks">SOCKS-проксі</string>
     <string name="settings_proxy_incomplete">Пазначце хост і порт</string>
+    <string name="settings_current_version">Версія: %1$s</string>
+    <string name="settings_update">Праверыць абнаўленне</string>
+    <string name="settings_update_checking">Праверка…</string>
+    <string name="settings_update_latest">Усталявана апошняя версія (%1$s)</string>
+    <string name="settings_update_available_title">Даступнае абнаўленне</string>
+    <string name="settings_update_available">Даступная версія %1$s.</string>
+    <string name="settings_update_available_size">Даступная версія %1$s (%2$s).</string>
+    <string name="settings_update_download_install">Спампаваць і ўсталяваць</string>
+    <string name="settings_update_downloading">Спампоўванне абнаўлення…</string>
+    <string name="settings_update_failed_title">Памылка абнаўлення</string>
+    <string name="settings_update_failed_check">Не ўдалося праверыць абнаўленні: %1$s</string>
+    <string name="settings_update_open_page">Адкрыць старонку GitHub</string>
+    <string name="settings_update_install_permission">Android патрабуе вашага дазволу на ўсталяванне праграм ад YLight. Дазвольце яго ў сістэмных наладах, а потым зноў націсніце «Спампаваць і ўсталяваць».</string>
+    <string name="settings_update_open_settings">Адкрыць налады</string>
+    <string name="settings_update_install_failed">Не ўдалося адкрыць усталёўшчык: %1$s</string>
 </resources>

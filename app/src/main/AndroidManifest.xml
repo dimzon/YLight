@@ -13,6 +13,9 @@
     <!-- Direct playback/access for downloads published to Music/Gramophone;
          requested from Settings, never required for core features. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Self-update installs the downloaded APK over this app; Android asks
+         the user to grant the install below once, on first update. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="@string/app_name"

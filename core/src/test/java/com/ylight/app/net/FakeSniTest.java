@@ -25,6 +25,28 @@ public class FakeSniTest {
     }
 
     @Test
+    public void githubHostsResolveViaDohAndGetDecoy() {
+        // Self-update: api.github.com, github.com (first download hop) and
+        // the release-asset redirect hosts. Captured on the wire: these
+        // frontends route by Host and keep the same certificate under a
+        // decoy SNI, so the google.com decoy applies.
+        assertTrue(FakeSni.isBypassHost("github.com"));
+        assertTrue(FakeSni.isBypassHost("api.github.com"));
+        assertTrue(FakeSni.isBypassHost("objects.githubusercontent.com"));
+        assertTrue(FakeSni.isBypassHost("release-assets.githubusercontent.com"));
+        assertTrue(FakeSni.needsSpoof("api.github.com"));
+        assertTrue(FakeSni.needsSpoof("github.com"));
+        assertTrue(FakeSni.needsSpoof("release-assets.githubusercontent.com"));
+        assertTrue(FakeSni.forHost("api.github.com").endsWith(".google.com"));
+        assertTrue(FakeSni.forHost("github.com").endsWith(".google.com"));
+        assertTrue(FakeSni.forHost("release-assets.githubusercontent.com")
+                .endsWith(".google.com"));
+        assertFalse(FakeSni.isBypassHost("notgithub.com"));
+        assertFalse(FakeSni.isBypassHost("github.com.evil.example"));
+        assertEquals("example.com", FakeSni.forHost("example.com"));
+    }
+
+    @Test
     public void decoyChoiceFollowsCertificateFamily() {
         assertTrue(FakeSni.forHost("music.youtube.com").endsWith(".google.com"));
         assertTrue(FakeSni.forHost("i.ytimg.com").endsWith(".google.com"));

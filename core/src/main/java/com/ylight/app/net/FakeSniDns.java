@@ -8,10 +8,10 @@ import java.util.List;
 import okhttp3.Dns;
 
 /**
- * OkHttp DNS for the bypass mode: Google hosts are resolved through DoH
- * (decoy SNI on the wire), everything else keeps the system resolver. When
- * every DoH resolver fails the system resolver is the fallback, so a broken
- * DoH path degrades instead of killing all traffic.
+ * OkHttp DNS for the bypass mode: bypass hosts (Google and GitHub families)
+ * are resolved through DoH (decoy SNI on the wire), everything else keeps
+ * the system resolver. When every DoH resolver fails the system resolver is
+ * the fallback, so a broken DoH path degrades instead of killing traffic.
  */
 public final class FakeSniDns implements Dns {
 
@@ -19,7 +19,7 @@ public final class FakeSniDns implements Dns {
 
     @Override
     public List<InetAddress> lookup(String hostname) throws UnknownHostException {
-        if (FakeSni.isGoogleHost(hostname)) {
+        if (FakeSni.isBypassHost(hostname)) {
             try {
                 List<InetAddress> found = doh.resolve(hostname);
                 if (!found.isEmpty()) {
