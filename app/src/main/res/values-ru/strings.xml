@@ -260,7 +260,7 @@
     <string name="settings_proxy_saved">Прокси: %1$s</string>
     <string name="settings_network">Сеть</string>
     <string name="settings_network_system">Системно (напрямую)</string>
-    <string name="settings_network_tricks">Обход DPI</string>
+    <string name="settings_network_tricks">Доступ к YouTube Music без ограничений</string>
     <string name="settings_network_http">HTTP-прокси</string>
     <string name="settings_network_socks">SOCKS-прокси</string>
     <string name="settings_proxy_incomplete">Укажите хост и порт</string>

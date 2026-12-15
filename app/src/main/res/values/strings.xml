@@ -260,7 +260,7 @@
     <string name="settings_proxy_saved">Proxy: %1$s</string>
     <string name="settings_network">Network</string>
     <string name="settings_network_system">System (direct)</string>
-    <string name="settings_network_tricks">DPI bypass</string>
+    <string name="settings_network_tricks">YouTube Music access without restrictions</string>
     <string name="settings_network_http">HTTP proxy</string>
     <string name="settings_network_socks">SOCKS proxy</string>
     <string name="settings_proxy_incomplete">Host and port are required</string>
