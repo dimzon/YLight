@@ -1654,6 +1654,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     private final float[] barsBot = new float[3];
     private final float[] barsTop = new float[3];
+    private final float[] barsBase = new float[3];
 
     // Continuous analogue of classicCellIndex(): the 24-color Winamp
     // palette stretched over the bar (u: 0 at base, 1 at bar top;
@@ -1718,59 +1719,72 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         out[2] = (((c0 & 0xFF)) + (((c1 & 0xFF)) - ((c0 & 0xFF))) * f) / 255f;
     }
 
+    // Color of a bar at a given height. absFrac is the height above
+    // the baseline as a fraction of the maximum bar height (the same
+    // for every bar, so colors line up in horizontal bands);
+    // relFrac is the fraction along this particular bar (only the
+    // relative Winamp FIRE style uses it).
+    private void barColorAt(int palette, float absFrac, float relFrac,
+                            float level, float[] out) {
+        if (palette < 3) {
+            gradient(absFrac, out);
+        } else if (palette == 6) {
+            voiceprintColor(absFrac, out);
+        } else if (palette == 7) {
+            rampAt(CYANPINK_PALETTE, absFrac, out);
+        } else if (palette == 8) {
+            rampAt(PULSEVIZ_PALETTE, absFrac, out);
+        } else if (palette == 4) {
+            // WINAMP FIRE: relative to the bar top.
+            winampBarsColor(6, relFrac, level, out);
+        } else {
+            // WINAMP GRADIENT: absolute palette rows.
+            winampBarsColor(5, absFrac, 1f, out);
+        }
+    }
+
     void drawBars() {
-        int style = settings.palette + 2;
-        boolean winamp = settings.palette >= 3;
+        int palette = settings.palette;
         float x0All = -0.94f;
         float step = 1.88f / BARS;
         float baseY = -0.78f;
         float maxH = 1.72f;
         int vi = 0;
         for (int i = 0; i < BARS; i++) {
-            float h = Math.max((float) Math.pow(smooth[i], 0.85) * maxH, 0.012f);
+            float level = smooth[i];
+            float h = Math.max((float) Math.pow(level, 0.85) * maxH, 0.012f);
             float x0 = x0All + i * step + step * 0.09f;
             float x1 = x0All + (i + 1) * step - step * 0.09f;
-            float br;
-            float bg;
-            float bb;
-            float tr;
-            float tg;
-            float tb;
-            if (winamp) {
-                if (style == 8) {
-                    voiceprintColor(0f, barsBot);
-                    voiceprintColor(smooth[i], barsTop);
-                } else if (style == 9) {
-                    rampAt(CYANPINK_PALETTE, 0f, barsBot);
-                    rampAt(CYANPINK_PALETTE, smooth[i], barsTop);
-                } else if (style == 10) {
-                    rampAt(PULSEVIZ_PALETTE, 0f, barsBot);
-                    rampAt(PULSEVIZ_PALETTE, smooth[i], barsTop);
-                } else {
-                    winampBarsColor(style, 0f, smooth[i], barsBot);
-                    winampBarsColor(style, 1f, smooth[i], barsTop);
-                }
-                br = barsBot[0];
-                bg = barsBot[1];
-                bb = barsBot[2];
-                tr = barsTop[0];
-                tg = barsTop[1];
-                tb = barsTop[2];
+            // Color at the baseline, reused by the reflection.
+            if (palette == 5) {
+                // WINAMP SOLID: one flat color per bar by level.
+                winampBarsColor(7, 0f, level, barsBase);
+                vi = quad(vi, x0, baseY, x1, baseY + h,
+                        barsBase[0], barsBase[1], barsBase[2], 1f,
+                        barsBase[0], barsBase[1], barsBase[2], 1f);
             } else {
-                gradient(0f, barsBot);
-                gradient(smooth[i], barsTop);
-                br = barsBot[0];
-                bg = barsBot[1];
-                bb = barsBot[2];
-                tr = barsTop[0];
-                tg = barsTop[1];
-                tb = barsTop[2];
+                barColorAt(palette, 0f, 0f, level, barsBase);
+                // Segmented by absolute height: the color at a given
+                // height is the same for every bar (horizontal bands),
+                // instead of stretching each bar's own gradient.
+                int segs = 20;
+                for (int s = 0; s < segs; s++) {
+                    float t0 = s / (float) segs;
+                    float t1 = (s + 1) / (float) segs;
+                    barColorAt(palette, h * t0 / maxH, t0, level, barsBot);
+                    barColorAt(palette, h * t1 / maxH, t1, level, barsTop);
+                    vi = quad(vi, x0, baseY + h * t0, x1, baseY + h * t1,
+                            barsBot[0], barsBot[1], barsBot[2], 1f,
+                            barsTop[0], barsTop[1], barsTop[2], 1f);
+                }
             }
-            vi = quad(vi, x0, baseY, x1, baseY + h,
-                    br, bg, bb, 1f, tr, tg, tb, 1f);
-            float ra = 0.05f + smooth[i] * 0.25f;
-            vi = quad(vi, x0, baseY - h * 0.38f, x1, baseY,
-                    br, bg, bb, ra, tr, tg, tb, ra);
+            // Reflection: fixed depth below the baseline (bars were
+            // scaled up, their reflection must not grow with them),
+            // fading out toward the bottom edge.
+            float ra = 0.05f + level * 0.25f;
+            vi = quad(vi, x0, baseY - 0.22f, x1, baseY,
+                    barsBase[0], barsBase[1], barsBase[2], 0f,
+                    barsBase[0], barsBase[1], barsBase[2], ra);
             float py = baseY + (float) Math.pow(peaks[i], 0.85) * maxH;
             vi = quad(vi, x0, py, x1, py + 0.014f,
                     1f, 1f, 1f, 0.85f, 1f, 1f, 1f, 0.85f);
