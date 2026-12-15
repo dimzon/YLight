@@ -13,6 +13,14 @@ public final class DeepLinks {
     private static final Pattern VIDEO_ID = Pattern.compile(
             "(?:youtu\\.be/|[?&]v=|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})");
 
+    /** A bare video id: exactly 11 chars of [A-Za-z0-9_-]. */
+    private static final Pattern VIDEO_ID_EXACT = Pattern.compile("[A-Za-z0-9_-]{11}");
+
+    /** True when the text is exactly one bare video id (no prefix, no browse id). */
+    public static boolean isVideoId(String videoId) {
+        return videoId != null && VIDEO_ID_EXACT.matcher(videoId).matches();
+    }
+
     private DeepLinks() {
     }
 

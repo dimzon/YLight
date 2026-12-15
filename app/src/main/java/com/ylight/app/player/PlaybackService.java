@@ -38,6 +38,7 @@ import com.ylight.app.core.UserSettingsStore;
 import com.ylight.app.innertube.PlaybackTracking;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.TrackQueue;
 import com.ylight.app.sabr.SabrSession;
 
 import java.util.ArrayList;
@@ -126,7 +127,8 @@ public final class PlaybackService extends MediaSessionService {
             new SpectrumAudioProcessor();
     private final java.util.Set<String> evictedDownloads =
             java.util.Collections.synchronizedSet(new java.util.HashSet<>());
-    private final List<Track> queue = new ArrayList<Track>();
+    /** Logical queue; TrackQueue drops non-playable items at insertion. */
+    private final List<Track> queue = new TrackQueue();
     private int queueIndex = -1;
     /** Logical queue index of the player's first media item. */
     private int playerQueueOffset;
@@ -1027,7 +1029,7 @@ public final class PlaybackService extends MediaSessionService {
     /** Inserts a track right after the current one, keeping the queue. */
     public static void playNext(final Track track) {
         final PlaybackService svc = instance;
-        if (svc == null || track == null || track.videoId == null) {
+        if (svc == null || !TrackQueue.isPlayable(track)) {
             return;
         }
         svc.main.post(new Runnable() {
@@ -1063,7 +1065,7 @@ public final class PlaybackService extends MediaSessionService {
     /** Appends a track to the end of the queue. */
     public static void enqueue(final Track track) {
         final PlaybackService svc = instance;
-        if (svc == null || track == null || track.videoId == null) {
+        if (svc == null || !TrackQueue.isPlayable(track)) {
             return;
         }
         svc.main.post(new Runnable() {
@@ -1250,7 +1252,7 @@ public final class PlaybackService extends MediaSessionService {
             }
             List<Track> toInsert = new ArrayList<Track>();
             for (Track track : tracks) {
-                if (track == null || track.videoId == null
+                if (!TrackQueue.isPlayable(track)
                         || indexOf(track.videoId) >= 0) {
                     continue;
                 }
@@ -1304,7 +1306,7 @@ public final class PlaybackService extends MediaSessionService {
             }
             int added = 0;
             for (Track track : tracks) {
-                if (track == null || track.videoId == null
+                if (!TrackQueue.isPlayable(track)
                         || indexOf(track.videoId) >= 0) {
                     continue;
                 }
@@ -1764,12 +1766,16 @@ public final class PlaybackService extends MediaSessionService {
      */
     private int claimPlayback(List<Track> tracks, int startIndex) {
         final int generation = queueGeneration.incrementAndGet();
+        // TrackQueue drops garbage at insertion, so the raw start index
+        // must be remapped into sanitized coordinates before it is used.
+        int mapped = TrackQueue.mappedIndex(tracks, startIndex);
         synchronized (queue) {
             queue.clear();
             queue.addAll(tracks);
             queueVersion++;
-            queueIndex = startIndex;
-            playerQueueOffset = startIndex;
+            queueIndex = queue.isEmpty() ? -1
+                    : Math.min(mapped, queue.size() - 1);
+            playerQueueOffset = Math.max(0, queueIndex);
         }
         loadingItem = true;
         suppressAdvanceBriefly();
@@ -1818,9 +1824,28 @@ public final class PlaybackService extends MediaSessionService {
         if (tracks == null || tracks.isEmpty()) {
             return;
         }
-        if (startIndex < 0 || startIndex >= tracks.size()) {
-            startIndex = 0;
+        // Sanitize up front so the tapped track, the installed queue and
+        // every index below all speak sanitized coordinates; a garbage
+        // tapped item resolves to the next playable one instead of failing.
+        List<Track> clean = TrackQueue.sanitize(tracks);
+        if (clean.isEmpty()) {
+            // Claimed path already raised loadingItem/notifyChanged for a
+            // queue that turned out to be all garbage: reset like a failed
+            // resolve instead of leaving the UI in loading state.
+            if (claimedGeneration >= 0) {
+                final int gen = claimedGeneration;
+                main.post(() -> {
+                    if (gen == queueGeneration.get()) {
+                        loadingItem = false;
+                        notifyChanged();
+                    }
+                });
+            }
+            return;
         }
+        int mapped = TrackQueue.mappedIndex(tracks, startIndex);
+        tracks = clean;
+        startIndex = Math.max(0, Math.min(mapped, tracks.size() - 1));
         final int generation = claimedGeneration >= 0
                 ? claimedGeneration : queueGeneration.incrementAndGet();
         synchronized (queue) {
@@ -2472,12 +2497,24 @@ public final class PlaybackService extends MediaSessionService {
                             tracks.add(new Track(item.videoId, item.title, item.author,
                                     item.durationText, item.thumbnailUrl));
                         }
+                        // A queue persisted before the TrackQueue invariant
+                        // (or by any other writer) may hold garbage ids:
+                        // restore only playable items and remap the index.
+                        final List<Track> clean = TrackQueue.sanitize(tracks);
+                        if (clean.isEmpty()) {
+                            // Persist the cleaned state so the garbage
+                            // does not resurrect on the next start.
+                            savePlaybackState(true);
+                            return;
+                        }
                         final int current;
                         synchronized (queue) {
                             queue.clear();
-                            queue.addAll(tracks);
-                            current = Math.max(0,
-                                    Math.min(snapshot.currentIndex, tracks.size() - 1));
+                            queue.addAll(clean);
+                            current = Math.max(0, Math.min(
+                                    TrackQueue.mappedIndex(tracks,
+                                            snapshot.currentIndex),
+                                    clean.size() - 1));
                             queueIndex = current;
                             playerQueueOffset = current;
                             queueVersion++;
