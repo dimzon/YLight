@@ -1749,24 +1749,37 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         float step = 1.88f / BARS;
         float baseY = -0.78f;
         float maxH = 1.72f;
+        // Reflection: the bars mirrored across the baseline,
+        // compressed vertically by this factor and uniformly
+        // darkened (same multiplier on every reflected segment).
+        final float reflectionScale = 4f;
+        final float reflectionDarken = 0.35f;
+        final float reflectionAlpha = 0.5f;
         int vi = 0;
         for (int i = 0; i < BARS; i++) {
             float level = smooth[i];
             float h = Math.max((float) Math.pow(level, 0.85) * maxH, 0.012f);
             float x0 = x0All + i * step + step * 0.09f;
             float x1 = x0All + (i + 1) * step - step * 0.09f;
-            // Color at the baseline, reused by the reflection.
             if (palette == 5) {
                 // WINAMP SOLID: one flat color per bar by level.
                 winampBarsColor(7, 0f, level, barsBase);
                 vi = quad(vi, x0, baseY, x1, baseY + h,
                         barsBase[0], barsBase[1], barsBase[2], 1f,
                         barsBase[0], barsBase[1], barsBase[2], 1f);
+                vi = quad(vi, x0, baseY - h / reflectionScale, x1, baseY,
+                        barsBase[0] * reflectionDarken,
+                        barsBase[1] * reflectionDarken,
+                        barsBase[2] * reflectionDarken, reflectionAlpha,
+                        barsBase[0] * reflectionDarken,
+                        barsBase[1] * reflectionDarken,
+                        barsBase[2] * reflectionDarken, reflectionAlpha);
             } else {
-                barColorAt(palette, 0f, 0f, level, barsBase);
                 // Segmented by absolute height: the color at a given
                 // height is the same for every bar (horizontal bands),
-                // instead of stretching each bar's own gradient.
+                // instead of stretching each bar's own gradient. Each
+                // segment is emitted twice: once in the bar and once
+                // mirrored below the baseline, compressed and darkened.
                 int segs = 20;
                 for (int s = 0; s < segs; s++) {
                     float t0 = s / (float) segs;
@@ -1776,15 +1789,16 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     vi = quad(vi, x0, baseY + h * t0, x1, baseY + h * t1,
                             barsBot[0], barsBot[1], barsBot[2], 1f,
                             barsTop[0], barsTop[1], barsTop[2], 1f);
+                    vi = quad(vi, x0, baseY - h * t1 / reflectionScale,
+                            x1, baseY - h * t0 / reflectionScale,
+                            barsTop[0] * reflectionDarken,
+                            barsTop[1] * reflectionDarken,
+                            barsTop[2] * reflectionDarken, reflectionAlpha,
+                            barsBot[0] * reflectionDarken,
+                            barsBot[1] * reflectionDarken,
+                            barsBot[2] * reflectionDarken, reflectionAlpha);
                 }
             }
-            // Reflection: fixed depth below the baseline (bars were
-            // scaled up, their reflection must not grow with them),
-            // fading out toward the bottom edge.
-            float ra = 0.05f + level * 0.25f;
-            vi = quad(vi, x0, baseY - 0.22f, x1, baseY,
-                    barsBase[0], barsBase[1], barsBase[2], 0f,
-                    barsBase[0], barsBase[1], barsBase[2], ra);
             float py = baseY + (float) Math.pow(peaks[i], 0.85) * maxH;
             vi = quad(vi, x0, py, x1, py + 0.014f,
                     1f, 1f, 1f, 0.85f, 1f, 1f, 1f, 0.85f);
