@@ -1,7 +1,7 @@
 package com.ylight.app.player;
 
 import android.app.Activity;
-import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,18 +14,25 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.ylight.app.R;
 import com.ylight.app.Themes;
 
 /**
- * Fullscreen OpenGL audio visualizer with switchable views
- * (bars, spectrum curve, spectrogram, waterfall, oscilloscope,
- * VU meters) and color themes. Data comes from SpectrumSource
- * (PCM tap in the playback sink, HAL Visualizer as fallback).
- * Tap anywhere outside the side buttons to leave.
+ * Fullscreen OpenGL audio visualizer with OSD controls. The screen
+ * starts clean (artwork title only): tapping it shows two icon
+ * buttons - visualizer settings and exit fullscreen. The settings
+ * icon opens the OSD panel with the visualizer list plus only the
+ * options the current visualizer supports (global accent palette,
+ * classic Winamp style, bloom). Tap again outside the panel, the
+ * "close visualizer settings" button, or Back dismisses OSD layers
+ * one by one; Back on the clean screen leaves the visualizer.
+ * Data comes from SpectrumSource (PCM tap in the playback sink, HAL
+ * Visualizer as fallback).
  */
 public final class VisualizerActivity extends Activity
         implements PlaybackService.Listener {
@@ -42,8 +49,12 @@ public final class VisualizerActivity extends Activity
             main.postDelayed(this, spectrumRenderer.isIdle() ? 250 : 16);
         }
     };
+
+    private LinearLayout iconBar;
+    private ScrollView settingsPanel;
     private TextView[] modeButtons;
-    private TextView themeButton;
+    private TextView paletteButton;
+    private TextView styleButton;
     private TextView bloomButton;
 
     @Override
@@ -74,7 +85,7 @@ public final class VisualizerActivity extends Activity
         glView.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         glView.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                finish();
+                onScreenTap();
                 return true;
             }
             return false;
@@ -95,37 +106,64 @@ public final class VisualizerActivity extends Activity
         titleView.setGravity(Gravity.CENTER);
         root.addView(titleView, titleLp);
 
-        LinearLayout modes = new LinearLayout(this);
-        modes.setOrientation(LinearLayout.VERTICAL);
-        modes.setGravity(Gravity.CENTER_VERTICAL);
+        // Two-icon OSD bar, hidden until the screen is tapped.
+        iconBar = new LinearLayout(this);
+        iconBar.setOrientation(LinearLayout.HORIZONTAL);
+        ImageView settingsIcon = iconButton(R.drawable.ic_tab_settings,
+                R.string.viz_settings, v -> showSettings());
+        LinearLayout.LayoutParams settingsIconLp =
+                new LinearLayout.LayoutParams(dp(48), dp(48));
+        settingsIconLp.setMargins(0, 0, dp(8), 0);
+        iconBar.addView(settingsIcon, settingsIconLp);
+        ImageView exitIcon = iconButton(R.drawable.ic_fullscreen_exit,
+                R.string.viz_exit_fullscreen, v -> finish());
+        iconBar.addView(exitIcon,
+                new LinearLayout.LayoutParams(dp(48), dp(48)));
+        FrameLayout.LayoutParams iconBarLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.END);
+        iconBarLp.setMargins(0, dp(12), dp(12), 0);
+        iconBar.setVisibility(View.GONE);
+        root.addView(iconBar, iconBarLp);
+
+        // Settings OSD: visualizer list plus the options supported
+        // by the current visualizer. Hidden until opened.
+        LinearLayout panelBox = new LinearLayout(this);
+        panelBox.setOrientation(LinearLayout.VERTICAL);
+        panelBox.setPadding(dp(10), dp(10), dp(10), dp(10));
+        panelBox.setBackgroundColor(0xCC050505);
         VizMode[] modesList = VizMode.values();
         modeButtons = new TextView[modesList.length];
         for (VizMode modeDef : modesList) {
             TextView b = modeButton(getString(modeDef.labelRes));
             b.setOnClickListener(v -> selectMode(modeDef));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, 0, dp(6));
-            modes.addView(b, lp);
+            LinearLayout.LayoutParams lp = panelButtonLp();
+            lp.bottomMargin = dp(6);
+            panelBox.addView(b, lp);
             modeButtons[modeDef.id] = b;
         }
-        themeButton = modeButton(themeLabel());
-        themeButton.setOnClickListener(v -> {
+        paletteButton = modeButton(paletteLabel());
+        paletteButton.setOnClickListener(v -> {
+            VizSettings settings = spectrumRenderer.settings();
+            int count = SpectrumRenderer.PALETTE_NAMES.length;
+            settings.setPalette((settings.palette + 1) % count);
+            updateSettingsPanel();
+            glView.requestRender();
+        });
+        panelBox.addView(paletteButton, panelButtonLp());
+        styleButton = modeButton(styleLabel());
+        styleButton.setOnClickListener(v -> {
             VizSettings settings = spectrumRenderer.settings();
             VizMode current = VizMode.byId(settings.mode);
             if (current.hasStyles()) {
                 settings.setStyleOf(current,
                         (settings.styleOf(current) + 1) % current.styleCount());
             }
-            themeButton.setText(themeLabel());
+            updateSettingsPanel();
             glView.requestRender();
         });
-        LinearLayout.LayoutParams themeLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        themeLp.setMargins(0, dp(10), 0, 0);
-        modes.addView(themeButton, themeLp);
+        panelBox.addView(styleButton, panelButtonLp());
         bloomButton = modeButton(bloomLabel());
         bloomButton.setOnClickListener(v -> {
             VizSettings settings = spectrumRenderer.settings();
@@ -133,34 +171,83 @@ public final class VisualizerActivity extends Activity
             bloomButton.setText(bloomLabel());
             glView.requestRender();
         });
-        LinearLayout.LayoutParams bloomLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        bloomLp.setMargins(0, dp(6), 0, 0);
-        modes.addView(bloomButton, bloomLp);
-        FrameLayout.LayoutParams modesLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_VERTICAL | Gravity.END);
-        modesLp.setMargins(0, 0, dp(10), 0);
-        root.addView(modes, modesLp);
+        panelBox.addView(bloomButton, panelButtonLp());
+        TextView closeButton = modeButton(
+                getString(R.string.viz_close_settings));
+        closeButton.setTextColor(Themes.accentColor(this));
+        closeButton.setOnClickListener(v -> closeSettings());
+        LinearLayout.LayoutParams closeLp = panelButtonLp();
+        closeLp.topMargin = dp(10);
+        panelBox.addView(closeButton, closeLp);
 
-        TextView hint = new TextView(this);
-        hint.setText(R.string.player_visualizer_hint);
-        hint.setTextColor(0xB3FFFFFF);
-        hint.setTextSize(12);
-        hint.setShadowLayer(4, 0, 1, 0xFF000000);
-        FrameLayout.LayoutParams hintLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        hintLp.setMargins(0, 0, 0, dp(22));
-        root.addView(hint, hintLp);
+        settingsPanel = new ScrollView(this);
+        settingsPanel.setVerticalScrollBarEnabled(false);
+        settingsPanel.addView(panelBox);
+        FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(
+                dp(210), FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.END);
+        settingsPanel.setVisibility(View.GONE);
+        root.addView(settingsPanel, panelLp);
 
         setContentView(root);
         hideSystemBars();
         refreshTitle();
         updateModeButtons();
+        updateSettingsPanel();
+    }
+
+    private LinearLayout.LayoutParams panelButtonLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        return lp;
+    }
+
+    private ImageView iconButton(int drawableRes, int descriptionRes,
+                                 View.OnClickListener listener) {
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(drawableRes);
+        icon.setContentDescription(getString(descriptionRes));
+        icon.setPadding(dp(11), dp(11), dp(11), dp(11));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(0x66000000);
+        icon.setBackground(bg);
+        icon.setOnClickListener(listener);
+        return icon;
+    }
+
+    private void onScreenTap() {
+        if (settingsPanel.getVisibility() == View.VISIBLE) {
+            closeSettings();
+        } else if (iconBar.getVisibility() == View.VISIBLE) {
+            iconBar.setVisibility(View.GONE);
+        } else {
+            iconBar.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void showSettings() {
+        updateSettingsPanel();
+        iconBar.setVisibility(View.GONE);
+        settingsPanel.setVisibility(View.VISIBLE);
+    }
+
+    private void closeSettings() {
+        settingsPanel.setVisibility(View.GONE);
+        iconBar.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (settingsPanel.getVisibility() == View.VISIBLE) {
+            closeSettings();
+        } else if (iconBar.getVisibility() == View.VISIBLE) {
+            iconBar.setVisibility(View.GONE);
+        } else {
+            super.onBackPressed();
+        }
     }
 
     private TextView modeButton(String text) {
@@ -179,17 +266,37 @@ public final class VisualizerActivity extends Activity
                 ? R.string.viz_bloom_on : R.string.viz_bloom_off);
     }
 
-    private String themeLabel() {
+    private String paletteLabel() {
+        VizSettings settings = spectrumRenderer.settings();
+        int palette = Math.max(0, Math.min(
+                SpectrumRenderer.PALETTE_NAMES.length - 1, settings.palette));
+        return getString(R.string.viz_palette) + ": "
+                + SpectrumRenderer.PALETTE_NAMES[palette];
+    }
+
+    private String styleLabel() {
         VizSettings settings = spectrumRenderer.settings();
         VizMode current = VizMode.byId(settings.mode);
         return getString(R.string.viz_classic_style) + ": "
                 + current.styleName(settings.styleOf(current));
     }
 
+    /** Shows only the options the current visualizer supports. */
+    private void updateSettingsPanel() {
+        VizMode current = VizMode.byId(spectrumRenderer.settings().mode);
+        paletteButton.setText(paletteLabel());
+        paletteButton.setVisibility(current.supportsPalette()
+                ? View.VISIBLE : View.GONE);
+        styleButton.setText(styleLabel());
+        styleButton.setVisibility(current.hasStyles()
+                ? View.VISIBLE : View.GONE);
+        bloomButton.setText(bloomLabel());
+    }
+
     private void selectMode(VizMode modeDef) {
         spectrumRenderer.settings().setMode(modeDef.id);
-        themeButton.setText(themeLabel());
         updateModeButtons();
+        updateSettingsPanel();
         glView.requestRender();
     }
 
@@ -245,6 +352,10 @@ public final class VisualizerActivity extends Activity
         super.onResume();
         glView.onResume();
         hideSystemBars();
+        // App theme/accent may have changed while paused: the
+        // accent-derived palette regenerates from the new accent.
+        spectrumRenderer.setAccent(Themes.accentColor(this));
+        updateModeButtons();
         spectrumSource.ensure();
         main.post(renderTick);
     }

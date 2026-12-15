@@ -29,6 +29,7 @@ public final class AppWiring {
     private static final String KEY_VIZ_OVERLAY = "viz_overlay_enabled";
     private static final String KEY_VIZ_MODE = "viz_mode";
     private static final String KEY_VIZ_BLOOM = "viz_bloom";
+    private static final String KEY_VIZ_PALETTE = "viz_palette";
     private static final String KEY_VIZ_THEME = "viz_theme";
     private static final String KEY_VIZ_CLASSIC_STYLE = "viz_classic_style";
     private static final String KEY_VIZ_STYLES = "viz_styles";
@@ -586,6 +587,8 @@ public final class AppWiring {
                             styles);
             created.bloom = settings == null
                     || settings.getBoolean(KEY_VIZ_BLOOM, true);
+            created.setPalette(settings == null ? 0
+                    : settings.getInt(KEY_VIZ_PALETTE, 0));
             created.setListener(changed -> {
                 if (settings != null) {
                     StringBuilder joined = new StringBuilder();
@@ -600,6 +603,7 @@ public final class AppWiring {
                             .putInt(KEY_VIZ_MODE, changed.mode)
                             .putString(KEY_VIZ_STYLES, joined.toString())
                             .putBoolean(KEY_VIZ_BLOOM, changed.bloom)
+                            .putInt(KEY_VIZ_PALETTE, changed.palette)
                             .apply();
                 }
             });

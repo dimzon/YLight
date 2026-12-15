@@ -91,6 +91,10 @@
     <string name="viz_bloom_on">Блум: ВКЛ</string>
     <string name="viz_bloom_off">Блум: ВЫКЛ</string>
     <string name="viz_classic_style">Стиль</string>
+    <string name="viz_palette">Палитра</string>
+    <string name="viz_settings">Настройки визуализатора</string>
+    <string name="viz_exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="viz_close_settings">Закрыть настройки визуализатора</string>
     <string name="player_drag_handle">Перетащить для сортировки</string>
     <string name="player_info_bitrate">Битрейт: %1$s</string>
     <string name="player_info_codec">Кодек: %1$s</string>

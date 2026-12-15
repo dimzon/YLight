@@ -91,6 +91,10 @@
     <string name="viz_bloom_on">Bloom: ON</string>
     <string name="viz_bloom_off">Bloom: OFF</string>
     <string name="viz_classic_style">Style</string>
+    <string name="viz_palette">Palette</string>
+    <string name="viz_settings">Visualizer settings</string>
+    <string name="viz_exit_fullscreen">Exit fullscreen</string>
+    <string name="viz_close_settings">Close visualizer settings</string>
     <string name="player_drag_handle">Drag to reorder</string>
     <string name="player_info_bitrate">Bitrate: %1$s</string>
     <string name="player_info_codec">Codec: %1$s</string>

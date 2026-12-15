@@ -520,6 +520,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
 
     private void refresh() {
         int accent = Themes.accentColor(this);
+        if (vizRenderer != null) {
+            vizRenderer.setAccent(accent);
+        }
         int icon = getColor(R.color.player_icon);
         seekBar.setProgressTintList(ColorStateList.valueOf(accent));
         seekBar.setThumbTintList(ColorStateList.valueOf(accent));

@@ -3,13 +3,14 @@ package com.ylight.app.player;
 import java.util.Arrays;
 
 /**
- * Shared visualizer state: the active mode plus one style slot per mode.
- * Style parameters belong to the individual visualizers (a theme for the
- * themed views, a coloring style for the Winamp ones), so they are stored
- * per mode id, never as one global theme/style. The single instance owned
- * by AppWiring is handed to every SpectrumRenderer (fullscreen activity
- * and player overlay), so changes apply in both surfaces at once.
- * Persistence is AppWiring's job via {@link Listener}.
+ * Shared visualizer state: the active mode, ONE global palette variant
+ * (accent-derived in the renderer, shared by every palette-supporting
+ * mode; switching modes never resets it), and one style slot per mode
+ * used only by modes with their own styles (the classic Winamp views).
+ * The single instance owned by AppWiring is handed to every
+ * SpectrumRenderer (fullscreen activity and player overlay), so changes
+ * apply in both surfaces at once. Persistence is AppWiring's job via
+ * {@link Listener}.
  */
 public final class VizSettings {
 
@@ -27,6 +28,27 @@ public final class VizSettings {
             bloom = value;
             notifyChanged();
         }
+    }
+
+    /**
+     * Global palette variant index (see SpectrumRenderer.PALETTE_NAMES).
+     * Generated from the current accent color in the renderer, so it
+     * follows app theme changes automatically; shared by all
+     * palette-supporting modes.
+     */
+    public volatile int palette;
+
+    public void setPalette(int value) {
+        int clamped = clampPalette(value);
+        if (clamped != palette) {
+            palette = clamped;
+            notifyChanged();
+        }
+    }
+
+    private static int clampPalette(int value) {
+        int count = SpectrumRenderer.PALETTE_NAMES.length;
+        return Math.max(0, Math.min(count - 1, value));
     }
 
     private final int[] styles;

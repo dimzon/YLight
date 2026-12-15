@@ -7,107 +7,34 @@ import java.util.function.Consumer;
 /**
  * Registry of visualizer views. Adding a view means: one new constant
  * here (next free id; ids are persisted, never renumber existing ones),
- * one draw method on SpectrumRenderer, one string resource. The
- * fullscreen activity builds its mode buttons from values(), and every
- * renderer dispatches through byId(), so a new mode attaches everywhere
- * (fullscreen, overlay, persisted settings) from this one place.
+ * one draw method on SpectrumRenderer, one string resource.
+ *
+ * <p>Palette support: most modes color through the single global
+ * accent-derived palette (VizSettings.palette) and report
+ * {@link #supportsPalette()} (the default). The classic Winamp views
+ * keep their own styles and reference palette instead, the Tiny views
+ * have fixed colors, and AVS/MilkDrop take colors from their presets;
+ * those override supportsPalette() to false and get no palette option
+ * in the OSD. Only the classic views use the per-mode style slots
+ * (styleCount/styleName); every other mode reports zero styles.</p>
  */
 public enum VizMode {
-    BARS(0, R.string.viz_mode_bars, SpectrumRenderer::drawBars) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    FLAME(1, R.string.viz_mode_flame, SpectrumRenderer::drawFlame) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.FLAME_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.FLAME_STYLE_NAMES[index];
-        }
-    },
-    CURVE(2, R.string.viz_mode_spectrum, SpectrumRenderer::drawCurve) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    SPECTRO(3, R.string.viz_mode_spectro, SpectrumRenderer::drawSpectro) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    WATERFALL(4, R.string.viz_mode_waterfall, SpectrumRenderer::drawWaterfall) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    WAVEFORM(5, R.string.viz_mode_waveform, SpectrumRenderer::drawWaveform) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    VU(6, R.string.viz_mode_vu, SpectrumRenderer::drawVu) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
+    BARS(0, R.string.viz_mode_bars, SpectrumRenderer::drawBars),
+    FLAME(1, R.string.viz_mode_flame, SpectrumRenderer::drawFlame),
+    CURVE(2, R.string.viz_mode_spectrum, SpectrumRenderer::drawCurve),
+    SPECTRO(3, R.string.viz_mode_spectro, SpectrumRenderer::drawSpectro),
+    WATERFALL(4, R.string.viz_mode_waterfall, SpectrumRenderer::drawWaterfall),
+    WAVEFORM(5, R.string.viz_mode_waveform, SpectrumRenderer::drawWaveform),
+    VU(6, R.string.viz_mode_vu, SpectrumRenderer::drawVu),
     WINAMP_SPEC(7, R.string.viz_mode_winamp_spec, SpectrumRenderer::drawWinampSpec) {
         @Override
         public boolean isClassic() {
             return true;
+        }
+
+        @Override
+        public boolean supportsPalette() {
+            return false;
         }
 
         @Override
@@ -129,6 +56,11 @@ public enum VizMode {
         }
 
         @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+
+        @Override
         public int styleCount() {
             return SpectrumRenderer.CLASSIC_SCOPE_STYLE_NAMES.length;
         }
@@ -142,204 +74,40 @@ public enum VizMode {
     },
     TINYPRINT(9, R.string.viz_mode_tinyprint, SpectrumRenderer::drawTinyPrint) {
         @Override
-        public int styleCount() {
-            return 1;
-        }
-
-        @Override
-        public String styleName(int style) {
-            return "VOICEPRINT";
+        public boolean supportsPalette() {
+            return false;
         }
     },
     TINYCOMBO(10, R.string.viz_mode_tinycombo, SpectrumRenderer::drawTinyCombo) {
         @Override
-        public int styleCount() {
-            return 1;
-        }
-
-        @Override
-        public String styleName(int style) {
-            return "ANALYZER+SCOPE";
+        public boolean supportsPalette() {
+            return false;
         }
     },
     AVS(11, R.string.viz_mode_avs, SpectrumRenderer::drawAvs) {
         @Override
-        public int styleCount() {
-            return 1;
-        }
-
-        @Override
-        public String styleName(int style) {
-            return "AUTO";
+        public boolean supportsPalette() {
+            return false;
         }
     },
     MILK(12, R.string.viz_mode_milk, SpectrumRenderer::drawMilk) {
         @Override
-        public int styleCount() {
-            return 1;
-        }
-
-        @Override
-        public String styleName(int style) {
-            return "AUTO";
+        public boolean supportsPalette() {
+            return false;
         }
     },
-    VECTOR(13, R.string.viz_mode_vector, SpectrumRenderer::drawVector) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    FEEDBACK(14, R.string.viz_mode_feedback, SpectrumRenderer::drawFeedback) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    TERRAIN(15, R.string.viz_mode_terrain, SpectrumRenderer::drawTerrain) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    FLYOVER(16, R.string.viz_mode_flyover, SpectrumRenderer::drawFlyover) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    DIFFUSION(17, R.string.viz_mode_diffusion, SpectrumRenderer::drawDiffusion) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    AURORA(18, R.string.viz_mode_aurora, SpectrumRenderer::drawAurora) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    ORB(19, R.string.viz_mode_orb, SpectrumRenderer::drawOrb) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    HELIX(20, R.string.viz_mode_helix, SpectrumRenderer::drawHelix) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    SPIRAL(21, R.string.viz_mode_spiral, SpectrumRenderer::drawSpiral) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    WARP(22, R.string.viz_mode_warp, SpectrumRenderer::drawWarp) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    BULB(23, R.string.viz_mode_bulb, SpectrumRenderer::drawBulb) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    },
-    JULIA(24, R.string.viz_mode_julia, SpectrumRenderer::drawJulia) {
-        @Override
-        public int styleCount() {
-            return SpectrumRenderer.BARS_STYLE_NAMES.length;
-        }
-
-        @Override
-        public String styleName(int style) {
-            int count = styleCount();
-            int index = ((style % count) + count) % count;
-            return SpectrumRenderer.BARS_STYLE_NAMES[index];
-        }
-    };
+    VECTOR(13, R.string.viz_mode_vector, SpectrumRenderer::drawVector),
+    FEEDBACK(14, R.string.viz_mode_feedback, SpectrumRenderer::drawFeedback),
+    TERRAIN(15, R.string.viz_mode_terrain, SpectrumRenderer::drawTerrain),
+    FLYOVER(16, R.string.viz_mode_flyover, SpectrumRenderer::drawFlyover),
+    DIFFUSION(17, R.string.viz_mode_diffusion, SpectrumRenderer::drawDiffusion),
+    AURORA(18, R.string.viz_mode_aurora, SpectrumRenderer::drawAurora),
+    ORB(19, R.string.viz_mode_orb, SpectrumRenderer::drawOrb),
+    HELIX(20, R.string.viz_mode_helix, SpectrumRenderer::drawHelix),
+    SPIRAL(21, R.string.viz_mode_spiral, SpectrumRenderer::drawSpiral),
+    WARP(22, R.string.viz_mode_warp, SpectrumRenderer::drawWarp),
+    BULB(23, R.string.viz_mode_bulb, SpectrumRenderer::drawBulb),
+    JULIA(24, R.string.viz_mode_julia, SpectrumRenderer::drawJulia);
 
     public final int id;
     public final int labelRes;
@@ -360,8 +128,14 @@ public enum VizMode {
         return false;
     }
 
+    /** True when the mode colors through the global accent palette. */
+    public boolean supportsPalette() {
+        return true;
+    }
+
+    /** Per-mode own styles; only the classic views have any. */
     public int styleCount() {
-        return SpectrumRenderer.THEME_NAMES.length;
+        return 0;
     }
 
     public boolean hasStyles() {
@@ -369,9 +143,8 @@ public enum VizMode {
     }
 
     public String styleName(int style) {
-        int count = styleCount();
-        int index = ((style % count) + count) % count;
-        return SpectrumRenderer.THEME_NAMES[index];
+        // Only modes with own styles (the classic views) override this.
+        return "";
     }
 
     public static VizMode byId(int id) {
