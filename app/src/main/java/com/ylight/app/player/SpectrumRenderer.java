@@ -1753,7 +1753,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         // compressed vertically by this factor and uniformly
         // darkened (same multiplier on every reflected segment).
         final float reflectionScale = 4f;
-        final float reflectionDarken = 0.35f;
+        final float reflectionDarken = 0.5f;
         final float reflectionAlpha = 0.5f;
         int vi = 0;
         for (int i = 0; i < BARS; i++) {
