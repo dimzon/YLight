@@ -443,7 +443,11 @@ public final class PlaybackService extends MediaSessionService {
             }
             return;
         }
-        startQueueAsync(svc, tracks, 0, false, -1);
+        // Claim on main like every other play entry point, so the tap gets
+        // instant UI feedback (queue swap + loading) instead of silence
+        // until the background resolve installs the first media item.
+        final int generation = isOnMainThread() ? svc.claimPlayback(tracks, 0) : -1;
+        startQueueAsync(svc, tracks, 0, false, generation);
     }
 
     /**
@@ -634,17 +638,49 @@ public final class PlaybackService extends MediaSessionService {
 
     public static String currentTitle() {
         PlaybackService svc = instance;
-        if (svc == null || svc.player == null) {
+        if (svc == null) {
             return null;
         }
-        MediaItem item = svc.player.getCurrentMediaItem();
-        return item == null || item.mediaMetadata == null
-                ? null : String.valueOf(item.mediaMetadata.title);
+        if (svc.player != null) {
+            MediaItem item = svc.player.getCurrentMediaItem();
+            if (item != null && item.mediaMetadata != null
+                    && item.mediaMetadata.title != null) {
+                return String.valueOf(item.mediaMetadata.title);
+            }
+        }
+        // No media item yet (a tap claim cleared the player and the first
+        // track is still resolving): fall back to the logical queue so the
+        // UI can react instantly instead of hiding the mini-player until
+        // the resolved item lands.
+        Track current = currentTrack();
+        if (current == null) {
+            return null;
+        }
+        return current.title != null ? current.title : current.videoId;
+    }
+
+    /** True while the first segment is still loading and playback is wanted. */
+    public static boolean isBuffering() {
+        PlaybackService svc = instance;
+        return svc != null && svc.player != null && svc.player.getPlayWhenReady()
+                && svc.player.getPlaybackState() == Player.STATE_BUFFERING;
     }
 
     public static void togglePlayPause() {
         PlaybackService svc = instance;
         if (svc == null || svc.player == null) {
+            return;
+        }
+        if (svc.loadingItem) {
+            // Stop while the first track is still resolving: invalidating
+            // the generation drops the pending start when its resolve
+            // lands, instead of the track starting right after the user
+            // paused. The queue stays claimed, so pressing play again
+            // re-resolves the same track (see the STATE_IDLE branch).
+            svc.queueGeneration.incrementAndGet();
+            svc.loadingItem = false;
+            svc.player.pause();
+            notifyChanged();
             return;
         }
         if (svc.player.getPlayerError() != null) {
@@ -654,6 +690,14 @@ public final class PlaybackService extends MediaSessionService {
             return;
         }
         if (svc.player.getPlaybackState() == Player.STATE_IDLE) {
+            if (svc.player.getMediaItemCount() == 0 && svc.queueIndex >= 0) {
+                // Nothing in the timeline (a load the user stopped, or a
+                // claim that never resolved): play() would be a no-op,
+                // re-resolve the claimed track instead. With items present
+                // (after stop()) prepare+play below is correct.
+                playAtQueueIndex(svc.queueIndex);
+                return;
+            }
             // After stop() (e.g. media-button stop) play() alone is a no-op:
             // the source must be re-prepared first.
             svc.player.prepare();
@@ -1848,6 +1892,7 @@ public final class PlaybackService extends MediaSessionService {
         startIndex = Math.max(0, Math.min(mapped, tracks.size() - 1));
         final int generation = claimedGeneration >= 0
                 ? claimedGeneration : queueGeneration.incrementAndGet();
+        boolean installedFresh = false;
         synchronized (queue) {
             if (generation != queueGeneration.get()) {
                 return; // superseded before this start began
@@ -1870,10 +1915,25 @@ public final class PlaybackService extends MediaSessionService {
             if (!alreadyInstalled) {
                 queue.clear();
                 queue.addAll(tracks);
+                // Point the logical current track at the tapped item right
+                // away: without a preceding claim (off-main entry points)
+                // queueIndex still named the previous track, so the UI
+                // showed the old title (or nothing) for the whole resolve.
+                queueIndex = Math.min(startIndex, queue.size() - 1);
+                installedFresh = true;
                 if (claimedGeneration < 0) {
                     queueVersion++;
                 }
             }
+        }
+        if (installedFresh && claimedGeneration < 0) {
+            // Unclaimed installs happen on this background thread; listeners
+            // must be notified on main (PlayerActivity refreshes views).
+            main.post(() -> {
+                if (generation == queueGeneration.get()) {
+                    notifyChanged();
+                }
+            });
         }
         final int start = startIndex;
         Track first = tracks.get(start);

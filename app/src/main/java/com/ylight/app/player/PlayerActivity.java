@@ -189,6 +189,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             @Override
             public void onClick(View v) {
                 PlaybackService.setShuffleEnabled(!PlaybackService.isShuffleEnabled());
+                android.widget.Toast.makeText(PlayerActivity.this,
+                        PlaybackService.isShuffleEnabled()
+                                ? R.string.shuffle_on : R.string.shuffle_off,
+                        android.widget.Toast.LENGTH_SHORT).show();
                 refresh();
             }
         });
@@ -537,16 +541,16 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         if (!lastLiked && !lastDisliked) {
             nowLiked = actions.toggleLike(track);
             nowDisliked = false;
-            toast = R.string.action_like;
+            toast = R.string.player_like_liked;
         } else if (lastLiked) {
             nowLiked = false;
             nowDisliked = actions.toggleDislike(track);
-            toast = R.string.action_dislike;
+            toast = R.string.player_like_disliked;
         } else {
             actions.toggleDislike(track);
             nowLiked = false;
             nowDisliked = false;
-            toast = R.string.action_remove_dislike;
+            toast = R.string.player_like_none;
         }
         lastLikeVideoId = track.videoId;
         lastLiked = nowLiked;
@@ -623,7 +627,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 : R.drawable.ic_repeat_off);
         tint(repeat, repeatMode == Player.REPEAT_MODE_OFF ? icon : accent);
         updateLikeButton(track, accent, icon);
-        toggle.setImageResource(PlaybackService.isPlaying() || PlaybackService.isLoadingItem()
+        toggle.setImageResource(PlaybackService.isPlaying()
+                || PlaybackService.isLoadingItem() || PlaybackService.isBuffering()
                 ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
         speedView.setText(PlaybackService.playbackSpeed() + "x");
         sleepView.setText(sleepMinutes > 0

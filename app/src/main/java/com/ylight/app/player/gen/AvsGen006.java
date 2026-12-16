@@ -128,6 +128,7 @@ m.put("Community Picks/NemoOrange vs el-vis - dreamtime2.avs|F2.32|3", new P119(
 m.put("Community Picks/NemoOrange vs el-vis - dreamtime2.avs|F2.33|0", new P120());
 m.put("Community Picks/NemoOrange vs el-vis - dreamtime2.avs|F2.33|1", new P121());
 m.put("Community Picks/NemoOrange vs el-vis - dreamtime2.avs|F2.33|2", new P122());
+m.put("Community Picks/NemoOrange vs el-vis - dreamtime2.avs|F5.0|0", new P123());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;
@@ -3171,6 +3172,21 @@ EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", ((((_t1 = (100.0f))
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((_t2 = (400.0f)) != 0f ? ((EelRuntime.rand(ctx, 10.0f))) / _t2 : 0f))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", ((_t3 = (400.0f)) != 0f ? ((EelRuntime.rand(ctx, 10.0f))) / _t3 : 0f))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", ((_t4 = (400.0f)) != 0f ? ((EelRuntime.rand(ctx, 10.0f))) / _t4 : 0f))));
+}
+}
+public static final class P123 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+private int _s1;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("r");
+_s1 = ctx.slotFor("d");
+}
+float _t0;
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", (((ctx.values[_s0])) + (((_t0 = (3.0f)) != 0f ? (3.14f) / _t0 : 0f))))));
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", ((((float) Math.sin((((ctx.values[_s1])) * (1.8f))))) * (0.5f)))));
 }
 }
 }

@@ -8,6 +8,7 @@ public static void register(Map<String, Eel.Program> m) {
 m.put("Community Picks/Degnic - Fury (extreme remix) by fsk.avs|F2|0", new P0());
 m.put("Community Picks/Degnic - Fury (extreme remix) by fsk.avs|F2|1", new P1());
 m.put("Community Picks/Degnic - Fury (extreme remix) by fsk.avs|F2|2", new P2());
+m.put("Community Picks/Degnic - Fury (extreme remix) by fsk.avs|F5.1|0", new P3());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;
@@ -112,6 +113,17 @@ EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s1, "=", ((_t1 = (100.0f)) !
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s2, "=", ((_t2 = (4.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 1.0f, 0.0f))) / _t2 : 0f))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s3, "=", ((_t3 = (3.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 0.5f, 0.0f))) / _t3 : 0f))));
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s4, "=", ((_t4 = (8.0f)) != 0f ? ((EelRuntime.visBandAvg(ctx.wave, 0.0f, 0.0f))) / _t4 : 0f))));
+}
+}
+public static final class P3 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("d");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", (((ctx.values[_s0])) * (0.95f)))));
 }
 }
 }

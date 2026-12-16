@@ -67,14 +67,18 @@ public final class EelRuntime {
         }
         int bc = (int) (band * 576f);
         int bw = (int) (width * 576f);
+        // getvis centers the band: bc -= bw/2, then clamps like the
+        // original (avs_eelif.cpp).
+        if (bw < 1) {
+            bw = 1;
+        }
+        bc -= bw / 2;
         if (bc < 0) {
+            bw += bc;
             bc = 0;
         }
         if (bc > 575) {
             bc = 575;
-        }
-        if (bw < 1) {
-            bw = 1;
         }
         if (bc + bw > data.length) {
             bw = data.length - bc;

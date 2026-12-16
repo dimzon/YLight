@@ -136,7 +136,11 @@ public final class VisualizerActivity extends Activity
         VizMode[] modesList = VizMode.values();
         modeButtons = new TextView[modesList.length];
         for (VizMode modeDef : modesList) {
-            TextView b = modeButton(getString(modeDef.labelRes));
+            String label = getString(modeDef.labelRes);
+            if (modeDef.usesAnchorPalette()) {
+                label = getString(R.string.viz_mode_anchor_palette, label);
+            }
+            TextView b = modeButton(label);
             b.setOnClickListener(v -> selectMode(modeDef));
             LinearLayout.LayoutParams lp = panelButtonLp();
             lp.bottomMargin = dp(6);
@@ -146,8 +150,17 @@ public final class VisualizerActivity extends Activity
         paletteButton = modeButton(paletteLabel());
         paletteButton.setOnClickListener(v -> {
             VizSettings settings = spectrumRenderer.settings();
-            int count = SpectrumRenderer.PALETTE_NAMES.length;
-            settings.setPalette((settings.palette + 1) % count);
+            VizMode current = VizMode.byId(settings.mode);
+            if (current.isSeedMode() || current.isPaletteSeedMode()) {
+                glView.queueEvent(() -> spectrumRenderer.reseedIndexedPalette(current));
+            } else {
+                int count = SpectrumRenderer.PALETTE_NAMES.length;
+                if (settings.palette == count - 1) {
+                    spectrumRenderer.randomizePalette();
+                } else {
+                    settings.setPalette((settings.palette + 1) % count);
+                }
+            }
             updateSettingsPanel();
             glView.requestRender();
         });
@@ -267,6 +280,10 @@ public final class VisualizerActivity extends Activity
     }
 
     private String paletteLabel() {
+        VizMode currentMode = VizMode.byId(spectrumRenderer.settings().mode);
+        if (currentMode.isPaletteSeedMode()) {
+            return getString(R.string.viz_palette_random);
+        }
         VizSettings settings = spectrumRenderer.settings();
         int palette = Math.max(0, Math.min(
                 SpectrumRenderer.PALETTE_NAMES.length - 1, settings.palette));
@@ -284,8 +301,10 @@ public final class VisualizerActivity extends Activity
     /** Shows only the options the current visualizer supports. */
     private void updateSettingsPanel() {
         VizMode current = VizMode.byId(spectrumRenderer.settings().mode);
-        paletteButton.setText(paletteLabel());
+        paletteButton.setText(current.isSeedMode()
+                ? getString(R.string.viz_reseed) : paletteLabel());
         paletteButton.setVisibility(current.supportsPalette()
+                || current.isSeedMode() || current.isPaletteSeedMode()
                 ? View.VISIBLE : View.GONE);
         styleButton.setText(styleLabel());
         styleButton.setVisibility(current.hasStyles()

@@ -53,6 +53,12 @@ public final class PerfSmokeActivity extends Activity
         renderer = new SpectrumRenderer(0x37E0FF, false, source,
                 com.ylight.app.AppWiring.vizSettings());
         renderer.perfSmokeForce = true;
+        int avsPreset = getIntent().getIntExtra("avs_preset", -1);
+        if (avsPreset >= 0) {
+            renderer.avsAutoCycle = false;
+            renderer.stepAvsPreset(avsPreset);
+            Log.i(TAG, "avs preset pinned to " + avsPreset);
+        }
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(2);
         glView.setEGLConfigChooser(8, 8, 8, 8, 0, 0);

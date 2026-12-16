@@ -48,7 +48,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     public static final String[] PALETTE_NAMES = {
             "ACCENT", "COMPLEMENT", "ANALOGOUS",
             "WINAMP GRADIENT", "WINAMP FIRE", "WINAMP SOLID",
-            "VOICEPRINT", "CYAN PINK", "PULSEVIZ"};
+            "VOICEPRINT", "CYAN PINK", "PULSEVIZ", "RANDOM"};
 
     private static final String VERT =
             "attribute vec2 aPos;\n"
@@ -387,10 +387,14 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "uniform vec2 uCenter;\n"
                     + "uniform float uAlpha;\n"
                     + "uniform float uShift;\n"
+                    + "uniform sampler2D uPalTex;\n"
+                    + "uniform float uUsePalTex;\n"
                     + "uniform vec3 uColA;\n"
                     + "uniform vec3 uColB;\n"
                     + "uniform vec3 uColC;\n"
                     + "vec3 pal(float t){\n"
+                    + " if(uUsePalTex>0.5) return texture2D(uPalTex,"
+                    + "vec2(clamp(t,0.0,1.0),0.5)).rgb;\n"
                     + " float x=clamp(t,0.0,1.0)*2.0;\n"
                     + " if(x<1.0) return mix(uColA,uColB,x);\n"
                     + " return mix(uColB,uColC,x-1.0);\n"
@@ -432,6 +436,120 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "  color*=mix(0.35,1.0,edge);\n"
                     + " }\n"
                     + " gl_FragColor=vec4(color,uAlpha);\n"
+                    + "}\n";
+
+    // Mandelbrot set escape-time (c varies per pixel, z from 0) with
+    // distance-estimator edge shading; colors come from the shared
+    // 256-color palette texture, cycled by uShift on beats.
+    private static final String FRAG_MANDEL =
+            "precision highp float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform float uZoom;\n"
+                    + "uniform vec2 uCenter;\n"
+                    + "uniform float uAlpha;\n"
+                    + "uniform float uShift;\n"
+                    + "uniform sampler2D uPalTex;\n"
+                    + "vec3 pal(float t){\n"
+                    + " return texture2D(uPalTex,vec2(clamp(t,0.0,1.0),0.5)).rgb;\n"
+                    + "}\n"
+                    + "void main(){\n"
+                    + " vec2 uv=(vUv-0.5)*2.0;\n"
+                    + " uv.x*=uRes.x/max(uRes.y,1.0);\n"
+                    + " vec2 c=uv/uZoom+uCenter;\n"
+                    + " vec2 z=vec2(0.0);\n"
+                    + " vec2 dz=vec2(0.0);\n"
+                    + " bool escaped=false;\n"
+                    + " float smoothIter=110.0;\n"
+                    + " for(int i=0;i<110;i++){\n"
+                    + "  dz=2.0*vec2(z.x*dz.x-z.y*dz.y,z.x*dz.y+z.y*dz.x)"
+                    + "+vec2(1.0,0.0);\n"
+                    + "  vec2 nz=vec2(z.x*z.x-z.y*z.y,z.x*z.y*2.0)+c;\n"
+                    + "  z=nz;\n"
+                    + "  float mag2=dot(z,z);\n"
+                    + "  if(mag2>4.0){\n"
+                    + "   float logZn=0.5*log(mag2);\n"
+                    + "   float nu=log(logZn/log(2.0))/log(2.0);\n"
+                    + "   smoothIter=float(i)+1.0-nu;\n"
+                    + "   escaped=true;\n"
+                    + "   break;\n"
+                    + "  }\n"
+                    + " }\n"
+                    + " vec3 color;\n"
+                    + " if(!escaped){\n"
+                    + "  color=pal(fract(0.5+uShift))*0.65;\n"
+                    + " } else {\n"
+                    + "  float t=fract(smoothIter*0.015+uTime*0.01+uShift);\n"
+                    + "  color=pal(t);\n"
+                    + "  float zMag=length(z);\n"
+                    + "  float dzMag=max(length(dz),1e-6);\n"
+                    + "  float de=0.5*zMag*log(max(zMag,1.0001))/dzMag;\n"
+                    + "  float pixelSize=1.0/(uZoom*max(uRes.y,1.0));\n"
+                    + "  float edge=clamp(de/pixelSize,0.0,1.0);\n"
+                    + "  color*=mix(0.35,1.0,edge);\n"
+                    + " }\n"
+                    + " gl_FragColor=vec4(color,uAlpha);\n"
+                    + "}\n";
+
+    // Classic demoscene plasma: sum of sines over (x, y, t) mapped
+    // through the shared 256-color palette texture, band speeds
+    // driven by the live bass/mid/high bands.
+    private static final String FRAG_PLASMA =
+            "precision highp float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform float uBass;\n"
+                    + "uniform float uMid;\n"
+                    + "uniform float uHigh;\n"
+                    + "uniform float uBeat;\n"
+                    + "uniform float uShift;\n"
+                    + "uniform sampler2D uPalTex;\n"
+                    + "void main(){\n"
+                    + " vec2 p=vUv*vec2(uRes.x/max(uRes.y,1.0),1.0)*3.0;\n"
+                    + " float t=uTime*(0.9+uBass*0.7);\n"
+                    + " float v=sin(p.x*1.7*(1.0+uMid*0.3)+t*1.7)"
+                    + "+sin(p.y*2.3*(1.0+uHigh*0.3)-t*1.3)"
+                    + "+sin((p.x+p.y)*1.4+t*0.9)"
+                    + "+sin(length(p-vec2(sin(uTime*0.31)*1.2,"
+                    + "cos(uTime*0.23)*1.2))*3.0-t*1.1);\n"
+                    + " float band=fract(v*0.125+uShift);\n"
+                    + " vec3 col=texture2D(uPalTex,vec2(band,0.5)).rgb;\n"
+                    + " col*=0.72+0.28*uBass+0.35*uBeat;\n"
+                    + " col*=0.85+0.3*uHigh;\n"
+                    + " gl_FragColor=vec4(col,1.0);\n"
+                    + "}\n";
+
+    // Classic demoscene tunnel flight: polar coordinates
+    // (angle around, value/sqrt(r) along the tube) through the
+    // shared palette, center wobbling like the old dot tunnels.
+    private static final String FRAG_TUNNEL =
+            "precision highp float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uFly;\n"
+                    + "uniform float uRot;\n"
+                    + "uniform float uShift;\n"
+                    + "uniform float uBeat;\n"
+                    + "uniform float uBass;\n"
+                    + "uniform sampler2D uPalTex;\n"
+                    + "void main(){\n"
+                    + " vec2 uv=(vUv-0.5)*2.0;\n"
+                    + " uv.x*=uRes.x/max(uRes.y,1.0);\n"
+                    + " uv+=vec2(sin(uFly*0.35),cos(uFly*0.27))*0.18;\n"
+                    + " float r=max(length(uv),0.02);\n"
+                    + " float a=atan(uv.y,uv.x);\n"
+                    + " float u=a/6.28318+uRot;\n"
+                    + " float v=2.4/r-uFly;\n"
+                    + " float pattern=0.72+0.28*sin(u*25.132"
+                    + "+sin(v*6.28318)*1.5);\n"
+                    + " float band=fract(v*0.22+uShift);\n"
+                    + " vec3 col=texture2D(uPalTex,vec2(band,0.5)).rgb"
+                    + "*pattern;\n"
+                    + " col*=0.75+0.45*uBeat+0.25*uBass;\n"
+                    + " col*=clamp(r*2.2,0.05,1.0);\n"
+                    + " gl_FragColor=vec4(col,1.0);\n"
                     + "}\n";
 
     // Corkscrew warp tunnel (stefanbocane technique): rotating
@@ -538,6 +656,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private MilkEngine milkEngine;
     private int lastAvsPreset = -1;
     private long lastAvsCycleMs;
+    /** False in the desktop harness so preset browsing stays put. */
+    public boolean avsAutoCycle = true;
     private int fxTexId;
     private int fxVbo;
     private int fxTexW;
@@ -557,6 +677,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private final float[][] stops = new float[24][3];
     private int stopCount = 3;
     private boolean stopsQuantized;
+    private long paletteRandomSeed = System.nanoTime();
+    private final java.util.Random paletteRandom = new java.util.Random();
     private final float[] bgRgb = new float[3];
     private final byte[] lut = new byte[256 * 4];
     private final float[] grad = new float[3];
@@ -573,6 +695,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private long lastHistUpd;
 
     private final float[] waveScratch = new float[2048];
+    private final float[] avsBeatWave = new float[AvsEngine.SPEC_POINTS * 2];
     private final float[] stereoScratch = new float[2048];
     private final float[] vuScratch = new float[4];
     private final float[] vuDispPeak = {-60f, -60f};
@@ -623,38 +746,128 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private int uColABuLoc = -1;
     private int uColBBuLoc = -1;
     private int uColCBuLoc = -1;
+    private static final class JuliaLocs {
+        int aPos = -1;
+        int aUv = -1;
+        int uRes = -1;
+        int uTime = -1;
+        int uC = -1;
+        int uZoom = -1;
+        int uCenter = -1;
+        int uAlpha = -1;
+        int uShift = -1;
+        int uPal = -1;
+        int uUsePal = -1;
+        int uBass = -1;
+        int uMid = -1;
+        int uHigh = -1;
+        int uBeat = -1;
+        int uFly = -1;
+        int uRot = -1;
+        int uColA = -1;
+        int uColB = -1;
+        int uColC = -1;
+
+        void fetch(int prog) {
+            if (prog == 0) {
+                return;
+            }
+            aPos = GLES20.glGetAttribLocation(prog, "aPos");
+            aUv = GLES20.glGetAttribLocation(prog, "aUv");
+            uRes = GLES20.glGetUniformLocation(prog, "uRes");
+            uTime = GLES20.glGetUniformLocation(prog, "uTime");
+            uC = GLES20.glGetUniformLocation(prog, "uC");
+            uZoom = GLES20.glGetUniformLocation(prog, "uZoom");
+            uCenter = GLES20.glGetUniformLocation(prog, "uCenter");
+            uAlpha = GLES20.glGetUniformLocation(prog, "uAlpha");
+            uShift = GLES20.glGetUniformLocation(prog, "uShift");
+            uPal = GLES20.glGetUniformLocation(prog, "uPalTex");
+            uUsePal = GLES20.glGetUniformLocation(prog, "uUsePalTex");
+            uBass = GLES20.glGetUniformLocation(prog, "uBass");
+            uMid = GLES20.glGetUniformLocation(prog, "uMid");
+            uHigh = GLES20.glGetUniformLocation(prog, "uHigh");
+            uBeat = GLES20.glGetUniformLocation(prog, "uBeat");
+            uFly = GLES20.glGetUniformLocation(prog, "uFly");
+            uRot = GLES20.glGetUniformLocation(prog, "uRot");
+            uColA = GLES20.glGetUniformLocation(prog, "uColA");
+            uColB = GLES20.glGetUniformLocation(prog, "uColB");
+            uColC = GLES20.glGetUniformLocation(prog, "uColC");
+        }
+    }
+
     private int progJulia;
-    private int aPosJ = -1;
-    private int aUvJ = -1;
-    private int uResJLoc = -1;
-    private int uTimeJLoc = -1;
-    private int uCLoc = -1;
-    private int uZoomLoc = -1;
-    private int uCenterJLoc = -1;
-    private int uAlphaJLoc = -1;
-    private int uColAJLoc = -1;
-    private int uColBJLoc = -1;
-    private int uColCJLoc = -1;
-    private int uShiftJLoc = -1;
     private int progJuliaPulse;
-    private int aPosJP = -1;
-    private int aUvJP = -1;
-    private int uResJPLoc = -1;
-    private int uTimeJPLoc = -1;
-    private int uCJPLoc = -1;
-    private int uZoomJPLoc = -1;
-    private int uCenterJPLoc = -1;
-    private int uAlphaJPLoc = -1;
-    private int uShiftJPLoc = -1;
-    private int uColAJPLoc = -1;
-    private int uColBJPLoc = -1;
-    private int uColCJPLoc = -1;
+    private int progJuliaSeed;
+    private int progJuliaPulseSeed;
+    private int progMandel;
+    private final JuliaLocs locMandel = new JuliaLocs();
+    private int progPlasma;
+    private int progTunnel;
+    private final ContainmentViz containment = new ContainmentViz();
+    private final CubicFlowerViz cubicFlower = new CubicFlowerViz();
+    private final SquareMindedViz squareMinded = new SquareMindedViz();
+    private final CartoonTripViz cartoonTrip = new CartoonTripViz();
+    private final YayViz yayDots = YayViz.preset94();
+    private final YayViz yayMkII = YayViz.preset95();
+    private final YayViz yayMkIII = YayViz.preset96();
+    private final YayViz yay = YayViz.preset97();
+    private final JuliaLocs locPlasma = new JuliaLocs();
+    private final JuliaLocs locTunnel = new JuliaLocs();
+    private float plasmaTimeSec;
+    private float tunnelFly;
+    private float tunnelRot;
+    private float mandelTimeSec;
+    private float mandelShift;
+    private float mandelPaletteTarget;
+    private float prevBeatPulseMandel;
+    private float mandelZoomLog;
+    private final JuliaLocs locJulia = new JuliaLocs();
+    private final JuliaLocs locJuliaPulse = new JuliaLocs();
+    private final JuliaLocs locJuliaSeed = new JuliaLocs();
+    private final JuliaLocs locJuliaPulseSeed = new JuliaLocs();
     private float bulbTimeSec;
     private float juliaTimeSec;
     private float juliaPulseTimeSec;
+    private float juliaSeedTimeSec;
+    private float juliaPulseSeedTimeSec;
     private float juliaPaletteShift;
     private float juliaPaletteTarget;
     private float prevBeatPulseJulia;
+    private float juliaZoomLog;
+    private float juliaPulseSeedShift;
+    private float juliaPulseSeedTarget;
+    private float prevBeatPulseJuliaSeed;
+    private float juliaSeedZoomLog;
+    private final java.util.Random juliaRandom = new java.util.Random();
+    private float juliaSeedCx = -0.8f;
+    private float juliaSeedCy = 0.156f;
+    private float juliaSeedTx = -0.8f;
+    private float juliaSeedTy = 0.156f;
+    private float prevDropFlashJulia;
+    private float juliaSeedModeCx = -0.8f;
+    private float juliaSeedModeCy = 0.156f;
+    private float juliaSeedModeTx = -0.8f;
+    private float juliaSeedModeTy = 0.156f;
+    private float juliaSeedShift;
+    private float juliaSeedShiftTarget;
+    // Original Julia palette (pre-global-palette theme stops), used
+    // by the seed copies regardless of the selected global palette.
+    private static final float[] JULIA_ORIGINAL_A = {
+            11f / 255f, 16f / 255f, 38f / 255f};
+    private static final float[] JULIA_ORIGINAL_B = {
+            39f / 255f, 75f / 255f, 159f / 255f};
+    private static final float[] JULIA_ORIGINAL_C = {
+            55f / 255f, 224f / 255f, 255f / 255f};
+    // Seed-mode palette stops: start at the original colors, fully
+    // randomized (vivid HSV triples) on every manual reseed.
+    private final float[] seedPalA = JULIA_ORIGINAL_A.clone();
+    private final float[] seedPalB = JULIA_ORIGINAL_B.clone();
+    private final float[] seedPalC = JULIA_ORIGINAL_C.clone();
+    private final Palette256 sinusoidalPalette = new Palette256(Palette256::sinusoidalColors);
+    private final Palette256 anchorPalette = new Palette256(Palette256::anchorColors);
+    private Palette256 framePalette = sinusoidalPalette;
+    private final MandelKnotViz mandelKnot = new MandelKnotViz();
+    private final PlasmaCubeViz plasmaCube = new PlasmaCubeViz();
     private int progBright;
     private int aPosBr = -1;
     private int aUvBr = -1;
@@ -890,6 +1103,9 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+        sinusoidalPalette.onSurfaceCreated();
+        anchorPalette.onSurfaceCreated();
+        plasmaCube.init(linkProgram(VERT_TEX, PlasmaCubeViz.FRAGMENT_SHADER));
         progColor = linkProgram(VERT, FRAG);
         if (progColor != 0) {
             aPosC = GLES20.glGetAttribLocation(progColor, "aPos");
@@ -964,35 +1180,43 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             uColCBuLoc = GLES20.glGetUniformLocation(progBulb, "uColC");
         }
         progJulia = linkProgram(VERT_TEX, FRAG_JULIA);
-        if (progJulia != 0) {
-            aPosJ = GLES20.glGetAttribLocation(progJulia, "aPos");
-            aUvJ = GLES20.glGetAttribLocation(progJulia, "aUv");
-            uResJLoc = GLES20.glGetUniformLocation(progJulia, "uRes");
-            uTimeJLoc = GLES20.glGetUniformLocation(progJulia, "uTime");
-            uCLoc = GLES20.glGetUniformLocation(progJulia, "uC");
-            uZoomLoc = GLES20.glGetUniformLocation(progJulia, "uZoom");
-            uCenterJLoc = GLES20.glGetUniformLocation(progJulia, "uCenter");
-            uAlphaJLoc = GLES20.glGetUniformLocation(progJulia, "uAlpha");
-            uColAJLoc = GLES20.glGetUniformLocation(progJulia, "uColA");
-            uColBJLoc = GLES20.glGetUniformLocation(progJulia, "uColB");
-            uColCJLoc = GLES20.glGetUniformLocation(progJulia, "uColC");
-            uShiftJLoc = GLES20.glGetUniformLocation(progJulia, "uShift");
-        }
+        locJulia.fetch(progJulia);
         progJuliaPulse = linkProgram(VERT_TEX, FRAG_JULIA);
-        if (progJuliaPulse != 0) {
-            aPosJP = GLES20.glGetAttribLocation(progJuliaPulse, "aPos");
-            aUvJP = GLES20.glGetAttribLocation(progJuliaPulse, "aUv");
-            uResJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uRes");
-            uTimeJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uTime");
-            uCJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uC");
-            uZoomJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uZoom");
-            uCenterJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uCenter");
-            uAlphaJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uAlpha");
-            uShiftJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uShift");
-            uColAJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uColA");
-            uColBJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uColB");
-            uColCJPLoc = GLES20.glGetUniformLocation(progJuliaPulse, "uColC");
-        }
+        locJuliaPulse.fetch(progJuliaPulse);
+        progJuliaSeed = linkProgram(VERT_TEX, FRAG_JULIA);
+        locJuliaSeed.fetch(progJuliaSeed);
+        progJuliaPulseSeed = linkProgram(VERT_TEX, FRAG_JULIA);
+        locJuliaPulseSeed.fetch(progJuliaPulseSeed);
+        progMandel = linkProgram(VERT_TEX, FRAG_MANDEL);
+        locMandel.fetch(progMandel);
+        progPlasma = linkProgram(VERT_TEX, FRAG_PLASMA);
+        locPlasma.fetch(progPlasma);
+        progTunnel = linkProgram(VERT_TEX, FRAG_TUNNEL);
+        locTunnel.fetch(progTunnel);
+        containment.init(linkProgram(VERT_TEX, ContainmentViz.INK_FRAGMENT),
+                linkProgram(VERT_TEX, ContainmentViz.SCENE_FRAGMENT),
+                linkProgram(ContainmentViz.SCOPE_VERTEX, ContainmentViz.SCOPE_FRAGMENT));
+        cubicFlower.init(linkProgram(VERT_TEX, CubicFlowerViz.SOURCE_FRAGMENT),
+                linkProgram(VERT_TEX, CubicFlowerViz.FLOWER_FRAGMENT));
+        squareMinded.init(linkProgram(SquareMindedViz.LINE_VERTEX, SquareMindedViz.LINE_FRAGMENT),
+                linkProgram(VERT_TEX, SquareMindedViz.CONV_FRAGMENT),
+                linkProgram(VERT_TEX, SquareMindedViz.TRAIL_FRAGMENT));
+        cartoonTrip.init(
+                linkProgram(CartoonTripViz.LINE_VERTEX, CartoonTripViz.LINE_FRAGMENT),
+                linkProgram(CartoonTripViz.WARP_VERTEX, CartoonTripViz.WARP_FRAGMENT),
+                linkProgram(VERT_TEX, CartoonTripViz.DOUBLE_MASK_FRAGMENT),
+                linkProgram(VERT_TEX, CartoonTripViz.BLUR_FRAGMENT),
+                linkProgram(VERT_TEX, CartoonTripViz.SUB_XI_FRAGMENT),
+                linkProgram(VERT_TEX, CartoonTripViz.ADD_INVERT_FRAGMENT));
+        int yayLine = linkProgram(YayViz.LINE_VERTEX, YayViz.LINE_FRAGMENT);
+        int yayWarp = linkProgram(YayViz.WARP_VERTEX, YayViz.WARP_FRAGMENT);
+        int yayShift = linkProgram(VERT_TEX, YayViz.SHIFT_FRAGMENT);
+        int yayBright = linkProgram(VERT_TEX, YayViz.BRIGHT_FRAGMENT);
+        yayDots.init(yayLine, yayWarp, yayShift, yayBright);
+        yayMkII.init(yayLine, yayWarp, yayShift, yayBright);
+        yayMkIII.init(yayLine, yayWarp, yayShift, yayBright);
+        yay.init(yayLine, yayWarp, yayShift, yayBright);
+        mandelKnot.init();
         progBright = linkProgram(VERT_TEX, FRAG_BRIGHT);
         if (progBright != 0) {
             aPosBr = GLES20.glGetAttribLocation(progBright, "aPos");
@@ -1155,7 +1379,25 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
      * follows the current app accent automatically.
      */
     private void buildStops(int palette) {
-        if (palette < 3) {
+        if (palette == PALETTE_NAMES.length - 1) {
+            // RANDOM: fully random stops (shared RNG sequence with
+            // the LUT override below), vivid HSV triples so colors
+            // stay saturated instead of muddy RGB noise.
+            java.util.Random rnd = new java.util.Random(paletteRandomSeed);
+            stopCount = stops.length;
+            for (int s = 0; s < stopCount; s++) {
+                int rgb = hsvToRgb(rnd.nextFloat() * 360f,
+                        0.65f + rnd.nextFloat() * 0.35f,
+                        0.55f + rnd.nextFloat() * 0.45f);
+                stops[s][0] = ((rgb >> 16) & 0xFF) / 255f;
+                stops[s][1] = ((rgb >> 8) & 0xFF) / 255f;
+                stops[s][2] = (rgb & 0xFF) / 255f;
+            }
+            stopsQuantized = false;
+            bgRgb[0] = stops[0][0];
+            bgRgb[1] = stops[0][1];
+            bgRgb[2] = stops[0][2];
+        } else if (palette < 3) {
             buildAccentStops(palette);
         } else if (palette == 8) {
             // pulseviz palette: black -> blue -> magenta -> yellow -> white.
@@ -1224,6 +1466,24 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             lut[i * 4 + 2] = (byte) (grad[2] * 255f);
             lut[i * 4 + 3] = (byte) 0xFF;
         }
+        if (palette == PALETTE_NAMES.length - 1) {
+            // RANDOM: the LUT is 256 fully independent random
+            // colors (no gradient interpolation at all).
+            java.util.Random rnd = new java.util.Random(
+                    paletteRandomSeed ^ 0xBADC0DEL);
+            for (int i = 0; i < 256; i++) {
+                lut[i * 4] = (byte) rnd.nextInt(256);
+                lut[i * 4 + 1] = (byte) rnd.nextInt(256);
+                lut[i * 4 + 2] = (byte) rnd.nextInt(256);
+                lut[i * 4 + 3] = (byte) 0xFF;
+            }
+        }
+    }
+
+    /** Reseeds the RANDOM palette variant (Tab / OSD button). */
+    public void randomizePalette() {
+        paletteRandomSeed = paletteRandom.nextLong();
+        lastTheme = -1;
     }
 
     private void buildAccentStops(int palette) {
@@ -1299,7 +1559,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         out[2] = max;
     }
 
-    private static int hsvToRgb(float h, float s, float v) {
+    static int hsvToRgb(float h, float s, float v) {
         float hue = h % 360f;
         if (hue < 0f) {
             hue += 360f;
@@ -1615,6 +1875,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         drawnMode = vizMode.id;
         drawnStyle = styleParam;
+        framePalette = paletteFor(vizMode);
         vizMode.draw(this);
         if (useBloom) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
@@ -2118,7 +2379,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         return ids[0];
     }
 
-    private void setupFeedbackTarget(int fbo, int tex, int w, int h) {
+    static void setupFeedbackTarget(int fbo, int tex, int w, int h) {
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER,
@@ -2616,9 +2877,31 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         milkEngine.loadBundledPresets();
     }
 
+    /** Steps the AVS preset (desktop harness browsing / picker). */
+    public int stepAvsPreset(int delta) {
+        ensureAvsEngine();
+        int count = avsEngine.presetCount();
+        if (count == 0) {
+            return -1;
+        }
+        lastAvsPreset = ((lastAvsPreset + delta) % count + count) % count;
+        avsEngine.loadPreset(lastAvsPreset);
+        lastAvsCycleMs = SystemClock.elapsedRealtime();
+        return lastAvsPreset;
+    }
+
+    public int avsPresetIndex() {
+        return lastAvsPreset;
+    }
+
+    public int avsPresetCount() {
+        ensureAvsEngine();
+        return avsEngine.presetCount();
+    }
+
     void drawAvs() {
         ensureAvsEngine();
-        if (avsEngine.presetCount() > 1) {
+        if (avsAutoCycle && avsEngine.presetCount() > 1) {
             long now = SystemClock.elapsedRealtime();
             if (now - lastAvsCycleMs >= FX_PRESET_CYCLE_MS) {
                 lastAvsCycleMs = now;
@@ -2630,7 +2913,9 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (!ok) {
             Arrays.fill(waveScratch, 0f);
         }
-        int[] frame = avsEngine.frame(target, waveScratch);
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        int[] frame = avsEngine.frame(target, waveScratch, stereo);
         uploadFxTexture(frame, avsEngine.width(), avsEngine.height());
         drawFxTexture();
     }
@@ -3736,20 +4021,24 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     }
 
     private int beginHalfShader() {
-        ensureHalfTarget();
         GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
         int saved = fbBindingScratch[0];
+        ensureHalfTarget();
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, halfFbo);
         GLES20.glViewport(0, 0, halfW, halfH);
         return saved;
     }
 
     private void endHalfShader(int savedFbo) {
+        presentShaderTarget(savedFbo, halfTex);
+    }
+
+    private void presentShaderTarget(int savedFbo, int texture) {
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
         GLES20.glViewport(0, 0, viewW, viewH);
         GLES20.glUseProgram(progTex);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, halfTex);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
         if (uTexLoc >= 0) {
             GLES20.glUniform1i(uTexLoc, 0);
         }
@@ -3858,126 +4147,135 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glUseProgram(0);
     }
 
-    // Julia set with feedback trails (jzelos technique): escape-time
-    // fractal, c and zoom driven by live bands, decayed previous
-    // frame blended underneath through the feedback targets.
+    // Random Julia seeds, shared by both Julia modes: on every drop
+    // the target c jumps to a new near-boundary point of the
+    // Mandelbrot set (rejection sampled: escapes after 20..150
+    // iterations as a c value), and the current c glides there.
+    private void updateJuliaSeed(float dt) {
+        if (prevDropFlashJulia <= 0.5f && dropFlash > 0.5f) {
+            pickJuliaSeedTarget();
+        }
+        prevDropFlashJulia = dropFlash;
+        float k = Math.min(1f, dt * 1.2f);
+        juliaSeedCx += (juliaSeedTx - juliaSeedCx) * k;
+        juliaSeedCy += (juliaSeedTy - juliaSeedCy) * k;
+    }
+
+    private static int mandelEscapeIter(double cx, double cy, int maxIter) {
+        double zx = 0;
+        double zy = 0;
+        for (int i = 0; i < maxIter; i++) {
+            double nzx = zx * zx - zy * zy + cx;
+            double nzy = 2 * zx * zy + cy;
+            zx = nzx;
+            zy = nzy;
+            if (zx * zx + zy * zy > 4.0) {
+                return i + 1;
+            }
+        }
+        return maxIter + 1;
+    }
+
+    // Random near-boundary point of the Mandelbrot set: either just
+    // outside (escapes after 20..150 iterations) or just inside
+    // (bounded, but a neighbour 0.03 away escapes quickly). Inside
+    // points give connected, spiral-rich Julia sets.
+    private float[] pickRandomJuliaC() {
+        for (int tries = 0; tries < 300; tries++) {
+            double cx = -2.0 + juliaRandom.nextDouble() * 3.0;
+            double cy = -1.2 + juliaRandom.nextDouble() * 2.4;
+            int it = mandelEscapeIter(cx, cy, 160);
+            if (it >= 20 && it <= 150) {
+                return new float[]{(float) cx, (float) cy};
+            }
+            if (it > 160) {
+                if (mandelEscapeIter(cx + 0.03, cy, 160) <= 130
+                        || mandelEscapeIter(cx, cy + 0.03, 160) <= 130) {
+                    return new float[]{(float) cx, (float) cy};
+                }
+            }
+        }
+        return new float[]{-0.8f, 0.156f};
+    }
+
+    private void pickJuliaSeedTarget() {
+        float[] p = pickRandomJuliaC();
+        juliaSeedTx = p[0];
+        juliaSeedTy = p[1];
+    }
+
+    /**
+     * Manual reseed for the seed-copy modes (Tab / OSD button):
+     * new random c plus a random palette offset jump for both
+     * seed variants, so the reseed is immediately visible.
+     */
+    public void reseedJuliaSeed() {
+        reseedJuliaSeed(paletteFor(VizMode.byId(settings.mode)));
+    }
+
+    private void reseedJuliaSeed(Palette256 palette) {
+        float[] p = pickRandomJuliaC();
+        juliaSeedModeTx = p[0];
+        juliaSeedModeTy = p[1];
+        juliaSeedShiftTarget = juliaRandom.nextFloat();
+        juliaPulseSeedTarget = juliaRandom.nextFloat();
+        palette.incrementSeed();
+    }
+
+    /** Random palette-offset jump for the Mandelbrot knot (Tab / OSD). */
+    public void randomizeKnotPalette() {
+        reseedIndexedPalette(VizMode.byId(settings.mode));
+    }
+
+    /** Reseeds the shared 256-color palette and jumps the
+     *  Mandelbrot mode's palette cycle (Tab / OSD button). */
+    public void randomizePalette256() {
+        reseedIndexedPalette(VizMode.byId(settings.mode));
+    }
+
+    public void reseedIndexedPalette(VizMode mode) {
+        Palette256 palette = paletteFor(mode);
+        if (mode.isSeedMode()) {
+            reseedJuliaSeed(palette);
+        } else if (mode.isPaletteSeedMode()) {
+            palette.incrementSeed();
+            if (mode.baseMode() == VizMode.MANDEL_KNOT) {
+                mandelKnot.resetPalettePhase(palette.seed());
+            } else if (mode.baseMode() == VizMode.MANDELBROT) {
+                mandelPaletteTarget = juliaRandom.nextFloat();
+            }
+        }
+    }
+
+    private Palette256 paletteFor(VizMode mode) {
+        return mode.usesAnchorPalette() ? anchorPalette : sinusoidalPalette;
+    }
+
     void drawJulia() {
-        if (progJulia == 0) {
-            return;
-        }
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
-        float bass = 0;
-        float mid = 0;
-        for (int i = 0; i < BARS; i++) {
-            if (i < 6) {
-                bass += smooth[i];
-            } else if (i < 38) {
-                mid += smooth[i];
-            }
-        }
-        bass /= 6f;
-        mid /= 24f;
-        juliaTimeSec += dt * (0.7f + bass * 0.8f);
-        float t = juliaTimeSec;
-        float cx = -0.8f + (float) Math.sin(t * 0.13) * 0.08f + bass * 0.05f;
-        float cy = 0.156f + (float) Math.cos(t * 0.17) * 0.05f + mid * 0.02f;
-        float zoom = 1.5f * (float) Math.exp(Math.sin(t * 0.07) * 0.35)
-                * (1f + beatPulse * 0.12f);
-        // Trails run on dedicated half-resolution targets (escape-time
-        // loop is the second-heaviest fragment cost after the bulb).
-        ensureJuliaTargets();
-        if (juliaTexA == 0) {
-            // Direct draw without trail buffer.
-            GLES20.glUseProgram(progJulia);
-            setJuliaUniforms(cx, cy, zoom, 1f);
-            bindTexQuad(texVbo, aPosJ, aUvJ);
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
-            unbindTexQuad(aPosJ, aUvJ);
-            GLES20.glUseProgram(0);
-            return;
-        }
-        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
-        int savedFbo = fbBindingScratch[0];
-        int srcTex = juliaFlip ? juliaTexB : juliaTexA;
-        int dstFbo = juliaFlip ? juliaFboA : juliaFboB;
-        int dstTex = juliaFlip ? juliaTexA : juliaTexB;
-        juliaFlip = !juliaFlip;
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, dstFbo);
-        GLES20.glViewport(0, 0, juliaW, juliaH);
-        GLES20.glUseProgram(progTex);
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex);
-        GLES20.glUniform1i(uTexLoc, 0);
-        GLES20.glUniform1f(uDimLoc, 0.96f);
-        bindTexQuad(texVbo);
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
-        unbindTexQuad();
-        GLES20.glUseProgram(progJulia);
-        GLES20.glEnable(GLES20.GL_BLEND);
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
-        setJuliaUniforms(cx, cy, zoom, 0.5f);
-        bindTexQuad(texVbo, aPosJ, aUvJ);
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
-        unbindTexQuad(aPosJ, aUvJ);
-        GLES20.glDisable(GLES20.GL_BLEND);
-        GLES20.glUseProgram(progTex);
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
-        GLES20.glViewport(0, 0, viewW, viewH);
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dstTex);
-        GLES20.glUniform1i(uTexLoc, 0);
-        GLES20.glUniform1f(uDimLoc, 1f);
-        bindTexQuad(texVbo);
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
-        unbindTexQuad();
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
-        GLES20.glUseProgram(0);
+        drawJuliaMode(false, false);
     }
 
-    private void setJuliaUniforms(float cx, float cy, float zoom, float alpha) {
-        if (uResJLoc >= 0) {
-            int rw = juliaTexA != 0 ? juliaW : Math.max(1, viewW);
-            int rh = juliaTexA != 0 ? juliaH : Math.max(1, viewH);
-            GLES20.glUniform2f(uResJLoc, Math.max(1, rw), Math.max(1, rh));
-        }
-        if (uTimeJLoc >= 0) {
-            GLES20.glUniform1f(uTimeJLoc, juliaTimeSec);
-        }
-        if (uCLoc >= 0) {
-            GLES20.glUniform2f(uCLoc, cx, cy);
-        }
-        if (uZoomLoc >= 0) {
-            GLES20.glUniform1f(uZoomLoc, zoom);
-        }
-        if (uCenterJLoc >= 0) {
-            GLES20.glUniform2f(uCenterJLoc, 0f, 0f);
-        }
-        if (uAlphaJLoc >= 0) {
-            GLES20.glUniform1f(uAlphaJLoc, alpha);
-        }
-        if (uColAJLoc >= 0) {
-            GLES20.glUniform3f(uColAJLoc, stops[0][0], stops[0][1], stops[0][2]);
-        }
-        if (uColBJLoc >= 0) {
-            GLES20.glUniform3f(uColBJLoc, stops[1][0], stops[1][1], stops[1][2]);
-        }
-        if (uColCJLoc >= 0) {
-            GLES20.glUniform3f(uColCJLoc, stops[2][0], stops[2][1], stops[2][2]);
-        }
-        if (uShiftJLoc >= 0) {
-            GLES20.glUniform1f(uShiftJLoc, 0f);
-        }
+    void drawJuliaSeed() {
+        drawJuliaMode(false, true);
     }
 
-    // Julia set with tracker-style palette cycling (early demoscene
-    // technique): the palette offset steps by 1/16 of a cycle on
-    // every beat (rising edge of the beat pulse, like pattern rows
-    // in a tracker-synced demo), glides quickly to the new step,
-    // and drifts slowly between beats. Geometry evolution and the
-    // feedback trails are shared with the plain Julia mode.
     void drawJuliaPulse() {
-        if (progJuliaPulse == 0) {
+        drawJuliaMode(true, false);
+    }
+
+    void drawJuliaPulseSeed() {
+        drawJuliaMode(true, true);
+    }
+
+    // Shared Julia renderer. seedMode copies use the original fixed
+    // palette and a manually reseeded c (reseedJuliaSeed); the base
+    // modes use the global palette stops and drop-driven reseeding.
+    private void drawJuliaMode(boolean pulse, boolean seedMode) {
+        int prog = pulse ? (seedMode ? progJuliaPulseSeed : progJuliaPulse)
+                : (seedMode ? progJuliaSeed : progJulia);
+        JuliaLocs loc = pulse ? (seedMode ? locJuliaPulseSeed : locJuliaPulse)
+                : (seedMode ? locJuliaSeed : locJulia);
+        if (prog == 0) {
             return;
         }
         long nowMs = System.nanoTime() / 1_000_000L;
@@ -3994,30 +4292,120 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         bass /= 6f;
         mid /= 24f;
-        juliaPulseTimeSec += dt * (0.7f + bass * 0.8f);
-        // Beat-stepped palette cycling with a short glide to target.
-        if (prevBeatPulseJulia <= 0.5f && beatPulse > 0.5f) {
-            juliaPaletteTarget += 1f / 16f;
+        float time;
+        if (pulse && seedMode) {
+            juliaPulseSeedTimeSec += dt * (0.7f + bass * 0.8f);
+            time = juliaPulseSeedTimeSec;
+        } else if (pulse) {
+            juliaPulseTimeSec += dt * (0.7f + bass * 0.8f);
+            time = juliaPulseTimeSec;
+        } else if (seedMode) {
+            juliaSeedTimeSec += dt * (0.7f + bass * 0.8f);
+            time = juliaSeedTimeSec;
+        } else {
+            juliaTimeSec += dt * (0.7f + bass * 0.8f);
+            time = juliaTimeSec;
         }
-        prevBeatPulseJulia = beatPulse;
-        juliaPaletteTarget += dt * 0.01f;
-        juliaPaletteTarget -= (float) Math.floor(juliaPaletteTarget);
-        float diff = juliaPaletteTarget - juliaPaletteShift;
-        diff -= (float) Math.floor(diff + 0.5f);
-        juliaPaletteShift += diff * Math.min(1f, dt * 8f);
-        juliaPaletteShift -= (float) Math.floor(juliaPaletteShift);
-        float t = juliaPulseTimeSec;
-        float cx = -0.8f + (float) Math.sin(t * 0.13) * 0.08f + bass * 0.05f;
-        float cy = 0.156f + (float) Math.cos(t * 0.17) * 0.05f + mid * 0.02f;
-        float zoom = 1.5f * (float) Math.exp(Math.sin(t * 0.07) * 0.35)
-                * (1f + beatPulse * 0.12f);
+        float baseCx;
+        float baseCy;
+        if (seedMode) {
+            float k = Math.min(1f, dt * 1.2f);
+            juliaSeedModeCx += (juliaSeedModeTx - juliaSeedModeCx) * k;
+            juliaSeedModeCy += (juliaSeedModeTy - juliaSeedModeCy) * k;
+            baseCx = juliaSeedModeCx;
+            baseCy = juliaSeedModeCy;
+        } else {
+            updateJuliaSeed(dt);
+            baseCx = juliaSeedCx;
+            baseCy = juliaSeedCy;
+        }
+        float cx = baseCx + (float) Math.sin(time * 0.13) * 0.03f + bass * 0.05f;
+        float cy = baseCy + (float) Math.cos(time * 0.17) * 0.02f + mid * 0.02f;
+        float shift = 0f;
+        if (pulse) {
+            float target = seedMode ? juliaPulseSeedTarget : juliaPaletteTarget;
+            float prev = seedMode ? prevBeatPulseJuliaSeed : prevBeatPulseJulia;
+            if (prev <= 0.5f && beatPulse > 0.5f) {
+                target += 1f / 16f;
+            }
+            if (seedMode) {
+                prevBeatPulseJuliaSeed = beatPulse;
+            } else {
+                prevBeatPulseJulia = beatPulse;
+            }
+            target += dt * 0.01f;
+            target -= (float) Math.floor(target);
+            float cur = seedMode ? juliaPulseSeedShift : juliaPaletteShift;
+            float diff = target - cur;
+            diff -= (float) Math.floor(diff + 0.5f);
+            cur += diff * Math.min(1f, dt * 8f);
+            cur -= (float) Math.floor(cur);
+            if (seedMode) {
+                juliaPulseSeedTarget = target;
+                juliaPulseSeedShift = cur;
+            } else {
+                juliaPaletteTarget = target;
+                juliaPaletteShift = cur;
+            }
+            shift = cur;
+        } else if (seedMode) {
+            // Plain seed copy: palette offset glides to the random
+            // target set by reseedJuliaSeed (Tab / OSD button).
+            float diff = juliaSeedShiftTarget - juliaSeedShift;
+            diff -= (float) Math.floor(diff + 0.5f);
+            juliaSeedShift += diff * Math.min(1f, dt * 8f);
+            juliaSeedShift -= (float) Math.floor(juliaSeedShift);
+            shift = juliaSeedShift;
+        }
+        float zoom;
+        float centerX = 0f;
+        float centerY = 0f;
+        if (pulse) {
+            float zl;
+            if (seedMode) {
+                juliaSeedZoomLog += dt * (0.35f + bass * 0.25f);
+                if (juliaSeedZoomLog > 6.0f) {
+                    juliaSeedZoomLog -= 6.0f;
+                }
+                zl = juliaSeedZoomLog;
+            } else {
+                juliaZoomLog += dt * (0.35f + bass * 0.25f);
+                if (juliaZoomLog > 6.0f) {
+                    juliaZoomLog -= 6.0f;
+                }
+                zl = juliaZoomLog;
+            }
+            zoom = 1.5f * (float) Math.exp(zl) * (1f + beatPulse * 0.12f);
+            double discX = 1.0 - 4.0 * cx;
+            double discY = -4.0 * cy;
+            double discR = Math.sqrt(discX * discX + discY * discY);
+            double sqrtX = Math.sqrt(Math.max(0.0, (discR + discX) / 2.0));
+            double sqrtY = Math.sqrt(Math.max(0.0, (discR - discX) / 2.0));
+            if (discY < 0) {
+                sqrtY = -sqrtY;
+            }
+            float blend = clamp01(zl / 2f);
+            blend = blend * blend * (3f - 2f * blend);
+            centerX = (float) ((1.0 + sqrtX) / 2.0) * blend;
+            centerY = (float) (sqrtY / 2.0) * blend;
+        } else {
+            zoom = 1.5f * (float) Math.exp(Math.sin(time * 0.07) * 0.35)
+                    * (1f + beatPulse * 0.12f);
+        }
         ensureJuliaTargets();
         if (juliaTexA == 0) {
-            GLES20.glUseProgram(progJuliaPulse);
-            setJuliaPulseUniforms(cx, cy, zoom, 1f);
-            bindTexQuad(texVbo, aPosJP, aUvJP);
+            GLES20.glUseProgram(prog);
+            if (seedMode) {
+                framePalette.bind(GLES20.GL_TEXTURE1);
+            }
+            applyJuliaUniforms(loc, seedMode, time, cx, cy, centerX, centerY,
+                    zoom, 1f, shift);
+            bindTexQuad(texVbo, loc.aPos, loc.aUv);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
-            unbindTexQuad(aPosJP, aUvJP);
+            unbindTexQuad(loc.aPos, loc.aUv);
+            if (seedMode) {
+                framePalette.unbind(GLES20.GL_TEXTURE1);
+            }
             GLES20.glUseProgram(0);
             return;
         }
@@ -4037,13 +4425,20 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         bindTexQuad(texVbo);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
         unbindTexQuad();
-        GLES20.glUseProgram(progJuliaPulse);
+        GLES20.glUseProgram(prog);
+        if (seedMode) {
+            framePalette.bind(GLES20.GL_TEXTURE1);
+        }
         GLES20.glEnable(GLES20.GL_BLEND);
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
-        setJuliaPulseUniforms(cx, cy, zoom, 0.5f);
-        bindTexQuad(texVbo, aPosJP, aUvJP);
+        applyJuliaUniforms(loc, seedMode, time, cx, cy, centerX, centerY,
+                zoom, 0.5f, shift);
+        bindTexQuad(texVbo, loc.aPos, loc.aUv);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
-        unbindTexQuad(aPosJP, aUvJP);
+        unbindTexQuad(loc.aPos, loc.aUv);
+        if (seedMode) {
+            framePalette.unbind(GLES20.GL_TEXTURE1);
+        }
         GLES20.glDisable(GLES20.GL_BLEND);
         GLES20.glUseProgram(progTex);
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
@@ -4058,40 +4453,409 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glUseProgram(0);
     }
 
-    private void setJuliaPulseUniforms(float cx, float cy, float zoom,
-                                       float alpha) {
-        if (uResJPLoc >= 0) {
+    private void applyJuliaUniforms(JuliaLocs loc, boolean fixedPalette,
+                                    float time, float cx, float cy,
+                                    float centerX, float centerY, float zoom,
+                                    float alpha, float shift) {
+        if (loc.uRes >= 0) {
             int rw = juliaTexA != 0 ? juliaW : Math.max(1, viewW);
             int rh = juliaTexA != 0 ? juliaH : Math.max(1, viewH);
-            GLES20.glUniform2f(uResJPLoc, Math.max(1, rw), Math.max(1, rh));
+            GLES20.glUniform2f(loc.uRes, Math.max(1, rw), Math.max(1, rh));
         }
-        if (uTimeJPLoc >= 0) {
-            GLES20.glUniform1f(uTimeJPLoc, juliaPulseTimeSec);
+        if (loc.uTime >= 0) {
+            GLES20.glUniform1f(loc.uTime, time);
         }
-        if (uCJPLoc >= 0) {
-            GLES20.glUniform2f(uCJPLoc, cx, cy);
+        if (loc.uC >= 0) {
+            GLES20.glUniform2f(loc.uC, cx, cy);
         }
-        if (uZoomJPLoc >= 0) {
-            GLES20.glUniform1f(uZoomJPLoc, zoom);
+        if (loc.uZoom >= 0) {
+            GLES20.glUniform1f(loc.uZoom, zoom);
         }
-        if (uCenterJPLoc >= 0) {
-            GLES20.glUniform2f(uCenterJPLoc, 0f, 0f);
+        if (loc.uCenter >= 0) {
+            GLES20.glUniform2f(loc.uCenter, centerX, centerY);
         }
-        if (uAlphaJPLoc >= 0) {
-            GLES20.glUniform1f(uAlphaJPLoc, alpha);
+        if (loc.uAlpha >= 0) {
+            GLES20.glUniform1f(loc.uAlpha, alpha);
         }
-        if (uShiftJPLoc >= 0) {
-            GLES20.glUniform1f(uShiftJPLoc, juliaPaletteShift);
+        if (loc.uShift >= 0) {
+            GLES20.glUniform1f(loc.uShift, shift);
         }
-        if (uColAJPLoc >= 0) {
-            GLES20.glUniform3f(uColAJPLoc, stops[0][0], stops[0][1], stops[0][2]);
+        if (loc.uUsePal >= 0) {
+            GLES20.glUniform1f(loc.uUsePal, fixedPalette ? 1f : 0f);
         }
-        if (uColBJPLoc >= 0) {
-            GLES20.glUniform3f(uColBJPLoc, stops[1][0], stops[1][1], stops[1][2]);
+        if (loc.uPal >= 0) {
+            GLES20.glUniform1i(loc.uPal, 1);
         }
-        if (uColCJPLoc >= 0) {
-            GLES20.glUniform3f(uColCJPLoc, stops[2][0], stops[2][1], stops[2][2]);
+        float[] colA = fixedPalette ? seedPalA : stops[0];
+        float[] colB = fixedPalette ? seedPalB : stops[1];
+        float[] colC = fixedPalette ? seedPalC : stops[2];
+        if (loc.uColA >= 0) {
+            GLES20.glUniform3f(loc.uColA, colA[0], colA[1], colA[2]);
         }
+        if (loc.uColB >= 0) {
+            GLES20.glUniform3f(loc.uColB, colB[0], colB[1], colB[2]);
+        }
+        if (loc.uColC >= 0) {
+            GLES20.glUniform3f(loc.uColC, colC[0], colC[1], colC[2]);
+        }
+    }
+
+    // Fullscreen Mandelbrot set: constant deep zoom toward the
+    // seahorse-valley minibrot, palette from the shared 256-color
+    // texture, beat-stepped palette cycling like Julia Pulse.
+    void drawMandelbrot() {
+        if (progMandel == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float bass = 0;
+        for (int i = 0; i < BARS; i++) {
+            if (i < 6) {
+                bass += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mandelTimeSec += dt * (0.7f + bass * 0.8f);
+        if (prevBeatPulseMandel <= 0.5f && beatPulse > 0.5f) {
+            mandelPaletteTarget += 1f / 16f;
+        }
+        prevBeatPulseMandel = beatPulse;
+        mandelPaletteTarget += dt * 0.01f;
+        mandelPaletteTarget -= (float) Math.floor(mandelPaletteTarget);
+        float diff = mandelPaletteTarget - mandelShift;
+        diff -= (float) Math.floor(diff + 0.5f);
+        mandelShift += diff * Math.min(1f, dt * 8f);
+        mandelShift -= (float) Math.floor(mandelShift);
+        mandelZoomLog += dt * (0.35f + bass * 0.25f);
+        if (mandelZoomLog > 6.0f) {
+            mandelZoomLog -= 6.0f;
+        }
+        float aspect = viewH == 0 ? 1f
+                : Math.max(0.1f, (float) viewW / viewH);
+        float zoom = aspect * 0.62f * (float) Math.exp(mandelZoomLog)
+                * (1f + beatPulse * 0.12f);
+        float blend = clamp01(mandelZoomLog / 2f);
+        blend = blend * blend * (3f - 2f * blend);
+        float centerX = -0.65f + (-0.7436439f + 0.65f) * blend;
+        float centerY = 0.1316152f * blend;
+        ensureJuliaTargets();
+        if (juliaTexA == 0) {
+            GLES20.glUseProgram(progMandel);
+            framePalette.bind(GLES20.GL_TEXTURE1);
+            applyJuliaUniforms(locMandel, true, mandelTimeSec, 0f, 0f,
+                    centerX, centerY, zoom, 1f, mandelShift);
+            bindTexQuad(texVbo, locMandel.aPos, locMandel.aUv);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+            unbindTexQuad(locMandel.aPos, locMandel.aUv);
+            framePalette.unbind(GLES20.GL_TEXTURE1);
+            GLES20.glUseProgram(0);
+            return;
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int srcTex = juliaFlip ? juliaTexB : juliaTexA;
+        int dstFbo = juliaFlip ? juliaFboA : juliaFboB;
+        int dstTex = juliaFlip ? juliaTexA : juliaTexB;
+        juliaFlip = !juliaFlip;
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, dstFbo);
+        GLES20.glViewport(0, 0, juliaW, juliaH);
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 0.96f);
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glUseProgram(progMandel);
+        framePalette.bind(GLES20.GL_TEXTURE1);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        applyJuliaUniforms(locMandel, true, mandelTimeSec, 0f, 0f,
+                centerX, centerY, zoom, 0.5f, mandelShift);
+        bindTexQuad(texVbo, locMandel.aPos, locMandel.aUv);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(locMandel.aPos, locMandel.aUv);
+        framePalette.unbind(GLES20.GL_TEXTURE1);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUseProgram(progTex);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
+        GLES20.glViewport(0, 0, viewW, viewH);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dstTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 1f);
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        GLES20.glUseProgram(0);
+    }
+
+    // Advances a beat-stepped palette shift: +1/16 cycle per beat
+    // (rising edge), short glide to target, slow drift between
+    // beats. Returns the current shift; state lives in the arrays
+    // at [target, shift, prevBeat] of the caller-owned slot.
+    private float advancePaletteShift(float[] state, float dt) {
+        float target = state[0];
+        if (state[2] <= 0.5f && beatPulse > 0.5f) {
+            target += 1f / 16f;
+        }
+        state[2] = beatPulse;
+        target += dt * 0.01f;
+        target -= (float) Math.floor(target);
+        float diff = target - state[1];
+        diff -= (float) Math.floor(diff + 0.5f);
+        state[1] += diff * Math.min(1f, dt * 8f);
+        state[1] -= (float) Math.floor(state[1]);
+        state[0] = target;
+        return state[1];
+    }
+
+    private final float[] plasmaShiftState = new float[3];
+    private final float[] tunnelShiftState = new float[3];
+
+    // Demoscene plasma cloud crossbred with the spectrum: sine
+    // terms detuned by mid/high bands, flow speed and brightness
+    // by bass, palette stepping on beats.
+    void drawPlasma() {
+        if (progPlasma == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float bass = 0;
+        float mid = 0;
+        float high = 0;
+        for (int i = 0; i < BARS; i++) {
+            if (i < 6) {
+                bass += smooth[i];
+            } else if (i >= 14 && i < 38) {
+                mid += smooth[i];
+            } else if (i >= 38) {
+                high += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mid /= 24f;
+        high /= Math.max(1, BARS - 38);
+        plasmaTimeSec += dt * (1.0f + bass * 0.8f);
+        float shift = advancePaletteShift(plasmaShiftState, dt);
+        int savedFbo = beginHalfShader();
+        framePalette.bind(GLES20.GL_TEXTURE1);
+        GLES20.glUseProgram(progPlasma);
+        if (locPlasma.uRes >= 0) {
+            GLES20.glUniform2f(locPlasma.uRes, halfW, halfH);
+        }
+        if (locPlasma.uTime >= 0) {
+            GLES20.glUniform1f(locPlasma.uTime, plasmaTimeSec);
+        }
+        if (locPlasma.uBass >= 0) {
+            GLES20.glUniform1f(locPlasma.uBass, bass);
+        }
+        if (locPlasma.uMid >= 0) {
+            GLES20.glUniform1f(locPlasma.uMid, mid);
+        }
+        if (locPlasma.uHigh >= 0) {
+            GLES20.glUniform1f(locPlasma.uHigh, high);
+        }
+        if (locPlasma.uBeat >= 0) {
+            GLES20.glUniform1f(locPlasma.uBeat, beatPulse);
+        }
+        if (locPlasma.uShift >= 0) {
+            GLES20.glUniform1f(locPlasma.uShift, shift);
+        }
+        if (locPlasma.uPal >= 0) {
+            GLES20.glUniform1i(locPlasma.uPal, 1);
+        }
+        bindTexQuad(texVbo, locPlasma.aPos, locPlasma.aUv);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(locPlasma.aPos, locPlasma.aUv);
+        framePalette.unbind(GLES20.GL_TEXTURE1);
+        endHalfShader(savedFbo);
+    }
+
+    // Demoscene tunnel flight crossbred with the spectrum: flight
+    // speed from bass and beat pulses, rotation from mid band,
+    // palette stepping on beats, center wobble in the shader.
+    void drawColorTunnel() {
+        if (progTunnel == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float bass = 0;
+        float mid = 0;
+        for (int i = 0; i < BARS; i++) {
+            if (i < 6) {
+                bass += smooth[i];
+            } else if (i < 38) {
+                mid += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mid /= 24f;
+        tunnelFly += dt * (0.9f + bass * 2.0f + beatPulse * 0.7f
+                + dropFlash * 1.5f);
+        tunnelRot += dt * (0.05f + mid * 0.25f);
+        float shift = advancePaletteShift(tunnelShiftState, dt);
+        int savedFbo = beginHalfShader();
+        framePalette.bind(GLES20.GL_TEXTURE1);
+        GLES20.glUseProgram(progTunnel);
+        if (locTunnel.uRes >= 0) {
+            GLES20.glUniform2f(locTunnel.uRes, halfW, halfH);
+        }
+        if (locTunnel.uFly >= 0) {
+            GLES20.glUniform1f(locTunnel.uFly, tunnelFly);
+        }
+        if (locTunnel.uRot >= 0) {
+            GLES20.glUniform1f(locTunnel.uRot, tunnelRot);
+        }
+        if (locTunnel.uBass >= 0) {
+            GLES20.glUniform1f(locTunnel.uBass, bass);
+        }
+        if (locTunnel.uBeat >= 0) {
+            GLES20.glUniform1f(locTunnel.uBeat, beatPulse);
+        }
+        if (locTunnel.uShift >= 0) {
+            GLES20.glUniform1f(locTunnel.uShift, shift);
+        }
+        if (locTunnel.uPal >= 0) {
+            GLES20.glUniform1i(locTunnel.uPal, 1);
+        }
+        bindTexQuad(texVbo, locTunnel.aPos, locTunnel.aUv);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(locTunnel.aPos, locTunnel.aUv);
+        framePalette.unbind(GLES20.GL_TEXTURE1);
+        endHalfShader(savedFbo);
+    }
+
+    void drawContainment() {
+        if (!containment.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        boolean anchors = VizMode.byId(settings.mode).usesAnchorPalette();
+        int texture = containment.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, framePalette, anchors, waveScratch, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawPlasmaCube() {
+        if (!plasmaCube.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        plasmaCube.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                framePalette, smooth, waveScratch, beatPulse, ringStartMs);
+    }
+
+    void drawCubicFlower() {
+        if (!cubicFlower.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = cubicFlower.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawSquareMinded() {
+        if (!squareMinded.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = squareMinded.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawCartoonTrip() {
+        if (!cartoonTrip.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = cartoonTrip.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawYayDots() {
+        drawYay(yayDots);
+    }
+
+    void drawYayMkII() {
+        drawYay(yayMkII);
+    }
+
+    void drawYayMkIII() {
+        drawYay(yayMkIII);
+    }
+
+    void drawYay() {
+        drawYay(yay);
+    }
+
+    private void drawYay(YayViz viz) {
+        if (Boolean.getBoolean("yay.debug")) {
+            System.out.println("drawYay ready=" + viz.isReady() + " mode=" + settings.mode);
+        }
+        if (!viz.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = viz.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawMandelKnot() {
+        if (!mandelKnot.isReady()) {
+            return;
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = mandelKnot.draw(framePalette, smooth, beatPulse, dropFlash, ringStartMs,
+                Math.max(1, viewW / 2), Math.max(1, viewH / 2),
+                (float) Math.max(1, viewW) / Math.max(1, viewH));
+        presentShaderTarget(savedFbo, texture);
     }
 
     void drawVu() {

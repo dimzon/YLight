@@ -20,6 +20,8 @@ m.put("Community Picks/Acid - Twitchy liquid shit (mixing plastics mix by tuggum
 m.put("Community Picks/Acid - Twitchy liquid shit (mixing plastics mix by tuggummi).avs|F2.6|0", new P12());
 m.put("Community Picks/Acid - Twitchy liquid shit (mixing plastics mix by tuggummi).avs|F2.6|1", new P13());
 m.put("Community Picks/Acid - Twitchy liquid shit (mixing plastics mix by tuggummi).avs|F2.6|3", new P14());
+m.put("Community Picks/Acid - Twitchy liquid shit (mixing plastics mix by tuggummi).avs|F5|0", new P15());
+m.put("Community Picks/Acid - Twitchy liquid shit (mixing plastics mix by tuggummi).avs|F6.1|0", new P16());
 }
 public static final class P0 implements Eel.Program {
 private Eel.Context _ctx;
@@ -352,6 +354,28 @@ _ctx = ctx;
 _s0 = ctx.slotFor("n");
 }
 EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", 5.0f)));
+}
+}
+public static final class P15 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("d");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", ((float) Math.pow((((ctx.values[_s0])) * (0.75f)), ((((((float) Math.sin((((ctx.values[_s0])) + (((((float) Math.PI)) * (0.5f))))))) * (0.25f))) + (0.5f)))))));
+}
+}
+public static final class P16 implements Eel.Program {
+private Eel.Context _ctx;
+private int _s0;
+public void exec(Eel.Context ctx) {
+if (ctx != _ctx) {
+_ctx = ctx;
+_s0 = ctx.slotFor("d");
+}
+EelRuntime.touch((EelRuntime.assignVar(ctx, 0, -1, _s0, "=", (((ctx.values[_s0])) * (0.75f)))));
 }
 }
 }

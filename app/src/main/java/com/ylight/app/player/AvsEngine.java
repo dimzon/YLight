@@ -37,10 +37,9 @@ public final class AvsEngine {
 
     private static final int DLLRENDERBASE = 16384;
     private static final int LIST_ID = -2;
-    private static final int SPEC_POINTS = 576;
+    static final int SPEC_POINTS = 576;
     private static final int GLOBAL_BUFFERS = 8;
     private static final int MAX_PRESET_BYTES = 1024 * 1024;
-    private static final long BEAT_MIN_INTERVAL_MS = 150L;
 
     // Built-in effect ids (rlib.cpp initfx registration order).
     private static final int FX_SIMPLE_SPECTRUM = 0;
@@ -162,15 +161,16 @@ public final class AvsEngine {
         int blendIn;
         int blendOut;
         // Extended-data ints: adjust alphas (blend mode 10) and buffer
-        // indices/inverts for blend mode 12.
-        int inblend;
-        int outblend;
+        // indices/inverts for blend mode 12. Defaults mirror the Winamp
+        // C_RenderListClass constructor (r_list.cpp).
+        int inblend = 128;
+        int outblend = 128;
         int bufferin;
         int bufferout;
         int ininvert;
         int outinvert;
         int beatRender;
-        int beatRenderFrames;
+        int beatRenderFrames = 1;
         boolean useCode;
         String codeInit = "";
         String codeFrame = "";
@@ -258,6 +258,10 @@ public final class AvsEngine {
         float interCurX;
         float interCurY;
         boolean interInit;
+        // Trans/Movement warp table cache (r_trans trans_tab).
+        int[] transTab;
+        boolean transSubpixel;
+        boolean transBuilt;
     }
 
     private int[] fb = new int[WIDTH * HEIGHT];
@@ -285,9 +289,8 @@ public final class AvsEngine {
     private float bassAtt;
     private float midAtt;
     private float trebAtt;
-    private float bassEma;
+    private final AvsBeatDetector beatDetector;
     private boolean beat;
-    private long lastBeatMs;
     private long frameIndex;
     private long startMs = -1L;
     private int lineBlendMode;
@@ -296,6 +299,7 @@ public final class AvsEngine {
     private List<Fx> effects = new ArrayList<>();
     private List<Fx> flatEffectsCache;
     private ListHeader rootHeader = new ListHeader();
+
     private List<File> presetFiles = new ArrayList<>();
     private File presetDirRoot;
     // Bundled mode: preset relative paths from the classpath index
@@ -305,6 +309,14 @@ public final class AvsEngine {
     private Map<String, String> bundledTexer;
     private int presetIndex = -1;
     private String presetName = "";
+
+    public AvsEngine() {
+        this(new WinampAvsBeatDetector()); // Use BassAvsBeatDetector for the original YLight behavior.
+    }
+
+    AvsEngine(AvsBeatDetector beatDetector) {
+        this.beatDetector = beatDetector;
+    }
 
     public int width() {
         return WIDTH;
@@ -562,14 +574,35 @@ public final class AvsEngine {
         int mode = modeByte & 0x7F;
         if ((modeByte & 0x80) != 0) {
             mode |= cur.readInt();
-            parsed.header.inblend = cur.readInt();
-            parsed.header.outblend = cur.readInt();
-            parsed.header.bufferin = cur.readInt();
-            parsed.header.bufferout = cur.readInt();
-            parsed.header.ininvert = cur.readInt();
-            parsed.header.outinvert = cur.readInt();
-            parsed.header.beatRender = cur.readInt();
-            parsed.header.beatRenderFrames = cur.readInt();
+            // Extended ints are present only up to ext = topByte(mode)+5
+            // (r_list.cpp load_config): older lists carry ext size 28 and
+            // stop after the first six ints; reading all eight would eat
+            // the first chunk header and empty the whole sublist.
+            int ext = ((mode >> 24) & 0xFF) + 5;
+            if (cur.pos - off < ext) {
+                parsed.header.inblend = cur.readInt();
+            }
+            if (cur.pos - off < ext) {
+                parsed.header.outblend = cur.readInt();
+            }
+            if (cur.pos - off < ext) {
+                parsed.header.bufferin = cur.readInt();
+            }
+            if (cur.pos - off < ext) {
+                parsed.header.bufferout = cur.readInt();
+            }
+            if (cur.pos - off < ext) {
+                parsed.header.ininvert = cur.readInt();
+            }
+            if (cur.pos - off < ext) {
+                parsed.header.outinvert = cur.readInt();
+            }
+            if (cur.pos - off < ext - 4) {
+                parsed.header.beatRender = cur.readInt();
+            }
+            if (cur.pos - off < ext - 4) {
+                parsed.header.beatRenderFrames = cur.readInt();
+            }
         }
         parsed.header.mode = mode;
         parsed.header.blendIn = (mode >> 8) & 31;
@@ -597,8 +630,9 @@ public final class AvsEngine {
             }
             byte[] chunk = Arrays.copyOfRange(data, cur.pos, cur.pos + len);
             cur.pos += len;
-            if (id >= DLLRENDERBASE && "Winamp EELib based effect list"
-                    .equals(name)) {
+            if (id >= DLLRENDERBASE && ("Winamp EELib based effect list"
+                    .equals(name) || "AVS 2.8+ Effect List Config"
+                    .equals(name))) {
                 parseListCode(chunk, parsed.header);
                 continue;
             }
@@ -772,6 +806,8 @@ public final class AvsEngine {
             parseCodesAndTail(fx, 1024, 4);
         } else if (id == FX_SHIFT) {
             parseCodesAndTail(fx, 768, 3);
+        } else if (id == FX_TRANS) {
+            parseTrans(fx);
         } else if (id == FX_BUMP) {
             parseBump(fx);
         } else if (id == FX_COLORMAP) {
@@ -790,10 +826,14 @@ public final class AvsEngine {
             if (numColors < 0 || numColors > 16) {
                 numColors = 0;
             }
-            fx.colors = new int[Math.max(1, numColors)];
-            fx.colors[0] = 0xFFFFFF;
+            fx.colors = new int[numColors];
+            if (numColors > 0) {
+                fx.colors[0] = 0xFFFFFF;
+            }
             for (int i = 0; i < numColors; i++) {
-                fx.colors[i] = fx.ints.length > 2 + i ? fx.ints[2 + i] : 0;
+                if (fx.ints.length > 2 + i) {
+                    fx.colors[i] = fx.ints[2 + i];
+                }
             }
             int mode = fx.ints.length > 2 + numColors
                     ? fx.ints[2 + numColors] : 0;
@@ -811,6 +851,69 @@ public final class AvsEngine {
     private static final int FX_COLORMAP = 1006;
     private static final int FX_CONVOLUTION = 1007;
     private static final int FX_MULTIFILTER = 1008;
+
+    // Built-in Trans eval descriptions (r_trans.cpp descriptions[18..23]).
+    private static final String[] TRANS_EVAL = {
+            null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null,
+            "d = d * (1 - (sin((r-$PI*0.5) * 7) * .03));\r\nr = r + (cos(d * 12) * .03);",
+            "d = d * (1 - (sin((r - $PI*0.5) * 12) * .05));\r\nr = r + (cos(d * 18) * .05);\r\nd = d * (1-((d - .4) * .03));\r\nr = r + ((d - .4) * .13)",
+            "x = x + (cos(y * 18) * .02);\r\ny = y + (sin(x * 14) * .03);",
+            "x = x + (cos(abs(y-.5) * 8) * .02);\r\ny = y + (sin(abs(x-.5) * 8) * .05);\r\nx = x * .95;\r\ny = y * .95;",
+            "y = y * ( 1 + (sin(r + $PI/2) * .3) );\r\nx = x * ( 1 + (cos(r + $PI/2) * .3) );\r\nx = x * .995;\r\ny = y * .995;",
+            "y = (r*6)/($PI); x = d;",
+    };
+
+    private static boolean transBuiltinRect(int effect) {
+        return effect >= 20 && effect <= 23;
+    }
+
+    // Trans/Movement config (r_trans.cpp load_config): effect int; for
+    // custom effect 32767 an optional "!rect " prefix plus a length-
+    // prefixed (byte 1) or legacy 256-byte code string; then tail ints
+    // blend/sourcemapped/rectangular/subpixel/wrap; old files with
+    // effect > 15 store 0 first and the real effect after the tail.
+    private static void parseTrans(Fx fx) {
+        Cursor cur = new Cursor(fx.data, 0, fx.data.length);
+        int effect = cur.remaining() >= 4 ? cur.readInt() : 1;
+        String code = "";
+        int rectangular = 0;
+        if (effect == 32767) {
+            if (cur.remaining() >= 6 && fx.data[cur.pos] == '!'
+                    && fx.data[cur.pos + 1] == 'r' && fx.data[cur.pos + 2] == 'e'
+                    && fx.data[cur.pos + 3] == 'c' && fx.data[cur.pos + 4] == 't'
+                    && fx.data[cur.pos + 5] == ' ') {
+                rectangular = 1;
+                cur.pos += 6;
+            }
+            if (cur.remaining() > 0 && (fx.data[cur.pos] & 0xFF) == 1) {
+                cur.pos++;
+                code = cur.readString();
+            } else if (cur.remaining() >= 256) {
+                code = cur.readFixed(256 - (rectangular != 0 ? 6 : 0));
+            }
+        }
+        int blend = cur.remaining() >= 4 ? cur.readInt() : 0;
+        int sourcemapped = cur.remaining() >= 4 ? cur.readInt() : 0;
+        if (cur.remaining() >= 4) {
+            rectangular = cur.readInt();
+        }
+        int subpixel = cur.remaining() >= 4 ? cur.readInt() : 0;
+        int wrap = cur.remaining() >= 4 ? cur.readInt() : 0;
+        if (effect == 0 && cur.remaining() >= 4) {
+            effect = cur.readInt();
+        }
+        if (effect != 32767 && (effect > 23 || effect < 0)) {
+            effect = 0;
+        }
+        if (effect >= 18 && effect <= 23) {
+            code = TRANS_EVAL[effect];
+        }
+        fx.codeTexts = new String[]{code};
+        compileCodes(fx);
+        fx.ints = new int[]{effect, blend, sourcemapped, rectangular,
+                subpixel, wrap};
+    }
 
     // Bump config (r_bump.cpp load_config): 7 ints, 3 length-prefixed
     // code strings, then showlight/invert/oldstyle/buffern ints.
@@ -1023,10 +1126,17 @@ public final class AvsEngine {
     // ---- per-frame entry ----
 
     public int[] frame(float[] bands, float[] wave) {
+        return frame(bands, wave, null);
+    }
+
+    /** Renders one frame, optionally using a window of 576 interleaved stereo pairs for beats. */
+    public int[] frame(float[] bands, float[] wave, float[] stereo) {
+        long nowMs = System.currentTimeMillis();
         if (startMs < 0) {
-            startMs = System.currentTimeMillis();
+            startMs = nowMs;
         }
         computeInputs(bands, wave);
+        beat = beatDetector.update(bass, stereo, wave576, nowMs);
         System.arraycopy(fb, 0, prevSnapshot, 0, fb.length);
         lineBlendMode = 0;
         renderList(effects, rootHeader, true);
@@ -1063,14 +1173,6 @@ public final class AvsEngine {
         bassAtt += (bass - bassAtt) * (bass > bassAtt ? 0.2f : 0.02f);
         midAtt += (mid - midAtt) * (mid > midAtt ? 0.2f : 0.02f);
         trebAtt += (treb - trebAtt) * (treb > trebAtt ? 0.2f : 0.02f);
-        float ema = bassEma;
-        bassEma = ema * 0.9f + bass * 0.1f;
-        long now = System.currentTimeMillis();
-        beat = ema > 0.01f && bass > ema * 1.25f + 0.04f
-                && now - lastBeatMs >= BEAT_MIN_INTERVAL_MS;
-        if (beat) {
-            lastBeatMs = now;
-        }
         for (Fx fx : allEffects()) {
             if (fx.ctx != null) {
                 fx.ctx.spec = spec576;
@@ -1465,25 +1567,39 @@ public final class AvsEngine {
         return new float[0];
     }
 
+    // BLEND_LINE switch (r_defs.h): line blend modes 0..9.
+    private int blendLinePixel(int dst, int src, int kind) {
+        switch (kind) {
+            case 1:
+                return blendAdd(dst, src);
+            case 2:
+                return blendMax(dst, src);
+            case 3:
+                return blendAvg(dst, src);
+            case 4:
+                return blendSub(dst, src);
+            case 5:
+                return blendSub(src, dst);
+            case 6:
+                return blendMul(dst, src);
+            case 7:
+                return blendAdj(dst, src,
+                        255 - ((lineBlendMode >> 8) & 0xFF));
+            case 8:
+                return ((dst ^ src) & 0xFFFFFF) | 0xFF000000;
+            case 9:
+                return blendMin(dst, src);
+            default:
+                return src;
+        }
+    }
+
     private void plotBlend(int x, int y, int argb, int blendKind) {
         if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) {
             return;
         }
         int i = y * WIDTH + x;
-        switch (blendKind) {
-            case 1:
-                fb[i] = blendAdd(fb[i], argb);
-                break;
-            case 2:
-                fb[i] = blendMax(fb[i], argb);
-                break;
-            case 3:
-                fb[i] = blendAvg(fb[i], argb);
-                break;
-            default:
-                fb[i] = argb;
-                break;
-        }
+        fb[i] = blendLinePixel(fb[i], argb, blendKind);
     }
 
     // Faithful port of linedraw.cpp line(): Bresenham with clipping to
@@ -1659,20 +1775,7 @@ public final class AvsEngine {
     }
 
     private void blendAt(int[] buf, int i, int color, int blendKind) {
-        switch (blendKind) {
-            case 1:
-                buf[i] = blendAdd(buf[i], color);
-                break;
-            case 2:
-                buf[i] = blendMax(buf[i], color);
-                break;
-            case 3:
-                buf[i] = blendAvg(buf[i], color);
-                break;
-            default:
-                buf[i] = color;
-                break;
-        }
+        buf[i] = blendLinePixel(buf[i], color, blendKind);
     }
 
     private int sampleBilinear(int[] src, float fx, float fy) {
@@ -1903,6 +2006,17 @@ public final class AvsEngine {
         return v < 0f ? 0f : Math.min(v, 1f);
     }
 
+    // r_sscope makeint(): truncating 0..1 -> 0..255 conversion.
+    private static int makeint255(float t) {
+        if (t <= 0f) {
+            return 0;
+        }
+        if (t >= 1f) {
+            return 255;
+        }
+        return (int) (t * 255f);
+    }
+
     private boolean fxSimpleSpectrum(Fx fx) {
         int effect = intAt(fx, 0);
         int numColors = intAt(fx, 1);
@@ -2031,18 +2145,19 @@ public final class AvsEngine {
             return false;
         }
         int whichCh = intAt(fx, 0);
-        boolean waveform = (whichCh & 1) != 0;
+        // r_sscope: bit 2 clear = waveform, set = spectrum (low bits are
+        // the channel: 0 left, 1 right, >=2 mid; mono input here).
+        boolean waveform = (whichCh & 4) == 0;
         int color = cycleColor(fx);
         Eel.Context ctx = fx.ctx;
         setCommonVars(ctx);
-        // No point code: original still runs init/frame/beat code and the
-        // point loop (points stay wherever x/y vars are). Empty point
-        // programs compile to no-ops, so just fall through to the loop.
-        ctx.set("n", 100f);
-        ctx.set("x", 0f);
-        ctx.set("y", 0f);
-        ctx.set("i", 0f);
-        ctx.set("v", 0f);
+        // r_sscope sets n=100 only when variables are (re)registered;
+        // the init code then owns it. x/y/i/v persist across frames
+        // (i/v are overwritten per point; x/y may be kept conditionally).
+        if (!fx.inited) {
+            ctx.set("n", 100f);
+        }
+        ctx.set("skip", 0f);
         ctx.set("red", ((color >> 16) & 0xFF) / 255f);
         ctx.set("green", ((color >> 8) & 0xFF) / 255f);
         ctx.set("blue", (color & 0xFF) / 255f);
@@ -2059,8 +2174,8 @@ public final class AvsEngine {
             fx.codeProgs[2].exec(ctx);
         }
         int n = (int) ctx.get("n");
-        if (n > 4096) {
-            n = 4096;
+        if (n > 128 * 1024) {
+            n = 128 * 1024;
         }
         if (n <= 0) {
             return false;
@@ -2072,7 +2187,9 @@ public final class AvsEngine {
         int ly = 0;
         for (int a = 0; a < n; a++) {
             float frac = n > 1 ? a / (float) (n - 1) : 0f;
-            float v = waveform ? waveAt(frac) : specAt(frac) * 2f - 1f;
+            // Spectrum v in r_sscope is byte/128-1 (range -1..0), not
+            // remapped to -1..1 like the waveform scale.
+            float v = waveform ? waveAt(frac) : specAt(frac) - 1f;
             ctx.set("v", v);
             ctx.set("i", frac);
             ctx.set("skip", 0f);
@@ -2080,15 +2197,15 @@ public final class AvsEngine {
             int x = (int) ((ctx.get("x") + 1f) * WIDTH * 0.5f);
             int y = (int) ((ctx.get("y") + 1f) * HEIGHT * 0.5f);
             if (ctx.get("skip") < 0.00001f) {
-                int r = Math.round(clamp01(ctx.get("red")) * 255f);
-                int g = Math.round(clamp01(ctx.get("green")) * 255f);
-                int b = Math.round(clamp01(ctx.get("blue")) * 255f);
+                int r = makeint255(ctx.get("red"));
+                int g = makeint255(ctx.get("green"));
+                int b = makeint255(ctx.get("blue"));
                 int thisColor = 0xFF000000 | (r << 16) | (g << 8) | b;
                 if (ctx.get("drawmode") < 0.00001f) {
-                    plotBlend(x, y, thisColor, 0);
+                    plotBlend(x, y, thisColor, lineBlendMode & 0xFF);
                 } else if (candraw) {
                     drawLine(lx, ly, x, y, thisColor,
-                            Math.max(1, (int) ctx.get("linesize")));
+                            Math.max(1, (int) (ctx.get("linesize") + 0.5f)));
                 }
             }
             candraw = true;
@@ -3833,68 +3950,297 @@ public final class AvsEngine {
         }
     }
 
+    // Trans/Movement (r_trans.cpp): static per-pixel warp table built
+    // once (built-in radial maps or the custom EEL code), then applied
+    // gather (normal) or scatter-max (sourcemapped) into fbout.
     private boolean fxTrans(Fx fx) {
         int effect = intAt(fx, 0);
-        if (beat) {
-            fx.transProgress = 0f;
+        if (effect == 0) {
+            return false;
         }
-        fx.transProgress = Math.min(1f, fx.transProgress + 0.04f);
-        float p = fx.transProgress;
-        if (effect == 1) {
-            int split = (int) Math.ceil(p * WIDTH);
-            if (split < 0) {
-                split = 0;
-            } else if (split > WIDTH) {
-                split = WIDTH;
-            }
-            for (int y = 0; y < HEIGHT; y++) {
-                int row = y * WIDTH;
-                System.arraycopy(fb, row, fbout, row, split);
-                System.arraycopy(prevSnapshot, row + split, fbout, row + split,
-                        WIDTH - split);
-            }
-            return true;
+        int blend = intAt(fx, 1);
+        int sourcemapped = intAt(fx, 2);
+        if (!fx.transBuilt) {
+            buildTransTable(fx, effect);
         }
-        if (effect == 2) {
-            if (transColSrc == null) {
-                transColSrc = new int[WIDTH];
+        if ((sourcemapped & 2) != 0 && beat) {
+            sourcemapped ^= 1;
+            if (fx.ints != null && fx.ints.length > 2) {
+                fx.ints[2] = sourcemapped;
             }
-            float shift = (1f - p) * WIDTH;
-            for (int x = 0; x < WIDTH; x++) {
-                int sx = Math.round(x - shift);
-                transColSrc[x] = sx >= 0 && sx < WIDTH ? sx : -1;
+        }
+        int[] tab = fx.transTab;
+        if ((sourcemapped & 1) != 0) {
+            if (blend == 0) {
+                Arrays.fill(fbout, 0);
+            } else {
+                System.arraycopy(fb, 0, fbout, 0, fb.length);
             }
-            for (int y = 0; y < HEIGHT; y++) {
-                int row = y * WIDTH;
-                for (int x = 0; x < WIDTH; x++) {
-                    int sx = transColSrc[x];
-                    fbout[row + x] = sx >= 0 ? fb[row + sx] : prevSnapshot[row + x];
+            for (int i = 0; i < fb.length; i++) {
+                int dest = tab[i] & ((1 << 22) - 1);
+                fbout[dest] = blendMax(fb[i], fbout[dest]);
+            }
+            if (blend != 0) {
+                for (int i = 0; i < fb.length; i++) {
+                    fbout[i] = blendAvg(fbout[i], fb[i]);
                 }
             }
             return true;
         }
-        float q = 1f - p;
-        for (int y = 0; y < HEIGHT; y++) {
-            for (int x = 0; x < WIDTH; x++) {
-                int i = y * WIDTH + x;
-                int cur = fb[i];
-                int prev = prevSnapshot[i];
-                int out;
-                {
-                    int r = Math.round(
-                            (((cur >> 16) & 0xFF) * p
-                                    + ((prev >> 16) & 0xFF) * q));
-                    int g = Math.round(
-                            (((cur >> 8) & 0xFF) * p
-                                    + ((prev >> 8) & 0xFF) * q));
-                    int b = Math.round(
-                            ((cur & 0xFF) * p + (prev & 0xFF) * q));
-                    out = 0xFF000000 | (r << 16) | (g << 8) | b;
-                }
-                fbout[i] = out;
+        if (fx.transSubpixel) {
+            for (int i = 0; i < fb.length; i++) {
+                int e = tab[i];
+                int offs = e & ((1 << 22) - 1);
+                float sx = (offs % WIDTH) + ((e >> 27) & 31) / 32f;
+                float sy = (offs / WIDTH) + ((e >> 22) & 31) / 32f;
+                int sampled = sampleBilinear(fb, sx, sy);
+                fbout[i] = blend != 0 ? blendAvg(fb[i], sampled) : sampled;
+            }
+        } else if (blend != 0) {
+            for (int i = 0; i < fb.length; i++) {
+                fbout[i] = blendAvg(fb[i], fb[tab[i]]);
+            }
+        } else {
+            for (int i = 0; i < fb.length; i++) {
+                fbout[i] = fb[tab[i]];
             }
         }
         return true;
+    }
+
+    private static int packTrans(double tmp1, double tmp2,
+                                   boolean subpixel, int wrap) {
+        int w = WIDTH;
+        int h = HEIGHT;
+        if (subpixel) {
+            int oh = (int) tmp1;
+            int ow = (int) tmp2;
+            int xpartial = (int) (32.0 * (tmp2 - ow));
+            int ypartial = (int) (32.0 * (tmp1 - oh));
+            if (wrap != 0) {
+                ow %= (w - 1);
+                oh %= (h - 1);
+                if (ow < 0) {
+                    ow += w - 1;
+                }
+                if (oh < 0) {
+                    oh += h - 1;
+                }
+            } else {
+                if (ow < 0) {
+                    xpartial = 0;
+                    ow = 0;
+                }
+                if (ow >= w - 1) {
+                    xpartial = 31;
+                    ow = w - 2;
+                }
+                if (oh < 0) {
+                    ypartial = 0;
+                    oh = 0;
+                }
+                if (oh >= h - 1) {
+                    ypartial = 31;
+                    oh = h - 2;
+                }
+            }
+            return (ow + oh * w) | (ypartial << 22) | (xpartial << 27);
+        }
+        tmp1 += 0.5;
+        tmp2 += 0.5;
+        int oh = (int) tmp1;
+        int ow = (int) tmp2;
+        if (wrap != 0) {
+            ow %= w;
+            oh %= h;
+            if (ow < 0) {
+                ow += w;
+            }
+            if (oh < 0) {
+                oh += h;
+            }
+        } else {
+            if (ow < 0) {
+                ow = 0;
+            }
+            if (ow >= w) {
+                ow = w - 1;
+            }
+            if (oh < 0) {
+                oh = 0;
+            }
+            if (oh >= h) {
+                oh = h - 1;
+            }
+        }
+        return ow + oh * w;
+    }
+
+    private void buildTransTable(Fx fx, int effect) {
+        int w = WIDTH;
+        int h = HEIGHT;
+        int total = w * h;
+        int[] tab = new int[total];
+        fx.transTab = tab;
+        int subpixelCfg = intAt(fx, 4);
+        int wrap = intAt(fx, 5);
+        boolean subpixel = subpixelCfg != 0 && total < (1 << 22)
+                && ((effect >= 3 && effect <= 23 && effect != 7)
+                || effect == 32767);
+        fx.transSubpixel = subpixel;
+        double maxd = Math.sqrt((double) w * w + (double) h * h) / 2.0;
+        if (effect == 1) {
+            java.util.Random rnd = new java.util.Random(1234);
+            for (int i = 0; i < total; i++) {
+                int r = i + (rnd.nextInt(3) - 1) + ((rnd.nextInt(3) - 1) * w);
+                tab[i] = Math.max(0, Math.min(total - 1, r));
+            }
+        } else if (effect == 2) {
+            int lp = w / 64;
+            for (int y = 0; y < h; y++) {
+                int base = y * w;
+                for (int x = 0; x < w; x++) {
+                    tab[base + x] = base + lp;
+                    lp++;
+                    if (lp >= w) {
+                        lp -= w;
+                    }
+                }
+            }
+        } else if (effect == 7) {
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int idx = y * w + x;
+                    if ((x & 2) != 0 || (y & 2) != 0) {
+                        tab[idx] = idx;
+                    } else {
+                        int xp = w / 2 + (((x & ~1) - w / 2) * 7) / 8;
+                        int yp = h / 2 + (((y & ~1) - h / 2) * 7) / 8;
+                        tab[idx] = xp + yp * w;
+                    }
+                }
+            }
+        } else if (effect >= 3 && effect <= 17) {
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    double xd = x - w / 2.0;
+                    double yd = y - h / 2.0;
+                    double r = Math.atan2(yd, xd);
+                    double d = Math.sqrt(xd * xd + yd * yd);
+                    int xo = 0;
+                    int yo = 0;
+                    double t;
+                    switch (effect) {
+                        case 3:
+                            r += 0.1 - 0.2 * (d / maxd);
+                            d *= 0.96;
+                            break;
+                        case 4:
+                            d *= 0.99 * (1.0 - Math.sin(r) / 32.0);
+                            r += 0.03 * Math.sin(d / maxd * Math.PI * 4);
+                            break;
+                        case 5:
+                            d *= 0.94 + (Math.cos(r * 32.0) * 0.06);
+                            break;
+                        case 6:
+                            d *= 1.01 + (Math.cos(r * 4.0) * 0.04);
+                            r += 0.03 * Math.sin(d / maxd * Math.PI * 4);
+                            break;
+                        case 8:
+                            r += 0.1 * Math.sin(d / maxd * Math.PI * 5);
+                            break;
+                        case 9:
+                            t = Math.sin(d / maxd * Math.PI);
+                            d -= 8 * t * t * t * t * t;
+                            break;
+                        case 10:
+                            t = Math.sin(d / maxd * Math.PI);
+                            d -= 8 * t * t * t * t * t;
+                            t = Math.cos((d / maxd) * Math.PI / 2.0);
+                            r += 0.1 * t * t * t;
+                            break;
+                        case 11:
+                            d *= 0.95 + (Math.cos(r * 5.0 - Math.PI / 2.50) * 0.03);
+                            break;
+                        case 12:
+                            r += 0.04;
+                            d *= 0.96 + Math.cos(d / maxd * Math.PI) * 0.05;
+                            break;
+                        case 13:
+                            t = Math.cos(d / maxd * Math.PI);
+                            r += 0.07 * t;
+                            d *= 0.98 + t * 0.10;
+                            break;
+                        case 14:
+                            r += 0.1 - 0.2 * (d / maxd);
+                            d *= 0.96;
+                            xo = 8;
+                            break;
+                        case 15:
+                            d = maxd * 0.15;
+                            break;
+                        case 16:
+                            r = Math.cos(r * 3);
+                            break;
+                        case 17:
+                            d *= (1 - (((d / maxd) - .35) * .5));
+                            r += .1;
+                            break;
+                        default:
+                            break;
+                    }
+                    double tmp1 = (h / 2) + Math.sin(r) * d + (yo * h) / 256.0;
+                    double tmp2 = (w / 2) + Math.cos(r) * d + (xo * w) / 256.0;
+                    tab[y * w + x] = packTrans(tmp1, tmp2, subpixel, wrap);
+                }
+            }
+        } else if (effect == 32767 || (effect >= 18 && effect <= 23)) {
+            boolean rect = effect == 32767
+                    ? intAt(fx, 3) != 0 : transBuiltinRect(effect);
+            Eel.Context ctx = fx.ctx;
+            ctx.set("sw", w);
+            ctx.set("sh", h);
+            Eel.Program prog = fx.codeProgs != null && fx.codeProgs.length > 0
+                    ? fx.codeProgs[0] : null;
+            double w2 = w / 2.0;
+            double h2 = h / 2.0;
+            double xsc = 1.0 / w2;
+            double ysc = 1.0 / h2;
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    double xd = x - w2;
+                    double yd = y - h2;
+                    ctx.set("x", (float) (xd * xsc));
+                    ctx.set("y", (float) (yd * ysc));
+                    double d = Math.sqrt(xd * xd + yd * yd) / maxd;
+                    double r = Math.atan2(yd, xd) + Math.PI * 0.5;
+                    ctx.set("d", (float) d);
+                    ctx.set("r", (float) r);
+                    if (prog != null) {
+                        prog.exec(ctx);
+                    }
+                    double dd = ctx.get("d");
+                    double rr = ctx.get("r");
+                    double tmp1;
+                    double tmp2;
+                    if (!rect) {
+                        dd *= maxd;
+                        rr -= Math.PI / 2.0;
+                        tmp1 = (h / 2) + Math.sin(rr) * dd;
+                        tmp2 = (w / 2) + Math.cos(rr) * dd;
+                    } else {
+                        tmp1 = (ctx.get("y") + 1.0) * h2;
+                        tmp2 = (ctx.get("x") + 1.0) * w2;
+                    }
+                    tab[y * w + x] = packTrans(tmp1, tmp2, subpixel, wrap);
+                }
+            }
+        } else {
+            for (int i = 0; i < total; i++) {
+                tab[i] = i;
+            }
+        }
+        fx.transBuilt = true;
     }
 
     private boolean fxParts(Fx fx) {
