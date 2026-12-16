@@ -123,6 +123,19 @@ public final class PlaybackService extends MediaSessionService {
 
     private MediaSession session;
     private ExoPlayer player;
+    private DspAudioProcessor dspProcessor;
+    private HeadTracker headTracker;
+    /** Debug-only yaw injection: adb broadcast on sensor-less devices. */
+    private final android.content.BroadcastReceiver debugHeadYawReceiver =
+            new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(android.content.Context context, Intent intent) {
+                    float yaw = intent.getFloatExtra("yaw", 0f);
+                    DspController.setHeadYawDeg(yaw);
+                    android.util.Log.d("DspHead", "injected yaw=" + yaw);
+                }
+            };
+    private boolean debugHeadYawRegistered;
     private final SpectrumAudioProcessor spectrumProcessor =
             new SpectrumAudioProcessor();
     private final java.util.Set<String> evictedDownloads =
@@ -179,6 +192,17 @@ public final class PlaybackService extends MediaSessionService {
                     }
                 }
             }
+            if (headTracker != null && player != null) {
+                com.ylight.app.dsp.DspSettings dsp =
+                        DspController.settings(PlaybackService.this);
+                boolean track = dsp.binauralEnabled && dsp.headTrackingEnabled
+                        && !dsp.isDirect() && player.isPlaying();
+                if (track) {
+                    headTracker.start();
+                } else {
+                    headTracker.stop();
+                }
+            }
             main.postDelayed(this, 250);
         }
     };
@@ -209,6 +233,24 @@ public final class PlaybackService extends MediaSessionService {
         super.onCreate();
         instance = this;
         com.ylight.app.AppWiring.init(this);
+        dspProcessor = new DspAudioProcessor(this);
+        headTracker = new HeadTracker(this);
+        if ((getApplicationInfo().flags
+                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            android.content.IntentFilter filter = new android.content.IntentFilter(
+                    "com.ylight.app.DEBUG_HEAD_YAW");
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(debugHeadYawReceiver, filter,
+                        android.content.Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(debugHeadYawReceiver, filter);
+            }
+            debugHeadYawRegistered = true;
+        }
+        // Load DSP prefs here, not on the playback thread.
+        DspController.settings(this);
+        DspController.restoreImpulseResponse(this);
+        DspController.restoreHrirProfile(this);
         // Resolution can take a minute (TV session and player script): the
         // service must be foreground from the start or Android stops it.
         ensureForeground();
@@ -238,7 +280,8 @@ public final class PlaybackService extends MediaSessionService {
                 return new DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                        .setAudioProcessors(new AudioProcessor[]{spectrumProcessor})
+                        .setAudioProcessors(new AudioProcessor[]{
+                                dspProcessor, spectrumProcessor})
                         .build();
             }
         };
@@ -324,6 +367,7 @@ public final class PlaybackService extends MediaSessionService {
                 notifyChanged();
                 savePlaybackState(true);
                 recordHistory(mediaItem);
+                applyReplayGain(mediaItem);
                 lastHistoryReportMs = System.currentTimeMillis();
                 if (mediaItem != null && mediaItem.mediaId != null
                         && !mediaItem.mediaId.isEmpty()) {
@@ -378,6 +422,13 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        if (debugHeadYawRegistered) {
+            unregisterReceiver(debugHeadYawReceiver);
+            debugHeadYawRegistered = false;
+        }
+        if (headTracker != null) {
+            headTracker.stop();
+        }
         savePlaybackState(true);
         // Invalidate in-flight start/append completions so they drop
         // instead of touching the released player.
@@ -2149,6 +2200,38 @@ public final class PlaybackService extends MediaSessionService {
                 .setMimeType(guessContainer(info.mimeType))
                 .setMediaMetadata(meta.build())
                 .build();
+    }
+
+    /**
+     * Applies the ReplayGain tags of the new item when it plays from a local
+     * file. Tag parsing runs on the playback executor, never on the UI thread;
+     * streamed items reset the gain immediately.
+     */
+    private void applyReplayGain(MediaItem item) {
+        String path = null;
+        if (item != null && item.mediaMetadata.extras != null) {
+            path = item.mediaMetadata.extras.getString("ylight_path");
+        }
+        if (path == null) {
+            DspController.updateReplayGain(this, 0f, 1f);
+            return;
+        }
+        final String file = path;
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                final com.ylight.app.dsp.ReplayGainTags.Tags tags =
+                        com.ylight.app.dsp.ReplayGainTags.read(new java.io.File(file));
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        DspController.updateReplayGain(PlaybackService.this,
+                                tags.hasGain ? tags.gainDb : 0f,
+                                tags.hasGain ? tags.peak : 1f);
+                    }
+                });
+            }
+        });
     }
 
     /**

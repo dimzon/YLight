@@ -26,6 +26,7 @@ import com.ylight.app.HistoryController;
 import com.ylight.app.LoginController;
 import com.ylight.app.R;
 import com.ylight.app.cache.CacheManager;
+import com.ylight.app.player.DspActivity;
 import com.ylight.app.player.PlaybackService;
 import com.ylight.app.update.UpdateChecker;
 
@@ -71,6 +72,7 @@ public final class SettingsTab implements LoginController.Listener,
     private final Button accent;
     private final Button clearYoutubeHistory;
     private final Button networkButton;
+    private final Button dspButton;
     private final TextView currentVersionView;
     private final Button updateButton;
     private final UpdateController updater;
@@ -110,6 +112,7 @@ public final class SettingsTab implements LoginController.Listener,
         accent = view.findViewById(R.id.settings_accent_color);
         clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
         networkButton = view.findViewById(R.id.settings_network);
+        dspButton = view.findViewById(R.id.settings_dsp);
         currentVersionView = view.findViewById(R.id.settings_current_version);
         updateButton = view.findViewById(R.id.settings_update);
         updater = new UpdateController(activity);
@@ -398,6 +401,12 @@ public final class SettingsTab implements LoginController.Listener,
             @Override
             public void onClick(View v) {
                 showNetworkDialog();
+            }
+        });
+        dspButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                activity.startActivity(new Intent(activity, DspActivity.class));
             }
         });
         currentVersionView.setText(activity.getString(

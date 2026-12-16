@@ -145,6 +145,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         speedView = findViewById(R.id.player_speed);
         sleepView = findViewById(R.id.player_sleep);
         radioView = findViewById(R.id.player_radio);
+        findViewById(R.id.player_dsp).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new android.content.Intent(
+                        PlayerActivity.this, DspActivity.class));
+            }
+        });
         seekBar = findViewById(R.id.player_seek);
         queueList = findViewById(R.id.player_queue);
         queueAdapter = new TrackAdapter(this);

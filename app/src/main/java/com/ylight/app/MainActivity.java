@@ -174,6 +174,13 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
                 updateMiniPlayer();
             }
         });
+        findViewById(R.id.mini_dsp).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this,
+                        com.ylight.app.player.DspActivity.class));
+            }
+        });
         findViewById(R.id.mini_prev).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

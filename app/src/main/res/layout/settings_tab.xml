@@ -249,6 +249,13 @@
         android:layout_marginTop="8dp"
         android:text="@string/settings_network" />
 
+    <Button
+        android:id="@+id/settings_dsp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/dsp_title" />
+
     <TextView
         android:id="@+id/settings_current_version"
         android:layout_width="match_parent"
