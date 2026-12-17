@@ -182,6 +182,86 @@ public final class LibraryModel {
         return rows;
     }
 
+    /** Shelf kinds for the sectioned (home-style) library layout. */
+    public enum SectionKind { TRACKS, CHANNELS, FEED_VIDEOS, PLAYLISTS,
+        MUSIC_MIXES, SERVER_PLAYLISTS, ACCOUNT_TABS }
+
+    /** One shelf: a section of the flat rows, addressed by flat positions
+     *  so click resolution stays in {@link #resolveClick(int)}. */
+    public static final class Section {
+        public final SectionKind kind;
+        public final String title;
+        public final List<Integer> positions;
+
+        Section(SectionKind kind, String title, List<Integer> positions) {
+            this.kind = kind;
+            this.title = title;
+            this.positions = positions;
+        }
+    }
+
+    /**
+     * Groups the flat rows into shelves by their HEADER boundaries.
+     * Playlist contents (track rows under a PLAYLIST row) are excluded -
+     * they belong to the playlist detail screen, not the shelf. The
+     * subscriptions header yields two shelves: channels, then the feed
+     * videos that follow them.
+     */
+    public List<Section> sections() {
+        List<Section> out = new ArrayList<Section>();
+        SectionKind currentKind = null;
+        String currentTitle = null;
+        List<Integer> current = null;
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (row.kind == Kind.HEADER) {
+                currentKind = null;
+                currentTitle = row.title;
+                current = null;
+                continue;
+            }
+            if (currentTitle == null) {
+                currentTitle = "";
+            }
+            SectionKind want;
+            switch (row.kind) {
+                case PLAYLIST:
+                case NEW_PLAYLIST:
+                    want = SectionKind.PLAYLISTS;
+                    break;
+                case MUSIC_MIX:
+                    want = SectionKind.MUSIC_MIXES;
+                    break;
+                case SERVER_PLAYLIST:
+                    want = SectionKind.SERVER_PLAYLISTS;
+                    break;
+                case ACCOUNT_TAB:
+                    want = SectionKind.ACCOUNT_TABS;
+                    break;
+                case CHANNEL:
+                    want = SectionKind.CHANNELS;
+                    break;
+                case TRACK:
+                    if (currentKind == SectionKind.PLAYLISTS) {
+                        continue; // playlist contents, not a shelf item
+                    }
+                    want = currentKind == SectionKind.CHANNELS
+                            || currentKind == SectionKind.FEED_VIDEOS
+                            ? SectionKind.FEED_VIDEOS : SectionKind.TRACKS;
+                    break;
+                default:
+                    continue;
+            }
+            if (want != currentKind) {
+                current = new ArrayList<Integer>();
+                out.add(new Section(want, currentTitle, current));
+                currentKind = want;
+            }
+            current.add(i);
+        }
+        return out;
+    }
+
     public boolean isEmpty() {
         return rows.isEmpty();
     }

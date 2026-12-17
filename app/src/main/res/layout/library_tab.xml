@@ -12,9 +12,14 @@
         android:textSize="14sp"
         android:text="@string/library_loading" />
 
-    <ListView
-        android:id="@+id/library_list"
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:divider="@null" />
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:id="@+id/library_sections"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
 </LinearLayout>

@@ -25,7 +25,7 @@ public final class LibraryPresenter {
     public interface View {
         LibraryModel.Labels labels(int videoCount, int channelCount);
 
-        void showRows(List<Track> rows);
+        void showModel(LibraryModel model);
 
         void showStatusResource(int resId, Object... args);
 
@@ -56,7 +56,7 @@ public final class LibraryPresenter {
         void play(List<Track> tracks, int startIndex);
     }
 
-    private final View view;
+    private View view;
     private final LibraryActions actions;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -71,6 +71,19 @@ public final class LibraryPresenter {
     public LibraryPresenter(View view, LibraryRepository repository) {
         this.view = view;
         this.actions = new LibraryActions(repository);
+    }
+
+    /**
+     * Rebinds the view (library tab vs section list screen). The model
+     * and click resolution stay shared; only rendering and dialogs move.
+     */
+    public void attach(View newView) {
+        view = newView;
+    }
+
+    /** Rebuilds the model from the repository/caches and re-renders. */
+    public void refresh() {
+        publish();
     }
 
     public void onSelected() {
@@ -174,7 +187,7 @@ public final class LibraryPresenter {
         int channels = feed != null ? feed.channels.size() : 0;
         model = new LibraryModel(actions.repository(), feed, accountTabs,
                 serverPlaylists, musicMixes, view.labels(videos, channels));
-        view.showRows(toRows(model));
+        view.showModel(model);
         if (model.isEmpty()) {
             view.showStatusResource(com.ylight.app.R.string.library_empty);
         } else if (!LoginManager.isLoggedIn()) {
@@ -248,9 +261,10 @@ public final class LibraryPresenter {
         });
     }
 
-    private static List<Track> toRows(LibraryModel model) {
+    /** Converts model rows to adapter tracks (the old flat-list rendering). */
+    static List<Track> toRows(List<LibraryModel.Row> modelRows) {
         List<Track> rows = new ArrayList<Track>();
-        for (LibraryModel.Row row : model.rows()) {
+        for (LibraryModel.Row row : modelRows) {
             switch (row.kind) {
                 case HEADER:
                     rows.add(new Track("", row.title, null, null, null));

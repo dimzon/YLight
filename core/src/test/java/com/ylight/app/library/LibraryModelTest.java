@@ -117,6 +117,37 @@ public class LibraryModelTest {
     }
 
     @Test
+    public void sectionsGroupRowsAndSkipPlaylistContents() {
+        JsonLibraryStore store = new JsonLibraryStore(new MapStorage());
+        store.addHistory(item("a", "A"));
+        store.addHistory(item("b", "B"));
+        LibraryRepository.Playlist playlist = store.createPlaylist("Mix");
+        store.addToPlaylist(playlist.id, item("c", "C"));
+        store.addToPlaylist(playlist.id, item("d", "D"));
+
+        LibraryModel model = new LibraryModel(store, null, null, null, null, LABELS);
+        java.util.List<LibraryModel.Section> sections = model.sections();
+
+        assertEquals(2, sections.size());
+        LibraryModel.Section history = sections.get(0);
+        assertEquals(LibraryModel.SectionKind.TRACKS, history.kind);
+        assertEquals("History", history.title);
+        assertEquals(2, history.positions.size());
+        assertEquals("b", model.row(history.positions.get(0)).id);
+
+        LibraryModel.Section playlists = sections.get(1);
+        assertEquals(LibraryModel.SectionKind.PLAYLISTS, playlists.kind);
+        assertEquals("Playlists", playlists.title);
+        // Playlist row + new-playlist row; c/d sit between them in the flat
+        // rows but are playlist contents and stay out of the shelf.
+        assertEquals(2, playlists.positions.size());
+        assertEquals(LibraryModel.Kind.PLAYLIST,
+                model.row(playlists.positions.get(0)).kind);
+        assertEquals(LibraryModel.Kind.NEW_PLAYLIST,
+                model.row(playlists.positions.get(1)).kind);
+    }
+
+    @Test
     public void staleDownloadFileIsHidden() {
         JsonLibraryStore store = new JsonLibraryStore(new MapStorage());
         store.markDownloaded(item("missing", "Missing")
