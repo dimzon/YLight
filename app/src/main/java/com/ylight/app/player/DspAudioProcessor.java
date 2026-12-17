@@ -31,6 +31,7 @@ public final class DspAudioProcessor implements AudioProcessor {
 
     private final Context context;
     private final boolean debuggable;
+    private final DspController dsp;
     private final DspChain chain = new DspChain();
     private final Resampler resampler = new Resampler();
 
@@ -61,6 +62,7 @@ public final class DspAudioProcessor implements AudioProcessor {
         this.context = context.getApplicationContext();
         this.debuggable = (context.getApplicationInfo().flags
                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        this.dsp = com.ylight.app.AppWiring.dsp();
     }
 
     @Override
@@ -75,11 +77,11 @@ public final class DspAudioProcessor implements AudioProcessor {
             chain.setDitherLsb(ditherLsb(inputFormat.encoding));
             // Configure is not the audio callback: building the FFT banks for
             // the new channel layout here is fine.
-            DspController.setAudioChannels(inputFormat.channelCount);
-            applied = DspController.settings(context);
+            dsp.setAudioChannels(inputFormat.channelCount);
+            applied = dsp.settings();
             chain.setSettings(applied);
-            appliedBank = DspController.preparedConvolvers();
-            appliedHrirBank = DspController.preparedHrir();
+            appliedBank = dsp.preparedConvolvers();
+            appliedHrirBank = dsp.preparedHrir();
             chain.commitImpulseResponse(appliedBank);
             chain.commitHrirProfile(appliedHrirBank);
             if (applied.resamplerEnabled
@@ -106,24 +108,24 @@ public final class DspAudioProcessor implements AudioProcessor {
             pending = inputBuffer;
             return;
         }
-        DspSettings settings = DspController.settings(context);
+        DspSettings settings = dsp.settings();
         if (settings != applied) {
             applied = settings;
             chain.setSettings(settings);
         }
         // The banks are prepared on control threads; here it is only a
         // reference swap, so it is safe on the audio thread.
-        com.ylight.app.dsp.PartitionedConvolver[] bank = DspController.preparedConvolvers();
+        com.ylight.app.dsp.PartitionedConvolver[] bank = dsp.preparedConvolvers();
         if (bank != appliedBank) {
             appliedBank = bank;
             chain.commitImpulseResponse(bank);
         }
-        com.ylight.app.dsp.PartitionedConvolver[] hrirBank = DspController.preparedHrir();
+        com.ylight.app.dsp.PartitionedConvolver[] hrirBank = dsp.preparedHrir();
         if (hrirBank != appliedHrirBank) {
             appliedHrirBank = hrirBank;
             chain.commitHrirProfile(hrirBank);
         }
-        float yaw = DspController.headYawDeg();
+        float yaw = dsp.headYawDeg();
         if (yaw != appliedYaw) {
             appliedYaw = yaw;
             chain.setHeadYawDeg(yaw);

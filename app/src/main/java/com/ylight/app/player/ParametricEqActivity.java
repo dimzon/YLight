@@ -44,6 +44,7 @@ public final class ParametricEqActivity extends Activity {
     };
 
     private final List<EqBand> bands = new ArrayList<>();
+    private DspController dsp;
     private ArrayAdapter<String> adapter;
     private Switch enabledSwitch;
     private TextView summary;
@@ -60,6 +61,7 @@ public final class ParametricEqActivity extends Activity {
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_parametric_eq);
+        dsp = com.ylight.app.AppWiring.dsp();
 
         enabledSwitch = findViewById(R.id.param_enabled);
         summary = findViewById(R.id.param_summary);
@@ -67,10 +69,10 @@ public final class ParametricEqActivity extends Activity {
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
         list.setAdapter(adapter);
 
-        for (EqBand band : DspController.parametricBands(this)) {
+        for (EqBand band : dsp.parametricBands()) {
             bands.add(band);
         }
-        enabledSwitch.setChecked(DspController.parametricEnabled(this));
+        enabledSwitch.setChecked(dsp.parametricEnabled());
         enabledSwitch.setOnCheckedChangeListener(
                 new android.widget.CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -176,7 +178,7 @@ public final class ParametricEqActivity extends Activity {
         }
         enabledSwitch.setChecked(!bands.isEmpty());
         apply();
-        DspController.setPreamp(this,
+        dsp.setPreamp(
                 Math.max(-12f, Math.min(12f, profile.preampDb)));
         if (profile.bands.length > limit) {
             Toast.makeText(this, getString(R.string.parametric_truncated, limit),
@@ -185,7 +187,7 @@ public final class ParametricEqActivity extends Activity {
     }
 
     private void apply() {
-        DspController.setParametric(this, bands.toArray(new EqBand[0]),
+        dsp.setParametric( bands.toArray(new EqBand[0]),
                 enabledSwitch.isChecked());
         refresh();
     }

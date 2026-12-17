@@ -133,7 +133,7 @@ public final class PlaybackService extends MediaSessionService {
                 return;
             }
             com.ylight.app.dsp.DspSettings dsp =
-                    DspController.settings(PlaybackService.this);
+                    com.ylight.app.AppWiring.dsp().settings();
             boolean track = dsp.binauralEnabled && dsp.headTrackingEnabled
                     && !dsp.isDirect() && player.isPlaying();
             if (track) {
@@ -155,7 +155,7 @@ public final class PlaybackService extends MediaSessionService {
                 @Override
                 public void onReceive(android.content.Context context, Intent intent) {
                     float yaw = intent.getFloatExtra("yaw", 0f);
-                    DspController.setHeadYawDeg(yaw);
+                    com.ylight.app.AppWiring.dsp().setHeadYawDeg(yaw);
                     android.util.Log.d("DspHead", "injected yaw=" + yaw);
                 }
             };
@@ -249,7 +249,7 @@ public final class PlaybackService extends MediaSessionService {
         com.ylight.app.AppWiring.init(this);
         dspProcessor = new DspAudioProcessor(this);
         headTracker = new HeadTracker(this);
-        DspController.addListener(dspListener);
+        com.ylight.app.AppWiring.dsp().addListener(dspListener);
         if ((getApplicationInfo().flags
                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             android.content.IntentFilter filter = new android.content.IntentFilter(
@@ -263,14 +263,14 @@ public final class PlaybackService extends MediaSessionService {
             debugHeadYawRegistered = true;
         }
         // Load DSP prefs here, not on the playback thread.
-        DspController.settings(this);
+        com.ylight.app.AppWiring.dsp().settings();
         // IR/HRIR files are read in the background; the audio thread only
         // swaps the prepared banks when they arrive.
         executor.execute(new Runnable() {
             @Override
             public void run() {
-                DspController.restoreImpulseResponse(PlaybackService.this);
-                DspController.restoreHrirProfile(PlaybackService.this);
+                com.ylight.app.AppWiring.dsp().restoreImpulseResponse();
+                com.ylight.app.AppWiring.dsp().restoreHrirProfile();
             }
         });
         // Resolution can take a minute (TV session and player script): the
@@ -448,7 +448,7 @@ public final class PlaybackService extends MediaSessionService {
             unregisterReceiver(debugHeadYawReceiver);
             debugHeadYawRegistered = false;
         }
-        DspController.removeListener(dspListener);
+        com.ylight.app.AppWiring.dsp().removeListener(dspListener);
         if (headTracker != null) {
             headTracker.stop();
         }
@@ -2236,7 +2236,7 @@ public final class PlaybackService extends MediaSessionService {
             path = item.mediaMetadata.extras.getString("ylight_path");
         }
         if (path == null) {
-            DspController.updateReplayGain(this, 0f, 1f);
+            com.ylight.app.AppWiring.dsp().updateReplayGain(0f, 1f);
             return;
         }
         final String file = path;
@@ -2248,7 +2248,7 @@ public final class PlaybackService extends MediaSessionService {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
-                        DspController.updateReplayGain(PlaybackService.this,
+                        com.ylight.app.AppWiring.dsp().updateReplayGain(
                                 tags.hasGain ? tags.gainDb : 0f,
                                 tags.hasGain ? tags.peak : 1f);
                     }

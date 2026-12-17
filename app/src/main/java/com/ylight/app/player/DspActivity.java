@@ -130,6 +130,8 @@ public final class DspActivity extends Activity {
     private boolean headTrackingAvailable;
     private boolean binding;
 
+    private DspController dsp;
+
     // Slider drags fire dozens of times per second; publishing every tick
     // rebuilds settings, prefs and FFT-adjacent state for no audible benefit.
     private static final long PUBLISH_INTERVAL_MS = 100;
@@ -162,6 +164,7 @@ public final class DspActivity extends Activity {
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_dsp);
 
+        dsp = com.ylight.app.AppWiring.dsp();
         headTrackingAvailable = new HeadTracker(this).available();
         bindViews();
         configureRanges();
@@ -341,7 +344,7 @@ public final class DspActivity extends Activity {
                                     : checkedId == R.id.dsp_eq_parametric
                                     ? DspController.EQ_PARAMETRIC
                                     : DspController.EQ_GRAPHIC;
-                            DspController.setEqMode(DspActivity.this, mode);
+                            dsp.setEqMode(mode);
                             updateParametricButton();
                             updateEnabledState();
                             return;
@@ -388,8 +391,8 @@ public final class DspActivity extends Activity {
     }
 
     private void loadFromStore() {
-        DspSettings settings = DspController.settings(this);
-        float[] gains = DspController.gains(this);
+        DspSettings settings = dsp.settings();
+        float[] gains = dsp.gains();
         binding = true;
         directSwitch.setChecked(settings.direct);
         autoHeadroomSwitch.setChecked(settings.autoHeadroom);
@@ -418,7 +421,7 @@ public final class DspActivity extends Activity {
         compMakeup.setProgress(Math.round(settings.compressorMakeupDb * 10f) + 120);
         ditherSwitch.setChecked(settings.ditherEnabled);
         replayGainSwitch.setChecked(settings.replayGainEnabled);
-        int eqMode = DspController.eqMode(this);
+        int eqMode = dsp.eqMode();
         if (eqMode == DspController.EQ_OFF) {
             eqOff.setChecked(true);
         } else if (eqMode == DspController.EQ_PARAMETRIC) {
@@ -451,7 +454,7 @@ public final class DspActivity extends Activity {
         for (int i = 0; i < BANDS; i++) {
             gains[i] = progressToDb(bands[i].getProgress());
         }
-        DspSettings current = DspController.settings(this);
+        DspSettings current = dsp.settings();
         DspSettings settings = new DspSettings.Builder()
                 .direct(directSwitch.isChecked())
                 .preampDb(progressToDb(preamp.getProgress()))
@@ -460,7 +463,7 @@ public final class DspActivity extends Activity {
                 .limiterCeilingDb(-ceiling.getProgress() / 10f)
                 .limiterReleaseMs(RELEASE_MIN_MS + release.getProgress())
                 .limiterLookaheadMs(lookahead.getProgress() / 2f)
-                .eqBands(DspController.activeEqBands(this, gains))
+                .eqBands(dsp.activeEqBands(gains))
                 .crossfeedEnabled(spatialCrossfeed.isChecked())
                 .crossfeedMix(crossfeedMix.getProgress() / 100f)
                 .crossfeedCutoffHz(current.crossfeedCutoffHz)
@@ -486,7 +489,7 @@ public final class DspActivity extends Activity {
                 .replayGainDb(current.replayGainDb)
                 .replayGainPeak(current.replayGainPeak)
                 .build();
-        DspController.publish(this, settings, gains);
+        dsp.publish(settings, gains);
         updateSummary(settings);
     }
 
@@ -584,8 +587,8 @@ public final class DspActivity extends Activity {
         ioExecutor.execute(new Runnable() {
             @Override
             public void run() {
-                DspController.restoreImpulseResponse(getApplicationContext());
-                DspController.restoreHrirProfile(getApplicationContext());
+                dsp.restoreImpulseResponse();
+                dsp.restoreHrirProfile();
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -602,9 +605,9 @@ public final class DspActivity extends Activity {
             @Override
             public void run() {
                 if (impulseResponse) {
-                    DspController.loadImpulseResponse(getApplicationContext(), uri);
+                    dsp.loadImpulseResponse(uri);
                 } else {
-                    DspController.loadHrirProfile(getApplicationContext(), uri);
+                    dsp.loadHrirProfile(uri);
                 }
                 runOnUiThread(new Runnable() {
                     @Override
@@ -627,7 +630,7 @@ public final class DspActivity extends Activity {
         // The parametric editor changes the mode behind our back.
         if (eqModeGroup != null) {
             binding = true;
-            int mode = DspController.eqMode(this);
+            int mode = dsp.eqMode();
             if (mode == DspController.EQ_OFF) {
                 eqOff.setChecked(true);
             } else if (mode == DspController.EQ_PARAMETRIC) {
@@ -642,7 +645,7 @@ public final class DspActivity extends Activity {
     }
 
     private void updateParametricButton() {
-        int count = DspController.parametricBands(this).length;
+        int count = dsp.parametricBands().length;
         parametricEdit.setText(count == 0
                 ? getString(R.string.dsp_parametric_edit_empty)
                 : getString(R.string.dsp_parametric_edit, count));
@@ -664,7 +667,7 @@ public final class DspActivity extends Activity {
         if (name == null) {
             name = hrirPath;
         }
-        hrirName.setText(getString(DspController.hrirProfile() != null
+        hrirName.setText(getString(dsp.hrirProfile() != null
                 ? R.string.dsp_hrir_current : R.string.dsp_hrir_failed, name));
     }
 

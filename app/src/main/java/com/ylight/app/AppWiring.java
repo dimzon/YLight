@@ -126,6 +126,7 @@ public final class AppWiring {
     private static SqliteStore store;
     private static LibraryRepository library;
     private static SharedPreferences settings;
+    private static com.ylight.app.player.DspController dsp;
     private static com.ylight.app.player.VizSettings vizSettings;
     private static SearchHistoryRepository searchHistory;
     private static Context appContext;
@@ -171,6 +172,7 @@ public final class AppWiring {
                         .getSharedPreferences("ylight_auth", Context.MODE_PRIVATE)));
 
         appContext = context.getApplicationContext();
+        dsp = new com.ylight.app.player.DspController(appContext);
         store = new SqliteStore(appContext);
         library = store;
         LibraryProvider.set(library);
@@ -203,6 +205,11 @@ public final class AppWiring {
 
     public static LibraryRepository library() {
         return library;
+    }
+
+    /** Process-wide DSP settings controller. */
+    public static com.ylight.app.player.DspController dsp() {
+        return dsp;
     }
 
     // ----------------------------------------------------------------- proxy
