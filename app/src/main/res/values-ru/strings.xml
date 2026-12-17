@@ -369,6 +369,7 @@
     <string name="parametric_enabled">Использовать параметрический EQ</string>
     <string name="parametric_summary">Полос: %1$d из %2$d. Нажмите для редактирования, удерживайте для удаления.</string>
     <string name="parametric_add">Добавить</string>
+    <string name="parametric_presets">Готовые профили</string>
     <string name="parametric_autoeq">Импорт AutoEq</string>
     <string name="parametric_reset">Сброс</string>
     <string name="parametric_edit">Изменить полосу</string>

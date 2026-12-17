@@ -1,0 +1,9 @@
+# name|file
+Sennheiser HD 600|sennheiser_hd600.txt
+Sennheiser HD 650|sennheiser_hd650.txt
+Sony WH-1000XM4|sony_wh1000xm4.txt
+Apple AirPods Max|apple_airpods_max.txt
+AKG K371|akg_k371.txt
+Moondrop Aria|moondrop_aria.txt
+Samsung Galaxy Buds2 Pro|samsung_buds2_pro.txt
+Samsung Galaxy Buds Pro|samsung_buds_pro.txt

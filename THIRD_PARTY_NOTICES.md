@@ -34,6 +34,12 @@ SOFTWARE.
 The SABR/UMP protocol implementation in `core/src/main/java/com/ylight/app/sabr/`
 is a Java port of https://github.com/MetrolistGroup/innertubex (GPL-3.0).
 
+## AutoEq (MIT)
+The parametric profiles under `core/src/main/resources/autoeq/` are taken
+from https://github.com/jaakkopasanen/AutoEq (MIT License, Copyright (c)
+2018-2022 Jaakko Pasanen); measurements by oratory1990. See
+`core/src/main/resources/autoeq/README.txt`.
+
 ## OkHttp
 Apache License 2.0 — https://square.github.io/okhttp/
 

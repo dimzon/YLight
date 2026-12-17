@@ -404,6 +404,7 @@
     <string name="parametric_enabled">Use parametric EQ</string>
     <string name="parametric_summary">Bands: %1$d of %2$d. Tap a band to edit, long-press to delete.</string>
     <string name="parametric_add">Add</string>
+    <string name="parametric_presets">Built-in profiles</string>
     <string name="parametric_autoeq">Import AutoEq</string>
     <string name="parametric_reset">Reset</string>
     <string name="parametric_edit">Edit band</string>

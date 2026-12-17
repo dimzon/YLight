@@ -20,6 +20,7 @@ import android.widget.Toast;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.dsp.AutoEq;
+import com.ylight.app.dsp.AutoEqPresets;
 import com.ylight.app.dsp.EqBand;
 
 import java.io.InputStream;
@@ -85,6 +86,12 @@ public final class ParametricEqActivity extends Activity {
                 editBand(-1);
             }
         });
+        findViewById(R.id.param_presets).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showPresets();
+            }
+        });
         findViewById(R.id.param_autoeq).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -128,6 +135,53 @@ public final class ParametricEqActivity extends Activity {
             }
         });
         refresh();
+    }
+
+    /** Built-in AutoEq profiles from the core resources. */
+    private void showPresets() {
+        final List<AutoEqPresets.Preset> presets = AutoEqPresets.list();
+        if (presets.isEmpty()) {
+            Toast.makeText(this, R.string.parametric_import_failed,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] names = new String[presets.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = presets.get(i).name;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.parametric_presets)
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        AutoEq.Profile profile = AutoEqPresets.load(presets.get(which));
+                        if (profile == null) {
+                            Toast.makeText(ParametricEqActivity.this,
+                                    R.string.parametric_import_failed,
+                                    Toast.LENGTH_SHORT).show();
+                        } else {
+                            applyProfile(profile);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    /** Replaces the bands with a parsed profile and applies it live. */
+    private void applyProfile(AutoEq.Profile profile) {
+        bands.clear();
+        int limit = Math.min(profile.bands.length, DspController.MAX_PARAM_BANDS);
+        for (int i = 0; i < limit; i++) {
+            bands.add(profile.bands[i]);
+        }
+        enabledSwitch.setChecked(!bands.isEmpty());
+        apply();
+        DspController.setPreamp(this,
+                Math.max(-12f, Math.min(12f, profile.preampDb)));
+        if (profile.bands.length > limit) {
+            Toast.makeText(this, getString(R.string.parametric_truncated, limit),
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void apply() {
@@ -295,20 +349,7 @@ public final class ParametricEqActivity extends Activity {
                 throw new java.io.IOException("cannot open " + uri);
             }
             byte[] text = readAll(in);
-            AutoEq.Profile profile = AutoEq.parse(new String(text, "UTF-8"));
-            bands.clear();
-            int limit = Math.min(profile.bands.length, DspController.MAX_PARAM_BANDS);
-            for (int i = 0; i < limit; i++) {
-                bands.add(profile.bands[i]);
-            }
-            enabledSwitch.setChecked(!bands.isEmpty());
-            apply();
-            DspController.setPreamp(this,
-                    Math.max(-12f, Math.min(12f, profile.preampDb)));
-            if (profile.bands.length > limit) {
-                Toast.makeText(this, getString(R.string.parametric_truncated, limit),
-                        Toast.LENGTH_LONG).show();
-            }
+            applyProfile(AutoEq.parse(new String(text, "UTF-8")));
         } catch (Exception e) {
             Toast.makeText(this, R.string.parametric_import_failed,
                     Toast.LENGTH_LONG).show();
