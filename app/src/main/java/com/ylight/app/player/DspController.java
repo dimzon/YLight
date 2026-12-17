@@ -48,7 +48,6 @@ public final class DspController {
     private static final String KEY_RG_DB = "replay_gain_db";
     private static final String KEY_RG_PEAK = "replay_gain_peak";
     private static final String KEY_EQ_MODE = "eq_mode";
-    private static final String KEY_PARAM_ENABLED = "parametric_enabled";
     private static final String KEY_PARAM_COUNT = "parametric_count";
     private static final String KEY_PARAM_TYPE = "parametric_type_";
     private static final String KEY_PARAM_FREQ = "parametric_freq_";
@@ -237,7 +236,6 @@ public final class DspController {
         editor.putFloat(KEY_RG_PEAK, settings.replayGainPeak);
         EqBand[] parametric = cachedParametric;
         editor.putInt(KEY_EQ_MODE, cachedEqMode);
-        editor.putBoolean(KEY_PARAM_ENABLED, cachedEqMode == EQ_PARAMETRIC);
         editor.putInt(KEY_PARAM_COUNT, parametric.length);
         for (int i = 0; i < parametric.length; i++) {
             editor.putString(KEY_PARAM_TYPE + i, parametric[i].type.name());
@@ -274,8 +272,7 @@ public final class DspController {
                         p.getFloat(KEY_PARAM_GAIN + i, 0f),
                         p.getFloat(KEY_PARAM_Q + i, 1f));
             }
-            int eqMode = p.getInt(KEY_EQ_MODE,
-                    p.getBoolean(KEY_PARAM_ENABLED, false) ? EQ_PARAMETRIC : EQ_GRAPHIC);
+            int eqMode = p.getInt(KEY_EQ_MODE, EQ_GRAPHIC);
             if (eqMode != EQ_OFF && eqMode != EQ_PARAMETRIC) {
                 eqMode = EQ_GRAPHIC;
             }
