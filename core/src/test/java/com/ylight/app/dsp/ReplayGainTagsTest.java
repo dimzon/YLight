@@ -135,6 +135,24 @@ public final class ReplayGainTagsTest {
     }
 
     @Test
+    public void malformedItemDoesNotThrow() {
+        byte[] mean = box("mean", concat(new byte[4], "com.apple.iTunes".getBytes(UTF8)));
+        byte[] name = box("name", concat(new byte[4], "REPLAYGAIN_TRACK_GAIN".getBytes(UTF8)));
+        byte[] data = box("data", new byte[2]); // payload shorter than the header prefix
+        byte[] malformed = box("moov", box("udta",
+                box("meta", concat(new byte[4], box("ilst", box("----",
+                        concat(mean, name, data)))))));
+        assertFalse(ReplayGainTags.parseMp4(malformed, 8, malformed.length).hasGain);
+    }
+
+    @Test
+    public void oversizedBoxIsRejected() {
+        byte[] moov = mp4WithItems(freeformItem("REPLAYGAIN_TRACK_GAIN", "-1 dB"));
+        moov[8] = (byte) 0x7f; // udta size now runs past the buffer
+        assertFalse(ReplayGainTags.parseMp4(moov, 8, moov.length).hasGain);
+    }
+
+    @Test
     public void missingTagsAreNone() {
         assertFalse(ReplayGainTags.parseOpusTags(opusTags("ARTIST=x")).hasGain);
         byte[] moov = mp4WithItems();

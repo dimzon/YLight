@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.ylight.app.dsp.DspSettings;
 import com.ylight.app.dsp.GraphicEq;
+import com.ylight.app.dsp.PartitionedConvolver;
 
 /**
  * Persists and publishes the DSP configuration.
@@ -61,6 +62,15 @@ public final class DspController {
     private static volatile float[][] cachedHrir;
     private static volatile float headYawDeg;
 
+    // Heavy FFT banks are built on control threads and only swapped on the
+    // audio thread (see prepareBanks).
+    private static volatile int audioChannels;
+    private static volatile PartitionedConvolver[] preparedConvolvers;
+    private static volatile PartitionedConvolver[] preparedHrir;
+    private static float[] preparedIrSource;
+    private static float[][] preparedHrirSource;
+    private static int preparedChannels;
+
     private DspController() {
     }
 
@@ -90,6 +100,7 @@ public final class DspController {
     /** Stores and publishes a new snapshot. Cheap enough for slider moves. */
     public static void publish(Context context, DspSettings settings, float[] gains) {
         cachedGains = gains.clone();
+        prepareBanks();
         cachedSettings = settings;
         SharedPreferences.Editor editor = prefs(context).edit();
         editor.putBoolean(KEY_DIRECT, settings.direct);
@@ -194,10 +205,8 @@ public final class DspController {
     /** Loads and caches an impulse response from a content/file URI. */
     public static void loadImpulseResponse(Context context, String uriString) {
         cachedImpulseResponse = null;
-        if (uriString == null || uriString.isEmpty()) {
-            return;
-        }
-        try (java.io.InputStream in = context.getContentResolver()
+        try (java.io.InputStream in = uriString == null || uriString.isEmpty()
+                ? null : context.getContentResolver()
                 .openInputStream(android.net.Uri.parse(uriString))) {
             if (in != null) {
                 cachedImpulseResponse = com.ylight.app.dsp.WavReader.read(in).samples;
@@ -205,6 +214,7 @@ public final class DspController {
         } catch (Exception ignored) {
             cachedImpulseResponse = null;
         }
+        prepareBanks();
     }
 
     /** Current HRIR profile as {left, right}, or null. */
@@ -220,10 +230,8 @@ public final class DspController {
     /** Loads a two-channel HRIR WAV from a content/file URI. */
     public static void loadHrirProfile(Context context, String uriString) {
         cachedHrir = null;
-        if (uriString == null || uriString.isEmpty()) {
-            return;
-        }
-        try (java.io.InputStream in = context.getContentResolver()
+        try (java.io.InputStream in = uriString == null || uriString.isEmpty()
+                ? null : context.getContentResolver()
                 .openInputStream(android.net.Uri.parse(uriString))) {
             if (in != null) {
                 com.ylight.app.dsp.WavReader.Wav wav =
@@ -235,6 +243,7 @@ public final class DspController {
         } catch (Exception ignored) {
             cachedHrir = null;
         }
+        prepareBanks();
     }
 
     /** Smoothed head yaw from the sensor layer, degrees. */
@@ -244,6 +253,73 @@ public final class DspController {
 
     public static void setHeadYawDeg(float yawDegrees) {
         headYawDeg = yawDegrees;
+    }
+
+    /**
+     * Channel count of the audio currently rendered. Called from the player's
+     * configure() (not from the audio callback), so the FFT banks can be built
+     * for the right layout.
+     */
+    public static void setAudioChannels(int channels) {
+        if (channels == audioChannels) {
+            return;
+        }
+        audioChannels = channels;
+        prepareBanks();
+    }
+
+    /** Pre-built convolver bank (one per channel, shared kernel), or null. */
+    public static PartitionedConvolver[] preparedConvolvers() {
+        return preparedConvolvers;
+    }
+
+    /** Pre-built HRIR bank {L-&gt;L, L-&gt;R, R-&gt;L, R-&gt;R}, or null. */
+    public static PartitionedConvolver[] preparedHrir() {
+        return preparedHrir;
+    }
+
+    /**
+     * Rebuilds the FFT banks only when their source changed. Runs on control
+     * threads (UI, service start, player configure), never on the audio
+     * callback; the audio thread only reads the volatile references.
+     */
+    private static synchronized void prepareBanks() {
+        int channels = audioChannels;
+        if (channels > 0) {
+            float[] ir = cachedImpulseResponse;
+            if (ir != preparedIrSource || channels != preparedChannels) {
+                preparedIrSource = ir;
+                preparedChannels = channels;
+                if (ir != null && ir.length > 0) {
+                    PartitionedConvolver.Kernel kernel = PartitionedConvolver.kernel(
+                            com.ylight.app.dsp.DspChain.CONVOLVER_BLOCK, ir);
+                    PartitionedConvolver[] bank = new PartitionedConvolver[channels];
+                    for (int c = 0; c < channels; c++) {
+                        bank[c] = new PartitionedConvolver(kernel);
+                    }
+                    preparedConvolvers = bank;
+                } else {
+                    preparedConvolvers = null;
+                }
+            }
+        }
+        float[][] hrir = cachedHrir;
+        if (hrir != preparedHrirSource) {
+            preparedHrirSource = hrir;
+            if (hrir != null && hrir.length >= 2) {
+                PartitionedConvolver.Kernel left = PartitionedConvolver.kernel(
+                        com.ylight.app.dsp.BinauralRenderer.HRIR_BLOCK, hrir[0]);
+                PartitionedConvolver.Kernel right = PartitionedConvolver.kernel(
+                        com.ylight.app.dsp.BinauralRenderer.HRIR_BLOCK, hrir[1]);
+                preparedHrir = new PartitionedConvolver[]{
+                        new PartitionedConvolver(left),
+                        new PartitionedConvolver(right),
+                        new PartitionedConvolver(right),
+                        new PartitionedConvolver(left)};
+            } else {
+                preparedHrir = null;
+            }
+        }
     }
 
     private static SharedPreferences prefs(Context context) {

@@ -18,8 +18,6 @@ import com.ylight.app.Themes;
 import com.ylight.app.dsp.DspSettings;
 import com.ylight.app.dsp.GraphicEq;
 
-import java.util.Locale;
-
 /**
  * DSP settings page.
  *
@@ -121,6 +119,22 @@ public final class DspActivity extends Activity {
     private boolean headTrackingAvailable;
     private boolean binding;
 
+    // Slider drags fire dozens of times per second; publishing every tick
+    // rebuilds settings, prefs and FFT-adjacent state for no audible benefit.
+    private static final long PUBLISH_INTERVAL_MS = 100;
+    private final android.os.Handler publishHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private long lastPublishMs;
+    private final Runnable deferredPublish = new Runnable() {
+        @Override
+        public void run() {
+            if (!binding) {
+                lastPublishMs = android.os.SystemClock.uptimeMillis();
+                publish();
+            }
+        }
+    };
+
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(Themes.wrap(base));
@@ -220,7 +234,15 @@ public final class DspActivity extends Activity {
                                                   boolean fromUser) {
                         updateLabels();
                         if (fromUser && !binding) {
-                            publish();
+                            long now = android.os.SystemClock.uptimeMillis();
+                            long wait = PUBLISH_INTERVAL_MS - (now - lastPublishMs);
+                            publishHandler.removeCallbacks(deferredPublish);
+                            if (wait <= 0) {
+                                lastPublishMs = now;
+                                publish();
+                            } else {
+                                publishHandler.postDelayed(deferredPublish, wait);
+                            }
                         }
                     }
 
@@ -230,6 +252,10 @@ public final class DspActivity extends Activity {
 
                     @Override
                     public void onStopTrackingTouch(SeekBar seekBar) {
+                        // Make sure the final position is applied.
+                        publishHandler.removeCallbacks(deferredPublish);
+                        lastPublishMs = android.os.SystemClock.uptimeMillis();
+                        publish();
                     }
                 };
         for (SeekBar band : bands) {
@@ -508,24 +534,17 @@ public final class DspActivity extends Activity {
             bandValues[i].setText(dbLabel(progressToDb(bands[i].getProgress())));
         }
         preampValue.setText(dbLabel(progressToDb(preamp.getProgress())));
-        ceilingValue.setText(String.format(Locale.US, "%.1f dB",
-                -ceiling.getProgress() / 10f));
-        releaseValue.setText(String.format(Locale.US, "%d ms",
-                RELEASE_MIN_MS + release.getProgress()));
-        lookaheadValue.setText(String.format(Locale.US, "%.1f ms",
-                lookahead.getProgress() / 2f));
-        crossfeedValue.setText(String.format(Locale.US, "%d%%",
-                crossfeedMix.getProgress()));
-        widthValue.setText(String.format(Locale.US, "%.2f",
-                width.getProgress() / 100f));
-        balanceValue.setText(String.format(Locale.US, "%+.2f",
-                (balance.getProgress() - 100) / 100f));
-        binauralValue.setText(String.format(Locale.US, "%d%%",
-                binauralMix.getProgress()));
-        compThresholdValue.setText(String.format(Locale.US, "%.0f dB",
-                compThreshold.getProgress() - 60f));
-        compRatioValue.setText(String.format(Locale.US, "%.1f:1",
-                1f + compRatio.getProgress() / 10f));
+        ceilingValue.setText(dbLabel(-ceiling.getProgress() / 10f));
+        releaseValue.setText((RELEASE_MIN_MS + release.getProgress()) + " ms");
+        lookaheadValue.setText((lookahead.getProgress() / 2)
+                + (lookahead.getProgress() % 2 == 0 ? ".0 ms" : ".5 ms"));
+        crossfeedValue.setText(crossfeedMix.getProgress() + "%");
+        widthValue.setText(hundredthsLabel(width.getProgress(), false));
+        balanceValue.setText(hundredthsLabel(balance.getProgress() - 100, true));
+        binauralValue.setText(binauralMix.getProgress() + "%");
+        compThresholdValue.setText((compThreshold.getProgress() - 60) + " dB");
+        compRatioValue.setText((1 + compRatio.getProgress() / 10)
+                + "." + (compRatio.getProgress() % 10) + ":1");
         compMakeupValue.setText(dbLabel((compMakeup.getProgress() - 120) / 10f));
     }
 
@@ -602,7 +621,17 @@ public final class DspActivity extends Activity {
         return (progress - 120) / 10f;
     }
 
+    /** Allocation-light "+1.5 dB" without String.format/Locale. */
     private static String dbLabel(float db) {
-        return String.format(Locale.US, "%+.1f dB", db);
+        int tenths = Math.round(Math.abs(db) * 10f);
+        return (db < 0 ? '-' : '+') + String.valueOf(tenths / 10)
+                + "." + (tenths % 10) + " dB";
+    }
+
+    private static String hundredthsLabel(int value, boolean signed) {
+        int abs = Math.abs(value);
+        String sign = signed ? (value < 0 ? "-" : "+") : "";
+        return sign + (abs / 100) + "." + (abs % 100 < 10 ? "0" : "")
+                + (abs % 100);
     }
 }

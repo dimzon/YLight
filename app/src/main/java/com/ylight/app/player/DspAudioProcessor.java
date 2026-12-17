@@ -39,13 +39,16 @@ public final class DspAudioProcessor implements AudioProcessor {
     private boolean ended;
     private ByteBuffer pending = EMPTY_BUFFER;
     private ByteBuffer output = EMPTY_BUFFER;
+    private ShortBuffer outputShort;
+    private IntBuffer outputInt;
+    private FloatBuffer outputFloat;
     private float[] scratch = new float[0];
     private float[] resampled = new float[0];
     private short[] shortScratch = new short[0];
     private int[] intScratch = new int[0];
     private DspSettings applied;
-    private float[] appliedIr;
-    private float[][] appliedHrir;
+    private com.ylight.app.dsp.PartitionedConvolver[] appliedBank;
+    private com.ylight.app.dsp.PartitionedConvolver[] appliedHrirBank;
     private float appliedYaw;
     private boolean resample;
 
@@ -69,8 +72,16 @@ public final class DspAudioProcessor implements AudioProcessor {
         resample = false;
         if (supported) {
             chain.configure(inputFormat.sampleRate, inputFormat.channelCount);
+            chain.setDitherLsb(ditherLsb(inputFormat.encoding));
+            // Configure is not the audio callback: building the FFT banks for
+            // the new channel layout here is fine.
+            DspController.setAudioChannels(inputFormat.channelCount);
             applied = DspController.settings(context);
             chain.setSettings(applied);
+            appliedBank = DspController.preparedConvolvers();
+            appliedHrirBank = DspController.preparedHrir();
+            chain.commitImpulseResponse(appliedBank);
+            chain.commitHrirProfile(appliedHrirBank);
             if (applied.resamplerEnabled
                     && inputFormat.sampleRate != RESAMPLE_TARGET_HZ) {
                 resampler.configure(inputFormat.sampleRate, RESAMPLE_TARGET_HZ,
@@ -99,17 +110,18 @@ public final class DspAudioProcessor implements AudioProcessor {
         if (settings != applied) {
             applied = settings;
             chain.setSettings(settings);
-            float[] ir = DspController.impulseResponse();
-            if (ir != appliedIr) {
-                appliedIr = ir;
-                chain.setImpulseResponse(ir);
-            }
-            float[][] hrir = DspController.hrirProfile();
-            if (hrir != appliedHrir) {
-                appliedHrir = hrir;
-                chain.setHrirProfile(hrir != null ? hrir[0] : null,
-                        hrir != null ? hrir[1] : null);
-            }
+        }
+        // The banks are prepared on control threads; here it is only a
+        // reference swap, so it is safe on the audio thread.
+        com.ylight.app.dsp.PartitionedConvolver[] bank = DspController.preparedConvolvers();
+        if (bank != appliedBank) {
+            appliedBank = bank;
+            chain.commitImpulseResponse(bank);
+        }
+        com.ylight.app.dsp.PartitionedConvolver[] hrirBank = DspController.preparedHrir();
+        if (hrirBank != appliedHrirBank) {
+            appliedHrirBank = hrirBank;
+            chain.commitHrirProfile(hrirBank);
         }
         float yaw = DspController.headYawDeg();
         if (yaw != appliedYaw) {
@@ -139,6 +151,7 @@ public final class DspAudioProcessor implements AudioProcessor {
             long now = android.os.SystemClock.uptimeMillis();
             if (now - debugMeterMs >= 1000) {
                 android.util.Log.d("DspHead", "yaw=" + appliedYaw
+                        + " lat=" + chain.latencyFrames()
                         + " eL=" + (long) debugEnergyL + " eR=" + (long) debugEnergyR);
                 debugEnergyL = 0;
                 debugEnergyR = 0;
@@ -194,6 +207,18 @@ public final class DspAudioProcessor implements AudioProcessor {
         resampled = new float[0];
         shortScratch = new short[0];
         intScratch = new int[0];
+    }
+
+    /** One LSB of the real output format; float output is not quantised. */
+    private static float ditherLsb(int encoding) {
+        switch (encoding) {
+            case C.ENCODING_PCM_16BIT:
+                return 1f / 32768f;
+            case C.ENCODING_PCM_32BIT:
+                return 1f / 2147483648f;
+            default:
+                return 0f;
+        }
     }
 
     private static int bytesPerSample(int encoding) {
@@ -252,6 +277,10 @@ public final class DspAudioProcessor implements AudioProcessor {
         int bytes = samples * bytesPerSample(format.encoding);
         if (output.capacity() < bytes) {
             output = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
+            // The views are tied to this buffer; cache them (no per-buffer GC).
+            outputShort = output.asShortBuffer();
+            outputInt = output.asIntBuffer();
+            outputFloat = output.asFloatBuffer();
         }
         output.clear();
         switch (format.encoding) {
@@ -265,7 +294,8 @@ public final class DspAudioProcessor implements AudioProcessor {
                     }
                     shortScratch[i] = (short) v;
                 }
-                output.asShortBuffer().put(shortScratch, 0, samples);
+                outputShort.clear();
+                outputShort.put(shortScratch, 0, samples);
                 break;
             }
             case C.ENCODING_PCM_32BIT: {
@@ -273,14 +303,15 @@ public final class DspAudioProcessor implements AudioProcessor {
                     // Java saturates float -> int, NaN maps to 0.
                     intScratch[i] = (int) (source[i] * 2147483648f);
                 }
-                output.asIntBuffer().put(intScratch, 0, samples);
+                outputInt.clear();
+                outputInt.put(intScratch, 0, samples);
                 break;
             }
             case C.ENCODING_PCM_FLOAT: {
-                FloatBuffer view = output.asFloatBuffer();
+                outputFloat.clear();
                 for (int i = 0; i < samples; i++) {
                     float v = source[i];
-                    view.put(Float.isFinite(v) ? v : 0f);
+                    outputFloat.put(Float.isFinite(v) ? v : 0f);
                 }
                 break;
             }

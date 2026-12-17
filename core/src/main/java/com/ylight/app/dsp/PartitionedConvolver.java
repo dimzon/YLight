@@ -9,17 +9,74 @@ package com.ylight.app.dsp;
  * algorithm is O(P log B) per sample instead of O(taps), which makes long
  * impulse responses (room/headphone correction) affordable in pure Java.
  *
- * <p>Latency is one block. {@link #process} accepts arbitrary frame counts.
+ * <p>The frequency-domain kernel is immutable and can be shared by all
+ * channels (and by convolvers that use the same impulse response); each
+ * convolver only owns its delay-line state. Latency is one block.
+ * {@link #process} accepts arbitrary frame counts.
  */
 public final class PartitionedConvolver {
 
+    /**
+     * Immutable frequency-domain kernel: FFT of the impulse-response
+     * partitions. Safe to share between any number of convolvers.
+     */
+    public static final class Kernel {
+        private final int blockSize;
+        private final int fftSize;
+        private final int partitions;
+        private final Fft fft;
+        private final double[][] hRe;
+        private final double[][] hIm;
+
+        private Kernel(int blockSize, float[] impulseResponse) {
+            this.blockSize = blockSize;
+            this.fftSize = blockSize * 2;
+            this.fft = new Fft(fftSize);
+            this.partitions = (impulseResponse.length + blockSize - 1) / blockSize;
+            this.hRe = new double[partitions][fftSize];
+            this.hIm = new double[partitions][fftSize];
+
+            double[] time = new double[fftSize];
+            double[] imag = new double[fftSize];
+            for (int p = 0; p < partitions; p++) {
+                java.util.Arrays.fill(time, 0);
+                int start = p * blockSize;
+                int len = Math.min(blockSize, impulseResponse.length - start);
+                for (int i = 0; i < len; i++) {
+                    time[i] = impulseResponse[start + i];
+                }
+                fft.forward(time, imag);
+                System.arraycopy(time, 0, hRe[p], 0, fftSize);
+                System.arraycopy(imag, 0, hIm[p], 0, fftSize);
+            }
+        }
+
+        public int blockSize() {
+            return blockSize;
+        }
+
+        public int latencyFrames() {
+            return blockSize;
+        }
+    }
+
+    /** Builds a shareable kernel for an impulse response. */
+    public static Kernel kernel(int blockSize, float[] impulseResponse) {
+        if (blockSize < 2 || Integer.bitCount(blockSize) != 1) {
+            throw new IllegalArgumentException("blockSize must be a power of two");
+        }
+        if (impulseResponse == null || impulseResponse.length == 0) {
+            throw new IllegalArgumentException("empty impulse response");
+        }
+        return new Kernel(blockSize, impulseResponse);
+    }
+
+    private final Kernel kernel;
     private final int blockSize;
     private final int fftSize;
     private final Fft fft;
     private final int partitions;
 
-    private final double[][] hRe;
-    private final double[][] hIm;
     private final double[][] fdlRe;
     private final double[][] fdlIm;
     private int fdlPos;
@@ -37,20 +94,18 @@ public final class PartitionedConvolver {
     private int outCount;
     private int outPos;
 
+    /** Convenience constructor: builds a private kernel. */
     public PartitionedConvolver(int blockSize, float[] impulseResponse) {
-        if (blockSize < 2 || Integer.bitCount(blockSize) != 1) {
-            throw new IllegalArgumentException("blockSize must be a power of two");
-        }
-        if (impulseResponse == null || impulseResponse.length == 0) {
-            throw new IllegalArgumentException("empty impulse response");
-        }
-        this.blockSize = blockSize;
-        this.fftSize = blockSize * 2;
-        this.fft = new Fft(fftSize);
-        this.partitions = (impulseResponse.length + blockSize - 1) / blockSize;
+        this(kernel(blockSize, impulseResponse));
+    }
 
-        hRe = new double[partitions][fftSize];
-        hIm = new double[partitions][fftSize];
+    public PartitionedConvolver(Kernel sharedKernel) {
+        this.kernel = sharedKernel;
+        this.blockSize = sharedKernel.blockSize;
+        this.fftSize = sharedKernel.fftSize;
+        this.fft = sharedKernel.fft;
+        this.partitions = sharedKernel.partitions;
+
         fdlRe = new double[partitions][fftSize];
         fdlIm = new double[partitions][fftSize];
 
@@ -63,18 +118,6 @@ public final class PartitionedConvolver {
 
         inQueue = new float[blockSize];
         outQueue = new float[blockSize];
-
-        for (int p = 0; p < partitions; p++) {
-            java.util.Arrays.fill(time, 0);
-            int start = p * blockSize;
-            int len = Math.min(blockSize, impulseResponse.length - start);
-            for (int i = 0; i < len; i++) {
-                time[i] = impulseResponse[start + i];
-            }
-            fft.forward(time, tIm);
-            System.arraycopy(time, 0, hRe[p], 0, fftSize);
-            System.arraycopy(tIm, 0, hIm[p], 0, fftSize);
-        }
         reset();
     }
 
@@ -148,8 +191,8 @@ public final class PartitionedConvolver {
             }
             double[] xr = fdlRe[index];
             double[] xi = fdlIm[index];
-            double[] hr = hRe[p];
-            double[] hi = hIm[p];
+            double[] hr = kernel.hRe[p];
+            double[] hi = kernel.hIm[p];
             for (int k = 0; k < fftSize; k++) {
                 yRe[k] += xr[k] * hr[k] - xi[k] * hi[k];
                 yIm[k] += xr[k] * hi[k] + xi[k] * hr[k];

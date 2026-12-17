@@ -17,6 +17,7 @@ import java.nio.charset.Charset;
 public final class ReplayGainTags {
 
     private static final Charset UTF8 = Charset.forName("UTF-8");
+    private static final Charset LATIN1 = Charset.forName("ISO-8859-1");
     private static final byte[] OPUS_MAGIC = {'O', 'p', 'u', 's', 'T', 'a', 'g', 's'};
     private static final long MAX_MOOV_BYTES = 16L * 1024 * 1024;
     private static final long MAX_OPUS_SCAN = 8L * 1024 * 1024;
@@ -52,7 +53,8 @@ public final class ReplayGainTags {
             }
             Tags opus = readOpus(raf);
             return opus.hasGain ? opus : Tags.NONE;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            // Malformed tags must never kill the playback executor task.
             return Tags.NONE;
         } finally {
             if (raf != null) {
@@ -77,7 +79,7 @@ public final class ReplayGainTags {
                 break;
             }
             long size = be32(header, 0);
-            String type = new String(header, 4, 4, Charset.forName("ISO-8859-1"));
+            String type = new String(header, 4, 4, LATIN1);
             int headerSize = 8;
             if (size == 1) {
                 if (read < 16) {
@@ -108,17 +110,20 @@ public final class ReplayGainTags {
     /** Parses a complete moov box (including its header). */
     static Tags parseMp4(byte[] moov, int start, int end) {
         int udta = findBox(moov, start, end, "udta");
-        if (udta < 0) {
+        int udtaEnd = boxEnd(moov, udta);
+        if (udta < 0 || udtaEnd < 0) {
             return Tags.NONE;
         }
-        int meta = findBox(moov, udta + 8, boxEnd(moov, udta), "meta");
-        if (meta < 0) {
+        int meta = findBox(moov, udta + 8, udtaEnd, "meta");
+        int metaEnd = boxEnd(moov, meta);
+        if (meta < 0 || metaEnd < 0) {
             return Tags.NONE;
         }
         // meta is a full box: 8-byte header + 4 bytes version/flags.
         int metaChildren = meta + 12;
-        int ilst = findBox(moov, metaChildren, boxEnd(moov, meta), "ilst");
-        if (ilst < 0) {
+        int ilst = findBox(moov, metaChildren, metaEnd, "ilst");
+        int ilstEnd = boxEnd(moov, ilst);
+        if (ilst < 0 || ilstEnd < 0) {
             return Tags.NONE;
         }
         float trackGain = Float.NaN;
@@ -126,12 +131,12 @@ public final class ReplayGainTags {
         float albumGain = Float.NaN;
         float albumPeak = Float.NaN;
         int item = ilst + 8;
-        while (item + 8 <= boxEnd(moov, ilst)) {
+        while (item + 8 <= ilstEnd) {
             int itemEnd = boxEnd(moov, item);
             if (itemEnd <= item) {
                 break;
             }
-            String type = new String(moov, item + 4, 4, Charset.forName("ISO-8859-1"));
+            String type = new String(moov, item + 4, 4, LATIN1);
             if ("----".equals(type)) {
                 String mean = "";
                 String name = "";
@@ -142,13 +147,12 @@ public final class ReplayGainTags {
                     if (childEnd <= child) {
                         break;
                     }
-                    String childType = new String(moov, child + 4, 4,
-                            Charset.forName("ISO-8859-1"));
-                    if ("mean".equals(childType)) {
+                    String childType = new String(moov, child + 4, 4, LATIN1);
+                    if ("mean".equals(childType) && childEnd - child > 12) {
                         mean = new String(moov, child + 12, childEnd - child - 12, UTF8);
-                    } else if ("name".equals(childType)) {
+                    } else if ("name".equals(childType) && childEnd - child > 12) {
                         name = new String(moov, child + 12, childEnd - child - 12, UTF8);
-                    } else if ("data".equals(childType)) {
+                    } else if ("data".equals(childType) && childEnd - child > 16) {
                         value = new String(moov, child + 16, childEnd - child - 16, UTF8);
                     }
                     child = childEnd;
@@ -288,12 +292,13 @@ public final class ReplayGainTags {
 
     private static int findBox(byte[] data, int start, int end, String type) {
         int pos = start;
-        while (pos + 8 <= end) {
+        int limit = Math.min(end, data.length);
+        while (pos + 8 <= limit) {
             int size = (int) be32(data, pos);
-            if (size < 8 || pos + size > end) {
+            if (size < 8 || pos + size > limit) {
                 return -1;
             }
-            String t = new String(data, pos + 4, 4, Charset.forName("ISO-8859-1"));
+            String t = new String(data, pos + 4, 4, LATIN1);
             if (type.equals(t)) {
                 return pos;
             }
@@ -302,8 +307,14 @@ public final class ReplayGainTags {
         return -1;
     }
 
+    /** End of a box, or -1 when the header or the size is invalid. */
     private static int boxEnd(byte[] data, int boxStart) {
-        return boxStart + (int) be32(data, boxStart);
+        if (boxStart < 0 || boxStart + 8 > data.length) {
+            return -1;
+        }
+        long size = be32(data, boxStart);
+        long end = boxStart + size;
+        return size >= 8 && end <= data.length ? (int) end : -1;
     }
 
     private static int indexOf(byte[] haystack, int length, byte[] needle) {

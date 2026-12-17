@@ -220,6 +220,17 @@ public final class DspChainTest {
     }
 
     @Test
+    public void ditherWithZeroLsbIsANoOp() {
+        DspChain chain = configured();
+        chain.setDitherLsb(0f);
+        chain.setSettings(new DspSettings.Builder().ditherEnabled(true).build());
+        float[] buf = randomBuffer(256, 9);
+        float[] expected = buf.clone();
+        chain.process(buf, 0, 256);
+        assertArrayEquals(expected, buf, 0f);
+    }
+
+    @Test
     public void autoHeadroomCompensatesPositiveEqGain() {
         float[] gains = GraphicEq.flat();
         gains[3] = 6f;

@@ -27,7 +27,11 @@ public final class Resampler {
     private int mask;
 
     private long pushed;
-    private long produced;
+    private long basePos;
+    private int phase;
+    // Per-phase position advance: avoids 64-bit division per output frame.
+    private int[] phaseStep;
+    private int[] phaseNext;
 
     public void configure(int inputRate, int outputRate, int channelCount) {
         if (inputRate <= 0 || outputRate <= 0 || channelCount <= 0) {
@@ -40,6 +44,13 @@ public final class Resampler {
         up = outputRate / gcd;
         down = inputRate / gcd;
         taps = TAPS_PER_PHASE;
+        phaseStep = new int[up];
+        phaseNext = new int[up];
+        for (int f = 0; f < up; f++) {
+            int t = f + down;
+            phaseStep[f] = t / up;
+            phaseNext[f] = t % up;
+        }
         buildPhases();
 
         int needed = taps + 2;
@@ -94,7 +105,8 @@ public final class Resampler {
             java.util.Arrays.fill(history, 0f);
         }
         pushed = 0;
-        produced = 0;
+        basePos = 0;
+        phase = 0;
     }
 
     /**
@@ -107,17 +119,15 @@ public final class Resampler {
         }
         if (inRate == outRate) {
             System.arraycopy(in, inOffset, out, outOffset, inFrames * channels);
-            produced += inFrames;
             return inFrames;
         }
         int maxOut = maxOutputFrames(inFrames);
         int producedNow = 0;
         int consumed = 0;
         int outIndex = outOffset;
+        long base = basePos;
+        int frac = phase;
         while (producedNow < maxOut) {
-            long numer = produced * down;
-            long base = numer / up;
-            int frac = (int) (numer % up);
             long needed = base + 1;
             while (pushed < needed && consumed < inFrames) {
                 int slot = (int) (pushed & mask);
@@ -146,9 +156,12 @@ public final class Resampler {
                 out[outIndex + c] = (float) sum;
             }
             outIndex += channels;
-            produced++;
             producedNow++;
+            base += phaseStep[frac];
+            frac = phaseNext[frac];
         }
+        basePos = base;
+        phase = frac;
         return producedNow;
     }
 

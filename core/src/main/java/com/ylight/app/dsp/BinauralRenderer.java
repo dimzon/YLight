@@ -18,7 +18,8 @@ public final class BinauralRenderer {
 
     private static final float HEAD_RADIUS_M = 0.0875f;
     private static final float SPEED_OF_SOUND_MPS = 343f;
-    private static final int HRIR_BLOCK = 64;
+    /** FFT block of the HRIR engine; exposed for control-thread prep. */
+    public static final int HRIR_BLOCK = 64;
 
     private int sampleRate = -1;
     private int channels = -1;
@@ -44,8 +45,6 @@ public final class BinauralRenderer {
 
     // HRIR engine.
     private boolean hrirMode;
-    private float[] hrirLeft;
-    private float[] hrirRight;
     private PartitionedConvolver convLL;
     private PartitionedConvolver convLR;
     private PartitionedConvolver convRL;
@@ -90,17 +89,30 @@ public final class BinauralRenderer {
     public void setHrirProfile(float[] leftEar, float[] rightEar) {
         if (leftEar == null || rightEar == null
                 || leftEar.length == 0 || rightEar.length == 0) {
-            hrirLeft = null;
-            hrirRight = null;
-            convLL = convLR = convRL = convRR = null;
+            commitHrir(null, null, null, null);
             return;
         }
-        hrirLeft = leftEar;
-        hrirRight = rightEar;
-        convLL = new PartitionedConvolver(HRIR_BLOCK, leftEar);   // L -> left
-        convLR = new PartitionedConvolver(HRIR_BLOCK, rightEar);  // L -> right
-        convRL = new PartitionedConvolver(HRIR_BLOCK, rightEar);  // R -> left
-        convRR = new PartitionedConvolver(HRIR_BLOCK, leftEar);   // R -> right
+        // Two shared kernels: LL/RR use the left ear, LR/RL the right one.
+        PartitionedConvolver.Kernel left =
+                PartitionedConvolver.kernel(HRIR_BLOCK, leftEar);
+        PartitionedConvolver.Kernel right =
+                PartitionedConvolver.kernel(HRIR_BLOCK, rightEar);
+        commitHrir(new PartitionedConvolver(left),   // L -> left
+                new PartitionedConvolver(right),     // L -> right
+                new PartitionedConvolver(right),     // R -> left
+                new PartitionedConvolver(left));     // R -> right
+    }
+
+    /**
+     * Installs pre-built HRIR convolvers (cheap reference swap, safe on the
+     * audio thread). {@code null} disables the HRIR engine.
+     */
+    public void commitHrir(PartitionedConvolver ll, PartitionedConvolver lr,
+                           PartitionedConvolver rl, PartitionedConvolver rr) {
+        convLL = ll;
+        convLR = lr;
+        convRL = rl;
+        convRR = rr;
     }
 
     public void setHeadYawDeg(float yawDegrees) {

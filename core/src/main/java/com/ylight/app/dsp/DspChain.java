@@ -14,8 +14,11 @@ package com.ylight.app.dsp;
 public final class DspChain {
 
     private static final float GAIN_RAMP_MS = 15f;
-    private static final float DITHER_LSB = 1f / 32768f;
-    private static final int CONVOLVER_BLOCK = 128;
+    /** FFT block of the convolver stage; exposed for control-thread prep. */
+    public static final int CONVOLVER_BLOCK = 128;
+
+    /** One quantisation step of the real output format; 0 disables dither. */
+    private float ditherLsb = 1f / 32768f;
 
     private final EqProcessor eq = new EqProcessor();
     private final Limiter limiter = new Limiter();
@@ -31,6 +34,7 @@ public final class DspChain {
     private boolean convolverActive;
 
     private DspSettings settings = DspSettings.DIRECT;
+    private DspSettings lastApplied;
     private int sampleRate = -1;
     private int channels = -1;
 
@@ -59,6 +63,12 @@ public final class DspChain {
         stereo.configure(channelCount);
         compressor.configure(sampleRateHz, channelCount);
         binaural.configure(sampleRateHz, channelCount);
+        if (convolvers != null && convolvers.length != channelCount) {
+            // The prepared bank belongs to the old channel layout; the
+            // adapter re-commits one for the new format.
+            convolvers = null;
+            convolverActive = false;
+        }
         if (impulseResponse != null) {
             rebuildConvolvers();
         }
@@ -85,9 +95,35 @@ public final class DspChain {
             convolvers = null;
             return;
         }
+        // One shared FFT kernel for all channels: same H, separate state.
+        PartitionedConvolver.Kernel kernel =
+                PartitionedConvolver.kernel(CONVOLVER_BLOCK, impulseResponse);
         convolvers = new PartitionedConvolver[channels];
         for (int c = 0; c < channels; c++) {
-            convolvers[c] = new PartitionedConvolver(CONVOLVER_BLOCK, impulseResponse);
+            convolvers[c] = new PartitionedConvolver(kernel);
+        }
+    }
+
+    /**
+     * Installs a pre-built convolver bank (one per channel, usually sharing a
+     * kernel). Cheap reference swap, safe on the audio thread; the heavy FFT
+     * work must happen on a control thread.
+     */
+    public void commitImpulseResponse(PartitionedConvolver[] bank) {
+        convolvers = bank;
+        convolverActive = bank != null && settings.convolverEnabled
+                && !settings.isDirect();
+    }
+
+    /**
+     * Installs a pre-built HRIR bank: {L-&gt;L, L-&gt;R, R-&gt;L, R-&gt;R}.
+     * Cheap reference swap, safe on the audio thread.
+     */
+    public void commitHrirProfile(PartitionedConvolver[] bank) {
+        if (bank == null || bank.length < 4) {
+            binaural.commitHrir(null, null, null, null);
+        } else {
+            binaural.commitHrir(bank[0], bank[1], bank[2], bank[3]);
         }
     }
 
@@ -118,6 +154,14 @@ public final class DspChain {
         return latency;
     }
 
+    /**
+     * Sets the dither step to one LSB of the actual output format. The audio
+     * adapter calls this from configure(); 0 disables dither for float output.
+     */
+    public void setDitherLsb(float lsb) {
+        ditherLsb = Math.max(0f, lsb);
+    }
+
     /** Head yaw from the sensor layer; cheap enough to call per block. */
     public void setHeadYawDeg(float yawDegrees) {
         binaural.setHeadYawDeg(yawDegrees);
@@ -132,8 +176,12 @@ public final class DspChain {
     }
 
     private void applySettings(DspSettings s) {
+        DspSettings prev = lastApplied;
+        lastApplied = s;
         active = !s.isDirect();
         if (!active) {
+            // Force a full re-apply when leaving direct mode.
+            lastApplied = null;
             eqActive = false;
             limiterActive = false;
             crossfeedActive = false;
@@ -152,37 +200,82 @@ public final class DspChain {
             return;
         }
 
+        // Only recompute a module when its own parameters changed: a slider
+        // move must not redo the trigonometry of all ten EQ bands.
         eqActive = s.hasEq();
-        eq.setBands(eqActive ? s.eqBands : new EqBand[0], sampleRate);
+        if (prev == null || !sameEq(prev.eqBands, s.eqBands)) {
+            eq.setBands(eqActive ? s.eqBands : new EqBand[0], sampleRate);
+        }
 
-        limiter.setCeilingDb(s.limiterCeilingDb);
-        limiter.setReleaseMs(s.limiterReleaseMs);
-        limiter.setLookaheadMs(s.limiterLookaheadMs);
         limiterActive = s.limiterEnabled;
-        limiter.setEnabled(limiterActive);
+        if (prev == null || prev.limiterEnabled != s.limiterEnabled
+                || prev.limiterCeilingDb != s.limiterCeilingDb
+                || prev.limiterReleaseMs != s.limiterReleaseMs
+                || prev.limiterLookaheadMs != s.limiterLookaheadMs) {
+            limiter.setCeilingDb(s.limiterCeilingDb);
+            limiter.setReleaseMs(s.limiterReleaseMs);
+            limiter.setLookaheadMs(s.limiterLookaheadMs);
+            limiter.setEnabled(limiterActive);
+        }
 
-        crossfeed.set(s.crossfeedMix, s.crossfeedCutoffHz);
         crossfeedActive = s.crossfeedEnabled;
+        if (prev == null || prev.crossfeedMix != s.crossfeedMix
+                || prev.crossfeedCutoffHz != s.crossfeedCutoffHz) {
+            crossfeed.set(s.crossfeedMix, s.crossfeedCutoffHz);
+        }
 
-        stereo.set(s.stereoWidth, s.balance);
+        if (prev == null || prev.stereoWidth != s.stereoWidth
+                || prev.balance != s.balance) {
+            stereo.set(s.stereoWidth, s.balance);
+        }
 
-        compressor.set(s.compressorEnabled, s.compressorThresholdDb,
-                s.compressorRatio, s.compressorAttackMs,
-                s.compressorReleaseMs, s.compressorMakeupDb);
         compressorActive = s.compressorEnabled;
+        if (prev == null || prev.compressorEnabled != s.compressorEnabled
+                || prev.compressorThresholdDb != s.compressorThresholdDb
+                || prev.compressorRatio != s.compressorRatio
+                || prev.compressorAttackMs != s.compressorAttackMs
+                || prev.compressorReleaseMs != s.compressorReleaseMs
+                || prev.compressorMakeupDb != s.compressorMakeupDb) {
+            compressor.set(s.compressorEnabled, s.compressorThresholdDb,
+                    s.compressorRatio, s.compressorAttackMs,
+                    s.compressorReleaseMs, s.compressorMakeupDb);
+        }
 
-        binaural.set(s.binauralEnabled, s.binauralMix, s.binauralAzimuthDeg);
-        binaural.setHrirMode(s.binauralHrirEnabled);
         binauralActive = s.binauralEnabled;
+        if (prev == null || prev.binauralEnabled != s.binauralEnabled
+                || prev.binauralMix != s.binauralMix
+                || prev.binauralAzimuthDeg != s.binauralAzimuthDeg) {
+            binaural.set(s.binauralEnabled, s.binauralMix, s.binauralAzimuthDeg);
+        }
+        if (prev == null || prev.binauralHrirEnabled != s.binauralHrirEnabled) {
+            binaural.setHrirMode(s.binauralHrirEnabled);
+        }
 
         convolverActive = s.convolverEnabled && convolvers != null;
-
         ditherActive = s.ditherEnabled;
 
-        targetGain = dbToLinear(s.effectivePreampDb());
-        gainActive = Math.abs(targetGain - 1f) > 1e-6f;
-        float rampSamples = Math.max(1f, sampleRate * GAIN_RAMP_MS / 1000f);
-        gainStep = (targetGain - currentGain) / rampSamples;
+        float newTarget = dbToLinear(s.effectivePreampDb());
+        if (prev == null || newTarget != targetGain) {
+            targetGain = newTarget;
+            gainActive = Math.abs(targetGain - 1f) > 1e-6f;
+            float rampSamples = Math.max(1f, sampleRate * GAIN_RAMP_MS / 1000f);
+            gainStep = (targetGain - currentGain) / rampSamples;
+        }
+    }
+
+    private static boolean sameEq(EqBand[] a, EqBand[] b) {
+        if (a.length != b.length) {
+            return false;
+        }
+        for (int i = 0; i < a.length; i++) {
+            EqBand x = a[i];
+            EqBand y = b[i];
+            if (x.type != y.type || x.freqHz != y.freqHz
+                    || x.gainDb != y.gainDb || x.q != y.q) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Processes one interleaved block in place. */
@@ -212,8 +305,8 @@ public final class DspChain {
         if (limiterActive) {
             limiter.process(buf, offset, frames);
         }
-        if (ditherActive) {
-            dither.process(buf, offset, frames, channels, DITHER_LSB);
+        if (ditherActive && ditherLsb > 0f) {
+            dither.process(buf, offset, frames, channels, ditherLsb);
         }
     }
 
