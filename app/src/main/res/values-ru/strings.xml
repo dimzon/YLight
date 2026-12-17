@@ -47,6 +47,8 @@
     <string name="action_play_pause">Играть или пауза</string>
     <string name="action_next">Следующий</string>
     <string name="action_shuffle">Перемешать</string>
+    <string name="shuffle_on">Случайное воспроизведение включено</string>
+    <string name="shuffle_off">Случайное воспроизведение выключено</string>
     <string name="action_repeat">Режим повтора</string>
     <string name="player_queue">Очередь</string>
     <string name="queue_actions">Элемент очереди</string>
@@ -234,6 +236,9 @@
     <string name="library_account">Аккаунт YouTube</string>
     <string name="library_server_playlists">Плейлисты YouTube</string>
     <string name="library_music">Музыка</string>
+    <string name="library_all">Все</string>
+    <string name="library_channels">Каналы</string>
+    <string name="library_feed_videos">Новые видео</string>
     <string name="playlists_title">Плейлисты</string>
     <string name="playlist_new">Новый плейлист</string>
     <string name="playlist_name_hint">Название плейлиста</string>

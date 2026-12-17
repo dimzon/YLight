@@ -361,14 +361,20 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
             miniTitle.setText(title);
             lastMiniTitle = title;
         }
-        boolean playing = PlaybackService.isPlaying();
-        if (playing != lastMiniPlaying) {
-            miniToggle.setImageResource(playing
+        int accent = Themes.accentColor(this);
+        // The toggle shows pause whenever playback is wanted — already
+        // while the first track is still resolving/buffering, not only
+        // once audio actually plays — so it can stop the load at any
+        // point. Showing play during the load looked like the tap had
+        // no effect at all.
+        boolean showPause = PlaybackService.isPlaying()
+                || PlaybackService.isLoadingItem() || PlaybackService.isBuffering();
+        if (showPause != lastMiniPlaying) {
+            miniToggle.setImageResource(showPause
                     ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
-            lastMiniPlaying = playing;
+            lastMiniPlaying = showPause;
         }
         if (miniProgress != null && !miniScrubbing) {
-            int accent = Themes.accentColor(this);
             miniProgress.setProgressTintList(ColorStateList.valueOf(accent));
             miniProgress.setThumbTintList(ColorStateList.valueOf(accent));
             long duration = PlaybackService.durationMs();

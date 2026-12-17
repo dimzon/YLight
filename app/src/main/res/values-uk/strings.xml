@@ -22,6 +22,8 @@
     <string name="action_play_pause">Грати або пауза</string>
     <string name="action_next">Наступний</string>
     <string name="action_shuffle">Перемішати</string>
+    <string name="shuffle_on">Випадкове відтворення ввімкнено</string>
+    <string name="shuffle_off">Випадкове відтворення вимкнено</string>
     <string name="action_repeat">Режим повтору</string>
     <string name="player_queue">Черга</string>
     <string name="player_sleep">Таймер сну</string>
@@ -238,6 +240,9 @@
     <string name="action_radio">Радіо за треком</string>
     <string name="library_server_playlists">Плейлисти YouTube</string>
     <string name="library_music">Музика</string>
+    <string name="library_all">Всі</string>
+    <string name="library_channels">Канали</string>
+    <string name="library_feed_videos">Нові відео</string>
     <string name="action_add_to_yt_playlist">У плейлист YouTube</string>
     <string name="playlist_loading">Завантажую плейлисти…</string>
     <string name="playlist_add_failed">Не вдалося додати в плейлист</string>
