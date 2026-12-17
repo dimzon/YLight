@@ -341,7 +341,7 @@
     <string name="dsp_reset">Сброс</string>
     <string name="dsp_spatial">Пространственная обработка</string>
     <string name="dsp_off">Выключено</string>
-    <string name="dsp_eq_graphic">Графический (10 полос)</string>
+    <string name="dsp_eq_graphic">Графический</string>
     <string name="dsp_binaural_parametric">Параметрическая HRTF</string>
     <string name="dsp_crossfeed">Кроссфид</string>
     <string name="dsp_stereo">Стерео</string>

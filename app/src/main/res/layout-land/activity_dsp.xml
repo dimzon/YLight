@@ -524,6 +524,14 @@
                 android:orientation="horizontal">
 
                 <RadioButton
+                    android:id="@+id/dsp_eq_off"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/dsp_off"
+                    android:textSize="14sp" />
+
+                <RadioButton
                     android:id="@+id/dsp_eq_graphic"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"

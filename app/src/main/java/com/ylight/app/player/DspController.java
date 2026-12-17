@@ -47,6 +47,7 @@ public final class DspController {
     private static final String KEY_REPLAY_GAIN = "replay_gain";
     private static final String KEY_RG_DB = "replay_gain_db";
     private static final String KEY_RG_PEAK = "replay_gain_peak";
+    private static final String KEY_EQ_MODE = "eq_mode";
     private static final String KEY_PARAM_ENABLED = "parametric_enabled";
     private static final String KEY_PARAM_COUNT = "parametric_count";
     private static final String KEY_PARAM_TYPE = "parametric_type_";
@@ -56,6 +57,12 @@ public final class DspController {
 
     /** Matches the hard cap of the core EQ cascade. */
     public static final int MAX_PARAM_BANDS = 16;
+
+    /** EQ modes; the configured bands survive switching between them. */
+    public static final int EQ_OFF = 0;
+    public static final int EQ_GRAPHIC = 1;
+    public static final int EQ_PARAMETRIC = 2;
+    private static final EqBand[] NO_BANDS = new EqBand[0];
 
     public static final float DEFAULT_CEILING_DB = -0.5f;
     public static final float DEFAULT_RELEASE_MS = 150f;
@@ -70,8 +77,8 @@ public final class DspController {
     private static volatile float[] cachedGains;
     private static volatile float[] cachedImpulseResponse;
     private static volatile float[][] cachedHrir;
-    private static volatile EqBand[] cachedParametric = new EqBand[0];
-    private static volatile boolean cachedParametricEnabled;
+    private static volatile EqBand[] cachedParametric = NO_BANDS;
+    private static volatile int cachedEqMode = EQ_GRAPHIC;
     private static volatile float headYawDeg;
 
     // Heavy FFT banks are built on control threads and only swapped on the
@@ -112,9 +119,13 @@ public final class DspController {
         return cachedGains.clone();
     }
 
-    public static boolean parametricEnabled(Context context) {
+    public static int eqMode(Context context) {
         ensureLoaded(context);
-        return cachedParametricEnabled;
+        return cachedEqMode;
+    }
+
+    public static boolean parametricEnabled(Context context) {
+        return eqMode(context) == EQ_PARAMETRIC;
     }
 
     public static EqBand[] parametricBands(Context context) {
@@ -122,20 +133,37 @@ public final class DspController {
         return cachedParametric.clone();
     }
 
-    /** Bands the chain should use: parametric when enabled, else graphic. */
+    /**
+     * Bands the chain should use for the current mode: none when off, the
+     * stored parametric set, or the 10 graphic sliders.
+     */
     public static EqBand[] activeEqBands(Context context, float[] graphicGains) {
         ensureLoaded(context);
-        if (cachedParametricEnabled && cachedParametric.length > 0) {
+        if (cachedEqMode == EQ_PARAMETRIC) {
             return cachedParametric;
         }
+        if (cachedEqMode == EQ_OFF) {
+            return NO_BANDS;
+        }
         return GraphicEq.toBands(graphicGains);
+    }
+
+    /** Switches between Off, Graphic and Parametric, keeping all settings. */
+    public static void setEqMode(Context context, int mode) {
+        ensureLoaded(context);
+        cachedEqMode = mode == EQ_OFF || mode == EQ_PARAMETRIC ? mode : EQ_GRAPHIC;
+        DspSettings next = cachedSettings.toBuilder()
+                .eqBands(activeEqBands(context, cachedGains))
+                .build();
+        publish(context, next, cachedGains);
     }
 
     /** Stores the parametric bands and switches the EQ mode. */
     public static void setParametric(Context context, EqBand[] bands, boolean enabled) {
         ensureLoaded(context);
         cachedParametric = bands.clone();
-        cachedParametricEnabled = enabled;
+        cachedEqMode = enabled ? EQ_PARAMETRIC
+                : (cachedEqMode == EQ_OFF ? EQ_OFF : EQ_GRAPHIC);
         DspSettings next = cachedSettings.toBuilder()
                 .eqBands(activeEqBands(context, cachedGains))
                 .build();
@@ -208,7 +236,8 @@ public final class DspController {
         editor.putFloat(KEY_RG_DB, settings.replayGainDb);
         editor.putFloat(KEY_RG_PEAK, settings.replayGainPeak);
         EqBand[] parametric = cachedParametric;
-        editor.putBoolean(KEY_PARAM_ENABLED, cachedParametricEnabled);
+        editor.putInt(KEY_EQ_MODE, cachedEqMode);
+        editor.putBoolean(KEY_PARAM_ENABLED, cachedEqMode == EQ_PARAMETRIC);
         editor.putInt(KEY_PARAM_COUNT, parametric.length);
         for (int i = 0; i < parametric.length; i++) {
             editor.putString(KEY_PARAM_TYPE + i, parametric[i].type.name());
@@ -245,7 +274,11 @@ public final class DspController {
                         p.getFloat(KEY_PARAM_GAIN + i, 0f),
                         p.getFloat(KEY_PARAM_Q + i, 1f));
             }
-            boolean parametricEnabled = p.getBoolean(KEY_PARAM_ENABLED, false);
+            int eqMode = p.getInt(KEY_EQ_MODE,
+                    p.getBoolean(KEY_PARAM_ENABLED, false) ? EQ_PARAMETRIC : EQ_GRAPHIC);
+            if (eqMode != EQ_OFF && eqMode != EQ_PARAMETRIC) {
+                eqMode = EQ_GRAPHIC;
+            }
             DspSettings settings = new DspSettings.Builder()
                     .direct(p.getBoolean(KEY_DIRECT, true))
                     .preampDb(p.getFloat(KEY_PREAMP, 0f))
@@ -254,8 +287,8 @@ public final class DspController {
                     .limiterCeilingDb(p.getFloat(KEY_CEILING, DEFAULT_CEILING_DB))
                     .limiterReleaseMs(p.getFloat(KEY_RELEASE, DEFAULT_RELEASE_MS))
                     .limiterLookaheadMs(p.getFloat(KEY_LOOKAHEAD, DEFAULT_LOOKAHEAD_MS))
-                    .eqBands(parametricEnabled && paramCount > 0
-                            ? parametric : GraphicEq.toBands(gains))
+                    .eqBands(eqMode == EQ_PARAMETRIC ? parametric
+                            : eqMode == EQ_OFF ? NO_BANDS : GraphicEq.toBands(gains))
                     .crossfeedEnabled(p.getBoolean(KEY_CROSSFEED, false))
                     .crossfeedMix(p.getFloat(KEY_CROSSFEED_MIX, DEFAULT_CROSSFEED_MIX))
                     .stereoWidth(p.getFloat(KEY_WIDTH, 1f))
@@ -282,7 +315,7 @@ public final class DspController {
                     .build();
             cachedGains = gains;
             cachedParametric = parametric;
-            cachedParametricEnabled = parametricEnabled;
+            cachedEqMode = eqMode;
             cachedSettings = settings;
         }
     }

@@ -112,6 +112,7 @@ public final class DspActivity extends Activity {
     private Switch ditherSwitch;
     private Switch replayGainSwitch;
     private RadioGroup eqModeGroup;
+    private RadioButton eqOff;
     private RadioButton eqGraphic;
     private RadioButton eqParametric;
     private Button parametricEdit;
@@ -216,6 +217,7 @@ public final class DspActivity extends Activity {
         ditherSwitch = findViewById(R.id.dsp_dither);
         replayGainSwitch = findViewById(R.id.dsp_replay_gain);
         eqModeGroup = findViewById(R.id.dsp_eq_mode_group);
+        eqOff = findViewById(R.id.dsp_eq_off);
         eqGraphic = findViewById(R.id.dsp_eq_graphic);
         eqParametric = findViewById(R.id.dsp_eq_parametric);
         parametricEdit = findViewById(R.id.dsp_parametric_edit);
@@ -334,9 +336,12 @@ public final class DspActivity extends Activity {
                             return;
                         }
                         if (group == eqModeGroup) {
-                            DspController.setParametric(DspActivity.this,
-                                    DspController.parametricBands(DspActivity.this),
-                                    checkedId == R.id.dsp_eq_parametric);
+                            int mode = checkedId == R.id.dsp_eq_off
+                                    ? DspController.EQ_OFF
+                                    : checkedId == R.id.dsp_eq_parametric
+                                    ? DspController.EQ_PARAMETRIC
+                                    : DspController.EQ_GRAPHIC;
+                            DspController.setEqMode(DspActivity.this, mode);
                             updateParametricButton();
                             updateEnabledState();
                             return;
@@ -413,7 +418,10 @@ public final class DspActivity extends Activity {
         compMakeup.setProgress(Math.round(settings.compressorMakeupDb * 10f) + 120);
         ditherSwitch.setChecked(settings.ditherEnabled);
         replayGainSwitch.setChecked(settings.replayGainEnabled);
-        if (DspController.parametricEnabled(this)) {
+        int eqMode = DspController.eqMode(this);
+        if (eqMode == DspController.EQ_OFF) {
+            eqOff.setChecked(true);
+        } else if (eqMode == DspController.EQ_PARAMETRIC) {
             eqParametric.setChecked(true);
         } else {
             eqGraphic.setChecked(true);
@@ -619,7 +627,10 @@ public final class DspActivity extends Activity {
         // The parametric editor changes the mode behind our back.
         if (eqModeGroup != null) {
             binding = true;
-            if (DspController.parametricEnabled(this)) {
+            int mode = DspController.eqMode(this);
+            if (mode == DspController.EQ_OFF) {
+                eqOff.setChecked(true);
+            } else if (mode == DspController.EQ_PARAMETRIC) {
                 eqParametric.setChecked(true);
             } else {
                 eqGraphic.setChecked(true);
@@ -696,9 +707,10 @@ public final class DspActivity extends Activity {
             setEnabled(bandValues[i], graphic);
         }
         setEnabled(eqModeGroup, master);
+        setEnabled(eqOff, master);
         setEnabled(eqGraphic, master);
         setEnabled(eqParametric, master);
-        setEnabled(parametricEdit, master);
+        setEnabled(parametricEdit, master && eqParametric.isChecked());
         setEnabled(preamp, master);
         setEnabled(preampValue, master);
         setEnabled(autoHeadroomSwitch, master);
