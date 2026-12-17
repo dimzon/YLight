@@ -18,9 +18,9 @@ import java.nio.FloatBuffer;
  * blur, the subtract/white-mask, the add and the invert.</p>
  */
 final class CartoonTripViz {
-    private static final int SRC_W = AvsEngine.WIDTH;
-    private static final int SRC_H = AvsEngine.HEIGHT;
-    private static final int WAVE_POINTS = AvsEngine.SPEC_POINTS;
+    private static final int SRC_W = AvsCpu.W;
+    private static final int SRC_H = AvsCpu.H;
+    private static final int WAVE_POINTS = AvsCpu.SPEC_POINTS;
     private static final String PRESET = "Winamp 5 Picks/UnConeD - Cartoon Trip.avs";
 
     private static final int LIST_GRID = 21; // m_xres/m_yres = 20 -> 21 points

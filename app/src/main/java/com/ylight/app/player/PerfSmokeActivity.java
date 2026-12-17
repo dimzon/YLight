@@ -34,8 +34,10 @@ public final class PerfSmokeActivity extends Activity
     private final SpectrumSource source = new SpectrumSource();
     private final Handler main = new Handler(Looper.getMainLooper());
 
+    private int[] modes;
+    private long modeMs = MODE_MS;
     private int modeIndex;
-    private long modeStartNs;
+    private long measureStartNs;
     private long lastFrameNs;
     private int frameCount;
     private long drawTotalNs;
@@ -49,16 +51,37 @@ public final class PerfSmokeActivity extends Activity
         com.ylight.app.AppWiring.init(this);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        com.ylight.app.AppWiring.vizSettings().bloom = false;
-        renderer = new SpectrumRenderer(0x37E0FF, false, source,
-                com.ylight.app.AppWiring.vizSettings());
+        // Isolated perf-test settings: never touch the user's shared
+        // visualizer settings/preferences.
+        VizSettings perfSettings = new VizSettings(0, null);
+        perfSettings.bloom = false;
+        perfSettings.setPalette(0);
+        renderer = new SpectrumRenderer(0x37E0FF, false, source, perfSettings);
         renderer.perfSmokeForce = true;
-        int avsPreset = getIntent().getIntExtra("avs_preset", -1);
-        if (avsPreset >= 0) {
-            renderer.avsAutoCycle = false;
-            renderer.stepAvsPreset(avsPreset);
-            Log.i(TAG, "avs preset pinned to " + avsPreset);
+        modeMs = getIntent().getIntExtra("ms", (int) MODE_MS);
+        String only = getIntent().getStringExtra("modes");
+        if (only != null && !only.isEmpty()) {
+            String[] parts = only.split(",");
+            int[] tmp = new int[parts.length];
+            int n = 0;
+            for (String s : parts) {
+                try {
+                    int id = Integer.parseInt(s.trim());
+                    if (VizMode.isValidId(id)) {
+                        tmp[n++] = id;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            modes = java.util.Arrays.copyOf(tmp, n);
         }
+        if (modes == null || modes.length == 0) {
+            modes = new int[VizMode.values().length];
+            for (int i = 0; i < modes.length; i++) {
+                modes[i] = VizMode.values()[i].id;
+            }
+        }
+        renderer.settings().setMode(modes[0]);
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(2);
         glView.setEGLConfigChooser(8, 8, 8, 8, 0, 0);
@@ -67,7 +90,7 @@ public final class PerfSmokeActivity extends Activity
         // visible against this SDK's android.jar stubs here.
         glView.setRenderMode(1);
         setContentView(glView);
-        modeStartNs = System.nanoTime();
+        measureStartNs = 0;
         Log.i(TAG, "start modes=" + VizMode.values().length);
     }
 
@@ -99,7 +122,12 @@ public final class PerfSmokeActivity extends Activity
         long frameStart = System.nanoTime();
         renderer.onDrawFrame(gl);
         long drawNs = System.nanoTime() - frameStart;
-        if (frameCount >= WARMUP_FRAMES) {
+        boolean measured = frameCount >= WARMUP_FRAMES;
+        if (measured) {
+            if (measureStartNs == 0) {
+                measureStartNs = frameStart;
+                lastFrameNs = 0;
+            }
             drawTotalNs += drawNs;
             drawMaxNs = Math.max(drawMaxNs, drawNs);
             if (lastFrameNs != 0) {
@@ -108,13 +136,13 @@ public final class PerfSmokeActivity extends Activity
         }
         lastFrameNs = frameStart;
         frameCount++;
-        if (System.nanoTime() - modeStartNs > MODE_MS * 1_000_000L) {
+        if (measured && System.nanoTime() - measureStartNs > modeMs * 1_000_000L) {
             finishMode();
         }
     }
 
     private void finishMode() {
-        VizMode mode = VizMode.values()[modeIndex];
+        VizMode mode = VizMode.byId(modes[modeIndex]);
         int n = Math.max(1, frameCount - WARMUP_FRAMES);
         double drawMs = drawTotalNs / 1_000_000.0 / n;
         double intervalMs = intervalTotalNs / 1_000_000.0 / Math.max(1, n - 1);
@@ -130,21 +158,33 @@ public final class PerfSmokeActivity extends Activity
         drawMaxNs = 0;
         intervalTotalNs = 0;
         lastFrameNs = 0;
-        modeStartNs = System.nanoTime();
-        if (modeIndex >= VizMode.values().length) {
+        measureStartNs = 0;
+        if (modeIndex >= modes.length) {
             writeReport();
             main.post(this::finish);
         } else {
-            renderer.settings().setMode(VizMode.values()[modeIndex].id);
+            renderer.settings().setMode(modes[modeIndex]);
         }
     }
 
     private void writeReport() {
+        File out = new File(Environment.getExternalStorageDirectory(),
+                "ylight/perf-smoke.txt");
         try {
-            File dir = new File(Environment.getExternalStorageDirectory(),
-                    "ylight");
-            dir.mkdirs();
-            File out = new File(dir, "perf-smoke.txt");
+            File dir = out.getParentFile();
+            if (dir != null) {
+                dir.mkdirs();
+            }
+            FileWriter w = new FileWriter(out);
+            w.write(report.toString());
+            w.close();
+            Log.i(TAG, "report written to " + out.getPath());
+            return;
+        } catch (Exception e) {
+            Log.w(TAG, "external report failed: " + e);
+        }
+        out = new File(getFilesDir(), "perf-smoke.txt");
+        try {
             FileWriter w = new FileWriter(out);
             w.write(report.toString());
             w.close();

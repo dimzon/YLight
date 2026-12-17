@@ -13,10 +13,14 @@ import java.util.function.Consumer;
  * accent-derived palette (VizSettings.palette) and report
  * {@link #supportsPalette()} (the default). The classic Winamp views
  * keep their own styles and reference palette instead, the Tiny views
- * have fixed colors, and AVS/MilkDrop take colors from their presets;
- * those override supportsPalette() to false and get no palette option
- * in the OSD. Only the classic views use the per-mode style slots
- * (styleCount/styleName); every other mode reports zero styles.</p>
+ * have fixed colors, and the GL AVS preset ports take colors from their
+ * ported presets; those override supportsPalette() to false and get no
+ * palette option in the OSD. Only the classic views use the per-mode
+ * style slots (styleCount/styleName); every other mode reports zero
+ * styles.</p>
+ *
+ * <p>Ids are persisted; removed ids (11 native AVS, 12 native MilkDrop)
+ * stay unused and must never be reused or renumbered.</p>
  */
 public enum VizMode {
     BARS(0, R.string.viz_mode_bars, SpectrumRenderer::drawBars),
@@ -79,18 +83,6 @@ public enum VizMode {
         }
     },
     TINYCOMBO(10, R.string.viz_mode_tinycombo, SpectrumRenderer::drawTinyCombo) {
-        @Override
-        public boolean supportsPalette() {
-            return false;
-        }
-    },
-    AVS(11, R.string.viz_mode_avs, SpectrumRenderer::drawAvs) {
-        @Override
-        public boolean supportsPalette() {
-            return false;
-        }
-    },
-    MILK(12, R.string.viz_mode_milk, SpectrumRenderer::drawMilk) {
         @Override
         public boolean supportsPalette() {
             return false;
@@ -251,6 +243,192 @@ public enum VizMode {
         public boolean supportsPalette() {
             return false;
         }
+    },
+    NEON_COASTER(49, R.string.viz_mode_neon_coaster,
+            SpectrumRenderer::drawNeonCoaster) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    MT_DOOM(50, R.string.viz_mode_mt_doom, SpectrumRenderer::drawMtDoom) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    BRAINBUG(51, R.string.viz_mode_brainbug, SpectrumRenderer::drawBrainbug) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    MT_FIRE(52, R.string.viz_mode_mt_fire, SpectrumRenderer::drawMtFire) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    MERCURY(53, R.string.viz_mode_mercury, SpectrumRenderer::drawMercury) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    CHINOOK(54, R.string.viz_mode_chinook, SpectrumRenderer::drawChinook) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    SPEED(55, R.string.viz_mode_speed, SpectrumRenderer::drawSpeed) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    SEISMO(56, R.string.viz_mode_seismo, SpectrumRenderer::drawSeismo) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    GOLDEN(57, R.string.viz_mode_golden, SpectrumRenderer::drawGolden) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    DREAMTIME(58, R.string.viz_mode_dreamtime, SpectrumRenderer::drawDreamtime) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    GACE(59, R.string.viz_mode_gace, SpectrumRenderer::drawGace) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    SILK(60, R.string.viz_mode_silk, SpectrumRenderer::drawSilk) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    FRACTAL(61, R.string.viz_mode_fractal, SpectrumRenderer::drawFractal) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    CHECKERS(62, R.string.viz_mode_checkers, SpectrumRenderer::drawCheckers) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    ALIEN(63, R.string.viz_mode_alien, SpectrumRenderer::drawAlien) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    RETROSQUARES(64, R.string.viz_mode_retrosquares, SpectrumRenderer::drawRetrosquares) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    ZEROG(65, R.string.viz_mode_zerog, SpectrumRenderer::drawZeroG) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    ODOUR(66, R.string.viz_mode_odour, SpectrumRenderer::drawOdour) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    AQUA(67, R.string.viz_mode_aqua, SpectrumRenderer::drawAqua) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    GEOMETRIC(68, R.string.viz_mode_geometric, SpectrumRenderer::drawGeometric) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    FURY(69, R.string.viz_mode_fury, SpectrumRenderer::drawFury) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    DEADWORLD(70, R.string.viz_mode_deadworld, SpectrumRenderer::drawDeadWorld) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    SPIRO(71, R.string.viz_mode_spiro, SpectrumRenderer::drawSpiro) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    WARM_FREEFORM(72, R.string.viz_mode_warmfreeform, SpectrumRenderer::drawWarmFreeform) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    ADREALINE(73, R.string.viz_mode_adrealine, SpectrumRenderer::drawAdrealine) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    BRAINSTORM(74, R.string.viz_mode_brainstorm, SpectrumRenderer::drawBrainstorm) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    MOLECULES(75, R.string.viz_mode_molecules, SpectrumRenderer::drawMolecules) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    UPWARD_CURRENT(76, R.string.viz_mode_upward, SpectrumRenderer::drawUpwardCurrent) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    JELLOCUBE(77, R.string.viz_mode_jellocube, SpectrumRenderer::drawJelloCube) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    JULIA_WARP(78, R.string.viz_mode_julia_warp, SpectrumRenderer::drawJuliaWarp) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+
+        @Override
+        public boolean isSeedMode() {
+            return true;
+        }
     };
 
     public final int id;
@@ -294,10 +472,8 @@ public enum VizMode {
         return !usesAnchorPalette();
     }
 
-    /**
-     * True for the seed copies: fixed original palette, and the
-     * palette button reseeds the fractal seed instead of cycling.
-     */
+    /** True for the seed copies: fixed original palette, and the
+     *  palette button reseeds the fractal seed instead of cycling. */
     public boolean isSeedMode() {
         return usesAnchorPalette() && anchorBase.isSeedMode();
     }
@@ -324,11 +500,37 @@ public enum VizMode {
         return "";
     }
 
-    public static VizMode byId(int id) {
-        VizMode[] all = values();
-        if (id < 0 || id >= all.length || all[id].id != id) {
-            return BARS;
+    private static final VizMode[] BY_ID = buildByIdTable();
+
+    private static VizMode[] buildByIdTable() {
+        int max = 0;
+        for (VizMode m : values()) {
+            if (m.id > max) {
+                max = m.id;
+            }
         }
-        return all[id];
+        VizMode[] table = new VizMode[max + 1];
+        for (VizMode m : values()) {
+            table[m.id] = m;
+        }
+        return table;
+    }
+
+    /** Largest persisted mode id; also the style-slot table size minus one. */
+    public static int maxId() {
+        return BY_ID.length - 1;
+    }
+
+    public static VizMode byIdOrNull(int id) {
+        return id >= 0 && id < BY_ID.length ? BY_ID[id] : null;
+    }
+
+    public static boolean isValidId(int id) {
+        return byIdOrNull(id) != null;
+    }
+
+    public static VizMode byId(int id) {
+        VizMode found = byIdOrNull(id);
+        return found != null ? found : BARS;
     }
 }

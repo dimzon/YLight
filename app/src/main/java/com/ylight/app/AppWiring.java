@@ -30,8 +30,7 @@ public final class AppWiring {
     private static final String KEY_VIZ_MODE = "viz_mode";
     private static final String KEY_VIZ_BLOOM = "viz_bloom";
     private static final String KEY_VIZ_PALETTE = "viz_palette";
-    private static final String KEY_VIZ_THEME = "viz_theme";
-    private static final String KEY_VIZ_CLASSIC_STYLE = "viz_classic_style";
+    private static final String KEY_VIZ_PALETTE_SEED = "viz_palette_seed";
     private static final String KEY_VIZ_STYLES = "viz_styles";
     private static final String KEY_CACHE_LIMIT = "cache_limit_bytes";
     private static final String KEY_AUTO_CACHE = "auto_cache";
@@ -550,57 +549,106 @@ public final class AppWiring {
 
     public static synchronized com.ylight.app.player.VizSettings vizSettings() {
         if (vizSettings == null) {
-            com.ylight.app.player.VizMode[] modes =
-                    com.ylight.app.player.VizMode.values();
-            int[] styles = new int[modes.length];
-            String saved = settings != null
-                    ? settings.getString(KEY_VIZ_STYLES, null) : null;
-            if (saved != null) {
-                String[] parts = saved.split(",");
-                for (int i = 0; i < Math.min(parts.length, styles.length); i++) {
-                    try {
-                        styles[i] = Integer.parseInt(parts[i].trim());
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-            } else if (settings != null) {
-                // Migrate the old global theme/classic-style keys once.
-                int legacyTheme = settings.getInt(KEY_VIZ_THEME, 0);
-                int legacyClassic = settings.getInt(KEY_VIZ_CLASSIC_STYLE, 0);
-                for (com.ylight.app.player.VizMode modeDef : modes) {
-                    styles[modeDef.id] = modeDef.isClassic()
-                            ? legacyClassic : legacyTheme;
-                }
-            }
-            com.ylight.app.player.VizSettings created =
-                    new com.ylight.app.player.VizSettings(
-                            settings != null ? settings.getInt(KEY_VIZ_MODE, 0) : 0,
-                            styles);
-            created.bloom = settings == null
-                    || settings.getBoolean(KEY_VIZ_BLOOM, true);
-            created.setPalette(settings == null ? 0
-                    : settings.getInt(KEY_VIZ_PALETTE, 0));
-            created.setListener(changed -> {
-                if (settings != null) {
-                    StringBuilder joined = new StringBuilder();
-                    int[] values = changed.stylesCopy();
-                    for (int i = 0; i < values.length; i++) {
-                        if (i > 0) {
-                            joined.append(',');
-                        }
-                        joined.append(values[i]);
-                    }
-                    settings.edit()
-                            .putInt(KEY_VIZ_MODE, changed.mode)
-                            .putString(KEY_VIZ_STYLES, joined.toString())
-                            .putBoolean(KEY_VIZ_BLOOM, changed.bloom)
-                            .putInt(KEY_VIZ_PALETTE, changed.palette)
-                            .apply();
-                }
-            });
+            com.ylight.app.player.VizSettings created = loadVizSettings();
+            created.setListener(AppWiring::saveVizSettings);
             vizSettings = created;
         }
         return vizSettings;
+    }
+
+    /**
+     * Loads saved visualizer settings without any legacy migration. If the
+     * saved values are missing/incompatible/unparseable, everything is reset
+     * to defaults (Bars, bloom on, palette 0, zero styles).
+     */
+    private static com.ylight.app.player.VizSettings loadVizSettings() {
+        int mode = 0;
+        int palette = 0;
+        boolean bloom = true;
+        long paletteSeed = new java.util.Random().nextLong();
+        int styleSlots = com.ylight.app.player.VizMode.maxId() + 1;
+        int[] styles = new int[styleSlots];
+        if (settings != null) {
+            try {
+                int savedMode = settings.getInt(KEY_VIZ_MODE, 0);
+                if (!com.ylight.app.player.VizMode.isValidId(savedMode)) {
+                    return resetVizSettings();
+                }
+                int savedPalette = settings.getInt(KEY_VIZ_PALETTE, 0);
+                if (savedPalette < 0 || savedPalette
+                        >= com.ylight.app.player.SpectrumRenderer.PALETTE_NAMES.length) {
+                    return resetVizSettings();
+                }
+                String savedStyles = settings.getString(KEY_VIZ_STYLES, null);
+                if (savedStyles != null) {
+                    String[] parts = savedStyles.split(",", -1);
+                    if (parts.length > styleSlots) {
+                        return resetVizSettings();
+                    }
+                    for (int i = 0; i < parts.length; i++) {
+                        int value = Integer.parseInt(parts[i].trim());
+                        com.ylight.app.player.VizMode def =
+                                com.ylight.app.player.VizMode.byIdOrNull(i);
+                        if (def == null) {
+                            if (value != 0) {
+                                return resetVizSettings();
+                            }
+                            continue;
+                        }
+                        if (value < 0 || (def.styleCount() > 0
+                                && value >= def.styleCount())) {
+                            return resetVizSettings();
+                        }
+                        styles[i] = def.styleCount() > 0 ? value : 0;
+                    }
+                }
+                mode = savedMode;
+                palette = savedPalette;
+                bloom = settings.getBoolean(KEY_VIZ_BLOOM, true);
+                if (settings.contains(KEY_VIZ_PALETTE_SEED)) {
+                    paletteSeed = settings.getLong(KEY_VIZ_PALETTE_SEED, 0L);
+                }
+            } catch (RuntimeException e) {
+                return resetVizSettings();
+            }
+        }
+        com.ylight.app.player.VizSettings created =
+                new com.ylight.app.player.VizSettings(mode, styles);
+        created.bloom = bloom;
+        created.setPalette(palette);
+        created.setPaletteSeed(paletteSeed);
+        return created;
+    }
+
+    private static com.ylight.app.player.VizSettings resetVizSettings() {
+        int[] styles = new int[com.ylight.app.player.VizMode.maxId() + 1];
+        com.ylight.app.player.VizSettings defaults =
+                new com.ylight.app.player.VizSettings(0, styles);
+        defaults.bloom = true;
+        defaults.setPalette(0);
+        saveVizSettings(defaults);
+        return defaults;
+    }
+
+    private static void saveVizSettings(com.ylight.app.player.VizSettings changed) {
+        if (settings == null) {
+            return;
+        }
+        StringBuilder joined = new StringBuilder();
+        int[] values = changed.stylesCopy();
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) {
+                joined.append(',');
+            }
+            joined.append(values[i]);
+        }
+        settings.edit()
+                .putInt(KEY_VIZ_MODE, changed.mode)
+                .putString(KEY_VIZ_STYLES, joined.toString())
+                .putBoolean(KEY_VIZ_BLOOM, changed.bloom)
+                .putInt(KEY_VIZ_PALETTE, changed.palette)
+                .putLong(KEY_VIZ_PALETTE_SEED, changed.paletteSeed())
+                .apply();
     }
 
     public static int vizMode() {

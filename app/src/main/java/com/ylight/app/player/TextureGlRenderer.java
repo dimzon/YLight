@@ -95,6 +95,7 @@ public final class TextureGlRenderer implements TextureView.SurfaceTextureListen
         Thread t;
         synchronized (lock) {
             surfaceAlive = false;
+            stopRequested = true;
             lock.notifyAll();
             t = thread;
         }
@@ -195,7 +196,18 @@ public final class TextureGlRenderer implements TextureView.SurfaceTextureListen
                 renderer.onSurfaceChanged(null, w, h);
                 while (true) {
                     synchronized (lock) {
-                        if (stopRequested || !resumed || !surfaceAlive) {
+                        // Pausing the view (e.g. opening fullscreen
+                        // visualizer) keeps the EGL context alive so
+                        // both surfaces share identical settings and
+                        // visualizer state; only surface loss/teardown
+                        // destroys the context.
+                        while (!stopRequested && surfaceAlive && !resumed) {
+                            lock.wait();
+                        }
+                        if (stopRequested) {
+                            return;
+                        }
+                        if (!surfaceAlive) {
                             break;
                         }
                     }

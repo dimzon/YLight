@@ -17,8 +17,8 @@ import java.util.Random;
  * the CPU exactly like the reference.</p>
  */
 final class SquareMindedViz {
-    private static final int SRC_W = AvsEngine.WIDTH;
-    private static final int SRC_H = AvsEngine.HEIGHT;
+    private static final int SRC_W = AvsCpu.W;
+    private static final int SRC_H = AvsCpu.H;
     private static final float FRAME_SECONDS = 1f / 60f;
     private static final int MAX_POINTS = 1024;
     private static final int MAX_VERTS = MAX_POINTS * 6;
@@ -110,6 +110,7 @@ final class SquareMindedViz {
     private int trailHead;
     private boolean targetsReady;
     private int vertexCount;
+    private float viewAspectComp = 1f;
 
     // EEL state of the preset, updated once per 1/60 s frame.
     private float t, hw, asp, rt, p, dim, ct, xt, yt, sxt, syt;
@@ -164,6 +165,11 @@ final class SquareMindedViz {
             accumulator += dt;
         }
         int texture = textures[3];
+        // The 320x200 internal frame is stretched to the actual view size on
+        // present; compensate X so the final fullscreen/overlay shapes are
+        // true squares in screen pixels.
+        viewAspectComp = (Math.max(1, h) * (float) SRC_W)
+                / (Math.max(1, w) * (float) SRC_H);
         for (int step = 0; accumulator >= FRAME_SECONDS && step < 4; step++) {
             accumulator -= FRAME_SECONDS;
             texture = drawFrame(quad, wave, pendingBeat);
@@ -300,6 +306,16 @@ final class SquareMindedViz {
             float y1 = cos(r) * d * 0.75f + sin(i * pi4 + yt) * syt2 - syt2 * 0.5f;
             float x = x1 * 2.25f;
             float y = y1 * 2.25f;
+            // The preset's 90-degree step folds the trajectory into
+            // diamond-shaped rings on the 320x200 surface. Rotate the
+            // geometry by 45 degrees in pixel/aspect space so the rings
+            // read as axis-aligned squares (Square Minded).
+            float qx = x;
+            float qy = y * (SRC_H / (float) SRC_W);
+            x = (qx - qy) * 0.70710678f;
+            y = ((qx + qy) * 0.70710678f) * (SRC_W / (float) SRC_H);
+            // Counter the stretch of the 320x200 surface on present.
+            x *= viewAspectComp;
             float c1 = -i * 0.5f + 0.6f;
             float den = i * sin(c1 * i * pi20 - t) * 5f;
             float c = den != 0f ? i / den * (i + 0.4f) : 0f;

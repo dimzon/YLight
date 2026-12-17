@@ -7,8 +7,8 @@ import java.util.Random;
 
 /** The fountain texture and rotating cube projection of UnConeD's Cubic Flower. */
 final class CubicFlowerViz {
-    private static final int SOURCE_WIDTH = AvsEngine.WIDTH;
-    private static final int SOURCE_HEIGHT = AvsEngine.HEIGHT;
+    private static final int SOURCE_WIDTH = AvsCpu.W;
+    private static final int SOURCE_HEIGHT = AvsCpu.H;
     private static final int WAVE_SAMPLES = 576;
     private static final float FRAME_SECONDS = 1f / 60f;
 

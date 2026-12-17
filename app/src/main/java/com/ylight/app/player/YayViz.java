@@ -18,9 +18,9 @@ import java.nio.FloatBuffer;
  * as a polar mesh, the Shift as an offset quad, Brightness as a shader.</p>
  */
 final class YayViz {
-    private static final int SRC_W = AvsEngine.WIDTH;
-    private static final int SRC_H = AvsEngine.HEIGHT;
-    private static final int WAVE_POINTS = AvsEngine.SPEC_POINTS;
+    private static final int SRC_W = AvsCpu.W;
+    private static final int SRC_H = AvsCpu.H;
+    private static final int WAVE_POINTS = AvsCpu.SPEC_POINTS;
 
     private static final int ANGLE_STEPS = 48;
     private static final int RADIUS_STEPS = 24;

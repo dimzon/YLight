@@ -9,24 +9,33 @@ final class WinampAvsBeatDetector implements AvsBeatDetector {
     @Override
     public boolean update(float bass, float[] stereo, float[] mono, long nowMs) {
         int level = 0;
-        if (stereo != null && stereo.length >= AvsEngine.SPEC_POINTS * 2) {
+        if (stereo != null && stereo.length >= AvsCpu.SPEC_POINTS * 2) {
             int left = 0;
             int right = 0;
-            for (int i = 0; i < AvsEngine.SPEC_POINTS * 2; i += 2) {
-                left += magnitude(stereo[i]);
-                right += magnitude(stereo[i + 1]);
+            for (int i = 0; i < AvsCpu.SPEC_POINTS * 2; i += 2) {
+                float l = stereo[i];
+                float r = stereo[i + 1];
+                if (l != 0f) {
+                    left += magnitude(l);
+                }
+                if (r != 0f) {
+                    right += magnitude(r);
+                }
             }
             level = Math.max(left, right);
         } else {
-            for (int i = 0; i < AvsEngine.SPEC_POINTS; i++) {
-                level += magnitude(mono[i]);
+            for (int i = 0; i < AvsCpu.SPEC_POINTS; i++) {
+                float s = mono[i];
+                if (s != 0f) {
+                    level += magnitude(s);
+                }
             }
         }
 
         // Standard mode passes the raw beat through refineBeat unchanged.
         // Winamp increments beat_cnt before testing it, so there is no cooldown.
         thresholdPeak = (thresholdPeak * 125 + backgroundPeak * 3) / 128;
-        if (level >= thresholdPeak * 34 / 32 && level > AvsEngine.SPEC_POINTS * 16) {
+        if (level >= thresholdPeak * 34 / 32 && level > AvsCpu.SPEC_POINTS * 16) {
             thresholdPeak = (level + lastBeatPeak) / 2;
             lastBeatPeak = level;
             return true;

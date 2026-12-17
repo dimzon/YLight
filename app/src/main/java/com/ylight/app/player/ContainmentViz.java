@@ -95,14 +95,44 @@ final class ContainmentViz {
     static final String SCOPE_FRAGMENT = "precision mediump float;\n"
             + "varying vec3 vColor;\n"
             + "void main(){ gl_FragColor=vec4(vColor,1.0); }\n";
+    static final String COPY_FRAGMENT = "precision mediump float;\n"
+            + "varying vec2 vUv; uniform sampler2D uTex;\n"
+            + "void main(){ gl_FragColor=vec4(texture2D(uTex,vUv).rgb,1.0); }\n";
 
     private static final int STRIDE = 5;
     private static final int SPHERE_POINTS = 400;
-    private static final int INK_WIDTH = AvsEngine.WIDTH;
-    private static final int INK_HEIGHT = AvsEngine.HEIGHT;
+    private static final int INK_WIDTH = AvsCpu.W;
+    private static final int INK_HEIGHT = AvsCpu.H;
     private static final float TAU = (float) (2 * Math.PI);
     private static final float[] RING_Y = {-0.575f, -0.600f, 0.175f, 0.200f};
     private static final float[] RING_RADIUS = {0.31f, 0.33f, 0.31f, 0.33f};
+    private static final float[] RING_COS = new float[4 * 15];
+    private static final float[] RING_SIN = new float[4 * 15];
+    private static final float[] SPHERE_X = new float[SPHERE_POINTS];
+    private static final float[] SPHERE_Y = new float[SPHERE_POINTS];
+    private static final float[] SPHERE_Z = new float[SPHERE_POINTS];
+    private static final float[] SPHERE_INDEX = new float[SPHERE_POINTS];
+    static {
+        for (int i = 0; i <= 14; i++) {
+            float phase = TAU * i / 14f;
+            float c = (float) Math.cos(phase);
+            float s = (float) Math.sin(phase);
+            for (int ring = 0; ring < RING_Y.length; ring++) {
+                RING_COS[ring * 15 + i] = c;
+                RING_SIN[ring * 15 + i] = s;
+            }
+        }
+        for (int i = 0; i < SPHERE_POINTS; i++) {
+            float phase = TAU * 20f * i / (SPHERE_POINTS - 1);
+            float px = (float) Math.cos(phase) * (float) Math.sin(phase * 0.03f);
+            float py = (float) Math.cos(phase * 0.03f);
+            float pz = (float) Math.sin(phase) * (float) Math.sin(phase * 0.03f);
+            SPHERE_X[i] = px;
+            SPHERE_Y[i] = py;
+            SPHERE_Z[i] = pz;
+            SPHERE_INDEX[i] = ((px * 10.1f + py * 11.1f + pz * 13.1f) * 100f % 100f) * 0.01f;
+        }
+    }
     private final FloatBuffer vertices = ByteBuffer.allocateDirect((SPHERE_POINTS + 60)
             * 6 * STRIDE * Float.BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer();
     private static final int WAVE_SAMPLES = 576;
@@ -111,25 +141,30 @@ final class ContainmentViz {
     private final int[] framebuffers = new int[3];
     private final int[] vbo = new int[1];
     private final int[] waveTexture = new int[1];
+    private final int[] sceneTexture = new int[1];
+    private final int[] sceneFramebuffer = new int[1];
     private final Random columns = new Random(1234);
     private final Random colors = new Random(1234);
     private final float[] projected = new float[3];
-    private int inkProgram, sceneProgram, scopeProgram;
+    private int inkProgram, sceneProgram, scopeProgram, copyProgram;
     private int inkPos, inkUv, inkPrevious, inkPixel, inkScan, inkWave, inkColumn;
     private int scenePos, sceneUv, sceneInk, scenePalette, sceneOffset;
     private int sceneCos, sceneSin, sceneAspect, sceneTint, sceneShape;
     private int scopePos, scopeColor;
-    private int width, height, head;
+    private int copyPos, copyUv, copyTex;
+    private int width, height, sceneWidth, sceneHeight, head;
     private float aspect, zoom, ox, oy, oz, cx, cy, cz, sx, sy, sz;
     private float time, impulse, hue, scanA, scanB;
     private long lastFrame, lastBeat = Long.MIN_VALUE;
 
-    void init(int ink, int scene, int scope) {
+    void init(int ink, int scene, int scope, int copy) {
         inkProgram = ink;
         sceneProgram = scene;
         scopeProgram = scope;
-        width = height = head = 0;
+        copyProgram = copy;
+        width = height = head = sceneWidth = sceneHeight = 0;
         textures[0] = vbo[0] = waveTexture[0] = 0;
+        sceneTexture[0] = sceneFramebuffer[0] = 0;
         lastFrame = 0;
         if (!isReady()) {
             return;
@@ -153,10 +188,14 @@ final class ContainmentViz {
         sceneShape = GLES20.glGetUniformLocation(scene, "uShape");
         scopePos = GLES20.glGetAttribLocation(scope, "aPos");
         scopeColor = GLES20.glGetAttribLocation(scope, "aColor");
+        copyPos = GLES20.glGetAttribLocation(copy, "aPos");
+        copyUv = GLES20.glGetAttribLocation(copy, "aUv");
+        copyTex = GLES20.glGetUniformLocation(copy, "uTex");
     }
 
     boolean isReady() {
-        return inkProgram != 0 && sceneProgram != 0 && scopeProgram != 0;
+        return inkProgram != 0 && sceneProgram != 0 && scopeProgram != 0
+                && copyProgram != 0;
     }
 
     int draw(int quad, int w, int h, int destination, Palette256 palette,
@@ -209,8 +248,8 @@ final class ContainmentViz {
         }
         drawQuad(quad, inkPos, inkUv);
 
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffers[2]);
-        GLES20.glViewport(0, 0, width, height);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, sceneFramebuffer[0]);
+        GLES20.glViewport(0, 0, sceneWidth, sceneHeight);
         GLES20.glUseProgram(sceneProgram);
         bindTexture(GLES20.GL_TEXTURE0, textures[next]);
         palette.bind(GLES20.GL_TEXTURE1);
@@ -224,6 +263,13 @@ final class ContainmentViz {
         GLES20.glUniform2f(sceneShape, zoom, hue / TAU);
         drawQuad(quad, scenePos, sceneUv);
         palette.unbind(GLES20.GL_TEXTURE1);
+        bindTexture(GLES20.GL_TEXTURE0, 0);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffers[2]);
+        GLES20.glViewport(0, 0, width, height);
+        GLES20.glUseProgram(copyProgram);
+        bindTexture(GLES20.GL_TEXTURE0, sceneTexture[0]);
+        GLES20.glUniform1i(copyTex, 0);
+        drawQuad(quad, copyPos, copyUv);
         bindTexture(GLES20.GL_TEXTURE0, 0);
         drawScopes(wave);
         head = next;
@@ -263,30 +309,31 @@ final class ContainmentViz {
         vertices.clear();
         for (int ring = 0; ring < RING_Y.length; ring++) {
             float radius = RING_RADIUS[ring];
+            int base = ring * 15;
             for (int i = 0; i <= 14; i++) {
-                float phase = TAU * i / 14f;
                 float lastX = projected[0], lastY = projected[1], lastZ = projected[2];
-                project(cos(phase) * radius, RING_Y[ring], sin(phase) * radius);
+                project(RING_COS[base + i] * radius, RING_Y[ring], RING_SIN[base + i] * radius);
                 if (i > 0 && lastZ > 0.01f && projected[2] > 0.01f) {
                     float light = 0.60f / projected[2] - 0.5f;
                     segment(lastX, lastY, light, light, light, 2f);
                 }
             }
         }
+        float tint0 = scopeTint(hue);
+        float tint1 = scopeTint(hue + 2.09f);
+        float tint2 = scopeTint(hue + 4.18f);
         for (int i = 0; i < SPHERE_POINTS; i++) {
-            float phase = TAU * 20f * i / (SPHERE_POINTS - 1);
-            float px = cos(phase) * sin(phase * 0.03f);
-            float py = cos(phase * 0.03f);
-            float pz = sin(phase) * sin(phase * 0.03f);
-            float index = ((px * 10.1f + py * 11.1f + pz * 13.1f) * 100f % 100f) * 0.01f;
-            float radius = 0.1f + 0.4f * Math.abs(waveAt(wave, index));
+            float px = SPHERE_X[i];
+            float py = SPHERE_Y[i];
+            float pz = SPHERE_Z[i];
+            float radius = 0.1f + 0.4f * Math.abs(waveAt(wave, SPHERE_INDEX[i]));
             float lastX = projected[0], lastY = projected[1], lastZ = projected[2];
             project(px * radius, py * radius - 0.2f, pz * radius);
             if (i > 0 && lastZ > 0.01f && projected[2] > 0.01f) {
                 float light = (0.20f / projected[2] + impulse * impulse * 0.3f + 0.1f)
                         * ((i & 1) == 0 ? 1f : 0.25f);
-                segment(lastX, lastY, light * scopeTint(hue),
-                        light * scopeTint(hue + 2.09f), light * scopeTint(hue + 4.18f), 1f);
+                segment(lastX, lastY, light * tint0,
+                        light * tint1, light * tint2, 1f);
             }
         }
         int count = vertices.position() / STRIDE;
@@ -325,7 +372,9 @@ final class ContainmentViz {
     private void segment(float x, float y, float r, float g, float b, float pixels) {
         float dx = projected[0] - x;
         float dy = projected[1] - y;
-        float length = (float) Math.hypot(dx * width, dy * height);
+        double lx = dx * width;
+        double ly = dy * height;
+        float length = (float) Math.sqrt(lx * lx + ly * ly);
         if (length < 0.0001f || Math.max(r, Math.max(g, b)) <= 0f) {
             return;
         }
@@ -347,10 +396,23 @@ final class ContainmentViz {
         if (width == w && height == h) {
             return true;
         }
+        // Render the projection/warp scene at reduced resolution: it only
+        // samples the 320x200 ink texture and is upscaled before the vector
+        // scopes are drawn, which stay at full view resolution.
+        int sw = Math.max(1, Math.round(w / 4f));
+        int sh = Math.max(1, Math.round(h / 4f));
+        if (sw < INK_WIDTH || sh < INK_HEIGHT) {
+            float s = Math.min(1f, Math.max(INK_WIDTH / (float) w,
+                    INK_HEIGHT / (float) h));
+            sw = Math.max(1, Math.round(w * s));
+            sh = Math.max(1, Math.round(h * s));
+        }
         if (textures[0] == 0) {
             GLES20.glGenTextures(textures.length, textures, 0);
             GLES20.glGenFramebuffers(framebuffers.length, framebuffers, 0);
             GLES20.glGenTextures(1, waveTexture, 0);
+            GLES20.glGenTextures(1, sceneTexture, 0);
+            GLES20.glGenFramebuffers(1, sceneFramebuffer, 0);
             bindTexture(GLES20.GL_TEXTURE0, waveTexture[0]);
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);
@@ -365,10 +427,12 @@ final class ContainmentViz {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         }
         width = height = 0;
+        sceneWidth = sceneHeight = 0;
         GLES20.glClearColor(0f, 0f, 0f, 1f);
         for (int i = 0; i < textures.length; i++) {
             // Only the audio texture stays at the AVS resolution: blur and
-            // scan widths depend on those pixels. The projection is full-res.
+            // scan widths depend on those pixels. The projection is reduced
+            // resolution; the scopes draw into the full-size output texture.
             int targetWidth = i < 2 ? INK_WIDTH : w;
             int targetHeight = i < 2 ? INK_HEIGHT : h;
             bindTexture(GLES20.GL_TEXTURE0, textures[i]);
@@ -387,8 +451,26 @@ final class ContainmentViz {
             }
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         }
+        bindTexture(GLES20.GL_TEXTURE0, sceneTexture[0]);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, sw, sh, 0,
+                GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, sceneFramebuffer[0]);
+        GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
+                GLES20.GL_TEXTURE_2D, sceneTexture[0], 0);
+        if (GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) {
+            bindTexture(GLES20.GL_TEXTURE0, 0);
+            return false;
+        }
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+        bindTexture(GLES20.GL_TEXTURE0, 0);
         width = w;
         height = h;
+        sceneWidth = sw;
+        sceneHeight = sh;
         head = 0;
         return true;
     }

@@ -3467,7 +3467,7 @@ public final class AvsEngine {
 
     // Minimal uncompressed BMP loader (24/32bpp BI_RGB), returns
     // {{width, height}, pixels} with pixels as 0x00RRGGBB, or null.
-    private static int[][] decodeBmp(byte[] d) {
+    static int[][] decodeBmp(byte[] d) {
         if (d == null || d.length < 54 || d[0] != 'B' || d[1] != 'M') {
             return null;
         }

@@ -7,6 +7,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -24,15 +26,15 @@ import com.ylight.app.Themes;
 
 /**
  * Fullscreen OpenGL audio visualizer with OSD controls. The screen
- * starts clean (artwork title only): tapping it shows two icon
- * buttons - visualizer settings and exit fullscreen. The settings
- * icon opens the OSD panel with the visualizer list plus only the
- * options the current visualizer supports (global accent palette,
- * classic Winamp style, bloom). Tap again outside the panel, the
- * "close visualizer settings" button, or Back dismisses OSD layers
- * one by one; Back on the clean screen leaves the visualizer.
- * Data comes from SpectrumSource (PCM tap in the playback sink, HAL
- * Visualizer as fallback).
+ * starts clean (artwork title only): tapping it shows three icon
+ * buttons - visualizer picker, settings and exit fullscreen. The
+ * picker is a multi-column grid of the available GL visualizers (the
+ * native AVS engine is not listed); the settings panel shows only the
+ * options the current visualizer supports (palette/reseed, classic
+ * Winamp style, bloom). Tap outside a panel, its close button, or Back
+ * dismisses OSD layers one by one; Back on the clean screen leaves the
+ * visualizer. Data comes from SpectrumSource (PCM tap in the playback
+ * sink, HAL Visualizer as fallback).
  */
 public final class VisualizerActivity extends Activity
         implements PlaybackService.Listener {
@@ -52,10 +54,15 @@ public final class VisualizerActivity extends Activity
 
     private LinearLayout iconBar;
     private ScrollView settingsPanel;
+    private View pickerPanel;
+    private ScrollView pickerScroll;
     private TextView[] modeButtons;
     private TextView paletteButton;
     private TextView styleButton;
     private TextView bloomButton;
+    private float touchDownX;
+    private float touchDownY;
+    private int swipeThreshold;
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -83,12 +90,34 @@ public final class VisualizerActivity extends Activity
         glView.setEGLConfigChooser(8, 8, 8, 8, 0, 0);
         glView.setRenderer(spectrumRenderer);
         glView.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+        swipeThreshold = Math.max(dp(48),
+                android.view.ViewConfiguration.get(this).getScaledTouchSlop() * 2);
         glView.setOnTouchListener((v, e) -> {
-            if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                onScreenTap();
-                return true;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    touchDownX = e.getX();
+                    touchDownY = e.getY();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    float dx = e.getX() - touchDownX;
+                    float dy = e.getY() - touchDownY;
+                    float adx = Math.abs(dx);
+                    float ady = Math.abs(dy);
+                    int slop = android.view.ViewConfiguration.get(this)
+                            .getScaledTouchSlop();
+                    if (adx < slop && ady < slop) {
+                        onScreenTap();
+                    } else if (adx >= swipeThreshold && adx > ady) {
+                        cycleVisualizer(dx < 0f);
+                    } else if (ady >= swipeThreshold && ady > adx) {
+                        cyclePalette(dy < 0f);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    return true;
+                default:
+                    return true;
             }
-            return false;
         });
         root.addView(glView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -106,19 +135,18 @@ public final class VisualizerActivity extends Activity
         titleView.setGravity(Gravity.CENTER);
         root.addView(titleView, titleLp);
 
-        // Two-icon OSD bar, hidden until the screen is tapped.
+        // OSD icon bar, hidden until the screen is tapped.
         iconBar = new LinearLayout(this);
         iconBar.setOrientation(LinearLayout.HORIZONTAL);
+        ImageView pickerIcon = iconButton(R.drawable.ic_visualizer,
+                R.string.viz_picker_title, v -> showPicker());
+        iconBar.addView(pickerIcon, iconButtonLp(true));
         ImageView settingsIcon = iconButton(R.drawable.ic_tab_settings,
                 R.string.viz_settings, v -> showSettings());
-        LinearLayout.LayoutParams settingsIconLp =
-                new LinearLayout.LayoutParams(dp(48), dp(48));
-        settingsIconLp.setMargins(0, 0, dp(8), 0);
-        iconBar.addView(settingsIcon, settingsIconLp);
+        iconBar.addView(settingsIcon, iconButtonLp(true));
         ImageView exitIcon = iconButton(R.drawable.ic_fullscreen_exit,
                 R.string.viz_exit_fullscreen, v -> finish());
-        iconBar.addView(exitIcon,
-                new LinearLayout.LayoutParams(dp(48), dp(48)));
+        iconBar.addView(exitIcon, iconButtonLp(false));
         FrameLayout.LayoutParams iconBarLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -127,44 +155,38 @@ public final class VisualizerActivity extends Activity
         iconBar.setVisibility(View.GONE);
         root.addView(iconBar, iconBarLp);
 
-        // Settings OSD: visualizer list plus the options supported
-        // by the current visualizer. Hidden until opened.
-        LinearLayout panelBox = new LinearLayout(this);
-        panelBox.setOrientation(LinearLayout.VERTICAL);
-        panelBox.setPadding(dp(10), dp(10), dp(10), dp(10));
-        panelBox.setBackgroundColor(0xCC050505);
-        VizMode[] modesList = VizMode.values();
-        modeButtons = new TextView[modesList.length];
-        for (VizMode modeDef : modesList) {
-            String label = getString(modeDef.labelRes);
-            if (modeDef.usesAnchorPalette()) {
-                label = getString(R.string.viz_mode_anchor_palette, label);
-            }
-            TextView b = modeButton(label);
-            b.setOnClickListener(v -> selectMode(modeDef));
-            LinearLayout.LayoutParams lp = panelButtonLp();
-            lp.bottomMargin = dp(6);
-            panelBox.addView(b, lp);
-            modeButtons[modeDef.id] = b;
-        }
+        settingsPanel = buildSettingsPanel();
+        FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(
+                dp(260), FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.END);
+        settingsPanel.setVisibility(View.GONE);
+        root.addView(settingsPanel, panelLp);
+
+        pickerPanel = buildPickerPanel();
+        FrameLayout.LayoutParams pickerLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT);
+        pickerPanel.setVisibility(View.GONE);
+        root.addView(pickerPanel, pickerLp);
+
+        setContentView(root);
+        hideSystemBars();
+        refreshTitle();
+        updateModeButtons();
+        updateSettingsPanel();
+    }
+
+    private ScrollView buildSettingsPanel() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(12), dp(12), dp(12));
+        box.setBackgroundColor(0xCC050505);
+        box.addView(panelTitle(getString(R.string.viz_settings)));
+
         paletteButton = modeButton(paletteLabel());
-        paletteButton.setOnClickListener(v -> {
-            VizSettings settings = spectrumRenderer.settings();
-            VizMode current = VizMode.byId(settings.mode);
-            if (current.isSeedMode() || current.isPaletteSeedMode()) {
-                glView.queueEvent(() -> spectrumRenderer.reseedIndexedPalette(current));
-            } else {
-                int count = SpectrumRenderer.PALETTE_NAMES.length;
-                if (settings.palette == count - 1) {
-                    spectrumRenderer.randomizePalette();
-                } else {
-                    settings.setPalette((settings.palette + 1) % count);
-                }
-            }
-            updateSettingsPanel();
-            glView.requestRender();
-        });
-        panelBox.addView(paletteButton, panelButtonLp());
+        paletteButton.setOnClickListener(v -> cyclePalette(true));
+        box.addView(paletteButton, panelButtonLp());
+
         styleButton = modeButton(styleLabel());
         styleButton.setOnClickListener(v -> {
             VizSettings settings = spectrumRenderer.settings();
@@ -176,7 +198,8 @@ public final class VisualizerActivity extends Activity
             updateSettingsPanel();
             glView.requestRender();
         });
-        panelBox.addView(styleButton, panelButtonLp());
+        box.addView(styleButton, panelButtonLp());
+
         bloomButton = modeButton(bloomLabel());
         bloomButton.setOnClickListener(v -> {
             VizSettings settings = spectrumRenderer.settings();
@@ -184,29 +207,104 @@ public final class VisualizerActivity extends Activity
             bloomButton.setText(bloomLabel());
             glView.requestRender();
         });
-        panelBox.addView(bloomButton, panelButtonLp());
+        box.addView(bloomButton, panelButtonLp());
+
         TextView closeButton = modeButton(
                 getString(R.string.viz_close_settings));
         closeButton.setTextColor(Themes.accentColor(this));
-        closeButton.setOnClickListener(v -> closeSettings());
+        closeButton.setOnClickListener(v -> closePanels());
         LinearLayout.LayoutParams closeLp = panelButtonLp();
         closeLp.topMargin = dp(10);
-        panelBox.addView(closeButton, closeLp);
+        box.addView(closeButton, closeLp);
 
-        settingsPanel = new ScrollView(this);
-        settingsPanel.setVerticalScrollBarEnabled(false);
-        settingsPanel.addView(panelBox);
-        FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(
-                dp(210), FrameLayout.LayoutParams.MATCH_PARENT,
-                Gravity.END);
-        settingsPanel.setVisibility(View.GONE);
-        root.addView(settingsPanel, panelLp);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(box, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+        return scroll;
+    }
 
-        setContentView(root);
-        hideSystemBars();
-        refreshTitle();
-        updateModeButtons();
-        updateSettingsPanel();
+    private View buildPickerPanel() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        box.setBackgroundColor(0xE6050505);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = panelTitle(getString(R.string.viz_picker_title));
+        header.addView(title, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView close = modeButton(getString(R.string.viz_close_picker));
+        close.setTextColor(Themes.accentColor(this));
+        close.setOnClickListener(v -> closePanels());
+        header.addView(close, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        box.addView(header, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        pickerScroll = new ScrollView(this);
+        pickerScroll.setVerticalScrollBarEnabled(true);
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int widthDp = Math.round(dm.widthPixels / dm.density);
+        int columns = Math.max(2, Math.min(5, widthDp / 170));
+
+        VizMode[] modesList = VizMode.values();
+        modeButtons = new TextView[VizMode.maxId() + 1];
+        int index = 0;
+        LinearLayout row = null;
+        for (VizMode modeDef : modesList) {
+            if (index % columns == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setBaselineAligned(false);
+                grid.addView(row, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
+            String label = getString(modeDef.labelRes);
+            if (modeDef.usesAnchorPalette()) {
+                label = getString(R.string.viz_mode_anchor_palette, label);
+            }
+            TextView b = pickerButton(label);
+            final VizMode def = modeDef;
+            b.setOnClickListener(v -> selectMode(def));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+            row.addView(b, lp);
+            modeButtons[modeDef.id] = b;
+            index++;
+        }
+        if (row != null && index % columns != 0) {
+            for (int i = index % columns; i < columns; i++) {
+                View spacer = new View(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(1), 1f);
+                lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                row.addView(spacer, lp);
+            }
+        }
+        pickerScroll.addView(grid, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+        box.addView(pickerScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        return box;
+    }
+
+    private LinearLayout.LayoutParams iconButtonLp(boolean gap) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(48));
+        if (gap) {
+            lp.setMargins(0, 0, dp(8), 0);
+        }
+        return lp;
     }
 
     private LinearLayout.LayoutParams panelButtonLp() {
@@ -215,6 +313,17 @@ public final class VisualizerActivity extends Activity
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(6);
         return lp;
+    }
+
+    private TextView panelTitle(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(15);
+        t.setTextColor(0xFFFFFFFF);
+        t.setTypeface(com.ylight.app.Fonts.bold(this));
+        t.setPadding(dp(4), dp(2), dp(4), dp(10));
+        t.setSingleLine(true);
+        return t;
     }
 
     private ImageView iconButton(int drawableRes, int descriptionRes,
@@ -232,8 +341,8 @@ public final class VisualizerActivity extends Activity
     }
 
     private void onScreenTap() {
-        if (settingsPanel.getVisibility() == View.VISIBLE) {
-            closeSettings();
+        if (isPanelVisible()) {
+            closePanels();
         } else if (iconBar.getVisibility() == View.VISIBLE) {
             iconBar.setVisibility(View.GONE);
         } else {
@@ -241,21 +350,36 @@ public final class VisualizerActivity extends Activity
         }
     }
 
+    private boolean isPanelVisible() {
+        return settingsPanel.getVisibility() == View.VISIBLE
+                || pickerPanel.getVisibility() == View.VISIBLE;
+    }
+
     private void showSettings() {
         updateSettingsPanel();
+        pickerPanel.setVisibility(View.GONE);
         iconBar.setVisibility(View.GONE);
         settingsPanel.setVisibility(View.VISIBLE);
     }
 
-    private void closeSettings() {
+    private void showPicker() {
+        updateModeButtons();
         settingsPanel.setVisibility(View.GONE);
+        iconBar.setVisibility(View.GONE);
+        pickerPanel.setVisibility(View.VISIBLE);
+        scrollActiveModeIntoView();
+    }
+
+    private void closePanels() {
+        settingsPanel.setVisibility(View.GONE);
+        pickerPanel.setVisibility(View.GONE);
         iconBar.setVisibility(View.GONE);
     }
 
     @Override
     public void onBackPressed() {
-        if (settingsPanel.getVisibility() == View.VISIBLE) {
-            closeSettings();
+        if (isPanelVisible()) {
+            closePanels();
         } else if (iconBar.getVisibility() == View.VISIBLE) {
             iconBar.setVisibility(View.GONE);
         } else {
@@ -268,9 +392,20 @@ public final class VisualizerActivity extends Activity
         b.setText(text);
         b.setTextSize(11);
         b.setTextColor(0xFFE8E8E8);
-        b.setPadding(dp(10), dp(5), dp(10), dp(5));
+        b.setPadding(dp(10), dp(7), dp(10), dp(7));
         b.setBackgroundColor(0x66000000);
         b.setSingleLine(true);
+        return b;
+    }
+
+    private TextView pickerButton(String text) {
+        TextView b = modeButton(text);
+        b.setSingleLine(false);
+        b.setMaxLines(2);
+        b.setEllipsize(TextUtils.TruncateAt.END);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(40));
+        b.setPadding(dp(8), dp(6), dp(8), dp(6));
         return b;
     }
 
@@ -319,13 +454,72 @@ public final class VisualizerActivity extends Activity
         glView.requestRender();
     }
 
+    /** Horizontal fullscreen swipe: next/previous picker visualizer. */
+    private void cycleVisualizer(boolean forward) {
+        VizMode[] all = VizMode.values();
+        int n = all.length;
+        int currentId = spectrumRenderer.settings().mode;
+        int idx = 0;
+        for (int i = 0; i < n; i++) {
+            if (all[i].id == currentId) {
+                idx = i;
+                break;
+            }
+        }
+        idx = forward ? (idx + 1) % n : (idx + n - 1) % n;
+        VizMode candidate = all[idx];
+        closePanels();
+        selectMode(candidate);
+    }
+
+    /** Vertical fullscreen swipe / palette button: cycle palette or reseed. */
+    private void cyclePalette(boolean forward) {
+        VizSettings settings = spectrumRenderer.settings();
+        VizMode current = VizMode.byId(settings.mode);
+        if (current.isSeedMode() || current.isPaletteSeedMode()) {
+            glView.queueEvent(() -> spectrumRenderer.reseedIndexedPalette(current));
+        } else if (current.supportsPalette()) {
+            if (forward) {
+                settings.nextPalette();
+            } else {
+                settings.previousPalette();
+            }
+        } else {
+            return;
+        }
+        updateSettingsPanel();
+        glView.requestRender();
+    }
+
+    private void scrollActiveModeIntoView() {
+        TextView active = modeButtons[spectrumRenderer.settings().mode];
+        if (active == null) {
+            return;
+        }
+        pickerScroll.post(() -> {
+            int y = active.getTop();
+            View parent = (View) active.getParent();
+            if (parent != null) {
+                y += parent.getTop();
+            }
+            pickerScroll.smoothScrollTo(0, Math.max(0, y - dp(24)));
+        });
+    }
+
     private void updateModeButtons() {
         int accent = Themes.accentColor(this);
+        int activeBg = (accent & 0x00FFFFFF) | 0x44000000;
         for (int i = 0; i < modeButtons.length; i++) {
+            TextView b = modeButtons[i];
+            if (b == null) {
+                continue;
+            }
             boolean active = i == spectrumRenderer.settings().mode;
-            modeButtons[i].setTextColor(active ? accent : 0xFFE8E8E8);
-            modeButtons[i].setTypeface(active
-                    ? com.ylight.app.Fonts.bold(this) : com.ylight.app.Fonts.regular(this));
+            b.setTextColor(active ? accent : 0xFFE8E8E8);
+            b.setTypeface(active
+                    ? com.ylight.app.Fonts.bold(this)
+                    : com.ylight.app.Fonts.regular(this));
+            b.setBackgroundColor(active ? activeBg : 0x66000000);
         }
     }
 
@@ -375,6 +569,7 @@ public final class VisualizerActivity extends Activity
         // accent-derived palette regenerates from the new accent.
         spectrumRenderer.setAccent(Themes.accentColor(this));
         updateModeButtons();
+        updateSettingsPanel();
         spectrumSource.ensure();
         main.post(renderTick);
     }

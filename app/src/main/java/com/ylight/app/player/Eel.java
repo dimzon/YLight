@@ -19,7 +19,7 @@ public final class Eel {
      * Shared global register file (AVS reg00-reg99 + gmegabuf buffer).
      * One instance per engine, shared by all effect contexts so code in
      * one effect can publish state (rotation matrices etc.) to others.
-     * Null means "no sharing" (local variables only, e.g. MilkEngine).
+     * Null means "no sharing" (local variables only).
      */
     public static final class Globals {
         public final float[] regs = new float[100];

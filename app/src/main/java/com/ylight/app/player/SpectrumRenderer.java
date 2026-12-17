@@ -438,6 +438,97 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + " gl_FragColor=vec4(color,uAlpha);\n"
                     + "}\n";
 
+    // Experimental: Julia Seed (mode 27) with AVS-style plane panning,
+    // rotation and polar / sinusoidal distortion in front of the fractal.
+    private static final String FRAG_JULIA_WARP =
+            "precision highp float;\n"
+                    + "varying vec2 vUv;\n"
+                    + "uniform vec2 uRes;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform vec2 uC;\n"
+                    + "uniform float uZoom;\n"
+                    + "uniform vec2 uCenter;\n"
+                    + "uniform float uAlpha;\n"
+                    + "uniform float uShift;\n"
+                    + "uniform sampler2D uPalTex;\n"
+                    + "uniform float uUsePalTex;\n"
+                    + "uniform vec3 uColA;\n"
+                    + "uniform vec3 uColB;\n"
+                    + "uniform vec3 uColC;\n"
+                    + "uniform float uBass;\n"
+                    + "uniform float uMid;\n"
+                    + "uniform float uHigh;\n"
+                    + "uniform float uBeat;\n"
+                    + "vec3 pal(float t){\n"
+                    + " if(uUsePalTex>0.5) return texture2D(uPalTex,"
+                    + "vec2(clamp(t,0.0,1.0),0.5)).rgb;\n"
+                    + " float x=clamp(t,0.0,1.0)*2.0;\n"
+                    + " if(x<1.0) return mix(uColA,uColB,x);\n"
+                    + " return mix(uColB,uColC,x-1.0);\n"
+                    + "}\n"
+                    + "void main(){\n"
+                    + " vec2 uv=(vUv-0.5)*2.0;\n"
+                    + " uv.x*=uRes.x/max(uRes.y,1.0);\n"
+                    + " float t=uTime;\n"
+                    + " vec2 pan=vec2(sin(t*0.21)*0.24+sin(t*0.073)*0.10,\n"
+                    + "               cos(t*0.17)*0.20+cos(t*0.091)*0.08);\n"
+                    + " pan+=vec2(sin(t*0.63),cos(t*0.57))*(0.04*uBass+0.05*uBeat);\n"
+                    + " vec2 p=uv-pan;\n"
+                    + " float ang=t*0.15+0.35*sin(t*0.09)+0.20*uBeat*sin(t*0.4);\n"
+                    + " float ca=cos(ang),sa=sin(ang);\n"
+                    + " p=vec2(p.x*ca-p.y*sa,p.x*sa+p.y*ca);\n"
+                    + " float r=length(p);\n"
+                    + " float a=atan(p.y,p.x);\n"
+                    + " float ph=t*0.21;\n"
+                    + " float w0=0.5+0.5*cos(ph);\n"
+                    + " float w1=0.5+0.5*cos(ph-2.0944);\n"
+                    + " float w2=0.5+0.5*cos(ph-4.1888);\n"
+                    + " float f0=sin(p.x*p.y*3.0+t*1.7);\n"
+                    + " float f1=sin(p.x*3.4+t*1.3);\n"
+                    + " float f2=sin(p.y*3.4+t*1.1);\n"
+                    + " float warp=(w0*f0+w1*f1+w2*f2)/(w0+w1+w2+1e-4);\n"
+                    + " float zf=(sin(p.y*4.0+t*1.9)+sin(p.x*4.0-t*1.5)+9.0)/9.0;\n"
+                    + " float amp=0.55+0.25*uBass+0.30*uBeat;\n"
+                    + " r*=mix(1.0,1.0/max(zf,0.35),amp*0.6)+0.10*amp*warp;\n"
+                    + " a+=(0.30*sin(r*4.5-t*1.6)+0.16*sin(r*8.5+t*0.8))*(0.55+0.75*uMid);\n"
+                    + " r*=1.0+0.04*sin(t*1.3)+0.05*uHigh;\n"
+                    + " vec2 q=vec2(cos(a),sin(a))*r;\n"
+                    + " vec2 z=q/uZoom+uCenter;\n"
+                    + " vec2 dz=vec2(1.0,0.0);\n"
+                    + " bool escaped=false;\n"
+                    + " float smoothIter=110.0;\n"
+                    + " float trap2=dot(z,z);\n"
+                    + " for(int i=0;i<110;i++){\n"
+                    + "  vec2 nz=vec2(z.x*z.x-z.y*z.y,z.x*z.y*2.0)+uC;\n"
+                    + "  dz=vec2(2.0*(z.x*dz.x-z.y*dz.y),2.0*(z.x*dz.y+z.y*dz.x));\n"
+                    + "  z=nz;\n"
+                    + "  float mag2=dot(z,z);\n"
+                    + "  trap2=min(trap2,mag2);\n"
+                    + "  if(mag2>4.0){\n"
+                    + "   float logZn=0.5*log(mag2);\n"
+                    + "   float nu=log(logZn/log(2.0))/log(2.0);\n"
+                    + "   smoothIter=float(i)+1.0-nu;\n"
+                    + "   escaped=true;\n"
+                    + "   break;\n"
+                    + "  }\n"
+                    + " }\n"
+                    + " vec3 color;\n"
+                    + " if(!escaped){\n"
+                    + "  float ct=fract(sqrt(trap2)*1.6+uTime*0.01+0.5+uShift);\n"
+                    + "  color=pal(ct)*0.65;\n"
+                    + " } else {\n"
+                    + "  float ct=fract(smoothIter*0.015+uTime*0.01+uShift);\n"
+                    + "  color=pal(ct);\n"
+                    + "  float zMag=length(z);\n"
+                    + "  float dzMag=max(length(dz),1e-6);\n"
+                    + "  float de=0.5*zMag*log(max(zMag,1.0001))/dzMag;\n"
+                    + "  float pixelSize=1.0/(uZoom*max(uRes.y,1.0));\n"
+                    + "  float edge=clamp(de/pixelSize,0.0,1.0);\n"
+                    + "  color*=mix(0.35,1.0,edge);\n"
+                    + " }\n"
+                    + " gl_FragColor=vec4(color,uAlpha);\n"
+                    + "}\n";
+
     // Mandelbrot set escape-time (c varies per pixel, z from 0) with
     // distance-estimator edge shading; colors come from the shared
     // 256-color palette texture, cycled by uShift on beats.
@@ -626,13 +717,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private static final int[][] TINY_ANALYZER_STOPS = {
             {200, 0, 0}, {250, 0, 25}, {243, 65, 5},
             {237, 163, 7}, {250, 250, 0}, {255, 255, 255}};
-    // AVS/MilkDrop CPU engines: presets are bundled in classpath
-    // resources (no user presets); the auto-cycle interval matches
-    // MilkDrop's 12 s cycle.
-    private static final long FX_PRESET_CYCLE_MS = 12_000L;
+    // CPU framebuffer upload (diffusion simulation texture).
     private static final int RGBA_CHANNELS = 4;
     private static final int FX_TEX_MAX_BYTES =
-            AvsEngine.WIDTH * AvsEngine.HEIGHT * RGBA_CHANNELS;
+            AvsCpu.W * AvsCpu.H * RGBA_CHANNELS;
     // Winamp defaults: fo[2] bar falloff, pfo[2] peak falloff multiplier.
     private static final int CLASSIC_FALLOFF = 12;
     private static final float CLASSIC_PEAK_FALLOFF = 1.2f;
@@ -652,12 +740,6 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private boolean tinyLutActive;
     // Display-level index -> linear-ratio index (built with the tiny LUT).
     private final byte[] tinyRestore = new byte[LEVEL_STEPS];
-    private AvsEngine avsEngine;
-    private MilkEngine milkEngine;
-    private int lastAvsPreset = -1;
-    private long lastAvsCycleMs;
-    /** False in the desktop harness so preset browsing stays put. */
-    public boolean avsAutoCycle = true;
     private int fxTexId;
     private int fxVbo;
     private int fxTexW;
@@ -674,11 +756,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private final SpectrumSource source;
 
     private int lastTheme = -1;
+    private long lastPaletteSeed = -1;
     private final float[][] stops = new float[24][3];
     private int stopCount = 3;
     private boolean stopsQuantized;
-    private long paletteRandomSeed = System.nanoTime();
-    private final java.util.Random paletteRandom = new java.util.Random();
     private final float[] bgRgb = new float[3];
     private final byte[] lut = new byte[256 * 4];
     private final float[] grad = new float[3];
@@ -695,7 +776,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private long lastHistUpd;
 
     private final float[] waveScratch = new float[2048];
-    private final float[] avsBeatWave = new float[AvsEngine.SPEC_POINTS * 2];
+    private final float[] avsBeatWave = new float[AvsCpu.SPEC_POINTS * 2];
     private final float[] stereoScratch = new float[2048];
     private final float[] vuScratch = new float[4];
     private final float[] vuDispPeak = {-60f, -60f};
@@ -799,18 +880,50 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private int progJuliaPulse;
     private int progJuliaSeed;
     private int progJuliaPulseSeed;
+    private int progJuliaWarp;
     private int progMandel;
     private final JuliaLocs locMandel = new JuliaLocs();
+    private final JuliaLocs locJuliaWarp = new JuliaLocs();
     private int progPlasma;
     private int progTunnel;
-    private final ContainmentViz containment = new ContainmentViz();
-    private final CubicFlowerViz cubicFlower = new CubicFlowerViz();
-    private final SquareMindedViz squareMinded = new SquareMindedViz();
-    private final CartoonTripViz cartoonTrip = new CartoonTripViz();
-    private final YayViz yayDots = YayViz.preset94();
-    private final YayViz yayMkII = YayViz.preset95();
-    private final YayViz yayMkIII = YayViz.preset96();
-    private final YayViz yay = YayViz.preset97();
+    private ContainmentViz containment = new ContainmentViz();
+    private CubicFlowerViz cubicFlower = new CubicFlowerViz();
+    private SquareMindedViz squareMinded = new SquareMindedViz();
+    private CartoonTripViz cartoonTrip = new CartoonTripViz();
+    private YayViz yayDots = YayViz.preset94();
+    private YayViz yayMkII = YayViz.preset95();
+    private YayViz yayMkIII = YayViz.preset96();
+    private YayViz yay = YayViz.preset97();
+    private NeonCoasterViz neonCoaster = new NeonCoasterViz();
+    private MtDoomViz mtDoom = new MtDoomViz();
+    private BrainbugViz brainbug = new BrainbugViz();
+    private MtFireViz mtFire = new MtFireViz();
+    private MercuryViz mercury = new MercuryViz();
+    private ChinookViz chinook = new ChinookViz();
+    private SpeedViz speed = new SpeedViz();
+    private SeismoViz seismo = new SeismoViz();
+    private GoldenViz golden = new GoldenViz();
+    private DreamtimeViz dreamtime = new DreamtimeViz();
+    private GaceViz gace = new GaceViz();
+    private SilkViz silk = new SilkViz();
+    private FractalViz fractal = new FractalViz();
+    private CheckersViz checkers = new CheckersViz();
+    private AlienViz alien = new AlienViz();
+    private RetrosquaresViz retrosquares = new RetrosquaresViz();
+    private ZeroGViz zeroG = new ZeroGViz();
+    private OdourViz odour = new OdourViz();
+    private AquaViz aqua = new AquaViz();
+    private GeometricViz geometric = new GeometricViz();
+    private FuryViz fury = new FuryViz();
+    private DeadWorldViz deadWorld = new DeadWorldViz();
+    private SpiroViz spiro = new SpiroViz();
+    private AvsGl avsGl;
+    private WarmFreeformViz warmFreeform = new WarmFreeformViz();
+    private AdrealineViz adrealine = new AdrealineViz();
+    private BrainstormViz brainstorm = new BrainstormViz();
+    private MoleculesViz molecules = new MoleculesViz();
+    private UpwardCurrentViz upwardCurrent = new UpwardCurrentViz();
+    private JelloCubeViz jelloCube = new JelloCubeViz();
     private final JuliaLocs locPlasma = new JuliaLocs();
     private final JuliaLocs locTunnel = new JuliaLocs();
     private float plasmaTimeSec;
@@ -866,8 +979,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private final Palette256 sinusoidalPalette = new Palette256(Palette256::sinusoidalColors);
     private final Palette256 anchorPalette = new Palette256(Palette256::anchorColors);
     private Palette256 framePalette = sinusoidalPalette;
-    private final MandelKnotViz mandelKnot = new MandelKnotViz();
-    private final PlasmaCubeViz plasmaCube = new PlasmaCubeViz();
+    private MandelKnotViz mandelKnot = new MandelKnotViz();
+    private PlasmaCubeViz plasmaCube = new PlasmaCubeViz();
     private int progBright;
     private int aPosBr = -1;
     private int aUvBr = -1;
@@ -984,6 +1097,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private float lastMaxSmooth = 1f;
     private int drawnMode = -1;
     private int drawnStyle = -1;
+    private boolean drawnBloom;
+    private long drawnPaletteSeed = -1;
     private int vboCapacity;
 
     public SpectrumRenderer(int accent, boolean transparent, SpectrumSource source) {
@@ -1012,9 +1127,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     public void setAccent(int accent) {
         if (accent != accentColor) {
             accentColor = accent;
-            if (!artTexReady) {
-                applyAccent(accent);
-            }
+            applyAccent(accent);
         }
     }
 
@@ -1025,41 +1138,11 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         lastTheme = -1;
     }
 
-    // Average-color accent from the current artwork (PLAN: colors from
-    // the track art instead of the fixed accent while artwork shows).
-    private void applyArtworkAccent(android.graphics.Bitmap bmp) {
-        try {
-            android.graphics.Bitmap small =
-                    android.graphics.Bitmap.createScaledBitmap(bmp, 8, 8, true);
-            int[] px = new int[64];
-            small.getPixels(px, 0, 8, 0, 0, 8, 8);
-            if (small != bmp) {
-                small.recycle();
-            }
-            long sr = 0;
-            long sg = 0;
-            long sb = 0;
-            for (int p : px) {
-                sr += (p >> 16) & 0xFF;
-                sg += (p >> 8) & 0xFF;
-                sb += p & 0xFF;
-            }
-            int n = Math.max(1, px.length);
-            int r = (int) (sr / n);
-            int g = (int) (sg / n);
-            int b = (int) (sb / n);
-            if (r + g + b > 24) {
-                applyAccent(0xFF000000 | (r << 16) | (g << 8) | b);
-            }
-        } catch (RuntimeException ignored) {
-        }
-    }
-
     public VizSettings settings() {
         return settings;
     }
 
-    private int compile(int type, String src) {
+    static int compile(int type, String src) {
         int shader = GLES20.glCreateShader(type);
         GLES20.glShaderSource(shader, src);
         GLES20.glCompileShader(shader);
@@ -1074,7 +1157,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         return shader;
     }
 
-    private int linkProgram(String vertSrc, String fragSrc) {
+    static int linkProgram(String vertSrc, String fragSrc) {
         int vert = compile(GLES20.GL_VERTEX_SHADER, vertSrc);
         int frag = compile(GLES20.GL_FRAGMENT_SHADER, fragSrc);
         int prog = 0;
@@ -1082,6 +1165,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             prog = GLES20.glCreateProgram();
             GLES20.glAttachShader(prog, vert);
             GLES20.glAttachShader(prog, frag);
+            // Fixed attribute slots: full-screen passes reuse one quad and
+            // per-program locations would otherwise differ.
+            GLES20.glBindAttribLocation(prog, 0, "aPos");
+            GLES20.glBindAttribLocation(prog, 1, "aUv");
+            GLES20.glBindAttribLocation(prog, 2, "aColor");
+            GLES20.glBindAttribLocation(prog, 3, "aCol");
             GLES20.glLinkProgram(prog);
             int[] ok = new int[1];
             GLES20.glGetProgramiv(prog, GLES20.GL_LINK_STATUS, ok, 0);
@@ -1101,8 +1190,73 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         return prog;
     }
 
+    private void recreateGlHelpers() {
+        containment = new ContainmentViz();
+        cubicFlower = new CubicFlowerViz();
+        squareMinded = new SquareMindedViz();
+        cartoonTrip = new CartoonTripViz();
+        yayDots = YayViz.preset94();
+        yayMkII = YayViz.preset95();
+        yayMkIII = YayViz.preset96();
+        yay = YayViz.preset97();
+        neonCoaster = new NeonCoasterViz();
+        mtDoom = new MtDoomViz();
+        brainbug = new BrainbugViz();
+        mtFire = new MtFireViz();
+        mercury = new MercuryViz();
+        chinook = new ChinookViz();
+        speed = new SpeedViz();
+        seismo = new SeismoViz();
+        golden = new GoldenViz();
+        dreamtime = new DreamtimeViz();
+        gace = new GaceViz();
+        silk = new SilkViz();
+        fractal = new FractalViz();
+        checkers = new CheckersViz();
+        alien = new AlienViz();
+        retrosquares = new RetrosquaresViz();
+        zeroG = new ZeroGViz();
+        odour = new OdourViz();
+        aqua = new AquaViz();
+        geometric = new GeometricViz();
+        fury = new FuryViz();
+        deadWorld = new DeadWorldViz();
+        spiro = new SpiroViz();
+        warmFreeform = new WarmFreeformViz();
+        adrealine = new AdrealineViz();
+        brainstorm = new BrainstormViz();
+        molecules = new MoleculesViz();
+        upwardCurrent = new UpwardCurrentViz();
+        jelloCube = new JelloCubeViz();
+        mandelKnot = new MandelKnotViz();
+        plasmaCube = new PlasmaCubeViz();
+        avsGl = null;
+    }
+
+    private void resetGlStateForNewContext() {
+        bloomSceneFbo = 0; bloomSceneTex = 0; bloomFboA = 0; bloomTexA = 0;
+        bloomFboB = 0; bloomTexB = 0; bloomW = 0; bloomH = 0;
+        fbFboA = 0; fbTexA = 0; fbFboB = 0; fbTexB = 0;
+        fbQuadVbo = 0; fbW2 = 0; fbH2 = 0;
+        bulbFbo = 0; bulbTex = 0; bulbW = 0; bulbH = 0;
+        halfFbo = 0; halfTex = 0; halfW = 0; halfH = 0;
+        juliaFboA = 0; juliaTexA = 0; juliaFboB = 0; juliaTexB = 0;
+        juliaW = 0; juliaH = 0; juliaFlip = false;
+        vbo = 0; texVbo = 0; ibo = 0; texId = 0; artTex = 0;
+        artVbo = 0; fxVbo = 0; fxTexId = 0; vboCapacity = 0;
+        fxTexW = 0; fxTexH = 0;
+        artBmpW = 0; artBmpH = 0; artQuadDirty = true; artTexReady = false;
+        if (pendingArtwork == null && lastArtwork != null) {
+            pendingArtwork = lastArtwork;
+        }
+        lastTheme = -1; lastPaletteSeed = -1;
+        drawnMode = -1; drawnStyle = -1; drawnBloom = false; drawnPaletteSeed = -1;
+    }
+
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+        recreateGlHelpers();
+        resetGlStateForNewContext();
         sinusoidalPalette.onSurfaceCreated();
         anchorPalette.onSurfaceCreated();
         plasmaCube.init(linkProgram(VERT_TEX, PlasmaCubeViz.FRAGMENT_SHADER));
@@ -1187,6 +1341,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         locJuliaSeed.fetch(progJuliaSeed);
         progJuliaPulseSeed = linkProgram(VERT_TEX, FRAG_JULIA);
         locJuliaPulseSeed.fetch(progJuliaPulseSeed);
+        progJuliaWarp = linkProgram(VERT_TEX, FRAG_JULIA_WARP);
+        locJuliaWarp.fetch(progJuliaWarp);
         progMandel = linkProgram(VERT_TEX, FRAG_MANDEL);
         locMandel.fetch(progMandel);
         progPlasma = linkProgram(VERT_TEX, FRAG_PLASMA);
@@ -1195,7 +1351,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         locTunnel.fetch(progTunnel);
         containment.init(linkProgram(VERT_TEX, ContainmentViz.INK_FRAGMENT),
                 linkProgram(VERT_TEX, ContainmentViz.SCENE_FRAGMENT),
-                linkProgram(ContainmentViz.SCOPE_VERTEX, ContainmentViz.SCOPE_FRAGMENT));
+                linkProgram(ContainmentViz.SCOPE_VERTEX, ContainmentViz.SCOPE_FRAGMENT),
+                linkProgram(VERT_TEX, ContainmentViz.COPY_FRAGMENT));
         cubicFlower.init(linkProgram(VERT_TEX, CubicFlowerViz.SOURCE_FRAGMENT),
                 linkProgram(VERT_TEX, CubicFlowerViz.FLOWER_FRAGMENT));
         squareMinded.init(linkProgram(SquareMindedViz.LINE_VERTEX, SquareMindedViz.LINE_FRAGMENT),
@@ -1216,6 +1373,161 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         yayMkII.init(yayLine, yayWarp, yayShift, yayBright);
         yayMkIII.init(yayLine, yayWarp, yayShift, yayBright);
         yay.init(yayLine, yayWarp, yayShift, yayBright);
+        neonCoaster.init(0);
+        spiro.init(0);
+        if (avsGl == null) {
+            avsGl = new AvsGl();
+        }
+        avsGl.init();
+        warmFreeform.init(avsGl);
+        adrealine.init(avsGl);
+        brainstorm.init(avsGl);
+        molecules.init(avsGl);
+        upwardCurrent.init(avsGl);
+        jelloCube.init(avsGl);
+        alien.setAvsGl(avsGl);
+        retrosquares.setAvsGl(avsGl);
+        zeroG.setAvsGl(avsGl);
+        odour.setAvsGl(avsGl);
+        aqua.setAvsGl(avsGl);
+        geometric.setAvsGl(avsGl);
+        fury.setAvsGl(avsGl);
+        deadWorld.setAvsGl(avsGl);
+        spiro.setAvsGl(avsGl);
+        neonCoaster.setAvsGl(avsGl);
+        mercury.setAvsGl(avsGl);
+        mtFire.setAvsGl(avsGl);
+        mtDoom.setAvsGl(avsGl);
+        golden.setAvsGl(avsGl);
+        dreamtime.setAvsGl(avsGl);
+        mtDoom.init(0);
+        brainbug.init(
+                linkProgram(BrainbugViz.LINE_VERTEX, BrainbugViz.LINE_FRAGMENT),
+                linkProgram(BrainbugViz.TEX_VERTEX, BrainbugViz.FADE_FRAGMENT),
+                linkProgram(BrainbugViz.TEX_VERTEX, BrainbugViz.TRANS_FRAGMENT));
+        mtFire.init(0);
+        mercury.init(0);
+        chinook.init(
+                linkProgram(ChinookViz.LINE_VERTEX, ChinookViz.LINE_FRAGMENT),
+                linkProgram(ChinookViz.TEX_VERTEX, MirrorGl.FRAGMENT),
+                linkProgram(ChinookViz.TEX_VERTEX, ChinookViz.TRANS_FRAGMENT),
+                linkProgram(ChinookViz.TEX_VERTEX, ChinookViz.BLUR_FRAGMENT),
+                linkProgram(ChinookViz.TEX_VERTEX, ToneFadeGl.ONETONE_FRAGMENT),
+                linkProgram(ChinookViz.TEX_VERTEX, ChinookViz.FASTBRIGHT_FRAGMENT),
+                linkProgram(ChinookViz.TEX_VERTEX, ChinookViz.DM_FRAGMENT));
+        speed.init(
+                linkProgram(SpeedViz.LINE_VERTEX, SpeedViz.LINE_FRAGMENT),
+                linkProgram(SpeedViz.TEX_VERTEX, SpeedViz.BLUR_FRAGMENT),
+                linkProgram(SpeedViz.TEX_VERTEX, SpeedViz.FASTBRIGHT_FRAGMENT),
+                linkProgram(SpeedViz.TEX_VERTEX, SpeedViz.FADE_FRAGMENT),
+                linkProgram(SpeedViz.TEX_VERTEX, SpeedViz.DM_ZOOM_IN_FRAGMENT),
+                linkProgram(SpeedViz.TEX_VERTEX, SpeedViz.DM_ZOOM_OUT_FRAGMENT));
+        seismo.init(
+                linkProgram(SeismoViz.LINE_VERTEX, SeismoViz.LINE_FRAGMENT),
+                linkProgram(SeismoViz.TEXER_VERTEX, SeismoViz.TEXER_FRAGMENT));
+        golden.init(0);
+        dreamtime.init(0);
+        gace.init(
+                linkProgram(GaceViz.LINE_VERTEX, GaceViz.LINE_FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, GaceViz.CM1_FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, GaceViz.CM2_FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, MirrorGl.FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, GaceViz.FASTBRIGHT_FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, GaceViz.BLUR_FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, GaceViz.INVERT_FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, GaceViz.HALF_FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, GaceViz.COPY_FRAGMENT),
+                linkProgram(GaceViz.TEX_VERTEX, GaceViz.DM_FRAGMENT));
+        silk.init(
+                linkProgram(SilkViz.LINE_VERTEX, SilkViz.LINE_FRAGMENT),
+                linkProgram(SilkViz.TEX_VERTEX, ConvGl.FRAGMENT),
+                linkProgram(SilkViz.TEX_VERTEX, SilkViz.FINAL_FRAGMENT));
+        fractal.init(
+                linkProgram(FractalViz.LINE_VERTEX, FractalViz.LINE_FRAGMENT),
+                linkProgram(FractalViz.TEX_VERTEX, FractalViz.MAX_FRAGMENT),
+                linkProgram(FractalViz.TEX_VERTEX, FractalViz.ZOOM_FRAGMENT),
+                linkProgram(FractalViz.TEX_VERTEX, FractalViz.DM_FRAGMENT),
+                linkProgram(FractalViz.TEX_VERTEX, FractalViz.BLUR_FRAGMENT),
+                linkProgram(FractalViz.TEX_VERTEX, ConvGl.FRAGMENT),
+                linkProgram(FractalViz.TEX_VERTEX, FractalViz.CMAP_FRAGMENT));
+        checkers.init(
+                linkProgram(CheckersViz.LINE_VERTEX, CheckersViz.LINE_FRAGMENT),
+                linkProgram(CheckersViz.TEX_VERTEX, CheckersViz.COPY_FRAGMENT),
+                linkProgram(CheckersViz.TEX_VERTEX, CheckersViz.DM_FRAGMENT),
+                linkProgram(CheckersViz.TEX_VERTEX, CheckersViz.BLITTER_FRAGMENT),
+                linkProgram(CheckersViz.TEX_VERTEX, CheckersViz.TRANS_FRAGMENT),
+                linkProgram(CheckersViz.TEX_VERTEX, CheckersViz.BLUR_FRAGMENT),
+                linkProgram(CheckersViz.TEX_VERTEX, CheckersViz.ONETONE_FRAGMENT),
+                linkProgram(CheckersViz.TEX_VERTEX, CheckersViz.ADD_FRAGMENT));
+        alien.init(
+                linkProgram(AlienViz.LINE_VERTEX, AlienViz.LINE_FRAGMENT),
+                linkProgram(AlienViz.TEX_VERTEX, AlienViz.HALVE_FRAGMENT),
+                linkProgram(AlienViz.TEX_VERTEX, AlienViz.ZOOM_FRAGMENT),
+                linkProgram(AlienViz.TEX_VERTEX, AlienViz.DM_FRAGMENT),
+                linkProgram(AlienViz.TEX_VERTEX, AlienViz.ONETONE_FRAGMENT),
+                linkProgram(AlienViz.TEX_VERTEX, AlienViz.FASTBRIGHT_FRAGMENT),
+                linkProgram(AlienViz.TEX_VERTEX, AlienViz.RECT_TRANS_FRAGMENT),
+                linkProgram(AlienViz.TEX_VERTEX, AlienViz.BLUR_FRAGMENT));
+        retrosquares.init(
+                linkProgram(RetrosquaresViz.TEX_VERTEX, RetrosquaresViz.COPY_FRAGMENT),
+                linkProgram(RetrosquaresViz.TEX_VERTEX, RetrosquaresViz.F1_FRAGMENT),
+                linkProgram(RetrosquaresViz.TEX_VERTEX, RetrosquaresViz.MULTIPLIER_FRAGMENT),
+                linkProgram(RetrosquaresViz.TEX_VERTEX, RetrosquaresViz.CLEAR_AVG_FRAGMENT),
+                linkProgram(RetrosquaresViz.TEX_VERTEX, RetrosquaresViz.CHANNEL_FRAGMENT),
+                linkProgram(RetrosquaresViz.TEX_VERTEX, RetrosquaresViz.DM7_FRAGMENT),
+                linkProgram(RetrosquaresViz.TEX_VERTEX, ConvGl.FRAGMENT),
+                linkProgram(RetrosquaresViz.TEX_VERTEX, RetrosquaresViz.ADD_FRAGMENT));
+        zeroG.init(
+                linkProgram(ZeroGViz.LINE_VERTEX, ZeroGViz.LINE_FRAGMENT),
+                linkProgram(ZeroGViz.TEX_VERTEX, ZeroGViz.FADEOUT_FRAGMENT),
+                linkProgram(ZeroGViz.TEX_VERTEX, ZeroGViz.STACK_AVG_FRAGMENT),
+                linkProgram(ZeroGViz.TEX_VERTEX, ZeroGViz.STACK_ADD_FRAGMENT),
+                linkProgram(ZeroGViz.TEX_VERTEX, ZeroGViz.TRANS_ROW_FRAGMENT),
+                linkProgram(ZeroGViz.TEX_VERTEX, ZeroGViz.DM_FRAGMENT));
+        odour.init(
+                linkProgram(OdourViz.LINE_VERTEX, OdourViz.LINE_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, OdourViz.FADEOUT3_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, OdourViz.DM_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, OdourViz.CMAP1_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, OdourViz.CMAP2_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, OdourViz.P_MAX_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, OdourViz.P_FADE_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, OdourViz.P_SHIFT_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, OdourViz.SUB_FRAGMENT),
+                linkProgram(OdourViz.TEX_VERTEX, ConvGl.FRAGMENT));
+        aqua.init(
+                linkProgram(AquaViz.TEX_VERTEX, AquaViz.LINE_AVG_FRAGMENT),
+                linkProgram(AquaViz.TEX_VERTEX, AquaViz.FADEOUT4_FRAGMENT),
+                linkProgram(AquaViz.TEX_VERTEX, AquaViz.DM_FRAGMENT),
+                linkProgram(AquaViz.TEX_VERTEX, AquaViz.CMAP_FRAGMENT),
+                linkProgram(AquaViz.TEX_VERTEX, AquaViz.BUMP_FRAGMENT),
+                linkProgram(AquaViz.TEX_VERTEX, ConvGl.FRAGMENT));
+        geometric.init(
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.TRANS_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.MIRROR_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.INVERT_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.LINE1_APPLY_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.LINE2_APPLY_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.DM_RECT_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.DM12_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.STACK_MAX_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.MUL_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.BUMP_FRAGMENT),
+                linkProgram(GeometricViz.TEX_VERTEX, GeometricViz.ONETONE_FRAGMENT));
+        fury.init(
+                linkProgram(FuryViz.TEX_VERTEX, FuryViz.TRANS_FRAGMENT),
+                linkProgram(FuryViz.TEX_VERTEX, FuryViz.CMAP1_FRAGMENT),
+                linkProgram(FuryViz.TEX_VERTEX, FuryViz.BLENDIN_FRAGMENT),
+                linkProgram(FuryViz.TEX_VERTEX, FuryViz.CMAP2_FRAGMENT),
+                linkProgram(FuryViz.TEX_VERTEX, FuryViz.BLENDOUT_FRAGMENT),
+                linkProgram(FuryViz.TEX_VERTEX, FuryViz.INVERT_FRAGMENT));
+        deadWorld.init(
+                linkProgram(DeadWorldViz.TEX_VERTEX, DeadWorldViz.FADEOUT1_FRAGMENT),
+                linkProgram(DeadWorldViz.TEX_VERTEX, DeadWorldViz.ADD_FRAGMENT),
+                linkProgram(DeadWorldViz.TEX_VERTEX, DeadWorldViz.ZOOM_FRAGMENT),
+                linkProgram(DeadWorldViz.TEX_VERTEX, DeadWorldViz.BLUR_FRAGMENT),
+                linkProgram(DeadWorldViz.TEX_VERTEX, DeadWorldViz.DM_FRAGMENT),
+                linkProgram(DeadWorldViz.TEX_VERTEX, DeadWorldViz.BRIGHTNESS_FRAGMENT));
         mandelKnot.init();
         progBright = linkProgram(VERT_TEX, FRAG_BRIGHT);
         if (progBright != 0) {
@@ -1379,11 +1691,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
      * follows the current app accent automatically.
      */
     private void buildStops(int palette) {
+        long randomSeed = settings.paletteSeed();
         if (palette == PALETTE_NAMES.length - 1) {
             // RANDOM: fully random stops (shared RNG sequence with
             // the LUT override below), vivid HSV triples so colors
             // stay saturated instead of muddy RGB noise.
-            java.util.Random rnd = new java.util.Random(paletteRandomSeed);
+            java.util.Random rnd = new java.util.Random(randomSeed);
             stopCount = stops.length;
             for (int s = 0; s < stopCount; s++) {
                 int rgb = hsvToRgb(rnd.nextFloat() * 360f,
@@ -1470,7 +1783,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             // RANDOM: the LUT is 256 fully independent random
             // colors (no gradient interpolation at all).
             java.util.Random rnd = new java.util.Random(
-                    paletteRandomSeed ^ 0xBADC0DEL);
+                    randomSeed ^ 0xBADC0DEL);
             for (int i = 0; i < 256; i++) {
                 lut[i * 4] = (byte) rnd.nextInt(256);
                 lut[i * 4 + 1] = (byte) rnd.nextInt(256);
@@ -1482,7 +1795,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     /** Reseeds the RANDOM palette variant (Tab / OSD button). */
     public void randomizePalette() {
-        paletteRandomSeed = paletteRandom.nextLong();
+        settings.rerollPaletteSeed();
         lastTheme = -1;
     }
 
@@ -1656,9 +1969,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     }
 
     /** Sets the artwork bitmap shown dimmed behind the overlay. */
+    private volatile android.graphics.Bitmap lastArtwork;
+
     public void setArtwork(android.graphics.Bitmap bitmap) {
         pendingArtwork = bitmap;
         if (bitmap == null) {
+            lastArtwork = null;
             artTexReady = false;
         }
     }
@@ -1668,7 +1984,6 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (bmp == null) {
             if (artTexReady) {
                 artTexReady = false;
-                applyAccent(accentColor);
             }
             return;
         }
@@ -1690,7 +2005,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         artBmpH = bmp.getHeight();
         artTexReady = true;
         artQuadDirty = true;
-        applyArtworkAccent(bmp);
+        lastArtwork = bmp;
     }
 
     /** Rebuilds the artwork quad UVs as a center-crop (cover) of the bitmap
@@ -1782,7 +2097,11 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             return false;
         }
         VizMode current = VizMode.byId(settings.mode);
-        if (drawnMode != current.id || drawnStyle != effectiveStyle(current)) {
+        int style = effectiveStyle(current);
+        long seed = current.supportsPalette() && style == PALETTE_NAMES.length - 1
+                ? settings.paletteSeed() : 0L;
+        if (drawnMode != current.id || drawnStyle != style
+                || drawnBloom != settings.bloom || drawnPaletteSeed != seed) {
             return false;
         }
         // No PlaybackService.isPlaying() here: ExoPlayer may only be
@@ -1800,8 +2119,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         int styleParam = effectiveStyle(vizMode);
         boolean histTextureMode = vizMode == VizMode.SPECTRO
                 || vizMode == VizMode.TINYPRINT || vizMode == VizMode.FEEDBACK;
-        boolean textureMode = histTextureMode
-                || vizMode == VizMode.AVS || vizMode == VizMode.MILK;
+        boolean textureMode = histTextureMode;
         if (vizMode == VizMode.TINYPRINT) {
             if (!tinyLutActive) {
                 buildTinyLut();
@@ -1812,9 +2130,14 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 tinyLutActive = false;
                 lastTheme = -1;
             }
-            if (vizMode.supportsPalette() && styleParam != lastTheme) {
-                buildStops(styleParam);
-                lastTheme = styleParam;
+            if (vizMode.supportsPalette()) {
+                long paletteSeed = styleParam == PALETTE_NAMES.length - 1
+                        ? settings.paletteSeed() : 0L;
+                if (styleParam != lastTheme || paletteSeed != lastPaletteSeed) {
+                    buildStops(styleParam);
+                    lastTheme = styleParam;
+                    lastPaletteSeed = paletteSeed;
+                }
             }
         }
         if (transparent) {
@@ -1856,9 +2179,14 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         lastMaxSmooth = maxSmooth;
         updateBeat(nowMsForBeat());
+        long activePaletteSeed = vizMode.supportsPalette()
+                && styleParam == PALETTE_NAMES.length - 1
+                ? settings.paletteSeed() : 0L;
         if (isIdle()) {
             drawnMode = vizMode.id;
             drawnStyle = styleParam;
+            drawnBloom = settings.bloom;
+            drawnPaletteSeed = activePaletteSeed;
             return;
         }
         boolean useBloom = settings.bloom && progComp != 0 && progBright != 0
@@ -1875,6 +2203,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         }
         drawnMode = vizMode.id;
         drawnStyle = styleParam;
+        drawnBloom = settings.bloom;
+        drawnPaletteSeed = activePaletteSeed;
         framePalette = paletteFor(vizMode);
         vizMode.draw(this);
         if (useBloom) {
@@ -2856,79 +3186,6 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             first = false;
         }
         drawColored(vi, -1);
-    }
-
-    private void ensureAvsEngine() {
-        if (avsEngine != null) {
-            return;
-        }
-        avsEngine = new AvsEngine();
-        avsEngine.loadBundledPresets();
-        lastAvsPreset = 0;
-        avsEngine.loadPreset(lastAvsPreset);
-        lastAvsCycleMs = SystemClock.elapsedRealtime();
-    }
-
-    private void ensureMilkEngine() {
-        if (milkEngine != null) {
-            return;
-        }
-        milkEngine = new MilkEngine();
-        milkEngine.loadBundledPresets();
-    }
-
-    /** Steps the AVS preset (desktop harness browsing / picker). */
-    public int stepAvsPreset(int delta) {
-        ensureAvsEngine();
-        int count = avsEngine.presetCount();
-        if (count == 0) {
-            return -1;
-        }
-        lastAvsPreset = ((lastAvsPreset + delta) % count + count) % count;
-        avsEngine.loadPreset(lastAvsPreset);
-        lastAvsCycleMs = SystemClock.elapsedRealtime();
-        return lastAvsPreset;
-    }
-
-    public int avsPresetIndex() {
-        return lastAvsPreset;
-    }
-
-    public int avsPresetCount() {
-        ensureAvsEngine();
-        return avsEngine.presetCount();
-    }
-
-    void drawAvs() {
-        ensureAvsEngine();
-        if (avsAutoCycle && avsEngine.presetCount() > 1) {
-            long now = SystemClock.elapsedRealtime();
-            if (now - lastAvsCycleMs >= FX_PRESET_CYCLE_MS) {
-                lastAvsCycleMs = now;
-                lastAvsPreset = (lastAvsPreset + 1) % avsEngine.presetCount();
-                avsEngine.loadPreset(lastAvsPreset);
-            }
-        }
-        boolean ok = PlaybackService.copyWaveform(waveScratch);
-        if (!ok) {
-            Arrays.fill(waveScratch, 0f);
-        }
-        Arrays.fill(avsBeatWave, 0f);
-        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
-        int[] frame = avsEngine.frame(target, waveScratch, stereo);
-        uploadFxTexture(frame, avsEngine.width(), avsEngine.height());
-        drawFxTexture();
-    }
-
-    void drawMilk() {
-        ensureMilkEngine();
-        boolean ok = PlaybackService.copyWaveform(waveScratch);
-        if (!ok) {
-            Arrays.fill(waveScratch, 0f);
-        }
-        int[] frame = milkEngine.frame(target, waveScratch);
-        uploadFxTexture(frame, milkEngine.width(), milkEngine.height());
-        drawFxTexture();
     }
 
     private void uploadFxTexture(int[] argb, int w, int h) {
@@ -3999,8 +4256,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     }
 
     private void ensureJuliaTargets() {
-        int w = Math.max(1, viewW / 3);
-        int h = Math.max(1, viewH / 3);
+        int w = Math.max(1, viewW / 4);
+        int h = Math.max(1, viewH / 4);
         if (juliaTexA != 0 && juliaW == w && juliaH == h) {
             return;
         }
@@ -4265,6 +4522,116 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
 
     void drawJuliaPulseSeed() {
         drawJuliaMode(true, true);
+    }
+
+    /** Experimental Julia Seed + panning / rotation / polar warp. */
+    void drawJuliaWarp() {
+        if (progJuliaWarp == 0) {
+            return;
+        }
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastAuroraMs == 0 ? 0.016f
+                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float bass = 0f;
+        float mid = 0f;
+        float high = 0f;
+        for (int i = 0; i < BARS; i++) {
+            if (i < 6) {
+                bass += smooth[i];
+            } else if (i < 38) {
+                mid += smooth[i];
+            } else {
+                high += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mid /= 24f;
+        high /= (BARS - 38) > 0 ? (BARS - 38) : 1f;
+        juliaSeedTimeSec += dt * (0.7f + bass * 0.8f);
+        float time = juliaSeedTimeSec;
+        float k = Math.min(1f, dt * 1.2f);
+        juliaSeedModeCx += (juliaSeedModeTx - juliaSeedModeCx) * k;
+        juliaSeedModeCy += (juliaSeedModeTy - juliaSeedModeCy) * k;
+        float cx = juliaSeedModeCx + (float) Math.sin(time * 0.13) * 0.03f
+                + bass * 0.05f;
+        float cy = juliaSeedModeCy + (float) Math.cos(time * 0.17) * 0.02f
+                + mid * 0.02f;
+        float diff = juliaSeedShiftTarget - juliaSeedShift;
+        diff -= (float) Math.floor(diff + 0.5f);
+        juliaSeedShift += diff * Math.min(1f, dt * 8f);
+        juliaSeedShift -= (float) Math.floor(juliaSeedShift);
+        float shift = juliaSeedShift;
+        float zoom = 1.5f * (float) Math.exp(
+                Math.sin(time * 0.07) * 0.35) * (1f + beatPulse * 0.12f);
+        ensureJuliaTargets();
+        if (juliaTexA == 0) {
+            GLES20.glUseProgram(progJuliaWarp);
+            framePalette.bind(GLES20.GL_TEXTURE1);
+            applyJuliaUniforms(locJuliaWarp, true, time, cx, cy, 0f, 0f,
+                    zoom, 1f, shift);
+            setJuliaAudioUniforms(locJuliaWarp, bass, mid, high);
+            bindTexQuad(texVbo, locJuliaWarp.aPos, locJuliaWarp.aUv);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+            unbindTexQuad(locJuliaWarp.aPos, locJuliaWarp.aUv);
+            framePalette.unbind(GLES20.GL_TEXTURE1);
+            GLES20.glUseProgram(0);
+            return;
+        }
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int srcTex = juliaFlip ? juliaTexB : juliaTexA;
+        int dstFbo = juliaFlip ? juliaFboA : juliaFboB;
+        int dstTex = juliaFlip ? juliaTexA : juliaTexB;
+        juliaFlip = !juliaFlip;
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, dstFbo);
+        GLES20.glViewport(0, 0, juliaW, juliaH);
+        GLES20.glUseProgram(progTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 0.96f);
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glUseProgram(progJuliaWarp);
+        framePalette.bind(GLES20.GL_TEXTURE1);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        applyJuliaUniforms(locJuliaWarp, true, time, cx, cy, 0f, 0f,
+                zoom, 0.5f, shift);
+        setJuliaAudioUniforms(locJuliaWarp, bass, mid, high);
+        bindTexQuad(texVbo, locJuliaWarp.aPos, locJuliaWarp.aUv);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad(locJuliaWarp.aPos, locJuliaWarp.aUv);
+        framePalette.unbind(GLES20.GL_TEXTURE1);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUseProgram(progTex);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, savedFbo);
+        GLES20.glViewport(0, 0, viewW, viewH);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, dstTex);
+        GLES20.glUniform1i(uTexLoc, 0);
+        GLES20.glUniform1f(uDimLoc, 1f);
+        bindTexQuad(texVbo);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        unbindTexQuad();
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+        GLES20.glUseProgram(0);
+    }
+
+    private void setJuliaAudioUniforms(JuliaLocs loc, float bass, float mid,
+                                       float high) {
+        if (loc.uBass >= 0) {
+            GLES20.glUniform1f(loc.uBass, bass);
+        }
+        if (loc.uMid >= 0) {
+            GLES20.glUniform1f(loc.uMid, mid);
+        }
+        if (loc.uHigh >= 0) {
+            GLES20.glUniform1f(loc.uHigh, high);
+        }
+        if (loc.uBeat >= 0) {
+            GLES20.glUniform1f(loc.uBeat, beatPulse);
+        }
     }
 
     // Shared Julia renderer. seedMode copies use the original fixed
@@ -4840,6 +5207,527 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
         int savedFbo = fbBindingScratch[0];
         int texture = viz.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawNeonCoaster() {
+        if (!neonCoaster.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = neonCoaster.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawSpiro() {
+        if (!spiro.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = spiro.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawWarmFreeform() {
+        if (!warmFreeform.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = warmFreeform.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawAdrealine() {
+        if (!adrealine.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = adrealine.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawBrainstorm() {
+        if (!brainstorm.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = brainstorm.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawMolecules() {
+        if (!molecules.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = molecules.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawUpwardCurrent() {
+        if (!upwardCurrent.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = upwardCurrent.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawJelloCube() {
+        if (!jelloCube.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = jelloCube.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawMtDoom() {
+        if (!mtDoom.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = mtDoom.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawBrainbug() {
+        if (!brainbug.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = brainbug.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawMtFire() {
+        if (!mtFire.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = mtFire.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawMercury() {
+        if (!mercury.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = mercury.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawChinook() {
+        if (!chinook.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = chinook.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawSpeed() {
+        if (!speed.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = speed.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawSeismo() {
+        if (!seismo.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = seismo.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawGolden() {
+        if (!golden.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = golden.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawDreamtime() {
+        if (!dreamtime.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = dreamtime.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawGace() {
+        if (!gace.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = gace.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawDeadWorld() {
+        if (!deadWorld.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = deadWorld.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawFury() {
+        if (!fury.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = fury.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawGeometric() {
+        if (!geometric.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = geometric.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawAqua() {
+        if (!aqua.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = aqua.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawOdour() {
+        if (!odour.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = odour.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs, target);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawZeroG() {
+        if (!zeroG.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = zeroG.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawRetrosquares() {
+        if (!retrosquares.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = retrosquares.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawAlien() {
+        if (!alien.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = alien.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawCheckers() {
+        if (!checkers.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = checkers.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawFractal() {
+        if (!fractal.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = fractal.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
+                savedFbo, waveScratch, stereo, ringStartMs);
+        if (texture != 0) {
+            presentShaderTarget(savedFbo, texture);
+        }
+    }
+
+    void drawSilk() {        if (!silk.isReady()) {
+            return;
+        }
+        if (!PlaybackService.copyWaveform(waveScratch)) {
+            Arrays.fill(waveScratch, 0f);
+        }
+        Arrays.fill(avsBeatWave, 0f);
+        float[] stereo = PlaybackService.copyStereoWaveform(avsBeatWave) ? avsBeatWave : null;
+        GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, fbBindingScratch, 0);
+        int savedFbo = fbBindingScratch[0];
+        int texture = silk.draw(texVbo, Math.max(1, viewW), Math.max(1, viewH),
                 savedFbo, waveScratch, stereo, ringStartMs);
         if (texture != 0) {
             presentShaderTarget(savedFbo, texture);

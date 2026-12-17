@@ -51,15 +51,68 @@ public final class VizSettings {
         return Math.max(0, Math.min(count - 1, value));
     }
 
+    private final java.util.Random paletteSeedRandom = new java.util.Random();
+    private volatile long paletteSeed;
+
+    /** Shared seed of the RANDOM palette variant (consistent across surfaces). */
+    public long paletteSeed() {
+        return paletteSeed;
+    }
+
+    public void setPaletteSeed(long seed) {
+        paletteSeed = seed;
+    }
+
+    /** Rerolls the shared RANDOM palette seed and persists it. */
+    public void rerollPaletteSeed() {
+        paletteSeed = paletteSeedRandom.nextLong();
+        notifyChanged();
+    }
+
+    /**
+     * Cycles the global palette variant: 0..N-2 standard variants, then
+     * RANDOM (which gets a fresh seed), then wraps back to 0 (ACCENT).
+     */
+    public void nextPalette() {
+        stepPalette(1);
+    }
+
+    /** Reverse of {@link #nextPalette()} (RANDOM when wrapping below 0). */
+    public void previousPalette() {
+        stepPalette(-1);
+    }
+
+    private void stepPalette(int direction) {
+        int count = SpectrumRenderer.PALETTE_NAMES.length;
+        int next = (palette + direction + count) % count;
+        boolean changed = false;
+        if (next == count - 1) {
+            paletteSeed = paletteSeedRandom.nextLong();
+            changed = true;
+        }
+        if (next != palette) {
+            palette = next;
+            changed = true;
+        }
+        if (changed) {
+            notifyChanged();
+        }
+    }
+
     private final int[] styles;
     private Listener listener;
 
     public VizSettings(int mode, int[] styles) {
         this.mode = clampMode(mode);
-        this.styles = new int[VizMode.values().length];
+        this.paletteSeed = paletteSeedRandom.nextLong();
+        this.styles = new int[VizMode.maxId() + 1];
         if (styles != null) {
-            for (int i = 0; i < Math.min(styles.length, this.styles.length); i++) {
-                this.styles[i] = clampStyle(VizMode.values()[i], styles[i]);
+            int count = Math.min(styles.length, this.styles.length);
+            for (int i = 0; i < count; i++) {
+                VizMode def = VizMode.byIdOrNull(i);
+                if (def != null) {
+                    this.styles[i] = clampStyle(def, styles[i]);
+                }
             }
         }
     }
@@ -103,8 +156,7 @@ public final class VizSettings {
     }
 
     private static int clampMode(int mode) {
-        int max = VizMode.values().length - 1;
-        return Math.max(0, Math.min(max, mode));
+        return VizMode.isValidId(mode) ? mode : 0;
     }
 
     private static int clampStyle(VizMode modeDef, int style) {
