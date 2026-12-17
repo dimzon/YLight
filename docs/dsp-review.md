@@ -314,6 +314,6 @@ IR даст jank на старте — вынести в executor с обнов�
 - 6.1: `DspChain` пересчитывает модуль только при изменении его параметров.
 - 6.2: портретный layout использует общий `dsp_modules.xml`.
 
-**Осталось:** 6.3 (декомпозиция DspActivity) и 6.4 (синглтон DspController) —
-крупные структурные рефакторинги. 6.5: AutoEq подключён, LoudnessMeter
-ждёт LUFS-индикатор в UI. 6.6: instrumentation уже debug-only.
+**Осталось:** 6.5 (LoudnessMeter ждёт LUFS-индикатор в UI — это уже фича).
+6.3 и 6.4 закрыты: страница DSP разбита на секции, DspController стал
+инстансом в AppWiring. 6.6: instrumentation уже debug-only.

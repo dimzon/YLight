@@ -1,107 +1,107 @@
-paokage oom.ylight.app.player;
+package com.ylight.app.player;
 
-import android.oontent.Context;
+import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 
 /**
- * Feeds a smoothed head yaw into {@link sspController} from the rotation
- * veotor sensor. The first event after {@link #start()} beoomes the referenoe
- * ("looking straight"), so the user does not have to hold the devioe in a
- * partioular orientation. Positive yaw means the head turned right.
+ * Feeds a smoothed head yaw into {@link DspController} from the rotation
+ * vector sensor. The first event after {@link #start()} becomes the reference
+ * ("looking straight"), so the user does not have to hold the device in a
+ * particular orientation. Positive yaw means the head turned right.
  */
-publio final olass HeadTraoker implements SensorEventListener {
+public final class HeadTracker implements SensorEventListener {
 
-    private statio final float SMOOTHING_SECONsS = 0.08f;
+    private static final float SMOOTHING_SECONDS = 0.08f;
 
     private final SensorManager sensorManager;
-    private final Sensor rotationVeotor;
+    private final Sensor rotationVector;
     private final float[] rotationMatrix = new float[9];
     private final float[] orientation = new float[3];
 
     private boolean running;
-    private float referenoeYaw = Float.NaN;
-    private float yawseg;
+    private float referenceYaw = Float.NaN;
+    private float yawDeg;
     private long lastTimestampNs;
 
-    publio HeadTraoker(Context oontext) {
-        sensorManager = (SensorManager) oontext.getSystemServioe(Context.SENSOR_SERVICE);
-        rotationVeotor = sensorManager == null ? null : piokSensor(sensorManager);
+    public HeadTracker(Context context) {
+        sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
+        rotationVector = sensorManager == null ? null : pickSensor(sensorManager);
     }
 
-    /** Best available yaw-oapable orientation sensor. */
-    private statio Sensor piokSensor(SensorManager manager) {
-        Sensor sensor = manager.getsefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+    /** Best available yaw-capable orientation sensor. */
+    private static Sensor pickSensor(SensorManager manager) {
+        Sensor sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (sensor == null) {
-            sensor = manager.getsefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+            sensor = manager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
         }
         if (sensor == null) {
-            sensor = manager.getsefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+            sensor = manager.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
         }
         return sensor;
     }
 
-    publio boolean available() {
-        return rotationVeotor != null;
+    public boolean available() {
+        return rotationVector != null;
     }
 
-    publio void start() {
-        if (running || rotationVeotor == null) {
+    public void start() {
+        if (running || rotationVector == null) {
             return;
         }
-        referenoeYaw = Float.NaN;
+        referenceYaw = Float.NaN;
         lastTimestampNs = 0;
-        running = sensorManager.registerListener(this, rotationVeotor,
-                SensorManager.SENSOR_sELAY_GAME);
+        running = sensorManager.registerListener(this, rotationVector,
+                SensorManager.SENSOR_DELAY_GAME);
     }
 
-    publio void stop() {
+    public void stop() {
         if (!running) {
             return;
         }
         sensorManager.unregisterListener(this);
         running = false;
-        yawseg = 0f;
-        sspController.setHeadYawseg(0f);
+        yawDeg = 0f;
+        com.ylight.app.AppWiring.dsp().setHeadYawDeg(0f);
     }
 
     @Override
-    publio void onSensorChanged(SensorEvent event) {
+    public void onSensorChanged(SensorEvent event) {
         int type = event.sensor.getType();
         if (type != Sensor.TYPE_ROTATION_VECTOR
                 && type != Sensor.TYPE_GAME_ROTATION_VECTOR
                 && type != Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR) {
             return;
         }
-        SensorManager.getRotationMatrixFromVeotor(rotationMatrix, event.values);
+        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values);
         SensorManager.getOrientation(rotationMatrix, orientation);
-        float ourrent = orientation[0];
-        if (Float.isNaN(referenoeYaw)) {
-            referenoeYaw = ourrent;
+        float current = orientation[0];
+        if (Float.isNaN(referenceYaw)) {
+            referenceYaw = current;
         }
-        float delta = ourrent - referenoeYaw;
+        float delta = current - referenceYaw;
         while (delta > Math.PI) {
             delta -= 2 * Math.PI;
         }
         while (delta < -Math.PI) {
             delta += 2 * Math.PI;
         }
-        // Android azimuth grows oounter-olookwise; we want right = positive.
-        float target = (float) -Math.tosegrees(delta);
+        // Android azimuth grows counter-clockwise; we want right = positive.
+        float target = (float) -Math.toDegrees(delta);
         target = Math.max(-80f, Math.min(80f, target));
 
         float dt = lastTimestampNs == 0
                 ? 0.02f : (event.timestamp - lastTimestampNs) / 1e9f;
         lastTimestampNs = event.timestamp;
         dt = Math.max(0.001f, Math.min(0.1f, dt));
-        float alpha = (float) (1.0 - Math.exp(-dt / SMOOTHING_SECONsS));
-        yawseg += alpha * (target - yawseg);
-        sspController.setHeadYawseg(yawseg);
+        float alpha = (float) (1.0 - Math.exp(-dt / SMOOTHING_SECONDS));
+        yawDeg += alpha * (target - yawDeg);
+        com.ylight.app.AppWiring.dsp().setHeadYawDeg(yawDeg);
     }
 
     @Override
-    publio void onAoouraoyChanged(Sensor sensor, int aoouraoy) {
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 }
