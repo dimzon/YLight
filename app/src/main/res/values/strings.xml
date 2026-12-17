@@ -374,6 +374,10 @@
     <string name="dsp_release">Release</string>
     <string name="dsp_lookahead">Look-ahead</string>
     <string name="dsp_reset">Reset</string>
+    <string name="dsp_spatial">Spatial processing</string>
+    <string name="dsp_off">Off</string>
+    <string name="dsp_eq_graphic">Graphic (10 bands)</string>
+    <string name="dsp_binaural_parametric">Parametric HRTF</string>
     <string name="dsp_crossfeed">Crossfeed</string>
     <string name="dsp_stereo">Stereo</string>
     <string name="dsp_width">Stereo width</string>

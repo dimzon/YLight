@@ -339,13 +339,29 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <Switch
-            android:id="@+id/dsp_parametric"
+        <RadioGroup
+            android:id="@+id/dsp_eq_mode_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/dsp_parametric"
-            android:textSize="14sp" />
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/dsp_eq_graphic"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/dsp_eq_graphic"
+                android:textSize="14sp" />
+
+            <RadioButton
+                android:id="@+id/dsp_eq_parametric"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/dsp_parametric"
+                android:textSize="14sp" />
+        </RadioGroup>
 
         <Button
             android:id="@+id/dsp_parametric_edit"

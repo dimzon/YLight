@@ -12,13 +12,41 @@
         android:layout_marginTop="16dp"
         android:background="@color/divider" />
 
-    <Switch
-        android:id="@+id/dsp_crossfeed"
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="@string/dsp_crossfeed"
-        android:textSize="16sp" />
+        android:text="@string/dsp_spatial"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <RadioGroup
+        android:id="@+id/dsp_spatial_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp">
+
+        <RadioButton
+            android:id="@+id/dsp_spatial_off"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dsp_off"
+            android:textSize="14sp" />
+
+        <RadioButton
+            android:id="@+id/dsp_spatial_crossfeed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dsp_crossfeed"
+            android:textSize="14sp" />
+
+        <RadioButton
+            android:id="@+id/dsp_spatial_binaural"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dsp_binaural"
+            android:textSize="14sp" />
+    </RadioGroup>
 
     <TextView
         android:id="@+id/dsp_crossfeed_value"
@@ -79,14 +107,6 @@
         android:layout_marginTop="16dp"
         android:background="@color/divider" />
 
-    <Switch
-        android:id="@+id/dsp_binaural"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="@string/dsp_binaural"
-        android:textSize="16sp" />
-
     <TextView
         android:id="@+id/dsp_binaural_value"
         android:layout_width="match_parent"
@@ -100,13 +120,26 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <Switch
-        android:id="@+id/dsp_hrir"
+    <RadioGroup
+        android:id="@+id/dsp_binaural_engine_group"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/dsp_hrir"
-        android:textSize="14sp" />
+        android:layout_marginTop="8dp">
+
+        <RadioButton
+            android:id="@+id/dsp_binaural_parametric"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dsp_binaural_parametric"
+            android:textSize="14sp" />
+
+        <RadioButton
+            android:id="@+id/dsp_hrir"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/dsp_hrir"
+            android:textSize="14sp" />
+    </RadioGroup>
 
     <Button
         android:id="@+id/dsp_hrir_load"

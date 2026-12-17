@@ -9,6 +9,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -86,14 +88,18 @@ public final class DspActivity extends Activity {
     private Button resetButton;
     private TextView stateSummary;
 
-    private Switch crossfeedSwitch;
+    private RadioGroup spatialGroup;
+    private RadioButton spatialOff;
+    private RadioButton spatialCrossfeed;
+    private RadioButton spatialBinaural;
     private SeekBar crossfeedMix;
     private TextView crossfeedValue;
     private SeekBar width;
     private TextView widthValue;
     private SeekBar balance;
     private TextView balanceValue;
-    private Switch binauralSwitch;
+    private RadioGroup binauralEngineGroup;
+    private RadioButton binauralParametric;
     private SeekBar binauralMix;
     private TextView binauralValue;
     private Switch compressorSwitch;
@@ -105,13 +111,15 @@ public final class DspActivity extends Activity {
     private TextView compMakeupValue;
     private Switch ditherSwitch;
     private Switch replayGainSwitch;
-    private Switch parametricSwitch;
+    private RadioGroup eqModeGroup;
+    private RadioButton eqGraphic;
+    private RadioButton eqParametric;
     private Button parametricEdit;
     private Switch convolverSwitch;
     private Button convolverLoad;
     private TextView convolverName;
     private Switch resamplerSwitch;
-    private Switch hrirSwitch;
+    private RadioButton hrirRadio;
     private Button hrirLoad;
     private TextView hrirName;
     private Switch headTrackingSwitch;
@@ -184,14 +192,18 @@ public final class DspActivity extends Activity {
         resetButton = findViewById(R.id.dsp_reset);
         stateSummary = findViewById(R.id.dsp_state);
 
-        crossfeedSwitch = findViewById(R.id.dsp_crossfeed);
+        spatialGroup = findViewById(R.id.dsp_spatial_group);
+        spatialOff = findViewById(R.id.dsp_spatial_off);
+        spatialCrossfeed = findViewById(R.id.dsp_spatial_crossfeed);
+        spatialBinaural = findViewById(R.id.dsp_spatial_binaural);
         crossfeedMix = findViewById(R.id.dsp_crossfeed_mix);
         crossfeedValue = findViewById(R.id.dsp_crossfeed_value);
         width = findViewById(R.id.dsp_width);
         widthValue = findViewById(R.id.dsp_width_value);
         balance = findViewById(R.id.dsp_balance);
         balanceValue = findViewById(R.id.dsp_balance_value);
-        binauralSwitch = findViewById(R.id.dsp_binaural);
+        binauralEngineGroup = findViewById(R.id.dsp_binaural_engine_group);
+        binauralParametric = findViewById(R.id.dsp_binaural_parametric);
         binauralMix = findViewById(R.id.dsp_binaural_mix);
         binauralValue = findViewById(R.id.dsp_binaural_value);
         compressorSwitch = findViewById(R.id.dsp_compressor);
@@ -203,13 +215,15 @@ public final class DspActivity extends Activity {
         compMakeupValue = findViewById(R.id.dsp_comp_makeup_value);
         ditherSwitch = findViewById(R.id.dsp_dither);
         replayGainSwitch = findViewById(R.id.dsp_replay_gain);
-        parametricSwitch = findViewById(R.id.dsp_parametric);
+        eqModeGroup = findViewById(R.id.dsp_eq_mode_group);
+        eqGraphic = findViewById(R.id.dsp_eq_graphic);
+        eqParametric = findViewById(R.id.dsp_eq_parametric);
         parametricEdit = findViewById(R.id.dsp_parametric_edit);
         convolverSwitch = findViewById(R.id.dsp_convolver);
         convolverLoad = findViewById(R.id.dsp_convolver_load);
         convolverName = findViewById(R.id.dsp_convolver_name);
         resamplerSwitch = findViewById(R.id.dsp_resampler);
-        hrirSwitch = findViewById(R.id.dsp_hrir);
+        hrirRadio = findViewById(R.id.dsp_hrir);
         hrirLoad = findViewById(R.id.dsp_hrir_load);
         hrirName = findViewById(R.id.dsp_hrir_name);
         headTrackingSwitch = findViewById(R.id.dsp_head_tracking);
@@ -298,27 +312,6 @@ public final class DspActivity extends Activity {
                                     R.string.dsp_resampler_restart,
                                     android.widget.Toast.LENGTH_SHORT).show();
                         }
-                        if (button == parametricSwitch) {
-                            DspController.setParametric(DspActivity.this,
-                                    DspController.parametricBands(DspActivity.this),
-                                    checked);
-                            updateParametricButton();
-                            updateEnabledState();
-                            return;
-                        }
-                        // Crossfeed and the binaural renderer stack
-                        // spatially; keep them mutually exclusive.
-                        if (checked && button == binauralSwitch
-                                && crossfeedSwitch.isChecked()) {
-                            binding = true;
-                            crossfeedSwitch.setChecked(false);
-                            binding = false;
-                        } else if (checked && button == crossfeedSwitch
-                                && binauralSwitch.isChecked()) {
-                            binding = true;
-                            binauralSwitch.setChecked(false);
-                            binding = false;
-                        }
                         updateEnabledState();
                         publish();
                     }
@@ -326,15 +319,35 @@ public final class DspActivity extends Activity {
         directSwitch.setOnCheckedChangeListener(switchListener);
         autoHeadroomSwitch.setOnCheckedChangeListener(switchListener);
         limiterSwitch.setOnCheckedChangeListener(switchListener);
-        crossfeedSwitch.setOnCheckedChangeListener(switchListener);
-        binauralSwitch.setOnCheckedChangeListener(switchListener);
         compressorSwitch.setOnCheckedChangeListener(switchListener);
         ditherSwitch.setOnCheckedChangeListener(switchListener);
         replayGainSwitch.setOnCheckedChangeListener(switchListener);
         convolverSwitch.setOnCheckedChangeListener(switchListener);
         resamplerSwitch.setOnCheckedChangeListener(switchListener);
-        hrirSwitch.setOnCheckedChangeListener(switchListener);
         headTrackingSwitch.setOnCheckedChangeListener(switchListener);
+
+        RadioGroup.OnCheckedChangeListener radioListener =
+                new RadioGroup.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(RadioGroup group, int checkedId) {
+                        if (binding) {
+                            return;
+                        }
+                        if (group == eqModeGroup) {
+                            DspController.setParametric(DspActivity.this,
+                                    DspController.parametricBands(DspActivity.this),
+                                    checkedId == R.id.dsp_eq_parametric);
+                            updateParametricButton();
+                            updateEnabledState();
+                            return;
+                        }
+                        updateEnabledState();
+                        publish();
+                    }
+                };
+        spatialGroup.setOnCheckedChangeListener(radioListener);
+        eqModeGroup.setOnCheckedChangeListener(radioListener);
+        binauralEngineGroup.setOnCheckedChangeListener(radioListener);
 
         convolverLoad.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -383,11 +396,16 @@ public final class DspActivity extends Activity {
         ceiling.setProgress(Math.round(-settings.limiterCeilingDb * 10f));
         release.setProgress(Math.round(settings.limiterReleaseMs) - RELEASE_MIN_MS);
         lookahead.setProgress(Math.round(settings.limiterLookaheadMs * 2f));
-        crossfeedSwitch.setChecked(settings.crossfeedEnabled);
+        if (settings.crossfeedEnabled) {
+            spatialCrossfeed.setChecked(true);
+        } else if (settings.binauralEnabled) {
+            spatialBinaural.setChecked(true);
+        } else {
+            spatialOff.setChecked(true);
+        }
         crossfeedMix.setProgress(Math.round(settings.crossfeedMix * 100f));
         width.setProgress(Math.round(settings.stereoWidth * 100f));
         balance.setProgress(Math.round(settings.balance * 100f) + 100);
-        binauralSwitch.setChecked(settings.binauralEnabled);
         binauralMix.setProgress(Math.round(settings.binauralMix * 100f));
         compressorSwitch.setChecked(settings.compressorEnabled);
         compThreshold.setProgress(Math.round(settings.compressorThresholdDb) + 60);
@@ -395,12 +413,20 @@ public final class DspActivity extends Activity {
         compMakeup.setProgress(Math.round(settings.compressorMakeupDb * 10f) + 120);
         ditherSwitch.setChecked(settings.ditherEnabled);
         replayGainSwitch.setChecked(settings.replayGainEnabled);
-        parametricSwitch.setChecked(DspController.parametricEnabled(this));
+        if (DspController.parametricEnabled(this)) {
+            eqParametric.setChecked(true);
+        } else {
+            eqGraphic.setChecked(true);
+        }
         updateParametricButton();
         convolverSwitch.setChecked(settings.convolverEnabled);
         resamplerSwitch.setChecked(settings.resamplerEnabled);
         convolverPath = settings.convolverPath;
-        hrirSwitch.setChecked(settings.binauralHrirEnabled);
+        if (settings.binauralHrirEnabled) {
+            hrirRadio.setChecked(true);
+        } else {
+            binauralParametric.setChecked(true);
+        }
         headTrackingSwitch.setChecked(headTrackingAvailable
                 && settings.headTrackingEnabled);
         hrirPath = settings.hrirPath;
@@ -427,7 +453,7 @@ public final class DspActivity extends Activity {
                 .limiterReleaseMs(RELEASE_MIN_MS + release.getProgress())
                 .limiterLookaheadMs(lookahead.getProgress() / 2f)
                 .eqBands(DspController.activeEqBands(this, gains))
-                .crossfeedEnabled(crossfeedSwitch.isChecked())
+                .crossfeedEnabled(spatialCrossfeed.isChecked())
                 .crossfeedMix(crossfeedMix.getProgress() / 100f)
                 .crossfeedCutoffHz(current.crossfeedCutoffHz)
                 .stereoWidth(width.getProgress() / 100f)
@@ -438,10 +464,10 @@ public final class DspActivity extends Activity {
                 .compressorAttackMs(current.compressorAttackMs)
                 .compressorReleaseMs(current.compressorReleaseMs)
                 .compressorMakeupDb((compMakeup.getProgress() - 120) / 10f)
-                .binauralEnabled(binauralSwitch.isChecked())
+                .binauralEnabled(spatialBinaural.isChecked())
                 .binauralMix(binauralMix.getProgress() / 100f)
                 .binauralAzimuthDeg(current.binauralAzimuthDeg)
-                .binauralHrirEnabled(hrirSwitch.isChecked())
+                .binauralHrirEnabled(hrirRadio.isChecked())
                 .hrirPath(hrirPath)
                 .headTrackingEnabled(headTrackingSwitch.isChecked())
                 .ditherEnabled(ditherSwitch.isChecked())
@@ -495,13 +521,12 @@ public final class DspActivity extends Activity {
         release.setProgress(Math.round(DspController.DEFAULT_RELEASE_MS)
                 - RELEASE_MIN_MS);
         lookahead.setProgress(Math.round(DspController.DEFAULT_LOOKAHEAD_MS * 2f));
-        crossfeedSwitch.setChecked(false);
+        spatialOff.setChecked(true);
         crossfeedMix.setProgress(Math.round(DspController.DEFAULT_CROSSFEED_MIX * 100f));
         width.setProgress(100);
         balance.setProgress(100);
-        binauralSwitch.setChecked(false);
         binauralMix.setProgress(Math.round(DspController.DEFAULT_BINAURAL_MIX * 100f));
-        hrirSwitch.setChecked(false);
+        binauralParametric.setChecked(true);
         headTrackingSwitch.setChecked(false);
         compressorSwitch.setChecked(false);
         compThreshold.setProgress(Math.round(DspController.DEFAULT_COMP_THRESHOLD_DB) + 60);
@@ -592,9 +617,13 @@ public final class DspActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // The parametric editor changes the mode behind our back.
-        if (parametricSwitch != null) {
+        if (eqModeGroup != null) {
             binding = true;
-            parametricSwitch.setChecked(DspController.parametricEnabled(this));
+            if (DspController.parametricEnabled(this)) {
+                eqParametric.setChecked(true);
+            } else {
+                eqGraphic.setChecked(true);
+            }
             binding = false;
             updateParametricButton();
             updateEnabledState();
@@ -661,12 +690,14 @@ public final class DspActivity extends Activity {
 
     private void updateEnabledState() {
         boolean master = !directSwitch.isChecked();
-        boolean graphic = master && !parametricSwitch.isChecked();
+        boolean graphic = master && eqGraphic.isChecked();
         for (int i = 0; i < BANDS; i++) {
             setEnabled(bands[i], graphic);
             setEnabled(bandValues[i], graphic);
         }
-        setEnabled(parametricSwitch, master);
+        setEnabled(eqModeGroup, master);
+        setEnabled(eqGraphic, master);
+        setEnabled(eqParametric, master);
         setEnabled(parametricEdit, master);
         setEnabled(preamp, master);
         setEnabled(preampValue, master);
@@ -681,8 +712,11 @@ public final class DspActivity extends Activity {
         setEnabled(lookaheadValue, limiter);
         setEnabled(presetButton, graphic);
 
-        setEnabled(crossfeedSwitch, master);
-        boolean crossfeed = master && crossfeedSwitch.isChecked();
+        setEnabled(spatialGroup, master);
+        setEnabled(spatialOff, master);
+        setEnabled(spatialCrossfeed, master);
+        setEnabled(spatialBinaural, master);
+        boolean crossfeed = master && spatialCrossfeed.isChecked();
         setEnabled(crossfeedMix, crossfeed);
         setEnabled(crossfeedValue, crossfeed);
 
@@ -691,11 +725,12 @@ public final class DspActivity extends Activity {
         setEnabled(balance, master);
         setEnabled(balanceValue, master);
 
-        setEnabled(binauralSwitch, master);
-        boolean binaural = master && binauralSwitch.isChecked();
+        boolean binaural = master && spatialBinaural.isChecked();
         setEnabled(binauralMix, binaural);
         setEnabled(binauralValue, binaural);
-        setEnabled(hrirSwitch, binaural);
+        setEnabled(binauralEngineGroup, binaural);
+        setEnabled(binauralParametric, binaural);
+        setEnabled(hrirRadio, binaural);
         setEnabled(hrirLoad, binaural);
         setEnabled(hrirName, binaural);
         setEnabled(headTrackingSwitch, binaural && headTrackingAvailable);
