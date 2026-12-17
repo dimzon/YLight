@@ -29,6 +29,8 @@ public final class DspActivity extends Activity implements DspPageHost {
     // Slider drags fire dozens of times per second; publishing every tick
     // rebuilds settings and prefs for no audible benefit.
     private static final long PUBLISH_INTERVAL_MS = 100;
+    /** Live loudness readout refresh; the meter window itself is 100 ms. */
+    private static final long LUFS_POLL_MS = 300;
 
     private DspController dsp;
     private EqSection eqSection;
@@ -39,6 +41,7 @@ public final class DspActivity extends Activity implements DspPageHost {
     private Switch directSwitch;
     private Button resetButton;
     private TextView stateSummary;
+    private TextView lufsView;
     private boolean binding;
 
     private final android.os.Handler publishHandler =
@@ -46,6 +49,13 @@ public final class DspActivity extends Activity implements DspPageHost {
     // IR/HRIR loading touches the disk; keep it off the main thread.
     private final java.util.concurrent.ExecutorService ioExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final Runnable lufsPoll = new Runnable() {
+        @Override
+        public void run() {
+            updateLufs();
+            publishHandler.postDelayed(this, LUFS_POLL_MS);
+        }
+    };
     private long lastPublishMs;
     private final Runnable deferredPublish = new Runnable() {
         @Override
@@ -74,6 +84,7 @@ public final class DspActivity extends Activity implements DspPageHost {
         directSwitch = findViewById(R.id.dsp_direct);
         resetButton = findViewById(R.id.dsp_reset);
         stateSummary = findViewById(R.id.dsp_state);
+        lufsView = findViewById(R.id.dsp_lufs);
 
         eqSection = new EqSection(this);
         spatialSection = new SpatialSection(this);
@@ -109,6 +120,10 @@ public final class DspActivity extends Activity implements DspPageHost {
 
         loadFromStore();
         restoreAudioFilesAsync();
+        // Live loudness readout: metering runs while the page (or the player,
+        // when it shows its own line) is visible.
+        dsp.acquireLoudnessMetering();
+        publishHandler.postDelayed(lufsPoll, LUFS_POLL_MS);
     }
 
     private DspSection[] sections() {
@@ -144,6 +159,13 @@ public final class DspActivity extends Activity implements DspPageHost {
     private void updateSummary(DspSettings settings) {
         stateSummary.setText(settings.isDirect()
                 ? R.string.dsp_state_direct : R.string.dsp_state_active);
+    }
+
+    private void updateLufs() {
+        float lufs = dsp.momentaryLufs();
+        lufsView.setText(getString(R.string.dsp_lufs,
+                Float.isNaN(lufs) ? "—"
+                        : String.format(java.util.Locale.US, "%.1f", lufs)));
     }
 
     // ------------------------------------------------------------ DspPageHost
@@ -275,8 +297,10 @@ public final class DspActivity extends Activity implements DspPageHost {
 
     @Override
     protected void onDestroy() {
-        ioExecutor.shutdownNow();
+        dsp.releaseLoudnessMetering();
         publishHandler.removeCallbacks(deferredPublish);
+        publishHandler.removeCallbacks(lufsPoll);
+        ioExecutor.shutdownNow();
         super.onDestroy();
     }
 }

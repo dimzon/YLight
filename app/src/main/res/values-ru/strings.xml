@@ -320,6 +320,8 @@
     <!-- DSP settings page -->
     <string name="dsp_title">DSP</string>
     <string name="dsp_direct">Прямой режим</string>
+    <string name="dsp_lufs">LUFS: %1$s</string>
+    <string name="dsp_lufs_na">LUFS: —</string>
     <string name="dsp_direct_summary">Все DSP выключены. Звук проходит без изменений.</string>
     <string name="dsp_state_direct">Без обработки</string>
     <string name="dsp_state_active">Обработка включена</string>

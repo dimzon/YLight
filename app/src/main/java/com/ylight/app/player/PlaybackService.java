@@ -2231,6 +2231,7 @@ public final class PlaybackService extends MediaSessionService {
      * streamed items reset the gain immediately.
      */
     private void applyReplayGain(MediaItem item) {
+        com.ylight.app.AppWiring.dsp().resetLoudnessMeter();
         String path = null;
         if (item != null && item.mediaMetadata.extras != null) {
             path = item.mediaMetadata.extras.getString("ylight_path");

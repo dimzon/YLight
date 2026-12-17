@@ -455,6 +455,59 @@ public final class DspController {
         headYawDeg = yawDegrees;
     }
 
+    // ------------------------------------------------------- loudness meter
+
+    private volatile float momentaryLufs = Float.NaN;
+    /** Set from the control thread, consumed at a block boundary. */
+    private volatile boolean loudnessReset;
+    /** Refcount of visible UI surfaces that want live metering. */
+    private volatile int meteringCount;
+
+    /**
+     * Turns on loudness metering while at least one UI surface (the DSP page)
+     * is showing the indicator. The meter itself runs in the audio path and
+     * costs ~1% of a core, hence the opt-in.
+     */
+    public void acquireLoudnessMetering() {
+        meteringCount++;
+    }
+
+    public void releaseLoudnessMetering() {
+        meteringCount = Math.max(0, meteringCount - 1);
+        if (meteringCount == 0) {
+            momentaryLufs = Float.NaN;
+        }
+    }
+
+    /** True while at least one UI surface shows the indicator. */
+    public boolean isLoudnessMetering() {
+        return meteringCount > 0;
+    }
+
+    /** Momentary LUFS of the audio being rendered, NaN while unknown. */
+    public float momentaryLufs() {
+        return momentaryLufs;
+    }
+
+    /** Audio thread: publishes the value of the last closed window. */
+    public void setMomentaryLufs(float lufs) {
+        momentaryLufs = lufs;
+    }
+
+    /** Track boundary: restart the momentary/integrated statistics. */
+    public void resetLoudnessMeter() {
+        loudnessReset = true;
+    }
+
+    /** Audio thread: picks up a pending reset at a block boundary. */
+    public boolean takeLoudnessReset() {
+        if (loudnessReset) {
+            loudnessReset = false;
+            return true;
+        }
+        return false;
+    }
+
     /**
      * Channel count of the audio currently rendered. Called from the player's
      * configure() (not from the audio callback), so the FFT banks can be built

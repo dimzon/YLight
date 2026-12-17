@@ -33,6 +33,13 @@
                 android:layout_height="wrap_content"
                 android:textSize="12sp" />
 
+            <TextView
+                android:id="@+id/dsp_lufs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/dsp_lufs_na"
+                android:textSize="12sp" />
+
             <Switch
                 android:id="@+id/dsp_direct"
                 android:layout_width="match_parent"

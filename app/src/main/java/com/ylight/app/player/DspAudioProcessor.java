@@ -34,6 +34,9 @@ public final class DspAudioProcessor implements AudioProcessor {
     private final DspController dsp;
     private final DspChain chain = new DspChain();
     private final Resampler resampler = new Resampler();
+    /** Live BS.1770 meter; runs only while a UI surface shows the readout. */
+    private final com.ylight.app.dsp.LoudnessMeter loudnessMeter =
+            new com.ylight.app.dsp.LoudnessMeter();
 
     private AudioFormat format;
     private boolean supported;
@@ -75,6 +78,8 @@ public final class DspAudioProcessor implements AudioProcessor {
         if (supported) {
             chain.configure(inputFormat.sampleRate, inputFormat.channelCount);
             chain.setDitherLsb(ditherLsb(inputFormat.encoding));
+            loudnessMeter.configure(inputFormat.sampleRate,
+                    inputFormat.channelCount);
             // Configure is not the audio callback: building the FFT banks for
             // the new channel layout here is fine.
             dsp.setAudioChannels(inputFormat.channelCount);
@@ -130,7 +135,7 @@ public final class DspAudioProcessor implements AudioProcessor {
             appliedYaw = yaw;
             chain.setHeadYawDeg(yaw);
         }
-        if (!chain.isActive() && !resample) {
+        if (!chain.isActive() && !resample && !dsp.isLoudnessMetering()) {
             // Direct mode: forward the caller's buffer without touching it.
             pending = inputBuffer;
             return;
@@ -145,6 +150,15 @@ public final class DspAudioProcessor implements AudioProcessor {
         ensureScratch(samples);
         read(inputBuffer, samples);
         chain.process(scratch, 0, frames);
+        if (dsp.isLoudnessMetering()) {
+            // Track boundary arrives via the controller; the reset itself
+            // must happen here, on the audio thread, at a block boundary.
+            if (dsp.takeLoudnessReset()) {
+                loudnessMeter.reset();
+            }
+            loudnessMeter.process(scratch, 0, frames);
+            dsp.setMomentaryLufs((float) loudnessMeter.momentaryLufs());
+        }
         if (debuggable && format.channelCount == 2) {
             for (int n = 0; n < samples; n += 2) {
                 debugEnergyL += scratch[n] * scratch[n];
@@ -194,6 +208,7 @@ public final class DspAudioProcessor implements AudioProcessor {
     public void flush() {
         chain.reset();
         resampler.reset();
+        loudnessMeter.reset();
         pending = EMPTY_BUFFER;
         ended = false;
         applied = null;

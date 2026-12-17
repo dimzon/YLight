@@ -355,6 +355,8 @@
     <!-- DSP settings page -->
     <string name="dsp_title">DSP</string>
     <string name="dsp_direct">Direct mode</string>
+    <string name="dsp_lufs">LUFS: %1$s</string>
+    <string name="dsp_lufs_na">LUFS: —</string>
     <string name="dsp_direct_summary">All DSP off. The sound passes through untouched.</string>
     <string name="dsp_state_direct">No processing</string>
     <string name="dsp_state_active">Processing is on</string>
