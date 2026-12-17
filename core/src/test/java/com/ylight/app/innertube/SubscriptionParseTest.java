@@ -40,8 +40,15 @@ public class SubscriptionParseTest {
         // 44 tiles captured; 15 shorts and 1 upcoming premiere are filtered
         // out for the audio client (neither is a playable track).
         assertEquals("videos", 28, feed.videos.size());
-        // 558 tabs in the response, minus the "All" tab that carries no channel params.
-        assertEquals("channels", 556, feed.channels.size());
+        // 558 tabs minus the "All" tab (no params) and one more param-less
+        // tab; 7 channels are sent twice with identical (browseId, params)
+        // and are deduped.
+        assertEquals("channels", 549, feed.channels.size());
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (YtMusic.ChannelItem channel : feed.channels) {
+            assertTrue("duplicate channel tab: " + channel.title,
+                    seen.add(channel.channelId + "|" + channel.params));
+        }
 
         for (Track track : feed.videos) {
             assertNotNull("videoId", track.videoId);

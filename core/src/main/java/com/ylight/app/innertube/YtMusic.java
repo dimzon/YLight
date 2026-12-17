@@ -2854,6 +2854,11 @@ public final class YtMusic {
 
         GridTabList tabList = PathBinder.bind(response, GridTabList.class);
         if (tabList != null && tabList.getTabs() != null) {
+            // The TV grid sends some channels twice with byte-identical
+            // (browseId, params) - verified on a captured feed (7 of 558
+            // tabs). Without dedupe the same channel renders twice and
+            // the channel count over-reports.
+            java.util.Set<String> seenChannelTabs = new java.util.HashSet<String>();
             for (GridTab tab : tabList.getTabs()) {
                 if (tab == null) {
                     continue;
@@ -2862,9 +2867,12 @@ public final class YtMusic {
                 if (params == null || params.isEmpty()) {
                     continue; // the "All" tab has no channel params
                 }
+                String browseId = tab.getBrowseId() != null ? tab.getBrowseId() : "FEsubscriptions";
+                if (!seenChannelTabs.add(browseId + "|" + params)) {
+                    continue;
+                }
                 String title = tab.getTitle();
                 String thumb = firstThumbUrl(tab.getThumbnails());
-                String browseId = tab.getBrowseId() != null ? tab.getBrowseId() : "FEsubscriptions";
                 feed.channels.add(new ChannelItem(browseId, params, title, thumb));
             }
         }
