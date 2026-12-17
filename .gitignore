@@ -25,3 +25,7 @@ keystore/
 # Icon sources (large, generated) - see icons/ locally
 icons/
 icons.zip
+
+# JVM crash artifacts
+hs_err_pid*.log
+replay_pid*.log
