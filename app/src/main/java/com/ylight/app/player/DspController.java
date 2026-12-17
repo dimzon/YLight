@@ -80,6 +80,9 @@ public final class DspController {
     private volatile float[] cachedGains;
     private volatile float[] cachedImpulseResponse;
     private volatile float[][] cachedHrir;
+    /** URI the cached audio files were successfully loaded from. */
+    private volatile String loadedIrUri;
+    private volatile String loadedHrirUri;
     private volatile EqBand[] cachedParametric = NO_BANDS;
     private volatile int cachedEqMode = EQ_GRAPHIC;
     private volatile float headYawDeg;
@@ -136,6 +139,12 @@ public final class DspController {
     public EqBand[] parametricBands() {
         ensureLoaded();
         return cachedParametric.clone();
+    }
+
+    /** Number of stored parametric bands, without copying the array. */
+    public int parametricBandCount() {
+        ensureLoaded();
+        return cachedParametric.length;
     }
 
     /**
@@ -208,6 +217,38 @@ public final class DspController {
         cachedGains = gains.clone();
         prepareBanks();
         cachedSettings = settings;
+        // Persisting goes through the full key set and rewrites the whole
+        // prefs file; slider drags publish at up to 10 Hz, so the disk write
+        // is debounced: one write half a second after the last change.
+        schedulePersist();
+        for (Listener listener : listeners) {
+            listener.onSettingsChanged();
+        }
+    }
+
+    private static final long PERSIST_DELAY_MS = 500;
+
+    private final android.os.Handler persistHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable persistRunnable = new Runnable() {
+        @Override
+        public void run() {
+            persistNow();
+        }
+    };
+
+    private void schedulePersist() {
+        persistHandler.removeCallbacks(persistRunnable);
+        persistHandler.postDelayed(persistRunnable, PERSIST_DELAY_MS);
+    }
+
+    /** Writes the current state to SharedPreferences; called on the main thread. */
+    private void persistNow() {
+        DspSettings settings = cachedSettings;
+        if (settings == null) {
+            return;
+        }
+        float[] gains = cachedGains;
         SharedPreferences.Editor editor = prefs.edit();
         editor.putBoolean(KEY_DIRECT, settings.direct);
         editor.putFloat(KEY_PREAMP, settings.preampDb);
@@ -250,9 +291,6 @@ public final class DspController {
             editor.putFloat(KEY_PARAM_Q + i, parametric[i].q);
         }
         editor.apply();
-        for (Listener listener : listeners) {
-            listener.onSettingsChanged();
-        }
     }
 
     private void ensureLoaded() {
@@ -344,12 +382,24 @@ public final class DspController {
         loadImpulseResponse(prefs.getString(KEY_CONVOLVER_PATH, null));
     }
 
-    /** Loads and caches an impulse response from a content/file URI. */
+    /**
+     * Loads and caches an impulse response from a content/file URI. A source
+     * that is already loaded (the service restores on startup, the DSP page
+     * repeats the same restore) is not read again.
+     */
     public void loadImpulseResponse(String uriString) {
+        String uri = uriString == null || uriString.isEmpty() ? null : uriString;
+        if (uri == null) {
+            if (cachedImpulseResponse == null && loadedIrUri == null) {
+                return;
+            }
+        } else if (uri.equals(loadedIrUri) && cachedImpulseResponse != null) {
+            return;
+        }
+        loadedIrUri = uri;
         cachedImpulseResponse = null;
-        try (java.io.InputStream in = uriString == null || uriString.isEmpty()
-                ? null : context.getContentResolver()
-                .openInputStream(android.net.Uri.parse(uriString))) {
+        try (java.io.InputStream in = uri == null ? null : context.getContentResolver()
+                .openInputStream(android.net.Uri.parse(uri))) {
             if (in != null) {
                 cachedImpulseResponse = com.ylight.app.dsp.WavReader.read(in).samples;
             }
@@ -371,10 +421,18 @@ public final class DspController {
 
     /** Loads a two-channel HRIR WAV from a content/file URI. */
     public void loadHrirProfile(String uriString) {
+        String uri = uriString == null || uriString.isEmpty() ? null : uriString;
+        if (uri == null) {
+            if (cachedHrir == null && loadedHrirUri == null) {
+                return;
+            }
+        } else if (uri.equals(loadedHrirUri) && cachedHrir != null) {
+            return;
+        }
+        loadedHrirUri = uri;
         cachedHrir = null;
-        try (java.io.InputStream in = uriString == null || uriString.isEmpty()
-                ? null : context.getContentResolver()
-                .openInputStream(android.net.Uri.parse(uriString))) {
+        try (java.io.InputStream in = uri == null ? null : context.getContentResolver()
+                .openInputStream(android.net.Uri.parse(uri))) {
             if (in != null) {
                 com.ylight.app.dsp.WavReader.Wav wav =
                         com.ylight.app.dsp.WavReader.read(in);
@@ -424,42 +482,59 @@ public final class DspController {
      * Rebuilds the FFT banks only when their source changed. Runs on control
      * threads (UI, service start, player configure), never on the audio
      * callback; the audio thread only reads the volatile references.
+     *
+     * <p>The kernels are built outside the lock: {@link #publish} calls this
+     * from the UI thread on every slider tick, and building must not block
+     * it behind a background IR load.
      */
-    private synchronized void prepareBanks() {
-        int channels = audioChannels;
-        if (channels > 0) {
-            float[] ir = cachedImpulseResponse;
-            if (ir != preparedIrSource || channels != preparedChannels) {
-                preparedIrSource = ir;
-                preparedChannels = channels;
-                if (ir != null && ir.length > 0) {
-                    PartitionedConvolver.Kernel kernel = PartitionedConvolver.kernel(
-                            com.ylight.app.dsp.DspChain.CONVOLVER_BLOCK, ir);
-                    PartitionedConvolver[] bank = new PartitionedConvolver[channels];
-                    for (int c = 0; c < channels; c++) {
-                        bank[c] = new PartitionedConvolver(kernel);
-                    }
-                    preparedConvolvers = bank;
-                } else {
-                    preparedConvolvers = null;
-                }
+    private void prepareBanks() {
+        float[] ir;
+        int channels;
+        float[][] hrir;
+        boolean buildIr;
+        boolean buildHrir;
+        synchronized (this) {
+            ir = cachedImpulseResponse;
+            channels = audioChannels;
+            hrir = cachedHrir;
+            buildIr = channels > 0
+                    && (ir != preparedIrSource || channels != preparedChannels);
+            buildHrir = hrir != preparedHrirSource;
+        }
+
+        PartitionedConvolver[] irBank = null;
+        if (buildIr && ir != null && ir.length > 0) {
+            PartitionedConvolver.Kernel kernel = PartitionedConvolver.kernel(
+                    com.ylight.app.dsp.DspChain.CONVOLVER_BLOCK, ir);
+            irBank = new PartitionedConvolver[channels];
+            for (int c = 0; c < channels; c++) {
+                irBank[c] = new PartitionedConvolver(kernel);
             }
         }
-        float[][] hrir = cachedHrir;
-        if (hrir != preparedHrirSource) {
-            preparedHrirSource = hrir;
-            if (hrir != null && hrir.length >= 2) {
-                PartitionedConvolver.Kernel left = PartitionedConvolver.kernel(
-                        com.ylight.app.dsp.BinauralRenderer.HRIR_BLOCK, hrir[0]);
-                PartitionedConvolver.Kernel right = PartitionedConvolver.kernel(
-                        com.ylight.app.dsp.BinauralRenderer.HRIR_BLOCK, hrir[1]);
-                preparedHrir = new PartitionedConvolver[]{
-                        new PartitionedConvolver(left),
-                        new PartitionedConvolver(right),
-                        new PartitionedConvolver(right),
-                        new PartitionedConvolver(left)};
-            } else {
-                preparedHrir = null;
+        PartitionedConvolver[] hrirBank = null;
+        if (buildHrir && hrir != null && hrir.length >= 2) {
+            PartitionedConvolver.Kernel left = PartitionedConvolver.kernel(
+                    com.ylight.app.dsp.BinauralRenderer.HRIR_BLOCK, hrir[0]);
+            PartitionedConvolver.Kernel right = PartitionedConvolver.kernel(
+                    com.ylight.app.dsp.BinauralRenderer.HRIR_BLOCK, hrir[1]);
+            hrirBank = new PartitionedConvolver[]{
+                    new PartitionedConvolver(left),
+                    new PartitionedConvolver(right),
+                    new PartitionedConvolver(right),
+                    new PartitionedConvolver(left)};
+        }
+
+        synchronized (this) {
+            // The source may have changed while we were building; a newer
+            // prepareBanks() call owns the swap then.
+            if (buildIr && ir == cachedImpulseResponse && channels == audioChannels) {
+                preparedIrSource = ir;
+                preparedChannels = channels;
+                preparedConvolvers = irBank;
+            }
+            if (buildHrir && hrir == cachedHrir) {
+                preparedHrirSource = hrir;
+                preparedHrir = hrirBank;
             }
         }
     }

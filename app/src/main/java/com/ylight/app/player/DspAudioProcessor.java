@@ -239,11 +239,15 @@ public final class DspAudioProcessor implements AudioProcessor {
         if (scratch.length < samples) {
             scratch = new float[samples];
         }
-        if (shortScratch.length < samples) {
-            shortScratch = new short[samples];
-        }
-        if (intScratch.length < samples) {
-            intScratch = new int[samples];
+        // Grow only the integer scratch the active encoding actually uses.
+        if (format.encoding == C.ENCODING_PCM_16BIT) {
+            if (shortScratch.length < samples) {
+                shortScratch = new short[samples];
+            }
+        } else if (format.encoding == C.ENCODING_PCM_32BIT) {
+            if (intScratch.length < samples) {
+                intScratch = new int[samples];
+            }
         }
     }
 

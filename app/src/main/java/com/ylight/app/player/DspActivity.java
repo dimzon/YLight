@@ -129,12 +129,15 @@ public final class DspActivity extends Activity implements DspPageHost {
         DspSettings current = dsp.settings();
         DspSettings.Builder builder = new DspSettings.Builder()
                 .direct(directSwitch.isChecked());
-        eqSection.writeTo(builder, current);
+        // One gains read per publish: it feeds both the EQ bands and the
+        // stored graphic sliders.
+        float[] gains = eqSection.gains();
+        eqSection.writeTo(builder, current, gains);
         spatialSection.writeTo(builder, current);
         dynamicsSection.writeTo(builder, current);
         outputSection.writeTo(builder, current);
         DspSettings settings = builder.build();
-        dsp.publish(settings, eqSection.gains());
+        dsp.publish(settings, gains);
         updateSummary(settings);
     }
 

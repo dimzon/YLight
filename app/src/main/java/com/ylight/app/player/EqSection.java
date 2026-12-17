@@ -170,9 +170,14 @@ final class EqSection extends DspSection {
 
     @Override
     void writeTo(DspSettings.Builder builder, DspSettings current) {
+        writeTo(builder, current, gains());
+    }
+
+    /** Same, with the gains read once by the caller. */
+    void writeTo(DspSettings.Builder builder, DspSettings current, float[] gains) {
         builder.preampDb(DspUi.progressToDb(preamp.getProgress()))
                 .autoHeadroom(autoHeadroomSwitch.isChecked())
-                .eqBands(host.dsp().activeEqBands(gains()));
+                .eqBands(host.dsp().activeEqBands(gains));
     }
 
     float[] gains() {
@@ -238,7 +243,7 @@ final class EqSection extends DspSection {
     }
 
     private void updateParametricButton() {
-        int count = host.dsp().parametricBands().length;
+        int count = host.dsp().parametricBandCount();
         parametricEdit.setText(count == 0
                 ? activity.getString(R.string.dsp_parametric_edit_empty)
                 : activity.getString(R.string.dsp_parametric_edit, count));

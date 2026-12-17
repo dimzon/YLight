@@ -127,6 +127,8 @@ public final class Resampler {
         int outIndex = outOffset;
         long base = basePos;
         int frac = phase;
+        // Hot loop walks the ring with one int cursor shared by all channels;
+        // long arithmetic and the warm-up branch cost ~11% here.
         while (producedNow < maxOut) {
             long needed = base + 1;
             while (pushed < needed && consumed < inFrames) {
@@ -144,16 +146,30 @@ public final class Resampler {
             }
             float[] coeff = phases[frac];
             // y[n] = sum_t x[base - t] * h[frac + t*up]
-            for (int c = 0; c < channels; c++) {
-                double sum = 0;
-                for (int t = 0; t < taps; t++) {
-                    long index = base - t;
-                    if (index < 0) {
-                        continue;
+            int w = (int) (base & mask);
+            if (base + 1 < taps) {
+                // Warm-up: part of the prototype history is still empty.
+                for (int c = 0; c < channels; c++) {
+                    double sum = 0;
+                    for (int t = 0; t < taps; t++) {
+                        if (base - t >= 0) {
+                            sum += history[((w - t) & mask) * channels + c] * coeff[t];
+                        }
                     }
-                    sum += history[((int) (index & mask)) * channels + c] * coeff[t];
+                    out[outIndex + c] = (float) sum;
                 }
-                out[outIndex + c] = (float) sum;
+            } else {
+                for (int c = 0; c < channels; c++) {
+                    double sum = 0;
+                    int r = w;
+                    for (int t = 0; t < taps; t++) {
+                        sum += history[r * channels + c] * coeff[t];
+                        if (--r < 0) {
+                            r = ringSize - 1;
+                        }
+                    }
+                    out[outIndex + c] = (float) sum;
+                }
             }
             outIndex += channels;
             producedNow++;
