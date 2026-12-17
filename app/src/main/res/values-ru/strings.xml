@@ -355,6 +355,7 @@
     <string name="dsp_convolver_none">Импульсная характеристика не загружена</string>
     <string name="dsp_convolver_current">ИХ: %1$s</string>
     <string name="dsp_resampler">Качественный ресемплер (48 кГц)</string>
+    <string name="dsp_resampler_restart">Применится после перезапуска воспроизведения</string>
     <string name="dsp_hrir">HRIR-профиль</string>
     <string name="dsp_hrir_load">Загрузить HRIR-профиль…</string>
     <string name="dsp_hrir_none">HRIR-профиль не загружен</string>

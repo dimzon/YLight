@@ -390,6 +390,7 @@
     <string name="dsp_convolver_none">No impulse response</string>
     <string name="dsp_convolver_current">IR: %1$s</string>
     <string name="dsp_resampler">HQ resampler (48 kHz)</string>
+    <string name="dsp_resampler_restart">Applies after playback restarts</string>
     <string name="dsp_hrir">HRIR profile</string>
     <string name="dsp_hrir_load">Load HRIR profile…</string>
     <string name="dsp_hrir_none">No HRIR profile</string>

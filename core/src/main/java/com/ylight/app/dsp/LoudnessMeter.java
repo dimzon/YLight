@@ -12,6 +12,8 @@ public final class LoudnessMeter {
 
     private static final double ABSOLUTE_GATE_LUFS = -70.0;
     private static final double RELATIVE_GATE_LU = -10.0;
+    /** ~2 hours at 10 gating blocks per second; bounds memory for long use. */
+    private static final int MAX_ENERGY_BLOCKS = 72_000;
 
     private int sampleRate = -1;
     private int channels = -1;
@@ -25,6 +27,7 @@ public final class LoudnessMeter {
 
     private double[] energies = new double[1024];
     private int energyCount;
+    private boolean truncated;
     private double lastMomentary = Double.NaN;
 
     public void configure(int sampleRateHz, int channelCount) {
@@ -54,6 +57,7 @@ public final class LoudnessMeter {
         ringPos = 0;
         chunkCount = 0;
         energyCount = 0;
+        truncated = false;
         lastMomentary = Double.NaN;
         for (int i = 0; i < chunkRing.length; i++) {
             chunkRing[i] = 0;
@@ -99,6 +103,10 @@ public final class LoudnessMeter {
     }
 
     private void addEnergy(double energy) {
+        if (energyCount >= MAX_ENERGY_BLOCKS) {
+            truncated = true;
+            return;
+        }
         if (energyCount == energies.length) {
             double[] grown = new double[energies.length * 2];
             System.arraycopy(energies, 0, grown, 0, energies.length);
@@ -143,6 +151,11 @@ public final class LoudnessMeter {
 
     public int blockCount() {
         return energyCount;
+    }
+
+    /** True when the block cap was hit and later audio was ignored. */
+    public boolean truncated() {
+        return truncated;
     }
 
     // ------------------------------------------------------------ K-weighting

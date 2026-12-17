@@ -1,8 +1,8 @@
 package com.ylight.app.dsp;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.Charset;
 
 /**
  * Minimal RIFF/WAVE reader for impulse responses: PCM 8/16/24/32-bit and
@@ -12,6 +12,7 @@ import java.io.InputStream;
 public final class WavReader {
 
     private static final int MAX_SAMPLES = 1 << 21;
+    private static final Charset LATIN1 = Charset.forName("ISO-8859-1");
 
     private WavReader() {
     }
@@ -33,22 +34,32 @@ public final class WavReader {
     }
 
     public static Wav read(InputStream in) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        // One growable buffer: no ByteArrayOutputStream + toByteArray() copy.
+        long limit = MAX_SAMPLES * 8L + 4096;
+        byte[] data = new byte[64 * 1024];
+        int size = 0;
         byte[] chunk = new byte[8192];
         int read;
-        long total = 0;
         while ((read = in.read(chunk)) > 0) {
-            out.write(chunk, 0, read);
-            total += read;
-            if (total > (MAX_SAMPLES * 8L + 4096)) {
+            if (size + (long) read > limit) {
                 throw new IOException("wav too large");
             }
+            if (size + read > data.length) {
+                data = java.util.Arrays.copyOf(data, (int) Math.min(limit,
+                        Math.max(data.length * 2L, size + (long) read)));
+            }
+            System.arraycopy(chunk, 0, data, size, read);
+            size += read;
         }
-        return read(out.toByteArray());
+        return read(data, size);
     }
 
     static Wav read(byte[] data) throws IOException {
-        if (data.length < 12
+        return read(data, data.length);
+    }
+
+    static Wav read(byte[] data, int length) throws IOException {
+        if (length < 12
                 || !"RIFF".equals(tag(data, 0))
                 || !"WAVE".equals(tag(data, 8))) {
             throw new IOException("not a RIFF/WAVE file");
@@ -60,12 +71,12 @@ public final class WavReader {
         int bits = -1;
         int dataOffset = -1;
         int dataLength = -1;
-        while (pos + 8 <= data.length) {
+        while (pos + 8 <= length) {
             String id = tag(data, pos);
             int size = le32(data, pos + 4);
             int payload = pos + 8;
-            if (size < 0 || payload + (long) size > data.length) {
-                size = data.length - payload;
+            if (size < 0 || payload + (long) size > length) {
+                size = length - payload;
             }
             if ("fmt ".equals(id)) {
                 format = le16(data, payload);
@@ -92,7 +103,9 @@ public final class WavReader {
             throw new IOException("bad bits " + bits);
         }
         int frames = dataLength / (bytesPerSample * channels);
-        frames = Math.min(frames, MAX_SAMPLES);
+        if (frames > MAX_SAMPLES) {
+            throw new IOException("wav too long: " + frames + " frames");
+        }
         float[] mono = new float[frames];
         float[][] perChannel = new float[channels][frames];
         for (int n = 0; n < frames; n++) {
@@ -144,7 +157,7 @@ public final class WavReader {
     }
 
     private static String tag(byte[] data, int offset) {
-        return new String(data, offset, 4, java.nio.charset.Charset.forName("ISO-8859-1"));
+        return new String(data, offset, 4, LATIN1);
     }
 
     private static int le16(byte[] data, int offset) {

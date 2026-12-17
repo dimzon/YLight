@@ -330,6 +330,15 @@ public final class DspChain {
         float step = gainStep;
         float target = targetGain;
         int i = offset;
+        if (g == target) {
+            // Steady state: no per-frame branch.
+            for (int n = 0; n < frames; n++) {
+                for (int c = 0; c < channels; c++) {
+                    buf[i++] *= g;
+                }
+            }
+            return;
+        }
         for (int n = 0; n < frames; n++) {
             // One ramp step per frame, not per interleaved sample.
             if (g != target) {

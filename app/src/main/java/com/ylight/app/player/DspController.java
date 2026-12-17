@@ -90,11 +90,20 @@ public final class DspController {
      */
     public static void updateReplayGain(Context context, float gainDb, float peak) {
         DspSettings current = settings(context);
+        if (current.replayGainDb == gainDb && current.replayGainPeak == peak) {
+            return;
+        }
         DspSettings next = current.toBuilder()
                 .replayGainDb(gainDb)
                 .replayGainPeak(peak)
                 .build();
-        publish(context, next, gains(context));
+        if (current.replayGainEnabled) {
+            publish(context, next, cachedGains);
+        } else {
+            // Not applied anyway: keep the snapshot fresh for a later enable
+            // without writing SharedPreferences on every track transition.
+            cachedSettings = next;
+        }
     }
 
     /** Stores and publishes a new snapshot. Cheap enough for slider moves. */

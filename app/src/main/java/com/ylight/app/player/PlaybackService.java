@@ -249,8 +249,15 @@ public final class PlaybackService extends MediaSessionService {
         }
         // Load DSP prefs here, not on the playback thread.
         DspController.settings(this);
-        DspController.restoreImpulseResponse(this);
-        DspController.restoreHrirProfile(this);
+        // IR/HRIR files are read in the background; the audio thread only
+        // swaps the prepared banks when they arrive.
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                DspController.restoreImpulseResponse(PlaybackService.this);
+                DspController.restoreHrirProfile(PlaybackService.this);
+            }
+        });
         // Resolution can take a minute (TV session and player script): the
         // service must be foreground from the start or Android stops it.
         ensureForeground();

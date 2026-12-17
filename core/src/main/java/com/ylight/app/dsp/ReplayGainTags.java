@@ -21,7 +21,6 @@ public final class ReplayGainTags {
     private static final byte[] OPUS_MAGIC = {'O', 'p', 'u', 's', 'T', 'a', 'g', 's'};
     private static final long MAX_MOOV_BYTES = 16L * 1024 * 1024;
     private static final long MAX_OPUS_SCAN = 8L * 1024 * 1024;
-    private static final int OPUS_READ_BYTES = 1024 * 1024;
 
     private ReplayGainTags() {
     }
@@ -194,11 +193,8 @@ public final class ReplayGainTags {
             int magic = indexOf(chunk, available, OPUS_MAGIC);
             if (magic >= 0) {
                 long absolute = pos - carry + magic;
-                raf.seek(absolute);
-                int want = (int) Math.min(OPUS_READ_BYTES, raf.length() - absolute);
-                byte[] header = new byte[want];
-                raf.readFully(header);
-                return parseOpusTags(header);
+                raf.seek(absolute + OPUS_MAGIC.length);
+                return parseOpus(raf);
             }
             carry = Math.min(OPUS_MAGIC.length - 1, available);
             System.arraycopy(chunk, available - carry, chunk, 0, carry);
@@ -221,10 +217,7 @@ public final class ReplayGainTags {
         pos += vendorLength;
         int count = le32(data, pos);
         pos += 4;
-        float trackGain = Float.NaN;
-        float trackPeak = Float.NaN;
-        float albumGain = Float.NaN;
-        float albumPeak = Float.NaN;
+        Gains gains = new Gains();
         for (int i = 0; i < count; i++) {
             if (pos + 4 > data.length) {
                 break;
@@ -234,11 +227,56 @@ public final class ReplayGainTags {
             if (len < 0 || pos + len > data.length) {
                 break;
             }
-            String comment = new String(data, pos, len, UTF8);
+            gains.accept(new String(data, pos, len, UTF8));
             pos += len;
+        }
+        return gains.toTags();
+    }
+
+    /** Streaming OpusTags parser: no megabyte-sized read per track. */
+    private static Tags parseOpus(RandomAccessFile raf) throws IOException {
+        long length = raf.length();
+        int vendorLength = readLe32(raf);
+        if (vendorLength < 0 || raf.getFilePointer() + vendorLength + 4 > length) {
+            return Tags.NONE;
+        }
+        raf.skipBytes(vendorLength);
+        int count = readLe32(raf);
+        Gains gains = new Gains();
+        for (int i = 0; i < count; i++) {
+            int len = readLe32(raf);
+            if (len < 0 || raf.getFilePointer() + len > length) {
+                break;
+            }
+            byte[] comment = new byte[len];
+            raf.readFully(comment);
+            gains.accept(new String(comment, UTF8));
+        }
+        return gains.toTags();
+    }
+
+    private static int readLe32(RandomAccessFile raf) throws IOException {
+        int b0 = raf.read();
+        int b1 = raf.read();
+        int b2 = raf.read();
+        int b3 = raf.read();
+        if ((b0 | b1 | b2 | b3) < 0) {
+            throw new IOException("unexpected end of tags");
+        }
+        return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+    }
+
+    /** Accumulates ReplayGain/R128 values from comment strings. */
+    private static final class Gains {
+        private float trackGain = Float.NaN;
+        private float trackPeak = Float.NaN;
+        private float albumGain = Float.NaN;
+        private float albumPeak = Float.NaN;
+
+        void accept(String comment) {
             int eq = comment.indexOf('=');
             if (eq <= 0) {
-                continue;
+                return;
             }
             String key = comment.substring(0, eq).toUpperCase(java.util.Locale.US);
             String value = comment.substring(eq + 1);
@@ -254,7 +292,10 @@ public final class ReplayGainTags {
                 albumPeak = parsePeak(value);
             }
         }
-        return choose(trackGain, trackPeak, albumGain, albumPeak);
+
+        Tags toTags() {
+            return choose(trackGain, trackPeak, albumGain, albumPeak);
+        }
     }
 
     // ------------------------------------------------------------- helpers

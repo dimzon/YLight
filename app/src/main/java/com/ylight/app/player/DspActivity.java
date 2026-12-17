@@ -124,6 +124,9 @@ public final class DspActivity extends Activity {
     private static final long PUBLISH_INTERVAL_MS = 100;
     private final android.os.Handler publishHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
+    // IR/HRIR loading touches the disk; keep it off the main thread.
+    private final java.util.concurrent.ExecutorService ioExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private long lastPublishMs;
     private final Runnable deferredPublish = new Runnable() {
         @Override
@@ -147,14 +150,13 @@ public final class DspActivity extends Activity {
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_dsp);
-        DspController.restoreImpulseResponse(this);
-        DspController.restoreHrirProfile(this);
 
         headTrackingAvailable = new HeadTracker(this).available();
         bindViews();
         configureRanges();
         installListeners();
         loadFromStore();
+        restoreAudioFilesAsync();
         if (!headTrackingAvailable) {
             headTrackingSwitch.setText(R.string.dsp_head_tracking_no_sensor);
         }
@@ -279,6 +281,11 @@ public final class DspActivity extends Activity {
                     public void onCheckedChanged(CompoundButton button, boolean checked) {
                         if (binding) {
                             return;
+                        }
+                        if (button == resamplerSwitch && PlaybackService.isPlaying()) {
+                            android.widget.Toast.makeText(DspActivity.this,
+                                    R.string.dsp_resampler_restart,
+                                    android.widget.Toast.LENGTH_SHORT).show();
                         }
                         updateEnabledState();
                         publish();
@@ -493,15 +500,59 @@ public final class DspActivity extends Activity {
         }
         if (requestCode == REQUEST_IMPULSE_RESPONSE) {
             convolverPath = uri.toString();
-            DspController.loadImpulseResponse(this, convolverPath);
-            updateIrLabel();
-            publish();
+            loadAudioFileAsync(convolverPath, true);
         } else if (requestCode == REQUEST_HRIR_PROFILE) {
             hrirPath = uri.toString();
-            DspController.loadHrirProfile(this, hrirPath);
-            updateHrirLabel();
-            publish();
+            loadAudioFileAsync(hrirPath, false);
         }
+    }
+
+    private void restoreAudioFilesAsync() {
+        ioExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                DspController.restoreImpulseResponse(getApplicationContext());
+                DspController.restoreHrirProfile(getApplicationContext());
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        updateIrLabel();
+                        updateHrirLabel();
+                    }
+                });
+            }
+        });
+    }
+
+    private void loadAudioFileAsync(final String uri, final boolean impulseResponse) {
+        ioExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                if (impulseResponse) {
+                    DspController.loadImpulseResponse(getApplicationContext(), uri);
+                } else {
+                    DspController.loadHrirProfile(getApplicationContext(), uri);
+                }
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (impulseResponse) {
+                            updateIrLabel();
+                        } else {
+                            updateHrirLabel();
+                        }
+                        publish();
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        ioExecutor.shutdownNow();
+        publishHandler.removeCallbacks(deferredPublish);
+        super.onDestroy();
     }
 
     private void updateHrirLabel() {

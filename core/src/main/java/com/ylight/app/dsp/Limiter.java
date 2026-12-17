@@ -73,7 +73,9 @@ public final class Limiter {
             return;
         }
         lookaheadMs = clamped;
-        if (sampleRate > 0) {
+        if (sampleRate > 0 && !enabled) {
+            // While running, apply on the next reset()/flush instead: clearing
+            // the delay line mid-playback clicks.
             lookahead = Math.min(maxLookahead,
                     Math.max(0, Math.round(lookaheadMs * 0.001f * sampleRate)));
             reset();
@@ -110,6 +112,11 @@ public final class Limiter {
     }
 
     public void reset() {
+        if (sampleRate > 0) {
+            // Pick up a look-ahead change that was deferred while running.
+            lookahead = Math.min(maxLookahead,
+                    Math.max(0, Math.round(lookaheadMs * 0.001f * sampleRate)));
+        }
         pos = 0;
         qHead = 0;
         qSize = 0;

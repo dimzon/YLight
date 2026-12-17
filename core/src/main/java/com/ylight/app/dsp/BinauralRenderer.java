@@ -65,12 +65,16 @@ public final class BinauralRenderer {
         lastYaw = Float.NaN;
         lastAzimuth = Float.NaN;
         reset();
+        updatePaths();
     }
 
     public void set(boolean on, float mixValue, float azimuthDegrees) {
         enabled = on;
         mix = Math.max(0f, Math.min(1f, mixValue));
         speakerAzimuthDeg = Math.max(0f, Math.min(90f, azimuthDegrees));
+        if (sampleRate > 0) {
+            updatePaths();
+        }
     }
 
     public void setHrirMode(boolean on) {
@@ -117,6 +121,9 @@ public final class BinauralRenderer {
 
     public void setHeadYawDeg(float yawDegrees) {
         headYawDeg = Math.max(-80f, Math.min(80f, yawDegrees));
+        if (sampleRate > 0) {
+            updatePaths();
+        }
     }
 
     public boolean isActive() {
@@ -128,8 +135,8 @@ public final class BinauralRenderer {
         return isActive() && isHrirMode() ? HRIR_BLOCK : 0;
     }
 
+    /** Longest current path delay; pure accessor (paths update on set). */
     public int delayFrames() {
-        updatePaths();
         return Math.max(dLL, Math.max(dLR, Math.max(dRL, dRR)));
     }
 
