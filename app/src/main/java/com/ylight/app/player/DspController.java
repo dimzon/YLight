@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.ylight.app.dsp.DspSettings;
+import com.ylight.app.dsp.EqBand;
 import com.ylight.app.dsp.GraphicEq;
 import com.ylight.app.dsp.PartitionedConvolver;
 
@@ -46,6 +47,15 @@ public final class DspController {
     private static final String KEY_REPLAY_GAIN = "replay_gain";
     private static final String KEY_RG_DB = "replay_gain_db";
     private static final String KEY_RG_PEAK = "replay_gain_peak";
+    private static final String KEY_PARAM_ENABLED = "parametric_enabled";
+    private static final String KEY_PARAM_COUNT = "parametric_count";
+    private static final String KEY_PARAM_TYPE = "parametric_type_";
+    private static final String KEY_PARAM_FREQ = "parametric_freq_";
+    private static final String KEY_PARAM_GAIN = "parametric_gain_";
+    private static final String KEY_PARAM_Q = "parametric_q_";
+
+    /** Matches the hard cap of the core EQ cascade. */
+    public static final int MAX_PARAM_BANDS = 16;
 
     public static final float DEFAULT_CEILING_DB = -0.5f;
     public static final float DEFAULT_RELEASE_MS = 150f;
@@ -60,6 +70,8 @@ public final class DspController {
     private static volatile float[] cachedGains;
     private static volatile float[] cachedImpulseResponse;
     private static volatile float[][] cachedHrir;
+    private static volatile EqBand[] cachedParametric = new EqBand[0];
+    private static volatile boolean cachedParametricEnabled;
     private static volatile float headYawDeg;
 
     // Heavy FFT banks are built on control threads and only swapped on the
@@ -82,6 +94,42 @@ public final class DspController {
     public static float[] gains(Context context) {
         ensureLoaded(context);
         return cachedGains.clone();
+    }
+
+    public static boolean parametricEnabled(Context context) {
+        ensureLoaded(context);
+        return cachedParametricEnabled;
+    }
+
+    public static EqBand[] parametricBands(Context context) {
+        ensureLoaded(context);
+        return cachedParametric.clone();
+    }
+
+    /** Bands the chain should use: parametric when enabled, else graphic. */
+    public static EqBand[] activeEqBands(Context context, float[] graphicGains) {
+        ensureLoaded(context);
+        if (cachedParametricEnabled && cachedParametric.length > 0) {
+            return cachedParametric;
+        }
+        return GraphicEq.toBands(graphicGains);
+    }
+
+    /** Stores the parametric bands and switches the EQ mode. */
+    public static void setParametric(Context context, EqBand[] bands, boolean enabled) {
+        ensureLoaded(context);
+        cachedParametric = bands.clone();
+        cachedParametricEnabled = enabled;
+        DspSettings next = cachedSettings.toBuilder()
+                .eqBands(activeEqBands(context, cachedGains))
+                .build();
+        publish(context, next, cachedGains);
+    }
+
+    /** Sets the preamp (AutoEq import carries its own preamp). */
+    public static void setPreamp(Context context, float preampDb) {
+        ensureLoaded(context);
+        publish(context, cachedSettings.toBuilder().preampDb(preampDb).build(), cachedGains);
     }
 
     /**
@@ -143,6 +191,15 @@ public final class DspController {
         editor.putBoolean(KEY_REPLAY_GAIN, settings.replayGainEnabled);
         editor.putFloat(KEY_RG_DB, settings.replayGainDb);
         editor.putFloat(KEY_RG_PEAK, settings.replayGainPeak);
+        EqBand[] parametric = cachedParametric;
+        editor.putBoolean(KEY_PARAM_ENABLED, cachedParametricEnabled);
+        editor.putInt(KEY_PARAM_COUNT, parametric.length);
+        for (int i = 0; i < parametric.length; i++) {
+            editor.putString(KEY_PARAM_TYPE + i, parametric[i].type.name());
+            editor.putFloat(KEY_PARAM_FREQ + i, parametric[i].freqHz);
+            editor.putFloat(KEY_PARAM_GAIN + i, parametric[i].gainDb);
+            editor.putFloat(KEY_PARAM_Q + i, parametric[i].q);
+        }
         editor.apply();
     }
 
@@ -159,6 +216,17 @@ public final class DspController {
             for (int i = 0; i < gains.length; i++) {
                 gains[i] = p.getFloat(KEY_BAND + i, 0f);
             }
+            int paramCount = Math.max(0,
+                    Math.min(MAX_PARAM_BANDS, p.getInt(KEY_PARAM_COUNT, 0)));
+            EqBand[] parametric = new EqBand[paramCount];
+            for (int i = 0; i < paramCount; i++) {
+                parametric[i] = new EqBand(
+                        parseType(p.getString(KEY_PARAM_TYPE + i, "PEAK")),
+                        p.getFloat(KEY_PARAM_FREQ + i, 1000f),
+                        p.getFloat(KEY_PARAM_GAIN + i, 0f),
+                        p.getFloat(KEY_PARAM_Q + i, 1f));
+            }
+            boolean parametricEnabled = p.getBoolean(KEY_PARAM_ENABLED, false);
             DspSettings settings = new DspSettings.Builder()
                     .direct(p.getBoolean(KEY_DIRECT, true))
                     .preampDb(p.getFloat(KEY_PREAMP, 0f))
@@ -167,7 +235,8 @@ public final class DspController {
                     .limiterCeilingDb(p.getFloat(KEY_CEILING, DEFAULT_CEILING_DB))
                     .limiterReleaseMs(p.getFloat(KEY_RELEASE, DEFAULT_RELEASE_MS))
                     .limiterLookaheadMs(p.getFloat(KEY_LOOKAHEAD, DEFAULT_LOOKAHEAD_MS))
-                    .eqBands(GraphicEq.toBands(gains))
+                    .eqBands(parametricEnabled && paramCount > 0
+                            ? parametric : GraphicEq.toBands(gains))
                     .crossfeedEnabled(p.getBoolean(KEY_CROSSFEED, false))
                     .crossfeedMix(p.getFloat(KEY_CROSSFEED_MIX, DEFAULT_CROSSFEED_MIX))
                     .stereoWidth(p.getFloat(KEY_WIDTH, 1f))
@@ -193,7 +262,17 @@ public final class DspController {
                     .replayGainPeak(p.getFloat(KEY_RG_PEAK, 1f))
                     .build();
             cachedGains = gains;
+            cachedParametric = parametric;
+            cachedParametricEnabled = parametricEnabled;
             cachedSettings = settings;
+        }
+    }
+
+    private static EqBand.Type parseType(String name) {
+        try {
+            return EqBand.Type.valueOf(name);
+        } catch (RuntimeException e) {
+            return EqBand.Type.PEAK;
         }
     }
 

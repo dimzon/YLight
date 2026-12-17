@@ -105,6 +105,8 @@ public final class DspActivity extends Activity {
     private TextView compMakeupValue;
     private Switch ditherSwitch;
     private Switch replayGainSwitch;
+    private Switch parametricSwitch;
+    private Button parametricEdit;
     private Switch convolverSwitch;
     private Button convolverLoad;
     private TextView convolverName;
@@ -201,6 +203,8 @@ public final class DspActivity extends Activity {
         compMakeupValue = findViewById(R.id.dsp_comp_makeup_value);
         ditherSwitch = findViewById(R.id.dsp_dither);
         replayGainSwitch = findViewById(R.id.dsp_replay_gain);
+        parametricSwitch = findViewById(R.id.dsp_parametric);
+        parametricEdit = findViewById(R.id.dsp_parametric_edit);
         convolverSwitch = findViewById(R.id.dsp_convolver);
         convolverLoad = findViewById(R.id.dsp_convolver_load);
         convolverName = findViewById(R.id.dsp_convolver_name);
@@ -287,6 +291,14 @@ public final class DspActivity extends Activity {
                                     R.string.dsp_resampler_restart,
                                     android.widget.Toast.LENGTH_SHORT).show();
                         }
+                        if (button == parametricSwitch) {
+                            DspController.setParametric(DspActivity.this,
+                                    DspController.parametricBands(DspActivity.this),
+                                    checked);
+                            updateParametricButton();
+                            updateEnabledState();
+                            return;
+                        }
                         updateEnabledState();
                         publish();
                     }
@@ -308,6 +320,12 @@ public final class DspActivity extends Activity {
             @Override
             public void onClick(View v) {
                 openDocumentPicker(REQUEST_IMPULSE_RESPONSE);
+            }
+        });
+        parametricEdit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(DspActivity.this, ParametricEqActivity.class));
             }
         });
         hrirLoad.setOnClickListener(new View.OnClickListener() {
@@ -357,6 +375,8 @@ public final class DspActivity extends Activity {
         compMakeup.setProgress(Math.round(settings.compressorMakeupDb * 10f) + 120);
         ditherSwitch.setChecked(settings.ditherEnabled);
         replayGainSwitch.setChecked(settings.replayGainEnabled);
+        parametricSwitch.setChecked(DspController.parametricEnabled(this));
+        updateParametricButton();
         convolverSwitch.setChecked(settings.convolverEnabled);
         resamplerSwitch.setChecked(settings.resamplerEnabled);
         convolverPath = settings.convolverPath;
@@ -386,7 +406,7 @@ public final class DspActivity extends Activity {
                 .limiterCeilingDb(-ceiling.getProgress() / 10f)
                 .limiterReleaseMs(RELEASE_MIN_MS + release.getProgress())
                 .limiterLookaheadMs(lookahead.getProgress() / 2f)
-                .eqBands(GraphicEq.toBands(gains))
+                .eqBands(DspController.activeEqBands(this, gains))
                 .crossfeedEnabled(crossfeedSwitch.isChecked())
                 .crossfeedMix(crossfeedMix.getProgress() / 100f)
                 .crossfeedCutoffHz(current.crossfeedCutoffHz)
@@ -549,6 +569,26 @@ public final class DspActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        // The parametric editor changes the mode behind our back.
+        if (parametricSwitch != null) {
+            binding = true;
+            parametricSwitch.setChecked(DspController.parametricEnabled(this));
+            binding = false;
+            updateParametricButton();
+            updateEnabledState();
+        }
+    }
+
+    private void updateParametricButton() {
+        int count = DspController.parametricBands(this).length;
+        parametricEdit.setText(count == 0
+                ? getString(R.string.dsp_parametric_edit_empty)
+                : getString(R.string.dsp_parametric_edit, count));
+    }
+
+    @Override
     protected void onDestroy() {
         ioExecutor.shutdownNow();
         publishHandler.removeCallbacks(deferredPublish);
@@ -601,10 +641,13 @@ public final class DspActivity extends Activity {
 
     private void updateEnabledState() {
         boolean master = !directSwitch.isChecked();
+        boolean graphic = master && !parametricSwitch.isChecked();
         for (int i = 0; i < BANDS; i++) {
-            setEnabled(bands[i], master);
-            setEnabled(bandValues[i], master);
+            setEnabled(bands[i], graphic);
+            setEnabled(bandValues[i], graphic);
         }
+        setEnabled(parametricSwitch, master);
+        setEnabled(parametricEdit, master);
         setEnabled(preamp, master);
         setEnabled(preampValue, master);
         setEnabled(autoHeadroomSwitch, master);
@@ -616,7 +659,7 @@ public final class DspActivity extends Activity {
         setEnabled(releaseValue, limiter);
         setEnabled(lookahead, limiter);
         setEnabled(lookaheadValue, limiter);
-        setEnabled(presetButton, master);
+        setEnabled(presetButton, graphic);
 
         setEnabled(crossfeedSwitch, master);
         boolean crossfeed = master && crossfeedSwitch.isChecked();

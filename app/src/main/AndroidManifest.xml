@@ -71,6 +71,12 @@
             android:label="@string/dsp_title" />
 
         <activity
+            android:name=".player.ParametricEqActivity"
+            android:exported="false"
+            android:configChanges="keyboardHidden|uiMode"
+            android:label="@string/parametric_title" />
+
+        <activity
             android:name=".player.VisualizerActivity"
             android:exported="false"
             android:label="@string/player_visualizer"

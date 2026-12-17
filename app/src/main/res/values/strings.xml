@@ -398,4 +398,31 @@
     <string name="dsp_hrir_failed">HRIR: %1$s (failed to load)</string>
     <string name="dsp_head_tracking">Head tracking</string>
     <string name="dsp_head_tracking_no_sensor">Head tracking (no orientation sensor)</string>
+
+    <!-- Parametric EQ -->
+    <string name="parametric_title">Parametric EQ</string>
+    <string name="parametric_enabled">Use parametric EQ</string>
+    <string name="parametric_summary">Bands: %1$d of %2$d. Tap a band to edit, long-press to delete.</string>
+    <string name="parametric_add">Add</string>
+    <string name="parametric_autoeq">Import AutoEq</string>
+    <string name="parametric_reset">Reset</string>
+    <string name="parametric_edit">Edit band</string>
+    <string name="parametric_freq">Frequency, Hz</string>
+    <string name="parametric_gain">Gain, dB</string>
+    <string name="parametric_q">Q factor</string>
+    <string name="parametric_invalid">Check values: 10–20000 Hz, −24…+24 dB, Q 0.1–10</string>
+    <string name="parametric_max">Band limit reached</string>
+    <string name="parametric_truncated">Profile truncated to %1$d bands</string>
+    <string name="parametric_import_failed">Could not read the profile</string>
+    <string name="parametric_delete">Delete this band?</string>
+    <string name="param_type_peak">Peak</string>
+    <string name="param_type_low_shelf">Low shelf</string>
+    <string name="param_type_high_shelf">High shelf</string>
+    <string name="param_type_high_pass">High-pass</string>
+    <string name="param_type_low_pass">Low-pass</string>
+    <string name="param_type_band_pass">Band-pass</string>
+    <string name="param_type_notch">Notch</string>
+    <string name="dsp_parametric">Parametric EQ</string>
+    <string name="dsp_parametric_edit">Configure parametric EQ (%1$d)</string>
+    <string name="dsp_parametric_edit_empty">Configure parametric EQ</string>
 </resources>

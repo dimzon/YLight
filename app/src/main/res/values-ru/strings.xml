@@ -363,4 +363,31 @@
     <string name="dsp_hrir_failed">HRIR: %1$s (не загружен)</string>
     <string name="dsp_head_tracking">Отслеживание головы</string>
     <string name="dsp_head_tracking_no_sensor">Отслеживание головы (нет датчика ориентации)</string>
+
+    <!-- Parametric EQ -->
+    <string name="parametric_title">Параметрический EQ</string>
+    <string name="parametric_enabled">Использовать параметрический EQ</string>
+    <string name="parametric_summary">Полос: %1$d из %2$d. Нажмите для редактирования, удерживайте для удаления.</string>
+    <string name="parametric_add">Добавить</string>
+    <string name="parametric_autoeq">Импорт AutoEq</string>
+    <string name="parametric_reset">Сброс</string>
+    <string name="parametric_edit">Изменить полосу</string>
+    <string name="parametric_freq">Частота, Гц</string>
+    <string name="parametric_gain">Усиление, дБ</string>
+    <string name="parametric_q">Добротность Q</string>
+    <string name="parametric_invalid">Проверьте значения: 10–20000 Гц, −24…+24 дБ, Q 0.1–10</string>
+    <string name="parametric_max">Достигнут лимит полос</string>
+    <string name="parametric_truncated">Профиль обрезан до %1$d полос</string>
+    <string name="parametric_import_failed">Не удалось прочитать профиль</string>
+    <string name="parametric_delete">Удалить полосу?</string>
+    <string name="param_type_peak">Пик</string>
+    <string name="param_type_low_shelf">Низкая полка</string>
+    <string name="param_type_high_shelf">Высокая полка</string>
+    <string name="param_type_high_pass">ФВЧ</string>
+    <string name="param_type_low_pass">ФНЧ</string>
+    <string name="param_type_band_pass">Полосовой</string>
+    <string name="param_type_notch">Режектор</string>
+    <string name="dsp_parametric">Параметрический EQ</string>
+    <string name="dsp_parametric_edit">Настроить параметрический EQ (%1$d)</string>
+    <string name="dsp_parametric_edit_empty">Настроить параметрический EQ</string>
 </resources>

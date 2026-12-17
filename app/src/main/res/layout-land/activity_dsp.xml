@@ -515,6 +515,21 @@
                         android:layout_height="wrap_content" />
                 </LinearLayout>
             </LinearLayout>
+
+            <Switch
+                android:id="@+id/dsp_parametric"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/dsp_parametric"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/dsp_parametric_edit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/dsp_parametric_edit_empty" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
