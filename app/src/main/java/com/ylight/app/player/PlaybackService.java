@@ -125,6 +125,30 @@ public final class PlaybackService extends MediaSessionService {
     private ExoPlayer player;
     private DspAudioProcessor dspProcessor;
     private HeadTracker headTracker;
+    /** Starts/stops the head sensor from the current DSP settings. */
+    private final Runnable updateHeadTracking = new Runnable() {
+        @Override
+        public void run() {
+            if (headTracker == null || player == null) {
+                return;
+            }
+            com.ylight.app.dsp.DspSettings dsp =
+                    DspController.settings(PlaybackService.this);
+            boolean track = dsp.binauralEnabled && dsp.headTrackingEnabled
+                    && !dsp.isDirect() && player.isPlaying();
+            if (track) {
+                headTracker.start();
+            } else {
+                headTracker.stop();
+            }
+        }
+    };
+    private final DspController.Listener dspListener = new DspController.Listener() {
+        @Override
+        public void onSettingsChanged() {
+            main.post(updateHeadTracking);
+        }
+    };
     /** Debug-only yaw injection: adb broadcast on sensor-less devices. */
     private final android.content.BroadcastReceiver debugHeadYawReceiver =
             new android.content.BroadcastReceiver() {
@@ -192,17 +216,7 @@ public final class PlaybackService extends MediaSessionService {
                     }
                 }
             }
-            if (headTracker != null && player != null) {
-                com.ylight.app.dsp.DspSettings dsp =
-                        DspController.settings(PlaybackService.this);
-                boolean track = dsp.binauralEnabled && dsp.headTrackingEnabled
-                        && !dsp.isDirect() && player.isPlaying();
-                if (track) {
-                    headTracker.start();
-                } else {
-                    headTracker.stop();
-                }
-            }
+            updateHeadTracking.run();
             main.postDelayed(this, 250);
         }
     };
@@ -235,6 +249,7 @@ public final class PlaybackService extends MediaSessionService {
         com.ylight.app.AppWiring.init(this);
         dspProcessor = new DspAudioProcessor(this);
         headTracker = new HeadTracker(this);
+        DspController.addListener(dspListener);
         if ((getApplicationInfo().flags
                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             android.content.IntentFilter filter = new android.content.IntentFilter(
@@ -433,6 +448,7 @@ public final class PlaybackService extends MediaSessionService {
             unregisterReceiver(debugHeadYawReceiver);
             debugHeadYawRegistered = false;
         }
+        DspController.removeListener(dspListener);
         if (headTracker != null) {
             headTracker.stop();
         }

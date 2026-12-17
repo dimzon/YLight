@@ -262,6 +262,13 @@ public final class DspActivity extends Activity {
                         publishHandler.removeCallbacks(deferredPublish);
                         lastPublishMs = android.os.SystemClock.uptimeMillis();
                         publish();
+                        if (seekBar == preamp
+                                && progressToDb(preamp.getProgress()) > 0f
+                                && !limiterSwitch.isChecked()) {
+                            android.widget.Toast.makeText(DspActivity.this,
+                                    R.string.dsp_preamp_clip_warning,
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                        }
                     }
                 };
         for (SeekBar band : bands) {
@@ -298,6 +305,19 @@ public final class DspActivity extends Activity {
                             updateParametricButton();
                             updateEnabledState();
                             return;
+                        }
+                        // Crossfeed and the binaural renderer stack
+                        // spatially; keep them mutually exclusive.
+                        if (checked && button == binauralSwitch
+                                && crossfeedSwitch.isChecked()) {
+                            binding = true;
+                            crossfeedSwitch.setChecked(false);
+                            binding = false;
+                        } else if (checked && button == crossfeedSwitch
+                                && binauralSwitch.isChecked()) {
+                            binding = true;
+                            binauralSwitch.setChecked(false);
+                            binding = false;
                         }
                         updateEnabledState();
                         publish();

@@ -365,6 +365,7 @@
     <string name="dsp_head_tracking_no_sensor">Отслеживание головы (нет датчика ориентации)</string>
 
     <!-- Parametric EQ -->
+    <string name="dsp_preamp_clip_warning">Положительный preamp без лимитера может клиппировать</string>
     <string name="parametric_title">Параметрический EQ</string>
     <string name="parametric_enabled">Использовать параметрический EQ</string>
     <string name="parametric_summary">Полос: %1$d из %2$d. Нажмите для редактирования, удерживайте для удаления.</string>

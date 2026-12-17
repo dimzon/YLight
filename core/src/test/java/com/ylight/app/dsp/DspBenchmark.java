@@ -63,6 +63,31 @@ public final class DspBenchmark {
         run("parametric6", new DspSettings.Builder()
                 .eqBands(parametric)
                 .build(), source, 20);
+
+        runConvolver(source);
+    }
+
+    /** Cost of the partitioned convolver with a 4096-tap kernel. */
+    private static void runConvolver(float[] source) {
+        float[] ir = new float[4096];
+        for (int i = 0; i < ir.length; i++) {
+            ir[i] = (float) (Math.exp(-i / 400.0) * Math.sin(i * 0.01));
+        }
+        PartitionedConvolver convolver = new PartitionedConvolver(128, ir);
+        float[] work = new float[source.length];
+        for (int i = 0; i < 3; i++) {
+            System.arraycopy(source, 0, work, 0, work.length);
+            convolver.process(work, 0, SR);
+        }
+        long[] times = new long[10];
+        for (int r = 0; r < times.length; r++) {
+            System.arraycopy(source, 0, work, 0, work.length);
+            long t0 = System.nanoTime();
+            convolver.process(work, 0, SR);
+            times[r] = System.nanoTime() - t0;
+        }
+        Arrays.sort(times);
+        report("convolver4k", times[times.length / 2]);
     }
 
     private static void run(String name, DspSettings settings, float[] source, int reps) {
@@ -84,8 +109,11 @@ public final class DspBenchmark {
             times[r] = System.nanoTime() - t0;
         }
         Arrays.sort(times);
-        long median = times[reps / 2];
-        double ms = median / 1e6;
+        report(name, times[reps / 2]);
+    }
+
+    private static void report(String name, long nanos) {
+        double ms = nanos / 1e6;
         double xrt = 1000.0 / ms;
         System.out.printf("%-14s %9.3f ms/s  %8.1fxRT  ~%6.2f%% of one core%n",
                 name, ms, xrt, 100.0 / xrt);

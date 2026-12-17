@@ -220,6 +220,18 @@ public final class DspChainTest {
     }
 
     @Test
+    public void extraEqBandsAreDroppedAndReported() {
+        DspChain chain = configured();
+        int requested = EqProcessor.MAX_BANDS + 4;
+        EqBand[] bands = new EqBand[requested];
+        for (int i = 0; i < requested; i++) {
+            bands[i] = new EqBand(EqBand.Type.PEAK, 100f + i * 100f, 1f, 1f);
+        }
+        chain.setSettings(new DspSettings.Builder().eqBands(bands).build());
+        assertEquals(4, chain.droppedEqBands());
+    }
+
+    @Test
     public void ditherWithZeroLsbIsANoOp() {
         DspChain chain = configured();
         chain.setDitherLsb(0f);

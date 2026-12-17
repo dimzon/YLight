@@ -400,6 +400,7 @@
     <string name="dsp_head_tracking_no_sensor">Head tracking (no orientation sensor)</string>
 
     <!-- Parametric EQ -->
+    <string name="dsp_preamp_clip_warning">Positive preamp without the limiter can clip</string>
     <string name="parametric_title">Parametric EQ</string>
     <string name="parametric_enabled">Use parametric EQ</string>
     <string name="parametric_summary">Bands: %1$d of %2$d. Tap a band to edit, long-press to delete.</string>

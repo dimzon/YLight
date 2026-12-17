@@ -142,6 +142,11 @@ public final class DspChain {
         return active;
     }
 
+    /** Bands the EQ cascade had to drop in the last settings change. */
+    public int droppedEqBands() {
+        return eq.droppedBands();
+    }
+
     /** Latency introduced by the chain, in frames. */
     public int latencyFrames() {
         int latency = limiterActive ? limiter.latencyFrames() : 0;

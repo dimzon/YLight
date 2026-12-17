@@ -16,6 +16,7 @@ public final class EqProcessor {
     private final Biquad[][] stages = new Biquad[MAX_BANDS][];
     private int channels = -1;
     private int bandCount;
+    private int droppedBands;
 
     public void configure(int channelCount) {
         if (channelCount <= 0 || channelCount > 8) {
@@ -33,10 +34,16 @@ public final class EqProcessor {
             stages[s] = row;
         }
         bandCount = 0;
+        droppedBands = 0;
     }
 
     public int bandCount() {
         return bandCount;
+    }
+
+    /** Bands ignored by the last {@link #setBands} call because of the cap. */
+    public int droppedBands() {
+        return droppedBands;
     }
 
     /**
@@ -48,7 +55,9 @@ public final class EqProcessor {
         if (channels < 0) {
             throw new IllegalStateException("configure() first");
         }
-        int n = Math.min(bands == null ? 0 : bands.length, MAX_BANDS);
+        int requested = bands == null ? 0 : bands.length;
+        int n = Math.min(requested, MAX_BANDS);
+        droppedBands = requested - n;
         for (int s = 0; s < n; s++) {
             Biquad proto = stages[s][0];
             bands[s].applyTo(proto, sampleRate);

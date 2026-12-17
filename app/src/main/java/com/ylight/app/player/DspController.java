@@ -83,6 +83,22 @@ public final class DspController {
     private static float[][] preparedHrirSource;
     private static int preparedChannels;
 
+    /** Same-process observers (e.g. the playback service) of DSP changes. */
+    public interface Listener {
+        void onSettingsChanged();
+    }
+
+    private static final java.util.concurrent.CopyOnWriteArrayList<Listener> listeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void addListener(Listener listener) {
+        listeners.addIfAbsent(listener);
+    }
+
+    public static void removeListener(Listener listener) {
+        listeners.remove(listener);
+    }
+
     private DspController() {
     }
 
@@ -201,6 +217,9 @@ public final class DspController {
             editor.putFloat(KEY_PARAM_Q + i, parametric[i].q);
         }
         editor.apply();
+        for (Listener listener : listeners) {
+            listener.onSettingsChanged();
+        }
     }
 
     private static void ensureLoaded(Context context) {
