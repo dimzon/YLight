@@ -337,7 +337,7 @@ public final class TrackActions {
                     f.delete();
                 }
             }
-            RemuxMetadata metadata = new RemuxMetadata(title, author, null,
+            RemuxMetadata metadata = new RemuxMetadata(title, author, track.album,
                     CoverArt.fetch(videoId), false, videoId);
             File target = new File(dir, PublicDownloads.displayName(
                     author, title, videoId, format.extension));

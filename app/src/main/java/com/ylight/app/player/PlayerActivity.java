@@ -609,8 +609,11 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
 
         Track track = PlaybackService.currentTrack();
         if (track != null) {
-            title.setText(track.title != null ? track.title : track.videoId);
-            artist.setText(track.author != null ? track.author : "");
+            com.ylight.app.format.TrackFormat.Lines lines =
+                    com.ylight.app.ui.TrackFormats.lines(this,
+                            com.ylight.app.format.TrackFormat.Surface.PLAYER, track);
+            title.setText(lines.title);
+            artist.setText(lines.subtitle != null ? lines.subtitle : "");
             String artUrl = TrackAdapter.thumbUrlFor(track);
             if (artUrl != null ? !artUrl.equals(lastArtUrl) : lastArtUrl != null) {
                 lastArtUrl = artUrl;

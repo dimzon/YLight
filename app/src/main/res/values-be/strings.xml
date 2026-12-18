@@ -284,4 +284,14 @@
     <string name="pull_to_refresh">Пацягніце, каб абнавіць</string>
     <string name="release_to_refresh">Адпусціце, каб абнавіць</string>
     <string name="refreshing">Абнаўленне…</string>
+    <string name="settings_track_format">Фармат трэка</string>
+    <string name="settings_track_title_lines">Даўжыня назвы трэка</string>
+    <string name="track_format_title_artist">Назва / Выканаўца</string>
+    <string name="track_format_title_only">Толькі назва</string>
+    <string name="track_format_artist_title">Выканаўца - Назва</string>
+    <string name="track_format_title_artist_duration">Назва / Выканаўца · Працягласць</string>
+    <string name="track_format_title_album">Назва / Альбом</string>
+    <string name="track_title_lines_one">Адзін радок</string>
+    <string name="track_title_lines_two">Два радкі</string>
+    <string name="track_title_lines_marquee">Бягучы радок</string>
 </resources>

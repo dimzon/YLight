@@ -14,6 +14,7 @@ import java.util.List;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /** JVM tests for the pure-Java MP4/WebM remuxers (synthetic fixtures). */
@@ -209,6 +210,22 @@ public class RemuxerTest {
         }
     }
 
+    @Test
+    public void m4aRemuxSkipsBlankAlbum() throws Exception {
+        byte[] input = resource(M4A);
+        File in = temp(input);
+        File out = new File(in.getAbsolutePath() + ".out");
+
+        M4aRemuxer.remux(in, out, new RemuxMetadata(
+                "Test Title", "Test Artist", null, null, false, "dQw4w9WgXcQ"));
+
+        byte[] output = readFile(out);
+        BoxRef ilst = findPath(output, "moov", "udta", "meta", "ilst");
+        assertNotNull("ilst", ilst);
+        assertNull("no empty album atom",
+                itemPayload(output, ilst, "\u00A9alb"));
+    }
+
     private static byte[] payload(byte[] data, BoxRef box) {
         int header = readInt(data, box.offset) == 1 ? 16 : 8;
         byte[] payload = new byte[box.size - header];
@@ -270,7 +287,7 @@ public class RemuxerTest {
         File out = new File(in.getAbsolutePath() + ".out");
 
         WebmRemuxer.remux(in, out, new RemuxMetadata(
-                "Test Title", "Test Artist", null, COVER, false,
+                "Test Title", "Test Artist", "Test Album", COVER, false,
                 "dQw4w9WgXcQ"));
 
         byte[] output = readFile(out);
@@ -303,6 +320,9 @@ public class RemuxerTest {
         assertTrue("title value", indexOf(output,
                 "Test Title".getBytes(StandardCharsets.UTF_8)) >= 0);
         assertTrue("artist tag", indexOf(output, "ARTIST".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("album tag", indexOf(output, "ALBUM".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("album value", indexOf(output,
+                "Test Album".getBytes(StandardCharsets.UTF_8)) >= 0);
         assertTrue("cover attachment", indexOf(output, COVER) >= 0);
         assertTrue("cover mime", indexOf(output,
                 "image/jpeg".getBytes(StandardCharsets.US_ASCII)) >= 0);

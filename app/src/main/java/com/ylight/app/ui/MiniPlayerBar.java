@@ -12,6 +12,8 @@ import android.widget.TextView;
 
 import com.ylight.app.R;
 import com.ylight.app.Themes;
+import com.ylight.app.format.TrackFormat;
+import com.ylight.app.innertube.Track;
 import com.ylight.app.player.DspActivity;
 import com.ylight.app.player.PlaybackService;
 import com.ylight.app.player.PlayerActivity;
@@ -140,7 +142,12 @@ public final class MiniPlayerBar implements PlaybackService.Listener {
     }
 
     private void update() {
-        String title = PlaybackService.currentTitle();
+        // One line only: the mini-player shows the formatted title line
+        // (the format setting may already merge artist into it).
+        Track track = PlaybackService.currentTrack();
+        String title = track != null
+                ? TrackFormats.lines(activity, TrackFormat.Surface.MINI_PLAYER, track).title
+                : PlaybackService.currentTitle();
         if (title == null) {
             root.setVisibility(View.GONE);
             lastTitle = null;

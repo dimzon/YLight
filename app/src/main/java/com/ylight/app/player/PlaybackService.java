@@ -2173,10 +2173,13 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     private MediaItem toMediaItem(Track track, StreamInfo info) {
+        com.ylight.app.format.TrackFormat.Lines lines =
+                com.ylight.app.ui.TrackFormats.lines(this,
+                        com.ylight.app.format.TrackFormat.Surface.NOTIFICATION, track);
         MediaMetadata.Builder meta = new MediaMetadata.Builder()
-                .setTitle(track.title != null ? track.title : info.videoId);
-        if (track.author != null) {
-            meta.setArtist(track.author);
+                .setTitle(lines.title);
+        if (lines.subtitle != null) {
+            meta.setArtist(lines.subtitle);
         }
         String artUrl = com.ylight.app.ui.TrackAdapter.thumbUrlFor(track);
         if (artUrl != null) {

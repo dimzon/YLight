@@ -59,6 +59,8 @@ public final class SettingsTab implements LoginController.Listener,
     private final Button qualityWifi;
     private final Button qualityMobile;
     private final Button downloadFormat;
+    private final Button trackFormat;
+    private final Button trackTitleLines;
     private final Button filesAccess;
     private final Button orientationButton;
     private final Button audioFocusButton;
@@ -99,6 +101,8 @@ public final class SettingsTab implements LoginController.Listener,
         qualityWifi = view.findViewById(R.id.settings_quality_wifi);
         qualityMobile = view.findViewById(R.id.settings_quality_mobile);
         downloadFormat = view.findViewById(R.id.settings_download_format);
+        trackFormat = view.findViewById(R.id.settings_track_format);
+        trackTitleLines = view.findViewById(R.id.settings_track_title_lines);
         filesAccess = view.findViewById(R.id.settings_files_access);
         orientationButton = view.findViewById(R.id.settings_orientation);
         audioFocusButton = view.findViewById(R.id.settings_audio_focus);
@@ -280,6 +284,51 @@ public final class SettingsTab implements LoginController.Listener,
                                 updateDownloadFormatLabel();
                             }
                         })
+                        .show();
+            }
+        });
+        updateTrackFormatLabel();
+        trackFormat.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String[] labels = new String[TrackFormats.MODES.length];
+                for (int i = 0; i < labels.length; i++) {
+                    labels[i] = activity.getString(TrackFormats.modeLabel(i));
+                }
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.settings_track_format)
+                        .setSingleChoiceItems(labels, TrackFormats.mode(activity),
+                                new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface dialog, int which) {
+                                        TrackFormats.setMode(activity, which);
+                                        updateTrackFormatLabel();
+                                        dialog.dismiss();
+                                    }
+                                })
+                        .show();
+            }
+        });
+        updateTrackTitleLinesLabel();
+        trackTitleLines.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String[] labels = {
+                        activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_ONE)),
+                        activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_TWO)),
+                        activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_MARQUEE))
+                };
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.settings_track_title_lines)
+                        .setSingleChoiceItems(labels, TrackFormats.titleLines(activity),
+                                new DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(DialogInterface dialog, int which) {
+                                        TrackFormats.setTitleLines(activity, which);
+                                        updateTrackTitleLinesLabel();
+                                        dialog.dismiss();
+                                    }
+                                })
                         .show();
             }
         });
@@ -751,6 +800,18 @@ public final class SettingsTab implements LoginController.Listener,
         int label = format == 1 ? R.string.format_mka : R.string.format_m4a;
         downloadFormat.setText(activity.getString(R.string.settings_download_format)
                 + ": " + activity.getString(label));
+    }
+
+    private void updateTrackFormatLabel() {
+        trackFormat.setText(activity.getString(R.string.settings_track_format)
+                + ": " + activity.getString(
+                TrackFormats.modeLabel(TrackFormats.mode(activity))));
+    }
+
+    private void updateTrackTitleLinesLabel() {
+        trackTitleLines.setText(activity.getString(R.string.settings_track_title_lines)
+                + ": " + activity.getString(
+                TrackFormats.linesLabel(TrackFormats.titleLines(activity))));
     }
 
     private void updateNetworkLabel() {

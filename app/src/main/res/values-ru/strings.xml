@@ -405,4 +405,14 @@
     <string name="pull_to_refresh">Потяните для обновления</string>
     <string name="release_to_refresh">Отпустите для обновления</string>
     <string name="refreshing">Обновление…</string>
+    <string name="settings_track_format">Формат трека</string>
+    <string name="settings_track_title_lines">Длина названия трека</string>
+    <string name="track_format_title_artist">Название / Исполнитель</string>
+    <string name="track_format_title_only">Только название</string>
+    <string name="track_format_artist_title">Исполнитель - Название</string>
+    <string name="track_format_title_artist_duration">Название / Исполнитель · Длительность</string>
+    <string name="track_format_title_album">Название / Альбом</string>
+    <string name="track_title_lines_one">Одна строка</string>
+    <string name="track_title_lines_two">Две строки</string>
+    <string name="track_title_lines_marquee">Бегущая строка</string>
 </resources>

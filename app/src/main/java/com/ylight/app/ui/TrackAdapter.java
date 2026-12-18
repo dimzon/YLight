@@ -2,6 +2,7 @@ package com.ylight.app.ui;
 
 import android.app.Activity;
 import android.graphics.Typeface;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -15,6 +16,7 @@ import com.ylight.app.Fonts;
 import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
+import com.ylight.app.format.TrackFormat;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.cache.CacheProvider;
 import com.ylight.app.cache.CacheStore;
@@ -199,10 +201,37 @@ public final class TrackAdapter extends BaseAdapter {
         Track track = tracks.get(position);
         // Library section headers ride through this adapter with an empty id.
         boolean header = track.videoId == null || track.videoId.isEmpty();
-        holder.title.setText(track.title != null ? track.title : track.videoId);
         holder.title.setTextSize(header ? 14 : 16);
-        holder.subtitle.setText(!header && track.author != null ? track.author : "");
-        holder.subtitle.setVisibility(header ? View.GONE : View.VISIBLE);
+        if (header) {
+            holder.title.setText(track.title != null ? track.title : track.videoId);
+            holder.title.setMaxLines(1);
+            holder.title.setEllipsize(TextUtils.TruncateAt.END);
+            holder.title.setSelected(false);
+            holder.subtitle.setText("");
+            holder.subtitle.setVisibility(View.GONE);
+        } else {
+            TrackFormat.Spec spec =
+                    TrackFormats.specFor(activity, TrackFormat.Surface.LIST);
+            TrackFormat.Lines lines = TrackFormat.format(track, spec);
+            holder.title.setText(lines.title);
+            if (spec.marquee) {
+                // Marquee needs a single horizontally scrolling line;
+                // maxLines(1) alone keeps the text static.
+                holder.title.setSingleLine(true);
+                holder.title.setHorizontallyScrolling(true);
+                holder.title.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+                holder.title.setMarqueeRepeatLimit(-1);
+                holder.title.setSelected(true);
+            } else {
+                holder.title.setSelected(false);
+                holder.title.setSingleLine(false);
+                holder.title.setMaxLines(spec.titleLines);
+                holder.title.setHorizontallyScrolling(false);
+                holder.title.setEllipsize(TextUtils.TruncateAt.END);
+            }
+            holder.subtitle.setText(lines.subtitle != null ? lines.subtitle : "");
+            holder.subtitle.setVisibility(View.VISIBLE);
+        }
         boolean hasDuration = !header && track.durationText != null
                 && !track.durationText.isEmpty();
         holder.duration.setVisibility(hasDuration ? View.VISIBLE : View.GONE);

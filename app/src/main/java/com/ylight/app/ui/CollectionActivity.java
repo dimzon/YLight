@@ -639,12 +639,28 @@ public final class CollectionActivity extends Activity {
                             subtitleView.setText(activityError(error));
                             return;
                         }
-                        tracks = result;
+                        tracks = withAlbumContext(result, browseId);
                         render();
                     }
                 });
             }
         });
+    }
+
+    /**
+     * The album page is the album: its own title is the album tag/context for
+     * every track on it. A placeholder title (the raw browse id from a shared
+     * link) is not an album name and is skipped.
+     */
+    private List<Track> withAlbumContext(List<Track> source, String browseId) {
+        if (title == null || title.isEmpty() || title.equals(browseId)) {
+            return source;
+        }
+        List<Track> tagged = new ArrayList<Track>(source.size());
+        for (Track track : source) {
+            tagged.add(track.withAlbum(title));
+        }
+        return tagged;
     }
 
     private void loadServerPlaylist(final String browseId, final String params) {

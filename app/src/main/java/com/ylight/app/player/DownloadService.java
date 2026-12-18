@@ -36,6 +36,7 @@ public final class DownloadService extends Service {
     private static final String EXTRA_VIDEO_ID = "videoId";
     private static final String EXTRA_TITLE = "title";
     private static final String EXTRA_AUTHOR = "author";
+    private static final String EXTRA_ALBUM = "album";
     private static final String EXTRA_THUMB = "thumb";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -46,6 +47,7 @@ public final class DownloadService extends Service {
         intent.putExtra(EXTRA_VIDEO_ID, track.videoId);
         intent.putExtra(EXTRA_TITLE, track.title);
         intent.putExtra(EXTRA_AUTHOR, track.author);
+        intent.putExtra(EXTRA_ALBUM, track.album);
         intent.putExtra(EXTRA_THUMB, track.thumbnailUrl);
         context.startForegroundService(intent);
     }
@@ -55,6 +57,7 @@ public final class DownloadService extends Service {
         final String videoId = intent != null ? intent.getStringExtra(EXTRA_VIDEO_ID) : null;
         final String title = intent != null ? intent.getStringExtra(EXTRA_TITLE) : null;
         final String author = intent != null ? intent.getStringExtra(EXTRA_AUTHOR) : null;
+        final String album = intent != null ? intent.getStringExtra(EXTRA_ALBUM) : null;
         final String thumb = intent != null ? intent.getStringExtra(EXTRA_THUMB) : null;
         if (videoId == null || videoId.isEmpty()) {
             stopSelf();
@@ -70,7 +73,7 @@ public final class DownloadService extends Service {
             @Override
             public void run() {
                 try {
-                    download(videoId, title, author, thumb);
+                    download(videoId, title, author, album, thumb);
                     notifyDone(title);
                 } catch (Exception e) {
                     android.util.Log.w(TAG, "download failed " + videoId + ": " + e);
@@ -88,8 +91,8 @@ public final class DownloadService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void download(String videoId, String title, String author, String thumb)
-            throws IOException {
+    private void download(String videoId, String title, String author, String album,
+                          String thumb) throws IOException {
         AppWiring.init(this);
         StreamInfo info = YtMusic.resolveDownload(videoId);
         boolean hasDirect = info != null && info.url != null && !info.url.isEmpty();
@@ -128,7 +131,7 @@ public final class DownloadService extends Service {
         RemuxMetadata metadata = null;
         if (format.remux) {
             metadata = new RemuxMetadata(
-                    title, author, null, CoverArt.fetch(videoId), false, videoId);
+                    title, author, album, CoverArt.fetch(videoId), false, videoId);
         }
         File tagged = TaggedCopy.remux(part,
                 new File(dir, videoId + "." + extension + ".tagged"),
