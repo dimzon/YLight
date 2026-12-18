@@ -42,6 +42,9 @@
     <string name="lyrics_source">Текст: LRCLIB</string>
     <string name="share_link">Ссылка</string>
     <string name="share_file">Файл (%1$s)</string>
+    <string name="share_file_plain">Файл</string>
+    <string name="share_no_file">Файл не загружен</string>
+    <string name="share_preparing">Подготовка файла…</string>
     <string name="share_failed">Не удалось поделиться</string>
     <string name="action_previous">Предыдущий</string>
     <string name="action_play_pause">Играть или пауза</string>

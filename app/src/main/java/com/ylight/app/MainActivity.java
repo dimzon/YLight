@@ -20,6 +20,7 @@ import android.widget.TextView;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.player.PlaybackService;
+import com.ylight.app.ui.CollectionActivity;
 import com.ylight.app.ui.MiniPlayerBar;
 import com.ylight.app.ui.SearchTab;
 import com.ylight.app.ui.TabBar;
@@ -136,6 +137,9 @@ public class MainActivity extends Activity {
             selectTab(initialTab);
         }
         pendingVideoId = extractVideoId(getIntent());
+        if (pendingVideoId == null) {
+            openSharedPlaylist(extractPlaylistId(getIntent()));
+        }
     }
 
     @Override
@@ -147,6 +151,9 @@ public class MainActivity extends Activity {
             selectTab(tab);
         }
         pendingVideoId = extractVideoId(intent);
+        if (pendingVideoId == null) {
+            openSharedPlaylist(extractPlaylistId(intent));
+        }
         startService(new Intent(this, PlaybackService.class));
         playPending();
     }
@@ -159,6 +166,33 @@ public class MainActivity extends Activity {
             return DeepLinks.videoId(intent.getStringExtra(Intent.EXTRA_TEXT));
         }
         return DeepLinks.videoId(intent.getDataString());
+    }
+
+    private static String extractPlaylistId(Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        String text = Intent.ACTION_SEND.equals(intent.getAction())
+                ? intent.getStringExtra(Intent.EXTRA_TEXT) : intent.getDataString();
+        return DeepLinks.playlistId(text);
+    }
+
+    /**
+     * Opens a shared {@code /playlist?list=} link: MPRE... as an album,
+     * anything else as a read-only YouTube playlist (VL browse prefix).
+     */
+    private void openSharedPlaylist(String listId) {
+        if (listId == null) {
+            return;
+        }
+        Intent target;
+        if (listId.startsWith("MPRE")) {
+            target = CollectionActivity.albumIntent(this, listId, listId, -1);
+        } else {
+            target = CollectionActivity.serverPlaylistIntent(this,
+                    "VL" + listId, null, listId, -1);
+        }
+        startActivity(target);
     }
 
     /** Plays a shared/deeplinked video once the playback service is up. */

@@ -42,6 +42,9 @@
     <string name="lyrics_source">Lyrics via LRCLIB</string>
     <string name="share_link">Link</string>
     <string name="share_file">File (%1$s)</string>
+    <string name="share_file_plain">File</string>
+    <string name="share_no_file">File not downloaded</string>
+    <string name="share_preparing">Preparing file…</string>
     <string name="share_failed">Could not share</string>
     <string name="action_previous">Previous</string>
     <string name="action_play_pause">Play or pause</string>

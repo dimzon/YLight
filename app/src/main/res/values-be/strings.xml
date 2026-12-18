@@ -161,6 +161,9 @@
     <string name="lyrics_source">Тэкст: LRCLIB</string>
     <string name="share_link">Спасылка</string>
     <string name="share_file">Файл (%1$s)</string>
+    <string name="share_file_plain">Файл</string>
+    <string name="share_no_file">Файл не спампаваны</string>
+    <string name="share_preparing">Падрыхтоўка файла…</string>
     <string name="share_failed">Не ўдалося падзяліцца</string>
     <string name="queue_actions">Элемент чаргі</string>
     <string name="queue_play">Гуляць зараз</string>

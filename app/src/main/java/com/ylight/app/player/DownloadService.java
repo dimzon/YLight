@@ -11,7 +11,6 @@ import android.os.IBinder;
 import android.util.Log;
 
 import com.ylight.app.AppWiring;
-import com.ylight.app.innertube.InnerTube;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
@@ -25,9 +24,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-
-import okhttp3.Request;
-import okhttp3.Response;
 
 /**
  * Minimal foreground download service: fetches the original audio bytes
@@ -132,7 +128,7 @@ public final class DownloadService extends Service {
         File source = part;
         if (format.remux) {
             RemuxMetadata metadata = new RemuxMetadata(
-                    title, author, null, fetchCover(videoId), false, videoId);
+                    title, author, null, CoverArt.fetch(videoId), false, videoId);
             if (!metadata.isEmpty()) {
                 File tagged = new File(dir, videoId + "." + extension + ".tagged");
                 try {
@@ -234,34 +230,6 @@ public final class DownloadService extends Service {
     }
 
     /** JPEG cover for tag embedding; null when unavailable or not a JPEG. */
-    private byte[] fetchCover(String videoId) {
-        Request request = new Request.Builder()
-                .url("https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg")
-                .build();
-        try {
-            Response response = InnerTube.plainClient().newCall(request).execute();
-            try {
-                if (!response.isSuccessful() || response.body() == null) {
-                    return null;
-                }
-                if (response.body().contentLength() > 512 * 1024) {
-                    return null;
-                }
-                byte[] data = response.body().bytes();
-                if (data.length < 2 || (data[0] & 0xFF) != 0xFF
-                        || (data[1] & 0xFF) != 0xD8) {
-                    return null;
-                }
-                return data;
-            } finally {
-                response.close();
-            }
-        } catch (Exception e) {
-            android.util.Log.w(TAG, "cover fetch failed: " + e);
-            return null;
-        }
-    }
-
     private void updateProgress(String title, long written, long total) {
         if (total <= 0) {
             return;

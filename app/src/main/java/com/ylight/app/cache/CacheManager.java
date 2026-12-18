@@ -195,6 +195,20 @@ public final class CacheManager {
                 .startsWith(downloads.getAbsolutePath());
     }
 
+    /** Entry whose cache file is present and non-empty, or null. */
+    public static CacheEntry cachedEntry(String videoId) {
+        CacheStore store = CacheProvider.get();
+        if (store == null || videoId == null) {
+            return null;
+        }
+        CacheEntry entry = store.findEntry(videoId);
+        if (entry == null || entry.filePath == null) {
+            return null;
+        }
+        File file = new File(entry.filePath);
+        return file.exists() && file.length() > 0 ? entry : null;
+    }
+
     /** Called by the service after a successful download. */
     public static void onEntryAdded(CacheEntry entry) {
         CacheStore store = CacheProvider.get();

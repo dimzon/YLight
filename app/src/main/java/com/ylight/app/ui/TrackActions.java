@@ -13,7 +13,13 @@ import com.ylight.app.cache.CacheManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.LibraryActions;
+import com.ylight.app.player.CoverArt;
 import com.ylight.app.player.DownloadService;
+import com.ylight.app.player.PublicDownloads;
+import com.ylight.app.remux.DownloadFormat;
+import com.ylight.app.remux.M4aRemuxer;
+import com.ylight.app.remux.RemuxMetadata;
+import com.ylight.app.remux.WebmRemuxer;
 
 import androidx.core.content.FileProvider;
 
@@ -234,39 +240,136 @@ public final class TrackActions {
         });
     }
 
-    /** Share the YouTube link, or the downloaded M4A/MKA file when present. */
+    /** Share submenu, everywhere the track menu opens: link or downloaded file. */
     private static void share(final Activity activity, final Track track) {
         com.ylight.app.library.LibraryRepository repository = AppWiring.library();
         com.ylight.app.library.LibraryRepository.Item item = repository != null
                 ? repository.findById(track.videoId) : null;
-        final File file = item != null && item.filePath != null
+        File file = item != null && item.filePath != null
                 ? new File(item.filePath) : null;
+        String mime = item != null ? item.mimeType : null;
+        boolean fromCache = false;
         if (file == null || !file.exists() || file.length() == 0) {
-            shareLink(activity, track);
-            return;
+            // A fully cached track is shared through a tagged copy: cache
+            // files are raw streams without metadata.
+            com.ylight.app.cache.CacheEntry cached = CacheManager.cachedEntry(
+                    track.videoId);
+            if (cached != null) {
+                file = new File(cached.filePath);
+                mime = cached.mimeType;
+                fromCache = true;
+            }
         }
-        String name = file.getName();
-        int dot = name.lastIndexOf('.');
-        String extension = dot >= 0 ? name.substring(dot + 1).toUpperCase() : "FILE";
+        final File shared = file;
+        final String sharedMime = mime;
+        final boolean cachedFile = fromCache;
+        final boolean hasFile = shared != null && shared.exists() && shared.length() > 0;
+        String extension = "FILE";
+        if (hasFile) {
+            String name = shared.getName();
+            int dot = name.lastIndexOf('.');
+            extension = dot >= 0 ? name.substring(dot + 1).toUpperCase() : "FILE";
+        }
         String[] items = {
                 activity.getString(R.string.share_link),
-                activity.getString(R.string.share_file, extension)
+                hasFile ? activity.getString(R.string.share_file, extension)
+                        : activity.getString(R.string.share_file_plain)
         };
         new AlertDialog.Builder(activity)
-                .setTitle(track.title != null ? track.title : track.videoId)
+                .setTitle(R.string.action_share)
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (which == 0) {
                             shareLink(activity, track);
+                        } else if (cachedFile) {
+                            shareTaggedCopy(activity, track, shared, sharedMime);
                         } else {
-                            shareFile(activity, track, file, item != null
-                                    ? item.mimeType : null);
+                            shareFile(activity, track, shared, sharedMime);
                         }
                     }
                 })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();
+    }
+
+    /**
+     * Cache files are raw streams without metadata: remux a tagged copy
+     * (title/artist/cover, friendly file name) into cache/share and send it.
+     */
+    private static void shareTaggedCopy(final Activity activity, final Track track,
+                                        final File source, final String mime) {
+        Toast.makeText(activity, R.string.share_preparing, Toast.LENGTH_SHORT).show();
+        IO.execute(new Runnable() {
+            @Override
+            public void run() {
+                final File copy = buildTaggedCopy(activity, track, source, mime);
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (copy == null) {
+                            Toast.makeText(activity, R.string.share_failed,
+                                    Toast.LENGTH_SHORT).show();
+                        } else {
+                            shareFile(activity, track, copy, mime);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    /** Remuxes the cache stream with tags into cache/share; null on failure. */
+    private static File buildTaggedCopy(Activity activity, Track track,
+                                        File source, String mime) {
+        try {
+            String title = track.title;
+            String author = track.author;
+            String videoId = track.videoId;
+            DownloadFormat format = DownloadFormat.of(mime);
+            File dir = new File(activity.getCacheDir(), "share");
+            if (!dir.exists() && !dir.mkdirs()) {
+                return null;
+            }
+            // Earlier shares are stale: keep exactly one staged file.
+            File[] stale = dir.listFiles();
+            if (stale != null) {
+                for (File f : stale) {
+                    f.delete();
+                }
+            }
+            RemuxMetadata metadata = new RemuxMetadata(title, author, null,
+                    CoverArt.fetch(videoId), false, videoId);
+            File target = new File(dir, PublicDownloads.displayName(
+                    author, title, videoId, format.extension));
+            boolean tagged = false;
+            if (!metadata.isEmpty()) {
+                try {
+                    if (format.webm) {
+                        WebmRemuxer.remux(source, target, metadata);
+                    } else {
+                        M4aRemuxer.remux(source, target, metadata);
+                    }
+                    tagged = target.length() > 0;
+                } catch (Exception e) {
+                    target.delete();
+                }
+            }
+            if (!tagged) {
+                // Remux unavailable for this stream: send a plain copy.
+                try (java.io.InputStream in = new java.io.FileInputStream(source);
+                     java.io.OutputStream out = new java.io.FileOutputStream(target)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, read);
+                    }
+                }
+            }
+            return target;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static void shareLink(Activity activity, Track track) {
@@ -283,12 +386,21 @@ public final class TrackActions {
     }
 
     private static void shareFile(Activity activity, Track track, File file, String mime) {
+        if (file == null || !file.exists() || file.length() == 0) {
+            Toast.makeText(activity, R.string.share_no_file, Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (mime == null || mime.isEmpty()) {
             mime = file.getName().endsWith(".mka") ? "audio/x-matroska" : "audio/mp4";
         }
         try {
-            Uri uri = FileProvider.getUriForFile(activity,
-                    activity.getPackageName() + ".files", file);
+            // Public Music/Gramophone downloads are outside the FileProvider
+            // roots: share their MediaStore uri, internal copies via FileProvider.
+            Uri uri = PublicDownloads.uriForPath(activity, file.getPath());
+            if (uri == null) {
+                uri = FileProvider.getUriForFile(activity,
+                        activity.getPackageName() + ".files", file);
+            }
             Intent send = new Intent(Intent.ACTION_SEND)
                     .setType(mime)
                     .putExtra(Intent.EXTRA_STREAM, uri)

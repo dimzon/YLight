@@ -2465,6 +2465,61 @@ public final class YtMusic {
         }
     }
 
+    /** Display name of a VL playlist/album page (TV browse, header title). */
+    public static String tvPlaylistTitle(String playlistId) throws IOException {
+        try {
+            JSONObject response = browse(InnerTubeClients.TVHTML5,
+                    "VL" + playlistId, null);
+            String title = playlistHeaderTitle(response, 0);
+            YLog.i(TAG, "tv playlist title " + playlistId + " -> " + title);
+            return title;
+        } catch (JSONException e) {
+            throw new IOException("TV playlist title parse failed", e);
+        }
+    }
+
+    /** First playlist header title in the page tree; layouts differ. */
+    static String playlistHeaderTitle(JSONObject node, int depth) {
+        if (node == null || depth > 16) {
+            return null;
+        }
+        JSONObject header = firstObject(node, "musicResponsiveHeaderRenderer",
+                "musicDetailHeaderRenderer", "musicPlaylistHeaderRenderer",
+                "playlistHeaderRenderer", "musicImmersiveHeaderRenderer");
+        if (header != null) {
+            String title = textOf(header.optJSONObject("title"));
+            if (title != null && !title.isEmpty()) {
+                return title;
+            }
+        }
+        JSONObject page = node.optJSONObject("pageHeaderRenderer");
+        if (page != null) {
+            String title = page.optString("pageTitle", null);
+            if (title != null && !title.isEmpty()) {
+                return title;
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                String title = playlistHeaderTitle((JSONObject) child, depth + 1);
+                if (title != null) {
+                    return title;
+                }
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    String title = playlistHeaderTitle(array.optJSONObject(i), depth + 1);
+                    if (title != null) {
+                        return title;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     private static void collectPlaylistVideos(JSONObject node, List<Track> tracks,
                                               java.util.Set<String> seen, int depth) {
         if (node == null || depth > 16) {

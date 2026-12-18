@@ -105,6 +105,7 @@ public final class CollectionActivity extends Activity {
     private TextView subtitleView;
     private android.widget.Button cacheAll;
     private android.widget.Button renameButton;
+    private android.widget.ImageView shareButton;
     private android.widget.Button playButton;
     private android.widget.Button shuffleButton;
     private android.widget.Button addButton;
@@ -174,6 +175,14 @@ public final class CollectionActivity extends Activity {
                 showRenameServerPlaylistDialog();
             }
         });
+        shareButton = findViewById(R.id.collection_share);
+        shareButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                shareCollection();
+            }
+        });
+        shareButton.setVisibility(canShareCollection() ? View.VISIBLE : View.GONE);
         cacheAll.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -594,6 +603,19 @@ public final class CollectionActivity extends Activity {
         io.execute(new Runnable() {
             @Override
             public void run() {
+                // Link entry passes the raw list id as the title placeholder;
+                // fetch the display name through the same browse endpoint.
+                String rawId = browseId.startsWith("VL")
+                        ? browseId.substring(2) : browseId;
+                final boolean needTitle = title == null || title.equals(rawId);
+                String fetchedTitle = null;
+                if (needTitle) {
+                    try {
+                        fetchedTitle = YtMusic.tvPlaylistTitle(rawId);
+                    } catch (Exception ignored) {
+                        // Keep the placeholder header.
+                    }
+                }
                 List<Track> loaded = null;
                 Exception failure = null;
                 try {
@@ -614,9 +636,14 @@ public final class CollectionActivity extends Activity {
                 }
                 final List<Track> result = loaded;
                 final Exception error = failure;
+                final String resolvedTitle = fetchedTitle;
                 main.post(new Runnable() {
                     @Override
                     public void run() {
+                        if (resolvedTitle != null && !resolvedTitle.isEmpty()) {
+                            title = resolvedTitle;
+                            titleView.setText(title);
+                        }
                         if (error != null || result == null) {
                             subtitleView.setText(activityError(error));
                             return;
@@ -787,6 +814,7 @@ public final class CollectionActivity extends Activity {
                 ? View.VISIBLE : View.GONE);
         renameButton.setVisibility(serverPlaylistId != null
                 && !serverPlaylistId.startsWith("VLLL") ? View.VISIBLE : View.GONE);
+        shareButton.setVisibility(canShareCollection() ? View.VISIBLE : View.GONE);
         if (tracks.isEmpty()) {
             subtitleView.setText(R.string.collection_empty);
             return;
@@ -796,6 +824,30 @@ public final class CollectionActivity extends Activity {
             subtitle += " · " + humanSize(totalBytes);
         }
         subtitleView.setText(subtitle);
+    }
+
+    /** Album / YouTube playlist modes have a canonical Music link to share. */
+    private boolean canShareCollection() {
+        return albumId != null
+                || (serverPlaylistId != null
+                && !serverPlaylistId.startsWith("VLLL"));
+    }
+
+    /** Sends the album / YouTube playlist link via the system share sheet. */
+    private void shareCollection() {
+        String listId = albumId != null ? albumId
+                : serverPlaylistId.startsWith("VL")
+                ? serverPlaylistId.substring(2) : serverPlaylistId;
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT,
+                        "https://music.youtube.com/playlist?list=" + listId);
+        try {
+            startActivity(Intent.createChooser(send, getString(R.string.action_share)));
+        } catch (RuntimeException e) {
+            android.widget.Toast.makeText(this,
+                    R.string.share_failed, android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static String humanSize(long bytes) {

@@ -161,6 +161,9 @@
     <string name="lyrics_source">Текст: LRCLIB</string>
     <string name="share_link">Посилання</string>
     <string name="share_file">Файл (%1$s)</string>
+    <string name="share_file_plain">Файл</string>
+    <string name="share_no_file">Файл не завантажено</string>
+    <string name="share_preparing">Підготовка файлу…</string>
     <string name="share_failed">Не вдалося поділитися</string>
     <string name="queue_actions">Елемент черги</string>
     <string name="queue_play">Грати зараз</string>
