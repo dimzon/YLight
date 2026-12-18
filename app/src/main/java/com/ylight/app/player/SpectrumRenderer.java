@@ -3845,9 +3845,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         mid /= 24f;
         high /= Math.max(1, BARS - 38);
         overall /= Math.max(1, BARS);
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
-        lastAuroraMs = nowMs;
+        float dt = dtSec();
         // Raw loudness from VU RMS dBFS drives the energy uniforms:
         // AGC-normalized band levels alone barely change with the
         // music, which made the aurora look unresponsive.
@@ -3897,7 +3895,23 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         endHalfShader(savedFbo);
     }
 
-    private long lastAuroraMs;
+    // One shared clock for the shader modes' dt: every dt-consuming draw
+    // reads and updates it. Per-mode timestamps went stale as soon as any
+    // other mode drew (Aurora's timestamp froze Orb / Helix / Warp / Bulb /
+    // Julia / Mandelbrot / Plasma / ColorTunnel at the 0.1 s clamp, ~6x
+    // speedup at 60 fps), and modes without their own writer ran on a
+    // fixed 0.016 s per frame regardless of the real frame rate.
+    private long lastDtMs;
+
+    /** Elapsed seconds since the previous dt-consuming frame, clamped. */
+    private float dtSec() {
+        long nowMs = System.nanoTime() / 1_000_000L;
+        float dt = lastDtMs == 0 ? 0.016f
+                : Math.min((nowMs - lastDtMs) / 1000f, 0.1f);
+        lastDtMs = nowMs;
+        return dt;
+    }
+
     private float auroraTimeSec;
 
     void drawOrb() {
@@ -3905,8 +3919,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
             return;
         }
         long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float bass = 0;
         float overall = 0;
         for (int i = 0; i < BARS; i++) {
@@ -3964,9 +3977,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     // twisted around a horizontal axis, twist rate follows energy,
     // bridge rungs pulse with the beat.
     void drawHelix() {
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float overall = 0;
         for (int i = 0; i < BARS; i++) {
             overall += smooth[i];
@@ -4180,9 +4191,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (progWarp == 0) {
             return;
         }
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float overall = 0;
         for (int i = 0; i < BARS; i++) {
             overall += smooth[i];
@@ -4339,9 +4348,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         int savedFbo = fbBindingScratch[0];
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bulbFbo);
         GLES20.glViewport(0, 0, bulbW, bulbH);
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float bass = 0;
         float mid = 0;
         float overall = 0;
@@ -4529,9 +4536,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (progJuliaWarp == 0) {
             return;
         }
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float bass = 0f;
         float mid = 0f;
         float high = 0f;
@@ -4645,9 +4650,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (prog == 0) {
             return;
         }
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float bass = 0;
         float mid = 0;
         for (int i = 0; i < BARS; i++) {
@@ -4874,9 +4877,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (progMandel == 0) {
             return;
         }
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float bass = 0;
         for (int i = 0; i < BARS; i++) {
             if (i < 6) {
@@ -4990,9 +4991,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (progPlasma == 0) {
             return;
         }
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float bass = 0;
         float mid = 0;
         float high = 0;
@@ -5051,9 +5050,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (progTunnel == 0) {
             return;
         }
-        long nowMs = System.nanoTime() / 1_000_000L;
-        float dt = lastAuroraMs == 0 ? 0.016f
-                : Math.min((nowMs - lastAuroraMs) / 1000f, 0.1f);
+        float dt = dtSec();
         float bass = 0;
         float mid = 0;
         for (int i = 0; i < BARS; i++) {

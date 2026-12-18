@@ -229,9 +229,23 @@ public final class TextureGlRenderer implements TextureView.SurfaceTextureListen
                         }
                         continue;
                     }
+                    long frameStartNs = System.nanoTime();
                     renderer.onDrawFrame(null);
                     if (!EGL14.eglSwapBuffers(display, surface)) {
                         break;
+                    }
+                    // Pace at ~16 ms like the fullscreen surface's render
+                    // tick. Free-running swap on a high-refresh display
+                    // rendered every frame-count-based animation faster in
+                    // the player than in fullscreen (the EEL preset ports
+                    // assume 60 fps; smoothing/decay constants are per
+                    // frame), and burned GPU at 120 Hz for nothing.
+                    long spentNs = System.nanoTime() - frameStartNs;
+                    long waitMs = (16_000_000L - spentNs) / 1_000_000L;
+                    if (waitMs > 0) {
+                        synchronized (lock) {
+                            lock.wait(waitMs);
+                        }
                     }
                 }
                 destroyEgl(display, context, surface, windowSurface);
