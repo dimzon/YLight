@@ -16,9 +16,8 @@ import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.LibraryProvider;
 import com.ylight.app.library.LibraryRepository;
-import com.ylight.app.remux.M4aRemuxer;
 import com.ylight.app.remux.RemuxMetadata;
-import com.ylight.app.remux.WebmRemuxer;
+import com.ylight.app.remux.TaggedCopy;
 
 import java.io.File;
 import java.io.IOException;
@@ -126,23 +125,16 @@ public final class DownloadService extends Service {
 
         // Remux only the container: embed tags + cover, keep audio bytes as-is.
         File source = part;
+        RemuxMetadata metadata = null;
         if (format.remux) {
-            RemuxMetadata metadata = new RemuxMetadata(
+            metadata = new RemuxMetadata(
                     title, author, null, CoverArt.fetch(videoId), false, videoId);
-            if (!metadata.isEmpty()) {
-                File tagged = new File(dir, videoId + "." + extension + ".tagged");
-                try {
-                    if (format.webm) {
-                        WebmRemuxer.remux(part, tagged, metadata);
-                    } else {
-                        M4aRemuxer.remux(part, tagged, metadata);
-                    }
-                    source = tagged;
-                } catch (Exception e) {
-                    android.util.Log.w(TAG, "remux failed, keeping original: " + e);
-                    tagged.delete();
-                }
-            }
+        }
+        File tagged = TaggedCopy.remux(part,
+                new File(dir, videoId + "." + extension + ".tagged"),
+                info.mimeType, metadata);
+        if (tagged != null) {
+            source = tagged;
         }
         if (!ContainerValidator.isPlayable(source, format.storageMime)) {
             android.util.Log.w(TAG, "download validation failed for " + videoId);

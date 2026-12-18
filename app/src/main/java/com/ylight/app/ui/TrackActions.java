@@ -17,9 +17,8 @@ import com.ylight.app.player.CoverArt;
 import com.ylight.app.player.DownloadService;
 import com.ylight.app.player.PublicDownloads;
 import com.ylight.app.remux.DownloadFormat;
-import com.ylight.app.remux.M4aRemuxer;
 import com.ylight.app.remux.RemuxMetadata;
-import com.ylight.app.remux.WebmRemuxer;
+import com.ylight.app.remux.TaggedCopy;
 
 import androidx.core.content.FileProvider;
 
@@ -342,20 +341,7 @@ public final class TrackActions {
                     CoverArt.fetch(videoId), false, videoId);
             File target = new File(dir, PublicDownloads.displayName(
                     author, title, videoId, format.extension));
-            boolean tagged = false;
-            if (!metadata.isEmpty()) {
-                try {
-                    if (format.webm) {
-                        WebmRemuxer.remux(source, target, metadata);
-                    } else {
-                        M4aRemuxer.remux(source, target, metadata);
-                    }
-                    tagged = target.length() > 0;
-                } catch (Exception e) {
-                    target.delete();
-                }
-            }
-            if (!tagged) {
+            if (TaggedCopy.remux(source, target, mime, metadata) == null) {
                 // Remux unavailable for this stream: send a plain copy.
                 try (java.io.InputStream in = new java.io.FileInputStream(source);
                      java.io.OutputStream out = new java.io.FileOutputStream(target)) {
