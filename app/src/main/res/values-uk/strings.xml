@@ -277,4 +277,5 @@
     <string name="settings_update_install_permission">Android потребує вашого дозволу на встановлення застосунків від YLight. Дозвольте його в системних налаштуваннях, а потім знову натисніть «Завантажити та встановити».</string>
     <string name="settings_update_open_settings">Відкрити налаштування</string>
     <string name="settings_update_install_failed">Не вдалося відкрити інсталятор: %1$s</string>
+    <string name="action_back">Назад</string>
 </resources>

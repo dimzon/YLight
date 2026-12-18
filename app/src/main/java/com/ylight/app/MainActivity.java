@@ -6,7 +6,6 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -21,7 +20,9 @@ import android.widget.TextView;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.player.PlaybackService;
+import com.ylight.app.ui.MiniPlayerBar;
 import com.ylight.app.ui.SearchTab;
+import com.ylight.app.ui.TabBar;
 
 import java.util.Collections;
 import java.util.List;
@@ -29,14 +30,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Single-activity shell with a framework-only bottom tab bar and mini-player. */
-public class MainActivity extends Activity implements PlaybackService.Listener {
+public class MainActivity extends Activity {
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(com.ylight.app.Themes.wrap(base));
     }
 
 
-    private static final int TAB_COUNT = 4;
+    private static final int TAB_COUNT = TabBar.TAB_COUNT;
 
     private TextView[] tabs;
     private ImageView[] tabIconViews;
@@ -44,21 +45,8 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     private SearchTab searchTab;
     private com.ylight.app.ui.HomeTab homeTab;
     private com.ylight.app.ui.LibraryTab libraryTab;
+    private MiniPlayerBar miniPlayer;
 
-    private View miniPlayer;
-    private TextView miniTitle;
-    private ImageView miniToggle;
-    private android.widget.SeekBar miniProgress;
-    private boolean miniScrubbing;
-    private String lastMiniTitle;
-    private boolean lastMiniPlaying;
-    private final Runnable miniTick = new Runnable() {
-        @Override
-        public void run() {
-            updateMiniPlayer();
-            main.postDelayed(this, 500);
-        }
-    };
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String pendingVideoId;
@@ -91,6 +79,8 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
                 R.drawable.ic_tab_library,
                 R.drawable.ic_tab_settings,
         };
+        // shared bottom navigation layout is included by activity_main.xml
+        // (and by CollectionActivity / LibrarySectionActivity).
 
         for (int i = 0; i < TAB_COUNT; i++) {
             View root = tabBar.getChildAt(i);
@@ -132,76 +122,18 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
             });
         }
 
-        miniPlayer = findViewById(R.id.mini_player);
-        miniTitle = findViewById(R.id.mini_title);
-        miniToggle = findViewById(R.id.mini_toggle);
-        miniProgress = findViewById(R.id.mini_progress);
-        miniProgress.setOnSeekBarChangeListener(
-                new android.widget.SeekBar.OnSeekBarChangeListener() {
-                    @Override
-                    public void onProgressChanged(android.widget.SeekBar seekBar,
-                                                  int progress, boolean fromUser) {
-                    }
-
-                    @Override
-                    public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
-                        miniScrubbing = true;
-                    }
-
-                    @Override
-                    public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
-                        miniScrubbing = false;
-                        long duration = PlaybackService.durationMs();
-                        if (duration > 0) {
-                            PlaybackService.seekToMs(
-                                    seekBar.getProgress() * duration / 1000);
-                        }
-                    }
-                });
-        View.OnClickListener openPlayer = new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this,
-                        com.ylight.app.player.PlayerActivity.class));
-            }
-        };
-        miniPlayer.setOnClickListener(openPlayer);
-        miniTitle.setOnClickListener(openPlayer);
-        miniToggle.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                PlaybackService.togglePlayPause();
-                updateMiniPlayer();
-            }
-        });
-        findViewById(R.id.mini_dsp).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this,
-                        com.ylight.app.player.DspActivity.class));
-            }
-        });
-        findViewById(R.id.mini_prev).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                PlaybackService.skipPrevious();
-                updateMiniPlayer();
-            }
-        });
-        findViewById(R.id.mini_next).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                PlaybackService.skipNext();
-                updateMiniPlayer();
-            }
-        });
+        miniPlayer = new MiniPlayerBar(this, findViewById(R.id.mini_player));
 
         if (savedInstanceState != null) {
             notifDialogWasShowing = savedInstanceState.getBoolean(
                     "notifDialogShowing", false);
             selectTab(savedInstanceState.getInt("tab", 0));
         } else {
-            selectTab(0); // Home with recommendations, like YMusic
+            int initialTab = getIntent().getIntExtra(TabBar.EXTRA_TAB, 0);
+            if (initialTab < 0 || initialTab >= TAB_COUNT) {
+                initialTab = 0;
+            }
+            selectTab(initialTab);
         }
         pendingVideoId = extractVideoId(getIntent());
     }
@@ -210,6 +142,10 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        int tab = intent.getIntExtra(TabBar.EXTRA_TAB, -1);
+        if (tab >= 0 && tab < TAB_COUNT) {
+            selectTab(tab);
+        }
         pendingVideoId = extractVideoId(intent);
         startService(new Intent(this, PlaybackService.class));
         playPending();
@@ -260,15 +196,13 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         // startService() is fine from a foreground activity and avoids the
         // 5-second startForeground deadline while playback has not begun yet.
         startService(new Intent(this, PlaybackService.class));
-        PlaybackService.addListener(this);
-        main.post(miniTick);
+        miniPlayer.start();
         playPending();
     }
 
     @Override
     protected void onStop() {
-        main.removeCallbacks(miniTick);
-        PlaybackService.removeListener(this);
+        miniPlayer.stop();
         super.onStop();
     }
 
@@ -354,51 +288,6 @@ public class MainActivity extends Activity implements PlaybackService.Listener {
         if (index == 2 && libraryTab != null) {
             libraryTab.onSelected();
         }
-    }
-
-    private void updateMiniPlayer() {
-        String title = PlaybackService.currentTitle();
-        if (title == null) {
-            miniPlayer.setVisibility(View.GONE);
-            lastMiniTitle = null;
-            return;
-        }
-        miniPlayer.setVisibility(View.VISIBLE);
-        if (!title.equals(lastMiniTitle)) {
-            miniTitle.setText(title);
-            lastMiniTitle = title;
-        }
-        int accent = Themes.accentColor(this);
-        // The toggle shows pause whenever playback is wanted — already
-        // while the first track is still resolving/buffering, not only
-        // once audio actually plays — so it can stop the load at any
-        // point. Showing play during the load looked like the tap had
-        // no effect at all.
-        boolean showPause = PlaybackService.isPlaying()
-                || PlaybackService.isLoadingItem() || PlaybackService.isBuffering();
-        if (showPause != lastMiniPlaying) {
-            miniToggle.setImageResource(showPause
-                    ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
-            lastMiniPlaying = showPause;
-        }
-        if (miniProgress != null && !miniScrubbing) {
-            miniProgress.setProgressTintList(ColorStateList.valueOf(accent));
-            miniProgress.setThumbTintList(ColorStateList.valueOf(accent));
-            long duration = PlaybackService.durationMs();
-            long position = PlaybackService.currentPositionMs();
-            miniProgress.setProgress(duration > 0
-                    ? (int) Math.min(1000, position * 1000 / duration) : 0);
-        }
-    }
-
-    @Override
-    public void onChanged() {
-        main.post(new Runnable() {
-            @Override
-            public void run() {
-                updateMiniPlayer();
-            }
-        });
     }
 
     @Override

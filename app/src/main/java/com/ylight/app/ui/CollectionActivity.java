@@ -48,46 +48,54 @@ public final class CollectionActivity extends Activity {
     private static final String EXTRA_CHANNEL_PARAMS = "channelParams";
     private static final String EXTRA_ACCOUNT_PARAMS = "accountParams";
     private static final String EXTRA_TITLE = "title";
+    private static final String EXTRA_NAV_TAB = "navTab";
 
-    public static Intent playlistIntent(Context context, String playlistId, String title) {
-        return new Intent(context, CollectionActivity.class)
+    private static Intent withTab(Intent intent, int navTab) {
+        return intent.putExtra(EXTRA_NAV_TAB, navTab);
+    }
+
+    public static Intent playlistIntent(Context context, String playlistId, String title,
+                                        int navTab) {
+        return withTab(new Intent(context, CollectionActivity.class)
                 .putExtra(EXTRA_PLAYLIST_ID, playlistId)
-                .putExtra(EXTRA_TITLE, title);
+                .putExtra(EXTRA_TITLE, title), navTab);
     }
 
     /** Read-only YouTube Music playlist (browse id starts with VL). */
     public static Intent serverPlaylistIntent(Context context, String browseId,
-                                              String params, String title) {
-        return new Intent(context, CollectionActivity.class)
+                                              String params, String title, int navTab) {
+        return withTab(new Intent(context, CollectionActivity.class)
                 .putExtra(EXTRA_SERVER_PLAYLIST_ID, browseId)
                 .putExtra(EXTRA_SERVER_PLAYLIST_PARAMS, params)
-                .putExtra(EXTRA_TITLE, title);
+                .putExtra(EXTRA_TITLE, title), navTab);
     }
 
     public static Intent channelIntent(Context context, String channelId,
-                                       String params, String title) {
-        return new Intent(context, CollectionActivity.class)
+                                       String params, String title, int navTab) {
+        return withTab(new Intent(context, CollectionActivity.class)
                 .putExtra(EXTRA_CHANNEL_ID, channelId)
                 .putExtra(EXTRA_CHANNEL_PARAMS, params)
-                .putExtra(EXTRA_TITLE, title);
+                .putExtra(EXTRA_TITLE, title), navTab);
     }
 
     /** YouTube Music album (MPRE... browse id). */
-    public static Intent albumIntent(Context context, String browseId, String title) {
-        return new Intent(context, CollectionActivity.class)
+    public static Intent albumIntent(Context context, String browseId, String title,
+                                     int navTab) {
+        return withTab(new Intent(context, CollectionActivity.class)
                 .putExtra(EXTRA_ALBUM_ID, browseId)
-                .putExtra(EXTRA_TITLE, title);
+                .putExtra(EXTRA_TITLE, title), navTab);
     }
 
     /** YouTube account tab (FEmy_youtube + params): History, Watch later, ... */
-    public static Intent accountTabIntent(Context context, String params, String title) {
-        return new Intent(context, CollectionActivity.class)
+    public static Intent accountTabIntent(Context context, String params, String title,
+                                          int navTab) {
+        return withTab(new Intent(context, CollectionActivity.class)
                 .putExtra(EXTRA_ACCOUNT_PARAMS, params)
-                .putExtra(EXTRA_TITLE, title);
+                .putExtra(EXTRA_TITLE, title), navTab);
     }
 
-    public static Intent downloadsIntent(Context context) {
-        return new Intent(context, CollectionActivity.class);
+    public static Intent downloadsIntent(Context context, int navTab) {
+        return withTab(new Intent(context, CollectionActivity.class), navTab);
     }
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -104,6 +112,7 @@ public final class CollectionActivity extends Activity {
     private boolean refreshingSavedState;
     private boolean togglingSaved;
     private TrackAdapter adapter;
+    private MiniPlayerBar miniPlayer;
     private List<Track> tracks = new ArrayList<Track>();
     private String playlistId;
     private String serverPlaylistId;
@@ -120,6 +129,14 @@ public final class CollectionActivity extends Activity {
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_collection);
         startService(new Intent(this, PlaybackService.class));
+        BackButton.bind(this);
+        miniPlayer = new MiniPlayerBar(this, findViewById(R.id.mini_player));
+        new TabBar(this, findViewById(R.id.tab_bar), new TabBar.Listener() {
+            @Override
+            public void onTabSelected(int index) {
+                TabBar.openMainTab(CollectionActivity.this, index);
+            }
+        }).setActive(getIntent().getIntExtra(EXTRA_NAV_TAB, -1));
         titleView = findViewById(R.id.collection_title);
         subtitleView = findViewById(R.id.collection_subtitle);
         cacheAll = findViewById(R.id.collection_cache);
@@ -231,6 +248,22 @@ public final class CollectionActivity extends Activity {
             loadDownloads();
         }
         refreshAccountSavedState();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (miniPlayer != null) {
+            miniPlayer.start();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (miniPlayer != null) {
+            miniPlayer.stop();
+        }
+        super.onStop();
     }
 
     /** Local playlist row: playback actions plus reorder/remove. */

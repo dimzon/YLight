@@ -19,6 +19,7 @@ import android.widget.Toast;
 
 import com.ylight.app.R;
 import com.ylight.app.Themes;
+import com.ylight.app.ui.BackButton;
 import com.ylight.app.dsp.AutoEq;
 import com.ylight.app.dsp.AutoEqPresets;
 import com.ylight.app.dsp.EqBand;
@@ -61,6 +62,7 @@ public final class ParametricEqActivity extends Activity {
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_parametric_eq);
+        BackButton.bind(this);
         dsp = com.ylight.app.AppWiring.dsp();
 
         enabledSwitch = findViewById(R.id.param_enabled);

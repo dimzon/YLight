@@ -61,6 +61,7 @@ public final class LyricsActivity extends Activity {
     private TextView statusView;
     private ListView list;
     private LinesAdapter adapter;
+    private MiniPlayerBar miniPlayer;
     private String videoId;
     private List<Lyrics> synced;
     private List<String> plain;
@@ -81,6 +82,8 @@ public final class LyricsActivity extends Activity {
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_lyrics);
+        BackButton.bind(this);
+        miniPlayer = new MiniPlayerBar(this, findViewById(R.id.mini_player));
 
         titleView = findViewById(R.id.lyrics_title);
         artistView = findViewById(R.id.lyrics_artist);
@@ -114,6 +117,22 @@ public final class LyricsActivity extends Activity {
         });
 
         load(title, author);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (miniPlayer != null) {
+            miniPlayer.start();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (miniPlayer != null) {
+            miniPlayer.stop();
+        }
+        super.onStop();
     }
 
     @Override

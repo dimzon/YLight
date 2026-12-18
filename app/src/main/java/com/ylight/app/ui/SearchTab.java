@@ -137,17 +137,20 @@ public final class SearchTab {
                 }
                 if (row.videoId != null && row.videoId.startsWith("channel:")) {
                     activity.startActivity(CollectionActivity.channelIntent(activity,
-                            row.videoId.substring("channel:".length()), null, row.title));
+                            row.videoId.substring("channel:".length()), null, row.title,
+                            TabBar.TAB_SEARCH));
                     return;
                 }
                 if (row.videoId != null && row.videoId.startsWith("server:")) {
                     activity.startActivity(CollectionActivity.serverPlaylistIntent(activity,
-                            row.videoId.substring("server:".length()), null, row.title));
+                            row.videoId.substring("server:".length()), null, row.title,
+                            TabBar.TAB_SEARCH));
                     return;
                 }
                 if (row.videoId != null && row.videoId.startsWith("album:")) {
                     activity.startActivity(CollectionActivity.albumIntent(activity,
-                            row.videoId.substring("album:".length()), row.title));
+                            row.videoId.substring("album:".length()), row.title,
+                            TabBar.TAB_SEARCH));
                     return;
                 }
                 // The adapter list mixes channel:/server:/album: card rows

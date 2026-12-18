@@ -11,6 +11,7 @@ import android.widget.TextView;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.dsp.DspSettings;
+import com.ylight.app.ui.BackButton;
 
 /**
  * DSP settings page.
@@ -79,6 +80,7 @@ public final class DspActivity extends Activity implements DspPageHost {
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_dsp);
+        BackButton.bind(this);
 
         dsp = com.ylight.app.AppWiring.dsp();
         directSwitch = findViewById(R.id.dsp_direct);

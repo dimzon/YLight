@@ -331,9 +331,12 @@ public final class PlaybackService extends MediaSessionService {
                         .setChannelId(CHANNEL_ID)
                         .setChannelName(com.ylight.app.R.string.playback_channel)
                         .build());
-        PendingIntent sessionActivity = PendingIntent.getActivity(this, 0,
-                new Intent(this, PlayerActivity.class)
-                        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        // Open the player with MainActivity beneath it, so Back from a
+        // notification-launched player returns to the app instead of the launcher.
+        android.app.TaskStackBuilder stackBuilder = android.app.TaskStackBuilder.create(this)
+                .addNextIntent(new Intent(this, com.ylight.app.MainActivity.class))
+                .addNextIntent(new Intent(this, PlayerActivity.class));
+        PendingIntent sessionActivity = stackBuilder.getPendingIntent(0,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         session = new MediaSession.Builder(this, player)
                 .setSessionActivity(sessionActivity)

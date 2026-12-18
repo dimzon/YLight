@@ -30,6 +30,7 @@ import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.library.LibraryActions;
 import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.ui.BackButton;
 import com.ylight.app.ui.TrackActions;
 import com.ylight.app.ui.TrackAdapter;
 
@@ -116,6 +117,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_player);
+        BackButton.bind(this);
         art = findViewById(R.id.player_art);
         infoOverlay = findViewById(R.id.player_info_overlay);
         infoToggle = findViewById(R.id.player_info_toggle);

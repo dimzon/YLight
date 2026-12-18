@@ -433,4 +433,5 @@
     <string name="dsp_parametric">Parametric EQ</string>
     <string name="dsp_parametric_edit">Configure parametric EQ (%1$d)</string>
     <string name="dsp_parametric_edit_empty">Configure parametric EQ</string>
+    <string name="action_back">Back</string>
 </resources>

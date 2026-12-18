@@ -2,10 +2,18 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:baselineAligned="false"
-    android:orientation="horizontal"
-    android:padding="12dp"
+    android:orientation="vertical"
     android:background="@color/window_bg">
+
+    <include layout="@layout/back_button" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:padding="12dp">
 
     <!-- Left: master controls and limiter. -->
     <ScrollView
@@ -563,4 +571,5 @@
                 android:text="@string/dsp_parametric_edit_empty" />
         </LinearLayout>
     </ScrollView>
+    </LinearLayout>
 </LinearLayout>

@@ -118,13 +118,14 @@ public final class LibraryTab implements LibraryPresenter.View {
 
     @Override
     public void openPlaylist(String playlistId, String title) {
-        activity.startActivity(CollectionActivity.playlistIntent(activity, playlistId, title));
+        activity.startActivity(CollectionActivity.playlistIntent(activity, playlistId, title,
+                TabBar.TAB_LIBRARY));
     }
 
     @Override
     public void openServerPlaylist(String browseId, String params, String title) {
         activity.startActivity(CollectionActivity.serverPlaylistIntent(
-                activity, browseId, params, title));
+                activity, browseId, params, title, TabBar.TAB_LIBRARY));
     }
 
     @Override
@@ -135,12 +136,13 @@ public final class LibraryTab implements LibraryPresenter.View {
     @Override
     public void openChannel(String channelId, String params, String title) {
         activity.startActivity(CollectionActivity.channelIntent(
-                activity, channelId, params, title));
+                activity, channelId, params, title, TabBar.TAB_LIBRARY));
     }
 
     @Override
     public void openAccountTab(String params, String title) {
-        activity.startActivity(CollectionActivity.accountTabIntent(activity, params, title));
+        activity.startActivity(CollectionActivity.accountTabIntent(activity, params, title,
+                TabBar.TAB_LIBRARY));
     }
 
     @Override

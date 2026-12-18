@@ -277,4 +277,5 @@
     <string name="settings_update_install_permission">Android патрабуе вашага дазволу на ўсталяванне праграм ад YLight. Дазвольце яго ў сістэмных наладах, а потым зноў націсніце «Спампаваць і ўсталяваць».</string>
     <string name="settings_update_open_settings">Адкрыць налады</string>
     <string name="settings_update_install_failed">Не ўдалося адкрыць усталёўшчык: %1$s</string>
+    <string name="action_back">Назад</string>
 </resources>

@@ -46,6 +46,7 @@ public final class LibrarySectionActivity extends Activity
     private LibraryPresenter presenter;
     private TrackAdapter adapter;
     private TextView titleView;
+    private MiniPlayerBar miniPlayer;
     private int sectionIndex;
     /** Flat model positions of the rows currently shown, in list order. */
     private List<Integer> positions = new ArrayList<Integer>();
@@ -56,6 +57,14 @@ public final class LibrarySectionActivity extends Activity
         setTheme(Themes.accentThemeRes(this));
         getWindow().setStatusBarColor(Themes.statusBarColor(this));
         setContentView(R.layout.activity_library_section);
+        BackButton.bind(this);
+        miniPlayer = new MiniPlayerBar(this, findViewById(R.id.mini_player));
+        new TabBar(this, findViewById(R.id.tab_bar), new TabBar.Listener() {
+            @Override
+            public void onTabSelected(int index) {
+                TabBar.openMainTab(LibrarySectionActivity.this, index);
+            }
+        }).setActive(TabBar.TAB_LIBRARY);
 
         titleView = findViewById(R.id.library_section_title);
         ListView list = findViewById(R.id.library_section_list);
@@ -94,6 +103,22 @@ public final class LibrarySectionActivity extends Activity
         });
 
         presenter.refresh();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (miniPlayer != null) {
+            miniPlayer.start();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (miniPlayer != null) {
+            miniPlayer.stop();
+        }
+        super.onStop();
     }
 
     @Override
@@ -186,13 +211,14 @@ public final class LibrarySectionActivity extends Activity
 
     @Override
     public void openPlaylist(String playlistId, String title) {
-        startActivity(CollectionActivity.playlistIntent(this, playlistId, title));
+        startActivity(CollectionActivity.playlistIntent(this, playlistId, title,
+                TabBar.TAB_LIBRARY));
     }
 
     @Override
     public void openServerPlaylist(String browseId, String params, String title) {
         startActivity(CollectionActivity.serverPlaylistIntent(
-                this, browseId, params, title));
+                this, browseId, params, title, TabBar.TAB_LIBRARY));
     }
 
     @Override
@@ -202,12 +228,14 @@ public final class LibrarySectionActivity extends Activity
 
     @Override
     public void openChannel(String channelId, String params, String title) {
-        startActivity(CollectionActivity.channelIntent(this, channelId, params, title));
+        startActivity(CollectionActivity.channelIntent(this, channelId, params, title,
+                TabBar.TAB_LIBRARY));
     }
 
     @Override
     public void openAccountTab(String params, String title) {
-        startActivity(CollectionActivity.accountTabIntent(this, params, title));
+        startActivity(CollectionActivity.accountTabIntent(this, params, title,
+                TabBar.TAB_LIBRARY));
     }
 
     @Override
