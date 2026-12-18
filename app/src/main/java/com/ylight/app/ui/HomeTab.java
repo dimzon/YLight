@@ -38,6 +38,7 @@ public final class HomeTab {
     private final ImageView sourceIcon;
     private final LinearLayout sections;
     private final Button dailyMix;
+    private final PullToRefreshLayout refresh;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean loaded;
@@ -56,6 +57,13 @@ public final class HomeTab {
             @Override
             public void onClick(View v) {
                 buildDailyMix();
+            }
+        });
+        refresh = view.findViewById(R.id.home_refresh);
+        refresh.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                reload();
             }
         });
     }
@@ -108,6 +116,16 @@ public final class HomeTab {
         });
     }
 
+    /** Re-reads the home surface from the server (pull-to-refresh). */
+    private void reload() {
+        if (loading) {
+            refresh.setRefreshing(false);
+            return;
+        }
+        loaded = false;
+        load();
+    }
+
     private void load() {
         loading = true;
         status.setText(R.string.home_loading);
@@ -130,6 +148,7 @@ public final class HomeTab {
                         if (error != null) {
                             status.setText(activity.getString(R.string.home_failed)
                                     + ": " + error.getMessage());
+                            refresh.setRefreshing(false);
                             return;
                         }
                         loaded = true;
@@ -137,16 +156,19 @@ public final class HomeTab {
                             setSource(true);
                             status.setText(activity.getString(R.string.home_recommendations));
                             renderShelves(finalSurface.music.shelves);
+                            refresh.setRefreshing(false);
                         } else if (finalSurface.fallbackShelves != null
                                 && !finalSurface.fallbackShelves.isEmpty()) {
                             setSource(false);
                             renderFallback(finalSurface.fallbackShelves,
                                     finalSurface.fallbackVideos, finalSurface.notice);
+                            refresh.setRefreshing(false);
                         } else if (finalSurface.fallbackVideos != null
                                 && !finalSurface.fallbackVideos.isEmpty()) {
                             setSource(false);
                             renderFallback(null, finalSurface.fallbackVideos,
                                     finalSurface.notice);
+                            refresh.setRefreshing(false);
                         } else {
                             setSource(false);
                             // TV home is empty for this session: build mixes
@@ -219,6 +241,7 @@ public final class HomeTab {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
+                        refresh.setRefreshing(false);
                         if (!shelves.isEmpty()) {
                             renderFallback(shelves, null, notice);
                         } else {

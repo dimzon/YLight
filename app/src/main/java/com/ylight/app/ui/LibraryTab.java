@@ -36,6 +36,7 @@ public final class LibraryTab implements LibraryPresenter.View {
     private final View view;
     private final TextView status;
     private final LinearLayout sections;
+    private final PullToRefreshLayout refresh;
     private final LibraryPresenter presenter;
 
     public LibraryTab(Activity activity) {
@@ -43,7 +44,14 @@ public final class LibraryTab implements LibraryPresenter.View {
         view = LayoutInflater.from(activity).inflate(R.layout.library_tab, null);
         status = view.findViewById(R.id.library_status);
         sections = view.findViewById(R.id.library_sections);
+        refresh = view.findViewById(R.id.library_refresh);
         presenter = new LibraryPresenter(this, AppWiring.library());
+        refresh.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                presenter.reload();
+            }
+        });
     }
 
     public View getView() {
@@ -156,6 +164,11 @@ public final class LibraryTab implements LibraryPresenter.View {
             return;
         }
         PlayPrompt.play(activity, tracks.get(startIndex), tracks, startIndex);
+    }
+
+    @Override
+    public void setRefreshing(boolean refreshing) {
+        refresh.setRefreshing(refreshing);
     }
 
     // ------------------------------------------------------------- shelves

@@ -31,13 +31,19 @@
                 android:ellipsize="end" />
         </LinearLayout>
 
-        <ListView
-            android:id="@+id/library_section_list"
+        <com.ylight.app.ui.PullToRefreshLayout
+            android:id="@+id/library_section_refresh"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="8dp"
-            android:divider="@null" />
+            android:layout_marginTop="8dp">
+
+            <ListView
+                android:id="@+id/library_section_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@null" />
+        </com.ylight.app.ui.PullToRefreshLayout>
     </LinearLayout>
 
     <include layout="@layout/mini_player" />

@@ -47,6 +47,7 @@ public final class LibrarySectionActivity extends Activity
     private TrackAdapter adapter;
     private TextView titleView;
     private MiniPlayerBar miniPlayer;
+    private PullToRefreshLayout refresh;
     private int sectionIndex;
     /** Flat model positions of the rows currently shown, in list order. */
     private List<Integer> positions = new ArrayList<Integer>();
@@ -70,6 +71,13 @@ public final class LibrarySectionActivity extends Activity
         ListView list = findViewById(R.id.library_section_list);
         adapter = new TrackAdapter(this);
         list.setAdapter(adapter);
+        refresh = findViewById(R.id.library_section_refresh);
+        refresh.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                presenter.reload();
+            }
+        });
 
         sectionIndex = getIntent().getIntExtra(EXTRA_SECTION, -1);
         String title = getIntent().getStringExtra("title");
@@ -249,5 +257,10 @@ public final class LibrarySectionActivity extends Activity
             return;
         }
         PlayPrompt.play(this, tracks.get(startIndex), tracks, startIndex);
+    }
+
+    @Override
+    public void setRefreshing(boolean refreshing) {
+        refresh.setRefreshing(refreshing);
     }
 }

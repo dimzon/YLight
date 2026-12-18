@@ -402,4 +402,7 @@
     <string name="dsp_parametric_edit">Настроить параметрический EQ (%1$d)</string>
     <string name="dsp_parametric_edit_empty">Настроить параметрический EQ</string>
     <string name="action_back">Назад</string>
+    <string name="pull_to_refresh">Потяните для обновления</string>
+    <string name="release_to_refresh">Отпустите для обновления</string>
+    <string name="refreshing">Обновление…</string>
 </resources>

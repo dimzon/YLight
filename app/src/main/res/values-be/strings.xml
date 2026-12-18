@@ -281,4 +281,7 @@
     <string name="settings_update_open_settings">Адкрыць налады</string>
     <string name="settings_update_install_failed">Не ўдалося адкрыць усталёўшчык: %1$s</string>
     <string name="action_back">Назад</string>
+    <string name="pull_to_refresh">Пацягніце, каб абнавіць</string>
+    <string name="release_to_refresh">Адпусціце, каб абнавіць</string>
+    <string name="refreshing">Абнаўленне…</string>
 </resources>

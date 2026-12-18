@@ -54,6 +54,9 @@ public final class LibraryPresenter {
         void showTrackActions(Track track);
 
         void play(List<Track> tracks, int startIndex);
+
+        /** Stops (or starts) the pull-to-refresh indicator, if the view has one. */
+        void setRefreshing(boolean refreshing);
     }
 
     private View view;
@@ -79,11 +82,32 @@ public final class LibraryPresenter {
      */
     public void attach(View newView) {
         view = newView;
+        if (!loading) {
+            view.setRefreshing(false);
+        }
     }
 
     /** Rebuilds the model from the repository/caches and re-renders. */
     public void refresh() {
         publish();
+    }
+
+    /**
+     * Drops the cached subscription feed and re-reads it (plus account tabs,
+     * server playlists and music mixes) from the server: pull-to-refresh.
+     */
+    public void reload() {
+        if (loading) {
+            view.setRefreshing(false);
+            return;
+        }
+        feed = null;
+        if (LoginManager.isLoggedIn()) {
+            loadSubscriptions();
+        } else {
+            publish();
+            view.setRefreshing(false);
+        }
     }
 
     public void onSelected() {
@@ -255,6 +279,7 @@ public final class LibraryPresenter {
                         if (error != null) {
                             view.showLoadError(error.getMessage());
                         }
+                        view.setRefreshing(false);
                     }
                 });
             }

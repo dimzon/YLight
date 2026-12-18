@@ -114,6 +114,8 @@ public final class CollectionActivity extends Activity {
     private boolean togglingSaved;
     private TrackAdapter adapter;
     private MiniPlayerBar miniPlayer;
+    private PullToRefreshLayout refresh;
+    private boolean loading;
     private List<Track> tracks = new ArrayList<Track>();
     private String playlistId;
     private String serverPlaylistId;
@@ -197,6 +199,13 @@ public final class CollectionActivity extends Activity {
         ListView list = findViewById(R.id.collection_list);
         adapter = new TrackAdapter(this);
         list.setAdapter(adapter);
+        refresh = findViewById(R.id.collection_refresh);
+        refresh.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
+            @Override
+            public void onRefresh() {
+                reload();
+            }
+        });
 
         playlistId = getIntent().getStringExtra(EXTRA_PLAYLIST_ID);
         serverPlaylistId = getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_ID);
@@ -273,6 +282,35 @@ public final class CollectionActivity extends Activity {
             miniPlayer.stop();
         }
         super.onStop();
+    }
+
+    /**
+     * Re-reads the collection from its source (pull-to-refresh), with the
+     * same dispatch as onCreate: a server-backed screen fetches again and a
+     * local one re-reads the repository.
+     */
+    private void reload() {
+        if (loading) {
+            refresh.setRefreshing(false);
+            return;
+        }
+        if (playlistId != null) {
+            loadPlaylist();
+            refresh.setRefreshing(false);
+        } else if (serverPlaylistId != null) {
+            loadServerPlaylist(serverPlaylistId,
+                    getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_PARAMS));
+        } else if (albumId != null) {
+            loadAlbum(albumId);
+        } else if (getIntent().getStringExtra(EXTRA_CHANNEL_ID) != null) {
+            loadChannel(getIntent().getStringExtra(EXTRA_CHANNEL_ID),
+                    getIntent().getStringExtra(EXTRA_CHANNEL_PARAMS));
+        } else if (getIntent().getStringExtra(EXTRA_ACCOUNT_PARAMS) != null) {
+            loadAccountTab(getIntent().getStringExtra(EXTRA_ACCOUNT_PARAMS));
+        } else {
+            loadDownloads();
+            refresh.setRefreshing(false);
+        }
     }
 
     /** Local playlist row: playback actions plus reorder/remove. */
@@ -506,9 +544,11 @@ public final class CollectionActivity extends Activity {
     private void loadChannel(final String channelId, final String params) {
         subtitleView.setText(R.string.collection_loading);
         if (channelId == null || channelId.isEmpty()) {
+            refresh.setRefreshing(false);
             render();
             return;
         }
+        loading = true;
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -524,6 +564,8 @@ public final class CollectionActivity extends Activity {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
+                        loading = false;
+                        refresh.setRefreshing(false);
                         if (error != null || result == null) {
                             subtitleView.setText(activityError(error));
                             return;
@@ -539,9 +581,11 @@ public final class CollectionActivity extends Activity {
     private void loadAccountTab(final String params) {
         subtitleView.setText(R.string.collection_loading);
         if (params == null || params.isEmpty()) {
+            refresh.setRefreshing(false);
             render();
             return;
         }
+        loading = true;
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -557,6 +601,8 @@ public final class CollectionActivity extends Activity {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
+                        loading = false;
+                        refresh.setRefreshing(false);
                         if (error != null || result == null) {
                             subtitleView.setText(activityError(error));
                             return;
@@ -571,6 +617,7 @@ public final class CollectionActivity extends Activity {
 
     private void loadAlbum(final String browseId) {
         subtitleView.setText(R.string.collection_loading);
+        loading = true;
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -586,6 +633,8 @@ public final class CollectionActivity extends Activity {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
+                        loading = false;
+                        refresh.setRefreshing(false);
                         if (error != null || result == null) {
                             subtitleView.setText(activityError(error));
                             return;
@@ -600,6 +649,7 @@ public final class CollectionActivity extends Activity {
 
     private void loadServerPlaylist(final String browseId, final String params) {
         subtitleView.setText(R.string.collection_loading);
+        loading = true;
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -640,6 +690,8 @@ public final class CollectionActivity extends Activity {
                 main.post(new Runnable() {
                     @Override
                     public void run() {
+                        loading = false;
+                        refresh.setRefreshing(false);
                         if (resolvedTitle != null && !resolvedTitle.isEmpty()) {
                             title = resolvedTitle;
                             titleView.setText(title);

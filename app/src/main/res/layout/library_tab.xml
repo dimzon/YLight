@@ -12,14 +12,20 @@
         android:textSize="14sp"
         android:text="@string/library_loading" />
 
-    <ScrollView
+    <com.ylight.app.ui.PullToRefreshLayout
+        android:id="@+id/library_refresh"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <LinearLayout
-            android:id="@+id/library_sections"
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </ScrollView>
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:id="@+id/library_sections"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+    </com.ylight.app.ui.PullToRefreshLayout>
 </LinearLayout>
