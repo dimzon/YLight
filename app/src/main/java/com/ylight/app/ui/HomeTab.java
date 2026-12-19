@@ -58,6 +58,7 @@ public final class HomeTab implements PlaybackService.Listener {
     private static final int DAILY_READY = 2;
 
     private static final int RECENT_PREVIEW = 8;
+    private static final int FEED_SHELVES_PREVIEW = 4;
 
     private final Activity activity;
     private final Navigator navigator;
@@ -103,6 +104,7 @@ public final class HomeTab implements PlaybackService.Listener {
 
     // Recent shelf
     private LinearLayout recentSection;
+    private LinearLayout recentHeader;
     private LinearLayout recentRow;
 
     // Feed
@@ -368,7 +370,7 @@ public final class HomeTab implements PlaybackService.Listener {
         recentSection.setVisibility(View.GONE);
         content.addView(recentSection);
 
-        recentSection.addView(makeSectionHeader(R.string.library_history,
+        recentHeader = makeSectionHeader(R.string.library_history,
                 activity.getString(R.string.library_all) + " →",
                 new View.OnClickListener() {
                     @Override
@@ -377,7 +379,8 @@ public final class HomeTab implements PlaybackService.Listener {
                             navigator.openLibrarySection(R.string.library_history);
                         }
                     }
-                }));
+                });
+        recentSection.addView(recentHeader);
 
         HorizontalScrollView scroll = new HorizontalScrollView(activity);
         scroll.setHorizontalScrollBarEnabled(false);
@@ -514,6 +517,8 @@ public final class HomeTab implements PlaybackService.Listener {
             recentSection.setVisibility(View.GONE);
             return;
         }
+        SectionHeader.updateMeta(recentHeader, activity.getResources().getQuantityString(
+                R.plurals.home_track_count, items.size(), items.size()));
         final List<Track> source = new ArrayList<>();
         for (LibraryRepository.Item item : items) {
             source.add(toTrack(item));
@@ -880,12 +885,21 @@ public final class HomeTab implements PlaybackService.Listener {
             return;
         }
         int cardWidth = MediaCardView.shelfWidth(wide);
+        final List<View> extraViews = new ArrayList<>();
+        int hiddenGroups = 0;
+        int groupIndex = 0;
         for (YtMusic.MusicShelf shelf : shelves) {
             if (shelf == null || shelf.mixes == null || shelf.mixes.isEmpty()) {
                 continue;
             }
-            addFeedHeader(shelf.title != null && !shelf.title.isEmpty()
-                    ? shelf.title : activity.getString(R.string.home_recommendations));
+            int before = shelvesContainer.getChildCount();
+            int count = shelf.mixes.size();
+            String headerTitle = shelf.title != null && !shelf.title.isEmpty()
+                    ? shelf.title : activity.getString(R.string.home_recommendations);
+            addFeedHeader(headerTitle,
+                    activity.getResources().getQuantityString(
+                            R.plurals.home_playlist_count, count, count),
+                    null, null);
             LinearLayout row = addShelfRow();
             for (int i = 0; i < shelf.mixes.size(); i++) {
                 final YtMusic.MixCard card = shelf.mixes.get(i);
@@ -902,7 +916,13 @@ public final class HomeTab implements PlaybackService.Listener {
                 });
                 row.addView(cardView);
             }
+            if (groupIndex >= FEED_SHELVES_PREVIEW) {
+                hideShelfRange(before, extraViews);
+                hiddenGroups++;
+            }
+            groupIndex++;
         }
+        addShowMore(extraViews, hiddenGroups);
     }
 
     private void renderFallback(List<YtMusic.HomeShelf> shelves, List<Track> videos,
@@ -916,16 +936,26 @@ public final class HomeTab implements PlaybackService.Listener {
         }
         showBanner(banner);
 
+        final List<View> extraViews = new ArrayList<>();
+        int hiddenGroups = 0;
         boolean hasShelves = shelves != null && !shelves.isEmpty();
         if (hasShelves) {
+            int groupIndex = 0;
             for (YtMusic.HomeShelf shelf : shelves) {
                 if (shelf == null || shelf.tracks == null || shelf.tracks.isEmpty()) {
                     continue;
                 }
-                addFeedHeader(shelf.title != null && !shelf.title.isEmpty()
-                        ? shelf.title : activity.getString(R.string.home_fallback));
-                addTrackShelf(shelf.tracks);
+                int before = shelvesContainer.getChildCount();
+                addTrackShelfGroup(shelf.title != null && !shelf.title.isEmpty()
+                        ? shelf.title : activity.getString(R.string.home_fallback),
+                        shelf.tracks);
+                if (groupIndex >= FEED_SHELVES_PREVIEW) {
+                    hideShelfRange(before, extraViews);
+                    hiddenGroups++;
+                }
+                groupIndex++;
             }
+            addShowMore(extraViews, hiddenGroups);
             return;
         }
         if (videos == null || videos.isEmpty()) {
@@ -933,8 +963,22 @@ public final class HomeTab implements PlaybackService.Listener {
                     ? notice : activity.getString(R.string.home_failed));
             return;
         }
-        addFeedHeader(activity.getString(R.string.home_fallback));
-        addTrackShelf(videos);
+        addTrackShelfGroup(activity.getString(R.string.home_fallback), videos);
+    }
+
+    /** Header with track count + Play all CTA, then the horizontal card row. */
+    private void addTrackShelfGroup(String title, List<Track> tracks) {
+        final List<Track> source = new ArrayList<>(tracks);
+        String meta = activity.getResources().getQuantityString(
+                R.plurals.home_track_count, source.size(), source.size());
+        addFeedHeader(title, meta, activity.getString(R.string.section_play_all),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        PlaybackService.playNow(new ArrayList<Track>(source), 0);
+                    }
+                });
+        addTrackShelf(source);
     }
 
     private void addTrackShelf(List<Track> tracks) {
@@ -966,8 +1010,43 @@ public final class HomeTab implements PlaybackService.Listener {
         }
     }
 
-    private void addFeedHeader(String title) {
-        shelvesContainer.addView(SectionHeader.build(activity, title, null, null, null));
+    private void addFeedHeader(String title, CharSequence meta, CharSequence action,
+                               View.OnClickListener actionClick) {
+        shelvesContainer.addView(SectionHeader.build(activity, title, meta, action, actionClick));
+    }
+
+    private void hideShelfRange(int fromIndex, List<View> extraViews) {
+        for (int i = fromIndex; i < shelvesContainer.getChildCount(); i++) {
+            View child = shelvesContainer.getChildAt(i);
+            child.setVisibility(View.GONE);
+            extraViews.add(child);
+        }
+    }
+
+    private void addShowMore(final List<View> extraViews, final int hiddenGroups) {
+        if (extraViews.isEmpty() || hiddenGroups <= 0) {
+            return;
+        }
+        final boolean[] expanded = {false};
+        final TextView button = SectionHeader.showMoreButton(activity, false, hiddenGroups);
+        button.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                expanded[0] = !expanded[0];
+                for (View view : extraViews) {
+                    view.setVisibility(expanded[0] ? View.VISIBLE : View.GONE);
+                }
+                SectionHeader.updateToggle(button, activity, expanded[0],
+                        activity.getString(R.string.show_more_count, hiddenGroups),
+                        activity.getString(R.string.show_less));
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        int horizontal = dp(2);
+        lp.setMargins(horizontal, dp(4), horizontal, dp(8));
+        shelvesContainer.addView(button, lp);
     }
 
     private LinearLayout addShelfRow() {

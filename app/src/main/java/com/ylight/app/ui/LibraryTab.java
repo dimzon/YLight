@@ -207,7 +207,24 @@ public final class LibraryTab implements LibraryPresenter.View {
         for (int s = 0; s < shelves.size(); s++) {
             final LibraryModel.Section section = shelves.get(s);
             final String title = sectionTitle(section);
-            sections.addView(SectionHeader.build(activity, title, null, null, null));
+            final int sectionIndex = s;
+            int total = 0;
+            for (int position : section.positions) {
+                if (model.row(position).kind != LibraryModel.Kind.NEW_PLAYLIST) {
+                    total++;
+                }
+            }
+            final boolean hasContent = total > 0;
+            View.OnClickListener openAll = hasContent ? new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openSection(sectionIndex, title);
+                }
+            } : null;
+            sections.addView(SectionHeader.build(activity, title,
+                    hasContent ? String.valueOf(total) : null,
+                    hasContent ? activity.getString(R.string.library_all) + " →" : null,
+                    openAll));
 
             HorizontalScrollView scroll = new HorizontalScrollView(activity);
             scroll.setHorizontalScrollBarEnabled(false);
@@ -215,7 +232,6 @@ public final class LibraryTab implements LibraryPresenter.View {
             row.setOrientation(LinearLayout.HORIZONTAL);
 
             int shown = 0;
-            int total = 0;
             for (int position : section.positions) {
                 LibraryModel.Row modelRow = model.row(position);
                 if (modelRow.kind == LibraryModel.Kind.NEW_PLAYLIST) {
@@ -223,21 +239,11 @@ public final class LibraryTab implements LibraryPresenter.View {
                     row.addView(buildCard(modelRow, position));
                     continue;
                 }
-                total++;
                 if (shown >= SHELF_PREVIEW) {
                     continue;
                 }
                 shown++;
                 row.addView(buildCard(modelRow, position));
-            }
-            if (total > SHELF_PREVIEW) {
-                final int sectionIndex = s;
-                row.addView(buildAllCard(title, total, new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openSection(sectionIndex, title);
-                    }
-                }));
             }
             scroll.addView(row);
             sections.addView(scroll);
@@ -260,15 +266,6 @@ public final class LibraryTab implements LibraryPresenter.View {
             default:
                 return section.title;
         }
-    }
-
-    private View buildAllCard(String title, int count, View.OnClickListener onClick) {
-        MediaCardView card = new MediaCardView(activity,
-                MediaCardView.shelfWidth(wide), false, false);
-        card.setContent(title, String.valueOf(count), null,
-                activity.getString(R.string.library_all));
-        card.setOnClickListener(onClick);
-        return card;
     }
 
     private View buildCard(final LibraryModel.Row modelRow, final int position) {

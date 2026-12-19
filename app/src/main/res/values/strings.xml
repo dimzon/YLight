@@ -606,4 +606,10 @@
     <string name="appearance_reset">Reset</string>
     <string name="appearance_done">Done</string>
     <string name="appearance_cancel">Cancel</string>
+
+    <!-- Section headers -->
+    <string name="section_play_all">Play all</string>
+    <string name="show_more_count">Show more (%1$d)</string>
+    <string name="show_less">Show less</string>
+    <string name="show_more_params">Show parameters</string>
 </resources>

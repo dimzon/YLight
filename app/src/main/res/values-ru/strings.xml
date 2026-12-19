@@ -577,4 +577,10 @@
     <string name="appearance_reset">Сброс</string>
     <string name="appearance_done">Готово</string>
     <string name="appearance_cancel">Отмена</string>
+
+    <!-- Заголовки секций -->
+    <string name="section_play_all">Играть всё</string>
+    <string name="show_more_count">Показать ещё (%1$d)</string>
+    <string name="show_less">Свернуть</string>
+    <string name="show_more_params">Показать параметры</string>
 </resources>

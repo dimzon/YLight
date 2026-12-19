@@ -5,11 +5,13 @@ import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 
 import com.ylight.app.R;
 import com.ylight.app.dsp.DspSettings;
+import com.ylight.app.ui.SectionHeader;
 
 /**
  * One card/section of the rebuilt DSP page. Every section owns its inflated
@@ -35,6 +37,7 @@ abstract class DspSection {
 
     private final String title;
     private boolean collapsed;
+    private TextView collapsePill;
 
     DspSection(Activity activity, DspPageHost host, int layoutRes, int titleRes,
                boolean detailMode, ViewGroup parent) {
@@ -71,6 +74,24 @@ abstract class DspSection {
                     toggleCollapsed();
                 }
             });
+            if (root instanceof ViewGroup) {
+                collapsePill = SectionHeader.buildToggle(activity,
+                        activity.getString(R.string.show_more_params),
+                        activity.getString(R.string.show_less), false);
+                collapsePill.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        toggleCollapsed();
+                    }
+                });
+                LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+                int inset = DspUi.dp(activity, 12);
+                pillLp.setMargins(inset, DspUi.dp(activity, 4),
+                        inset, DspUi.dp(activity, 12));
+                ((ViewGroup) root).addView(collapsePill, pillLp);
+            }
         }
     }
 
@@ -115,10 +136,19 @@ abstract class DspSection {
         if (body == null) {
             return;
         }
-        boolean show = !collapsed && isBodyAvailable();
+        boolean available = isBodyAvailable();
+        boolean show = !collapsed && available;
         body.setVisibility(show ? View.VISIBLE : View.GONE);
         if (chevron != null && !detailMode) {
             chevron.setText(collapsed ? "▸" : "▾");
+        }
+        if (collapsePill != null) {
+            collapsePill.setVisibility(available ? View.VISIBLE : View.GONE);
+            if (available) {
+                SectionHeader.updateToggle(collapsePill, activity, !collapsed,
+                        activity.getString(R.string.show_more_params),
+                        activity.getString(R.string.show_less));
+            }
         }
     }
 
