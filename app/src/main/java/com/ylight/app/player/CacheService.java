@@ -44,6 +44,9 @@ public final class CacheService extends Service {
     public static final String ACTION_PAUSE = "com.ylight.app.CACHE_PAUSE";
     public static final String ACTION_RESUME = "com.ylight.app.CACHE_RESUME";
     public static final String ACTION_CANCEL = "com.ylight.app.CACHE_CANCEL";
+    public static final String ACTION_PAUSE_JOB = "com.ylight.app.CACHE_PAUSE_JOB";
+    public static final String ACTION_CANCEL_JOB = "com.ylight.app.CACHE_CANCEL_JOB";
+    private static final String EXTRA_VIDEO_ID = "videoId";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private CacheStore store;
@@ -51,6 +54,8 @@ public final class CacheService extends Service {
     private volatile boolean paused;
     private volatile boolean cancelled;
     private volatile CacheJob current;
+    private volatile String pauseVideoId;
+    private volatile String cancelVideoId;
     private volatile long written;
     private volatile long total;
     private long lastNotifyMs;
@@ -79,9 +84,50 @@ public final class CacheService extends Service {
             ensureForeground(pausedNotification());
             return START_NOT_STICKY;
         }
+        if (ACTION_PAUSE_JOB.equals(action)) {
+            String videoId = intent.getStringExtra(EXTRA_VIDEO_ID);
+            ensureForeground(progressNotification());
+            if (videoId != null && !videoId.isEmpty()) {
+                CacheJob cur = current;
+                if (cur != null && videoId.equals(cur.videoId)) {
+                    pauseVideoId = videoId;
+                } else {
+                    for (CacheJob job : store.jobs()) {
+                        if (videoId.equals(job.videoId)
+                                && job.state == CacheJob.STATE_QUEUED) {
+                            store.setJobState(job.id, CacheJob.STATE_PAUSED, null);
+                        }
+                    }
+                }
+            }
+            continueOrStop();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_CANCEL_JOB.equals(action)) {
+            String videoId = intent.getStringExtra(EXTRA_VIDEO_ID);
+            ensureForeground(progressNotification());
+            if (videoId != null && !videoId.isEmpty()) {
+                CacheJob cur = current;
+                if (cur != null && videoId.equals(cur.videoId)) {
+                    cancelVideoId = videoId;
+                } else {
+                    for (CacheJob job : store.jobs()) {
+                        if (videoId.equals(job.videoId)) {
+                            store.removeJob(job.id);
+                            CacheManager.deletePartial(job.videoId, job.quality);
+                        }
+                    }
+                }
+            }
+            continueOrStop();
+            return START_NOT_STICKY;
+        }
         if (ACTION_CANCEL.equals(action)) {
             cancelled = true;
             paused = true;
+            for (CacheJob job : store.jobs()) {
+                CacheManager.deletePartial(job.videoId, job.quality);
+            }
             store.clearJobs();
             if (current != null) {
                 CacheManager.deleteQuiet(partFor(current));
@@ -119,6 +165,8 @@ public final class CacheService extends Service {
                             break;
                         }
                         current = job;
+                        pauseVideoId = null;
+                        cancelVideoId = null;
                         written = 0;
                         total = -1;
                         store.setJobState(job.id, CacheJob.STATE_RUNNING, null);
@@ -127,10 +175,12 @@ public final class CacheService extends Service {
                             download(job);
                             store.removeJob(job.id);
                         } catch (IOException e) {
-                            if (cancelled) {
+                            boolean cancelJob = job.videoId.equals(cancelVideoId);
+                            boolean pauseJob = job.videoId.equals(pauseVideoId);
+                            if (cancelled || cancelJob) {
                                 CacheManager.deleteQuiet(partFor(job));
                                 store.removeJob(job.id);
-                            } else if (paused) {
+                            } else if (paused || pauseJob) {
                                 // Keep the partial file: direct downloads resume it.
                                 store.setJobState(job.id, CacheJob.STATE_PAUSED, null);
                             } else {
@@ -140,6 +190,12 @@ public final class CacheService extends Service {
                             }
                         } finally {
                             current = null;
+                            if (job.videoId.equals(pauseVideoId)) {
+                                pauseVideoId = null;
+                            }
+                            if (job.videoId.equals(cancelVideoId)) {
+                                cancelVideoId = null;
+                            }
                         }
                     }
                 } finally {
@@ -175,7 +231,9 @@ public final class CacheService extends Service {
 
             @Override
             public boolean isCancelled() {
-                return paused || cancelled;
+                boolean perJob = job.videoId.equals(pauseVideoId)
+                        || job.videoId.equals(cancelVideoId);
+                return paused || cancelled || perJob;
             }
         };
         File target = null;
@@ -201,7 +259,9 @@ public final class CacheService extends Service {
                 }
                 break;
             } catch (IOException e) {
-                if (attempt == 1 || paused || cancelled) {
+                boolean perJob = job.videoId.equals(pauseVideoId)
+                        || job.videoId.equals(cancelVideoId);
+                if (attempt == 1 || paused || cancelled || perJob) {
                     throw e;
                 }
                 Log.w(TAG, "cache download via " + info.viaClient
@@ -239,6 +299,21 @@ public final class CacheService extends Service {
                 now, now);
         CacheManager.onEntryAdded(entry);
         return true;
+    }
+
+    private void stopIfIdle() {
+        if (!running && current == null && !paused && store.nextJob() == null) {
+            stopForeground(true);
+            stopSelf();
+        }
+    }
+
+    private void continueOrStop() {
+        if (!running && !paused && store.nextJob() != null) {
+            ensureWorker();
+        } else {
+            stopIfIdle();
+        }
     }
 
     private File partFor(CacheJob job) {

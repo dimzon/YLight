@@ -556,7 +556,7 @@ public final class SettingsTab implements LoginController.Listener,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        activity.startActivity(CollectionActivity.downloadsIntent(
+                        activity.startActivity(DownloadsActivity.intent(
                                 activity, TabBar.TAB_SETTINGS));
                     }
                 });

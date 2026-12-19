@@ -251,6 +251,17 @@ public final class LibraryTab implements LibraryPresenter.View {
     }
 
     private void openSection(int sectionIndex, String title) {
+        if (lastModel != null) {
+            List<LibraryModel.Section> shelves = lastModel.sections();
+            if (sectionIndex >= 0 && sectionIndex < shelves.size()
+                    && shelves.get(sectionIndex).kind
+                    == LibraryModel.SectionKind.TRACKS
+                    && activity.getString(R.string.library_downloads).equals(title)) {
+                activity.startActivity(DownloadsActivity.intent(
+                        activity, TabBar.TAB_LIBRARY));
+                return;
+            }
+        }
         LibrarySectionActivity.pendingPresenter = presenter;
         LibrarySectionActivity.pendingTabView = this;
         activity.startActivity(

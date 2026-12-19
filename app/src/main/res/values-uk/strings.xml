@@ -294,4 +294,40 @@
     <string name="track_title_lines_one">Один рядок</string>
     <string name="track_title_lines_two">Два рядки</string>
     <string name="track_title_lines_marquee">Рухомий рядок</string>
+
+    <!-- Множинний вибір -->
+    <string name="selection_count">Обрано: %1$d</string>
+    <string name="selection_select_all">Вибрати все</string>
+    <string name="selection_clear">Зняти вибір</string>
+    <string name="selection_close">Завершити вибір</string>
+    <string name="selection_select_track">Вибрати: %1$s</string>
+    <string name="selection_deselect_track">Зняти вибір: %1$s</string>
+    <string name="selection_play">Грати</string>
+    <string name="selection_enqueued">У чергу додано: %1$d</string>
+    <string name="selection_downloading">Завантаження: %1$d</string>
+    <string name="selection_liked">Додано до вподобаних</string>
+    <string name="selection_unliked">Прибрано з вподобаних</string>
+    <string name="selection_disliked">Позначено «Не подобається»</string>
+    <string name="selection_dislike_removed">Оцінку «Не подобається» прибрано</string>
+    <string name="selection_deleted">Видалено завантажень: %1$d</string>
+
+    <!-- Менеджер завантажень -->
+    <string name="downloads_filter_all">Усі (%1$d)</string>
+    <string name="downloads_filter_active">Активні (%1$d)</string>
+    <string name="downloads_filter_done">Готово (%1$d)</string>
+    <string name="downloads_filter_failed">Помилки (%1$d)</string>
+    <string name="downloads_summary">Активні: %1$d · Готово: %2$d · Помилки: %3$d</string>
+    <string name="downloads_empty">Завантажень ще немає</string>
+    <string name="downloads_section_active">У процесі</string>
+    <string name="downloads_section_failed">Помилки</string>
+    <string name="downloads_section_done">Завершені</string>
+    <string name="downloads_cache_prefix">Кеш</string>
+    <string name="downloads_status_running">Завантаження… %1$d%%</string>
+    <string name="downloads_status_running_indeterminate">Завантаження…</string>
+    <string name="downloads_status_queued">У черзі</string>
+    <string name="downloads_status_paused">На паузі</string>
+    <string name="downloads_status_failed">Помилка завантаження</string>
+    <string name="downloads_status_done">Завантажено · %1$s</string>
+    <string name="downloads_action_retry">Повторити</string>
+    <string name="downloads_action_cancel">Скасувати</string>
 </resources>

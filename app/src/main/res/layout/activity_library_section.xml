@@ -31,6 +31,12 @@
                 android:ellipsize="end" />
         </LinearLayout>
 
+        <com.ylight.app.ui.SelectionBar
+            android:id="@+id/selection_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/yl_space_8" />
+
         <com.ylight.app.ui.PullToRefreshLayout
             android:id="@+id/library_section_refresh"
             android:layout_width="match_parent"

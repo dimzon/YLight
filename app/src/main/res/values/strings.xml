@@ -612,4 +612,40 @@
     <string name="show_more_count">Show more (%1$d)</string>
     <string name="show_less">Show less</string>
     <string name="show_more_params">Show parameters</string>
+
+    <!-- Multi-select -->
+    <string name="selection_count">%1$d selected</string>
+    <string name="selection_select_all">Select all</string>
+    <string name="selection_clear">Deselect all</string>
+    <string name="selection_close">Exit selection</string>
+    <string name="selection_select_track">Select %1$s</string>
+    <string name="selection_deselect_track">Deselect %1$s</string>
+    <string name="selection_play">Play</string>
+    <string name="selection_enqueued">%1$d added to queue</string>
+    <string name="selection_downloading">Downloading %1$d</string>
+    <string name="selection_liked">Added to liked</string>
+    <string name="selection_unliked">Removed from liked</string>
+    <string name="selection_disliked">Disliked</string>
+    <string name="selection_dislike_removed">Dislike removed</string>
+    <string name="selection_deleted">%1$d downloads deleted</string>
+
+    <!-- Downloads manager -->
+    <string name="downloads_filter_all">All (%1$d)</string>
+    <string name="downloads_filter_active">Active (%1$d)</string>
+    <string name="downloads_filter_done">Done (%1$d)</string>
+    <string name="downloads_filter_failed">Errors (%1$d)</string>
+    <string name="downloads_summary">Active: %1$d · Done: %2$d · Errors: %3$d</string>
+    <string name="downloads_empty">No downloads yet</string>
+    <string name="downloads_section_active">In progress</string>
+    <string name="downloads_section_failed">Errors</string>
+    <string name="downloads_section_done">Completed</string>
+    <string name="downloads_cache_prefix">Cache</string>
+    <string name="downloads_status_running">Downloading… %1$d%%</string>
+    <string name="downloads_status_running_indeterminate">Downloading…</string>
+    <string name="downloads_status_queued">Queued</string>
+    <string name="downloads_status_paused">Paused</string>
+    <string name="downloads_status_failed">Download failed</string>
+    <string name="downloads_status_done">Downloaded · %1$s</string>
+    <string name="downloads_action_retry">Retry</string>
+    <string name="downloads_action_cancel">Cancel</string>
 </resources>

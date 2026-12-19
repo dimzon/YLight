@@ -1,6 +1,7 @@
 package com.ylight.app.ui;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -9,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
+import android.widget.CheckBox;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -18,6 +20,7 @@ import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.format.TrackFormat;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.innertube.TrackQueue;
 import com.ylight.app.cache.CacheProvider;
 import com.ylight.app.cache.CacheStore;
 import com.ylight.app.library.LibraryProvider;
@@ -38,6 +41,13 @@ public final class TrackAdapter extends BaseAdapter {
     private final Set<String> cachedIds = new HashSet<>();
     private android.graphics.drawable.Drawable highlightDrawable;
     private int highlightAccent;
+    private android.graphics.drawable.Drawable selectionDrawable;
+    private int selectionAccent;
+    private ColorStateList selectionTint;
+    private int selectionTintAccent;
+    private boolean selectionMode;
+    private final Set<String> selectedIds = new HashSet<String>();
+    private OnSelectionListener selectionListener;
     /** Live queue index of the current track when known (>= 0): highlight
      *  by position so duplicate videoIds do not all look "playing".
      *  -2 = fall back to videoId equality (non-queue lists). */
@@ -51,9 +61,125 @@ public final class TrackAdapter extends BaseAdapter {
         boolean onDragTouch(View handle, MotionEvent event, int position);
     }
 
+    public interface OnSelectionListener {
+        void onSelectionChanged(int count, boolean active);
+    }
+
     private OnTrackLongClick longClick;
     private OnDragHandleTouch dragTouch;
     private boolean dragHandleEnabled;
+
+    public void setOnSelectionListener(OnSelectionListener listener) {
+        this.selectionListener = listener;
+    }
+
+    public boolean isSelectionMode() {
+        return selectionMode;
+    }
+
+    public int selectedCount() {
+        return selectedIds.size();
+    }
+
+    public static boolean isSelectable(Track track) {
+        return TrackQueue.isPlayable(track);
+    }
+
+    public boolean isTrackSelected(Track track) {
+        return track != null && track.videoId != null
+                && selectedIds.contains(track.videoId);
+    }
+
+    public void startSelection(Track track) {
+        if (!isSelectable(track)) {
+            return;
+        }
+        selectionMode = true;
+        selectedIds.clear();
+        selectedIds.add(track.videoId);
+        notifyDataSetChanged();
+        notifySelectionChanged();
+    }
+
+    public void toggleSelection(Track track) {
+        if (!isSelectable(track)) {
+            return;
+        }
+        if (!selectionMode) {
+            startSelection(track);
+            return;
+        }
+        if (!selectedIds.remove(track.videoId)) {
+            selectedIds.add(track.videoId);
+        }
+        if (selectedIds.isEmpty()) {
+            selectionMode = false;
+        }
+        notifyDataSetChanged();
+        notifySelectionChanged();
+    }
+
+    public void selectAll() {
+        selectedIds.clear();
+        for (Track track : tracks) {
+            if (isSelectable(track)) {
+                selectedIds.add(track.videoId);
+            }
+        }
+        selectionMode = !selectedIds.isEmpty();
+        notifyDataSetChanged();
+        notifySelectionChanged();
+    }
+
+    public void clearSelection() {
+        if (!selectionMode && selectedIds.isEmpty()) {
+            return;
+        }
+        selectionMode = false;
+        selectedIds.clear();
+        notifyDataSetChanged();
+        notifySelectionChanged();
+    }
+
+    public int selectableCount() {
+        int count = 0;
+        for (Track track : tracks) {
+            if (isSelectable(track)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public List<Track> selectedTracks() {
+        List<Track> out = new ArrayList<Track>();
+        for (Track track : tracks) {
+            if (isSelectable(track) && selectedIds.contains(track.videoId)) {
+                out.add(track);
+            }
+        }
+        return out;
+    }
+
+    public boolean allSelected() {
+        int selectable = 0;
+        int selected = 0;
+        for (Track track : tracks) {
+            if (isSelectable(track)) {
+                selectable++;
+                if (selectedIds.contains(track.videoId)) {
+                    selected++;
+                }
+            }
+        }
+        return selectable > 0 && selected == selectable;
+    }
+
+    private void notifySelectionChanged() {
+        if (selectionListener != null) {
+            selectionListener.onSelectionChanged(selectedIds.size(), selectionMode);
+        }
+    }
 
     public void setOnTrackLongClick(OnTrackLongClick listener) {
         this.longClick = listener;
@@ -74,8 +200,20 @@ public final class TrackAdapter extends BaseAdapter {
     public void setTracks(List<Track> tracks) {
         this.tracks.clear();
         this.tracks.addAll(tracks);
+        if (selectionMode) {
+            Set<String> valid = new HashSet<String>();
+            for (Track track : this.tracks) {
+                if (isSelectable(track)) {
+                    valid.add(track.videoId);
+                }
+            }
+            selectedIds.retainAll(valid);
+            if (selectedIds.isEmpty()) {
+                selectionMode = false;
+            }
+        }
         refreshBadges();
-        notifyDataSetChanged();
+        notifySelectionChanged();
     }
 
     public void setCurrentIndex(int index) {
@@ -128,6 +266,25 @@ public final class TrackAdapter extends BaseAdapter {
         return highlightDrawable;
     }
 
+    private android.graphics.drawable.Drawable selectionDrawable(int accent) {
+        if (selectionDrawable == null || selectionAccent != accent) {
+            selectionDrawable = new android.graphics.drawable.ColorDrawable(
+                    (accent & 0x00FFFFFF) | (0x44 << 24));
+            selectionAccent = accent;
+        }
+        return selectionDrawable;
+    }
+
+    private ColorStateList selectionTint(int accent) {
+        if (selectionTint == null || selectionTintAccent != accent) {
+            selectionTint = new ColorStateList(
+                    new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                    new int[]{accent, Themes.textSecondary(activity)});
+            selectionTintAccent = accent;
+        }
+        return selectionTint;
+    }
+
     @Override
     public int getCount() {
         return tracks.size();
@@ -172,6 +329,7 @@ public final class TrackAdapter extends BaseAdapter {
         ImageView badgeCached;
         View text;
         ImageView drag;
+        CheckBox select;
     }
 
     @Override
@@ -191,6 +349,7 @@ public final class TrackAdapter extends BaseAdapter {
             holder.badgeCached = row.findViewById(R.id.track_badge_cached);
             holder.text = row.findViewById(R.id.track_text);
             holder.drag = row.findViewById(R.id.track_drag);
+            holder.select = row.findViewById(R.id.track_select);
             row.setTag(holder);
         } else {
             holder = (Holder) row.getTag();
@@ -201,6 +360,22 @@ public final class TrackAdapter extends BaseAdapter {
         Track track = tracks.get(position);
         // Library section headers ride through this adapter with an empty id.
         boolean header = track.videoId == null || track.videoId.isEmpty();
+        boolean selectable = isSelectable(track);
+        boolean selected = selectionMode && selectable
+                && selectedIds.contains(track.videoId);
+        holder.select.setVisibility(selectionMode && selectable
+                ? View.VISIBLE : View.GONE);
+        if (selectionMode && selectable) {
+            holder.select.setChecked(selected);
+            holder.select.setButtonTintList(selectionTint(Themes.accentColor(activity)));
+            holder.select.setContentDescription(activity.getString(
+                    selected ? R.string.selection_deselect_track
+                            : R.string.selection_select_track,
+                    track.title != null ? track.title : track.videoId));
+        } else {
+            holder.select.setChecked(false);
+            holder.select.setContentDescription(null);
+        }
         holder.title.setTextSize(header ? 14 : 16);
         if (header) {
             holder.title.setText(track.title != null ? track.title : track.videoId);
@@ -256,7 +431,13 @@ public final class TrackAdapter extends BaseAdapter {
         // background: swapping background drawables on every bind
         // (and sharing one ripple across rows) made the whole
         // list flash gray on each rebind.
-        if (current) {
+        if (selected) {
+            if (row.getForeground() != selectionDrawable(accent)) {
+                row.setForeground(selectionDrawable(accent));
+            }
+            holder.title.setTextColor(accent);
+            holder.title.setTypeface(Fonts.bold(activity));
+        } else if (current) {
             if (row.getForeground() != highlightDrawable(accent)) {
                 row.setForeground(highlightDrawable(accent));
             }
@@ -300,11 +481,18 @@ public final class TrackAdapter extends BaseAdapter {
         }
         final Track clickable = track;
         final int itemPosition = position;
+        final boolean canSelect = selectable;
         // A row with a long-click listener is long-clickable and swallows the
         // normal tap itself, so forward taps to the ListView's item listener.
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (selectionMode) {
+                    if (canSelect) {
+                        toggleSelection(clickable);
+                    }
+                    return;
+                }
                 if (parent instanceof AdapterView) {
                     ((AdapterView<?>) parent).performItemClick(
                             v, itemPosition, getItemId(itemPosition));
@@ -314,6 +502,16 @@ public final class TrackAdapter extends BaseAdapter {
         row.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
+                if (selectionMode) {
+                    if (canSelect) {
+                        toggleSelection(clickable);
+                    }
+                    return canSelect;
+                }
+                if (canSelect) {
+                    startSelection(clickable);
+                    return true;
+                }
                 if (longClick != null && clickable.videoId != null
                         && !clickable.videoId.isEmpty()) {
                     longClick.onLongClick(clickable, itemPosition);
@@ -322,7 +520,7 @@ public final class TrackAdapter extends BaseAdapter {
                 return false;
             }
         });
-        boolean showDrag = dragHandleEnabled && !header;
+        boolean showDrag = dragHandleEnabled && !header && !selectionMode;
         holder.drag.setVisibility(showDrag ? View.VISIBLE : View.GONE);
         if (showDrag) {
             holder.drag.setOnTouchListener(new View.OnTouchListener() {

@@ -8,10 +8,13 @@ import android.view.View;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import com.ylight.app.AppWiring;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
+import com.ylight.app.library.LibraryActions;
 import com.ylight.app.library.LibraryModel;
+import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.PlaybackService;
 
 import java.util.ArrayList;
@@ -45,10 +48,21 @@ public final class LibrarySectionActivity extends Activity
 
     private LibraryPresenter presenter;
     private TrackAdapter adapter;
+    private SelectionBar selectionBar;
+    private SelectionBar.Listener selectionBarListener;
+    private boolean downloadsSection;
     private TextView titleView;
     private MiniPlayerBar miniPlayer;
     private PullToRefreshLayout refresh;
     private int sectionIndex;
+    private static final int SEL_PLAY = 1;
+    private static final int SEL_QUEUE = 2;
+    private static final int SEL_DOWNLOAD = 3;
+    private static final int SEL_CACHE = 4;
+    private static final int SEL_LIKE = 5;
+    private static final int SEL_DISLIKE = 6;
+    private static final int SEL_DELETE_DOWNLOAD = 7;
+    private static final int SEL_MORE = 8;
     /** Flat model positions of the rows currently shown, in list order. */
     private List<Integer> positions = new ArrayList<Integer>();
 
@@ -70,6 +84,33 @@ public final class LibrarySectionActivity extends Activity
         ListView list = findViewById(R.id.library_section_list);
         adapter = new TrackAdapter(this);
         list.setAdapter(adapter);
+        selectionBar = findViewById(R.id.selection_bar);
+        adapter.setOnSelectionListener(new TrackAdapter.OnSelectionListener() {
+            @Override
+            public void onSelectionChanged(int count, boolean active) {
+                updateSelectionBar();
+            }
+        });
+        selectionBarListener = new SelectionBar.Listener() {
+            @Override
+            public void onSelectionClose() {
+                adapter.clearSelection();
+            }
+
+            @Override
+            public void onSelectionSelectAll() {
+                if (adapter.allSelected()) {
+                    adapter.clearSelection();
+                } else {
+                    adapter.selectAll();
+                }
+            }
+
+            @Override
+            public void onSelectionAction(int actionId) {
+                handleSelectionAction(actionId);
+            }
+        };
         refresh = findViewById(R.id.library_section_refresh);
         refresh.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
             @Override
@@ -137,6 +178,111 @@ public final class LibrarySectionActivity extends Activity
         super.onDestroy();
     }
 
+    @Override
+    public void onBackPressed() {
+        if (adapter != null && adapter.isSelectionMode()) {
+            adapter.clearSelection();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // -------------------------------------------------------------- selection
+
+    private void updateSelectionBar() {
+        int count = adapter.selectedCount();
+        if (count == 0) {
+            selectionBar.render(0, 0, false, null, null);
+            return;
+        }
+        List<Track> selected = adapter.selectedTracks();
+        List<SelectionBar.Action> actions = new ArrayList<SelectionBar.Action>();
+        actions.add(new SelectionBar.Action(SEL_PLAY,
+                getString(R.string.selection_play)));
+        actions.add(new SelectionBar.Action(SEL_QUEUE,
+                getString(R.string.action_enqueue)));
+        actions.add(new SelectionBar.Action(SEL_DOWNLOAD,
+                getString(R.string.action_download)));
+        actions.add(new SelectionBar.Action(SEL_CACHE,
+                getString(R.string.action_cache)));
+        LibraryRepository repository = AppWiring.library();
+        boolean allLiked = !selected.isEmpty();
+        boolean allDisliked = !selected.isEmpty();
+        if (repository != null) {
+            LibraryActions selectionActions = new LibraryActions(repository);
+            for (Track track : selected) {
+                if (!selectionActions.isLiked(track.videoId)) {
+                    allLiked = false;
+                }
+                if (!selectionActions.isDisliked(track.videoId)) {
+                    allDisliked = false;
+                }
+            }
+        }
+        actions.add(new SelectionBar.Action(SEL_LIKE,
+                getString(allLiked ? R.string.action_unlike : R.string.action_like)));
+        actions.add(new SelectionBar.Action(SEL_DISLIKE,
+                getString(allDisliked ? R.string.action_remove_dislike
+                        : R.string.action_dislike)));
+        if (downloadsSection) {
+            actions.add(new SelectionBar.Action(SEL_DELETE_DOWNLOAD,
+                    getString(R.string.action_delete_download), true));
+        }
+        if (count == 1) {
+            actions.add(new SelectionBar.Action(SEL_MORE,
+                    getString(R.string.queue_more)));
+        }
+        selectionBar.render(count, adapter.selectableCount(), adapter.allSelected(),
+                actions, selectionBarListener);
+    }
+
+    private void handleSelectionAction(int actionId) {
+        final List<Track> selected = adapter.selectedTracks();
+        if (selected.isEmpty()) {
+            return;
+        }
+        if (actionId == SEL_PLAY) {
+            TrackBatch.play(this, titleView.getText().toString(), selected);
+            adapter.clearSelection();
+        } else if (actionId == SEL_QUEUE) {
+            TrackBatch.enqueue(this, selected);
+            adapter.clearSelection();
+        } else if (actionId == SEL_DOWNLOAD) {
+            TrackBatch.download(this, selected);
+            adapter.clearSelection();
+        } else if (actionId == SEL_CACHE) {
+            TrackBatch.cache(this, selected);
+            adapter.clearSelection();
+        } else if (actionId == SEL_LIKE) {
+            TrackBatch.setLiked(this, selected, true);
+            adapter.clearSelection();
+        } else if (actionId == SEL_DISLIKE) {
+            TrackBatch.setLiked(this, selected, false);
+            adapter.clearSelection();
+        } else if (actionId == SEL_DELETE_DOWNLOAD) {
+            TrackBatch.removeDownloads(this, selected, new Runnable() {
+                @Override
+                public void run() {
+                    adapter.clearSelection();
+                    presenter.refresh();
+                }
+            });
+        } else if (actionId == SEL_MORE) {
+            final Track track = selected.get(0);
+            adapter.clearSelection();
+            if (downloadsSection) {
+                TrackActions.show(this, track, null, track.videoId, new Runnable() {
+                    @Override
+                    public void run() {
+                        presenter.refresh();
+                    }
+                });
+            } else {
+                TrackActions.show(this, track);
+            }
+        }
+    }
+
     // -------------------------------------------------------- presenter view
 
     @Override
@@ -161,7 +307,9 @@ public final class LibrarySectionActivity extends Activity
             return;
         }
         LibraryModel.Section section = shelves.get(sectionIndex);
-        titleView.setText(sectionTitle(section));
+        String sectionName = sectionTitle(section);
+        titleView.setText(sectionName);
+        downloadsSection = getString(R.string.library_downloads).equals(sectionName);
         positions = new ArrayList<Integer>(section.positions);
         List<LibraryModel.Row> rows = new ArrayList<LibraryModel.Row>();
         for (int position : positions) {

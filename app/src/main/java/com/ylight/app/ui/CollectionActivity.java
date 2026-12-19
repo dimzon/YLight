@@ -19,6 +19,7 @@ import com.ylight.app.innertube.AccountActions;
 import com.ylight.app.innertube.LoginManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
+import com.ylight.app.library.LibraryActions;
 import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.PlaybackService;
 
@@ -95,7 +96,7 @@ public final class CollectionActivity extends Activity {
     }
 
     public static Intent downloadsIntent(Context context, int navTab) {
-        return withTab(new Intent(context, CollectionActivity.class), navTab);
+        return DownloadsActivity.intent(context, navTab);
     }
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -114,6 +115,7 @@ public final class CollectionActivity extends Activity {
     private boolean togglingSaved;
     private TrackAdapter adapter;
     private MiniPlayerBar miniPlayer;
+    private SelectionBar selectionBar;
     private PullToRefreshLayout refresh;
     private boolean loading;
     private List<Track> tracks = new ArrayList<Track>();
@@ -123,6 +125,17 @@ public final class CollectionActivity extends Activity {
     private String title;
     private boolean downloadMode;
     private long totalBytes = -1;
+    private SelectionBar.Listener selectionBarListener;
+    private static final int SEL_PLAY = 1;
+    private static final int SEL_QUEUE = 2;
+    private static final int SEL_DOWNLOAD = 3;
+    private static final int SEL_CACHE = 4;
+    private static final int SEL_LIKE = 5;
+    private static final int SEL_DISLIKE = 6;
+    private static final int SEL_REMOVE_PLAYLIST = 7;
+    private static final int SEL_REMOVE_SERVER = 8;
+    private static final int SEL_DELETE_DOWNLOAD = 9;
+    private static final int SEL_MORE = 10;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -198,6 +211,33 @@ public final class CollectionActivity extends Activity {
         ListView list = findViewById(R.id.collection_list);
         adapter = new TrackAdapter(this);
         list.setAdapter(adapter);
+        selectionBar = findViewById(R.id.selection_bar);
+        adapter.setOnSelectionListener(new TrackAdapter.OnSelectionListener() {
+            @Override
+            public void onSelectionChanged(int count, boolean active) {
+                updateSelectionBar();
+            }
+        });
+        selectionBarListener = new SelectionBar.Listener() {
+            @Override
+            public void onSelectionClose() {
+                adapter.clearSelection();
+            }
+
+            @Override
+            public void onSelectionSelectAll() {
+                if (adapter.allSelected()) {
+                    adapter.clearSelection();
+                } else {
+                    adapter.selectAll();
+                }
+            }
+
+            @Override
+            public void onSelectionAction(int actionId) {
+                handleSelectionAction(actionId);
+            }
+        };
         refresh = findViewById(R.id.collection_refresh);
         refresh.setOnRefreshListener(new PullToRefreshLayout.OnRefreshListener() {
             @Override
@@ -281,6 +321,178 @@ public final class CollectionActivity extends Activity {
             miniPlayer.stop();
         }
         super.onStop();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (adapter != null && adapter.isSelectionMode()) {
+            adapter.clearSelection();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // -------------------------------------------------------------- selection
+
+    private void updateSelectionBar() {
+        int count = adapter.selectedCount();
+        if (count == 0) {
+            selectionBar.render(0, 0, false, null, null);
+            return;
+        }
+        List<Track> selected = adapter.selectedTracks();
+        List<SelectionBar.Action> actions = new ArrayList<SelectionBar.Action>();
+        actions.add(new SelectionBar.Action(SEL_PLAY,
+                getString(R.string.selection_play)));
+        actions.add(new SelectionBar.Action(SEL_QUEUE,
+                getString(R.string.action_enqueue)));
+        actions.add(new SelectionBar.Action(SEL_DOWNLOAD,
+                getString(R.string.action_download)));
+        actions.add(new SelectionBar.Action(SEL_CACHE,
+                getString(R.string.action_cache)));
+        LibraryRepository repository = AppWiring.library();
+        boolean allLiked = !selected.isEmpty();
+        boolean allDisliked = !selected.isEmpty();
+        if (repository != null) {
+            LibraryActions selectionActions = new LibraryActions(repository);
+            for (Track track : selected) {
+                if (!selectionActions.isLiked(track.videoId)) {
+                    allLiked = false;
+                }
+                if (!selectionActions.isDisliked(track.videoId)) {
+                    allDisliked = false;
+                }
+            }
+        }
+        actions.add(new SelectionBar.Action(SEL_LIKE,
+                getString(allLiked ? R.string.action_unlike : R.string.action_like)));
+        actions.add(new SelectionBar.Action(SEL_DISLIKE,
+                getString(allDisliked ? R.string.action_remove_dislike
+                        : R.string.action_dislike)));
+        if (playlistId != null) {
+            actions.add(new SelectionBar.Action(SEL_REMOVE_PLAYLIST,
+                    getString(R.string.action_remove_from_playlist), true));
+        } else if (serverPlaylistId != null) {
+            actions.add(new SelectionBar.Action(SEL_REMOVE_SERVER,
+                    getString(R.string.action_remove_from_playlist), true));
+        } else if (downloadMode) {
+            actions.add(new SelectionBar.Action(SEL_DELETE_DOWNLOAD,
+                    getString(R.string.action_delete_download), true));
+        }
+        if (count == 1) {
+            actions.add(new SelectionBar.Action(SEL_MORE,
+                    getString(R.string.queue_more)));
+        }
+        selectionBar.render(count, adapter.selectableCount(), adapter.allSelected(),
+                actions, selectionBarListener);
+    }
+
+    private void handleSelectionAction(int actionId) {
+        final List<Track> selected = adapter.selectedTracks();
+        if (selected.isEmpty()) {
+            return;
+        }
+        if (actionId == SEL_PLAY) {
+            TrackBatch.play(this, title, selected);
+            adapter.clearSelection();
+        } else if (actionId == SEL_QUEUE) {
+            TrackBatch.enqueue(this, selected);
+            adapter.clearSelection();
+        } else if (actionId == SEL_DOWNLOAD) {
+            TrackBatch.download(this, selected);
+            adapter.clearSelection();
+        } else if (actionId == SEL_CACHE) {
+            TrackBatch.cache(this, selected);
+            adapter.clearSelection();
+        } else if (actionId == SEL_LIKE) {
+            TrackBatch.setLiked(this, selected, true);
+            adapter.clearSelection();
+        } else if (actionId == SEL_DISLIKE) {
+            TrackBatch.setLiked(this, selected, false);
+            adapter.clearSelection();
+        } else if (actionId == SEL_REMOVE_PLAYLIST) {
+            TrackBatch.removeFromPlaylist(this, playlistId, selected, new Runnable() {
+                @Override
+                public void run() {
+                    adapter.clearSelection();
+                    loadPlaylist();
+                }
+            });
+        } else if (actionId == SEL_REMOVE_SERVER) {
+            removeSelectedFromServerPlaylist(selected);
+        } else if (actionId == SEL_DELETE_DOWNLOAD) {
+            TrackBatch.removeDownloads(this, selected, new Runnable() {
+                @Override
+                public void run() {
+                    adapter.clearSelection();
+                    loadDownloads();
+                }
+            });
+        } else if (actionId == SEL_MORE) {
+            final Track track = selected.get(0);
+            int position = -1;
+            for (int i = 0; i < tracks.size(); i++) {
+                if (tracks.get(i) == track || (track.videoId != null
+                        && track.videoId.equals(tracks.get(i).videoId))) {
+                    position = i;
+                    break;
+                }
+            }
+            adapter.clearSelection();
+            if (position < 0) {
+                return;
+            }
+            if (playlistId != null) {
+                showPlaylistItemMenu(position);
+            } else if (serverPlaylistId != null) {
+                showServerItemMenu(position);
+            } else if (downloadMode) {
+                TrackActions.show(this, track, null, track.videoId, new Runnable() {
+                    @Override
+                    public void run() {
+                        loadDownloads();
+                    }
+                });
+            } else {
+                TrackActions.show(this, track);
+            }
+        }
+    }
+
+    private void removeSelectedFromServerPlaylist(final List<Track> selected) {
+        if (serverPlaylistId == null || serverPlaylistId.startsWith("VLLL")) {
+            adapter.clearSelection();
+            return;
+        }
+        subtitleView.setText(R.string.collection_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                try {
+                    String id = serverPlaylistId.startsWith("VL")
+                            ? serverPlaylistId.substring(2) : serverPlaylistId;
+                    for (Track track : selected) {
+                        YtMusic.removeFromTvPlaylist(id, track.videoId);
+                    }
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean success = ok;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        adapter.clearSelection();
+                        if (!success) {
+                            subtitleView.setText(R.string.playlist_remove_failed);
+                            return;
+                        }
+                        loadServerPlaylist(serverPlaylistId,
+                                getIntent().getStringExtra(EXTRA_SERVER_PLAYLIST_PARAMS));
+                    }
+                });
+            }
+        });
     }
 
     /**

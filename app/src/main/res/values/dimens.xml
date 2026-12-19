@@ -8,6 +8,7 @@
     <dimen name="yl_space_16">16dp</dimen>
     <dimen name="yl_space_24">24dp</dimen>
     <dimen name="yl_space_32">32dp</dimen>
+    <dimen name="yl_space_40">40dp</dimen>
 
     <!-- Radius scale (dp). Mirrors Design.RADIUS_*. -->
     <dimen name="yl_radius_button">10dp</dimen>

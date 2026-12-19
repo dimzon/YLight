@@ -10,6 +10,16 @@
     android:paddingBottom="@dimen/yl_space_8"
     android:background="?android:attr/selectableItemBackground">
 
+    <CheckBox
+        android:id="@+id/track_select"
+        android:layout_width="40dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="@dimen/yl_space_2"
+        android:clickable="false"
+        android:focusable="false"
+        android:gravity="center"
+        android:visibility="gone" />
+
     <FrameLayout
         android:id="@+id/track_thumb_frame"
         android:layout_width="48dp"

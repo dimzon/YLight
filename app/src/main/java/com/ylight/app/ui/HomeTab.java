@@ -261,7 +261,7 @@ public final class HomeTab implements PlaybackService.Listener {
                 R.string.library_downloads, 1, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        activity.startActivity(CollectionActivity.downloadsIntent(
+                        activity.startActivity(DownloadsActivity.intent(
                                 activity, TabBar.TAB_HOME));
                     }
                 });

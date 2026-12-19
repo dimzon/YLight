@@ -178,6 +178,52 @@ public final class CacheManager {
         }
     }
 
+    /** Current automatic-cache queue jobs (queued/running/paused/failed). */
+    public static List<CacheJob> jobs() {
+        CacheStore store = CacheProvider.get();
+        return store != null ? store.jobs() : new ArrayList<CacheJob>();
+    }
+
+    public static void pauseJob(CacheJob job) {
+        sendJobAction(CacheService.ACTION_PAUSE_JOB, job);
+    }
+
+    public static void resumeJob(CacheJob job) {
+        CacheStore store = CacheProvider.get();
+        if (store == null || job == null) {
+            return;
+        }
+        store.setJobState(job.id, CacheJob.STATE_QUEUED, null);
+        startService();
+    }
+
+    public static void cancelJob(CacheJob job) {
+        sendJobAction(CacheService.ACTION_CANCEL_JOB, job);
+    }
+
+    private static void sendJobAction(String action, CacheJob job) {
+        if (context == null || job == null) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(context, CacheService.class)
+                    .setAction(action)
+                    .putExtra("videoId", job.videoId);
+            context.startForegroundService(intent);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "cannot start cache service: " + e);
+        }
+    }
+
+    /** Removes both container .part files for a cache job. */
+    public static void deletePartial(String videoId, int quality) {
+        if (videoId == null || dir == null) {
+            return;
+        }
+        deleteQuiet(new File(targetFile(videoId, quality, "audio/mp4").getPath() + ".part"));
+        deleteQuiet(new File(targetFile(videoId, quality, "audio/webm").getPath() + ".part"));
+    }
+
     public static boolean isPinned(String videoId) {
         LibraryRepository repository = LibraryProvider.get();
         if (repository == null) {

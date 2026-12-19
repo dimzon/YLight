@@ -583,4 +583,40 @@
     <string name="show_more_count">Показать ещё (%1$d)</string>
     <string name="show_less">Свернуть</string>
     <string name="show_more_params">Показать параметры</string>
+
+    <!-- Множественный выбор -->
+    <string name="selection_count">Выбрано: %1$d</string>
+    <string name="selection_select_all">Выбрать все</string>
+    <string name="selection_clear">Снять выбор</string>
+    <string name="selection_close">Завершить выбор</string>
+    <string name="selection_select_track">Выбрать: %1$s</string>
+    <string name="selection_deselect_track">Снять выбор: %1$s</string>
+    <string name="selection_play">Играть</string>
+    <string name="selection_enqueued">В очередь добавлено: %1$d</string>
+    <string name="selection_downloading">Скачивание: %1$d</string>
+    <string name="selection_liked">Добавлено в «Понравившиеся»</string>
+    <string name="selection_unliked">Убрано из «Понравившихся»</string>
+    <string name="selection_disliked">Отмечено «Не нравится»</string>
+    <string name="selection_dislike_removed">Оценка «Не нравится» убрана</string>
+    <string name="selection_deleted">Удалено загрузок: %1$d</string>
+
+    <!-- Менеджер загрузок -->
+    <string name="downloads_filter_all">Все (%1$d)</string>
+    <string name="downloads_filter_active">Активные (%1$d)</string>
+    <string name="downloads_filter_done">Готово (%1$d)</string>
+    <string name="downloads_filter_failed">Ошибки (%1$d)</string>
+    <string name="downloads_summary">Активные: %1$d · Готово: %2$d · Ошибки: %3$d</string>
+    <string name="downloads_empty">Загрузок пока нет</string>
+    <string name="downloads_section_active">В процессе</string>
+    <string name="downloads_section_failed">Ошибки</string>
+    <string name="downloads_section_done">Завершённые</string>
+    <string name="downloads_cache_prefix">Кэш</string>
+    <string name="downloads_status_running">Скачивание… %1$d%%</string>
+    <string name="downloads_status_running_indeterminate">Скачивание…</string>
+    <string name="downloads_status_queued">В очереди</string>
+    <string name="downloads_status_paused">На паузе</string>
+    <string name="downloads_status_failed">Ошибка загрузки</string>
+    <string name="downloads_status_done">Скачано · %1$s</string>
+    <string name="downloads_action_retry">Повторить</string>
+    <string name="downloads_action_cancel">Отменить</string>
 </resources>

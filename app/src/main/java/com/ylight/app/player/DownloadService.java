@@ -8,9 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.util.Log;
 
 import com.ylight.app.AppWiring;
+import com.ylight.app.download.DownloadJob;
+import com.ylight.app.download.DownloadStore;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
@@ -21,18 +24,33 @@ import com.ylight.app.remux.TaggedCopy;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Minimal foreground download service: fetches the original audio bytes
- * (prefers M4A/itag 140, no transcoding) and indexes the file in the library.
+ * Foreground queue for pinned downloads. Jobs live in the persistent
+ * {@link DownloadStore}, so pause/resume/cancel survive process death and the
+ * manager screen sees queue state across app restarts. Direct URLs resume
+ * their .part file with Range; SABR re-fetches the track. Completed files are
+ * indexed in {@link LibraryRepository#markDownloaded}.
  */
 public final class DownloadService extends Service {
 
     private static final String TAG = "DownloadService";
     private static final String CHANNEL_ID = "ylight_downloads";
     private static final int NOTIFICATION_ID = 7;
+
+    public static final String ACTION_ENQUEUE = "com.ylight.app.DOWNLOAD_ENQUEUE";
+    public static final String ACTION_PROCESS = "com.ylight.app.DOWNLOAD_PROCESS";
+    public static final String ACTION_PAUSE = "com.ylight.app.DOWNLOAD_PAUSE";
+    public static final String ACTION_RESUME = "com.ylight.app.DOWNLOAD_RESUME";
+    public static final String ACTION_CANCEL = "com.ylight.app.DOWNLOAD_CANCEL";
+    public static final String ACTION_PAUSE_ALL = "com.ylight.app.DOWNLOAD_PAUSE_ALL";
+    public static final String ACTION_RESUME_ALL = "com.ylight.app.DOWNLOAD_RESUME_ALL";
+    public static final String ACTION_CANCEL_ALL = "com.ylight.app.DOWNLOAD_CANCEL_ALL";
+
     private static final String EXTRA_VIDEO_ID = "videoId";
     private static final String EXTRA_TITLE = "title";
     private static final String EXTRA_AUTHOR = "author";
@@ -40,61 +58,413 @@ public final class DownloadService extends Service {
     private static final String EXTRA_THUMB = "thumb";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Object lock = new Object();
+    private DownloadStore store;
+    private volatile boolean running;
+    private volatile DownloadJob current;
+    private volatile String pauseVideoId;
+    private volatile String cancelVideoId;
+    private volatile long writtenBytes;
+    private volatile long totalBytes;
     private volatile int latestStartId;
+    private long lastNotifyMs;
+    private long lastStoreProgressMs;
+
+    // ------------------------------------------------------------ public API
 
     public static void start(Context context, Track track) {
-        Intent intent = new Intent(context, DownloadService.class);
-        intent.putExtra(EXTRA_VIDEO_ID, track.videoId);
-        intent.putExtra(EXTRA_TITLE, track.title);
-        intent.putExtra(EXTRA_AUTHOR, track.author);
-        intent.putExtra(EXTRA_ALBUM, track.album);
-        intent.putExtra(EXTRA_THUMB, track.thumbnailUrl);
-        context.startForegroundService(intent);
+        enqueue(context, track);
+    }
+
+    public static void enqueue(Context context, Track track) {
+        if (context == null || track == null || track.videoId == null
+                || track.videoId.isEmpty()) {
+            return;
+        }
+        Intent intent = new Intent(context, DownloadService.class)
+                .setAction(ACTION_ENQUEUE)
+                .putExtra(EXTRA_VIDEO_ID, track.videoId)
+                .putExtra(EXTRA_TITLE, track.title)
+                .putExtra(EXTRA_AUTHOR, track.author)
+                .putExtra(EXTRA_ALBUM, track.album)
+                .putExtra(EXTRA_THUMB, track.thumbnailUrl);
+        send(context, intent);
+    }
+
+    public static void pause(Context context, String videoId) {
+        if (context == null || videoId == null) {
+            return;
+        }
+        send(context, new Intent(context, DownloadService.class)
+                .setAction(ACTION_PAUSE).putExtra(EXTRA_VIDEO_ID, videoId));
+    }
+
+    public static void resume(Context context, String videoId) {
+        if (context == null || videoId == null) {
+            return;
+        }
+        send(context, new Intent(context, DownloadService.class)
+                .setAction(ACTION_RESUME).putExtra(EXTRA_VIDEO_ID, videoId));
+    }
+
+    public static void cancel(Context context, String videoId) {
+        if (context == null || videoId == null) {
+            return;
+        }
+        send(context, new Intent(context, DownloadService.class)
+                .setAction(ACTION_CANCEL).putExtra(EXTRA_VIDEO_ID, videoId));
+    }
+
+    public static void pauseAll(Context context) {
+        if (context != null) {
+            send(context, new Intent(context, DownloadService.class)
+                    .setAction(ACTION_PAUSE_ALL));
+        }
+    }
+
+    public static void resumeAll(Context context) {
+        if (context != null) {
+            send(context, new Intent(context, DownloadService.class)
+                    .setAction(ACTION_RESUME_ALL));
+        }
+    }
+
+    public static void cancelAll(Context context) {
+        if (context != null) {
+            send(context, new Intent(context, DownloadService.class)
+                    .setAction(ACTION_CANCEL_ALL));
+        }
+    }
+
+    /** Resumes queued jobs left by a killed process (called from app start). */
+    public static void resumePending(Context context) {
+        if (context == null) {
+            return;
+        }
+        send(context, new Intent(context, DownloadService.class)
+                .setAction(ACTION_PROCESS));
+    }
+
+    private static void send(Context context, Intent intent) {
+        try {
+            context.startForegroundService(intent);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "cannot start download service: " + e);
+        }
+    }
+
+    // --------------------------------------------------------------- lifecycle
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        AppWiring.init(this);
+        store = AppWiring.downloads();
+        if (store != null) {
+            // A killed process leaves RUNNING rows; put them back in the queue.
+            store.resetRunningDownloadJobs();
+        }
+        createChannel();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        final String videoId = intent != null ? intent.getStringExtra(EXTRA_VIDEO_ID) : null;
-        final String title = intent != null ? intent.getStringExtra(EXTRA_TITLE) : null;
-        final String author = intent != null ? intent.getStringExtra(EXTRA_AUTHOR) : null;
-        final String album = intent != null ? intent.getStringExtra(EXTRA_ALBUM) : null;
-        final String thumb = intent != null ? intent.getStringExtra(EXTRA_THUMB) : null;
-        if (videoId == null || videoId.isEmpty()) {
+        if (store == null) {
+            store = AppWiring.downloads();
+        }
+        if (store == null) {
             stopSelf();
             return START_NOT_STICKY;
         }
-
         latestStartId = startId;
-        createChannel();
-        startForeground(NOTIFICATION_ID, notification(
-                getString(com.ylight.app.R.string.download_notification_title), title));
+        String action = intent != null && intent.getAction() != null
+                ? intent.getAction() : ACTION_PROCESS;
+        String videoId = intent != null ? intent.getStringExtra(EXTRA_VIDEO_ID) : null;
+        // Every startForegroundService call must enter foreground promptly.
+        ensureForeground(notification(getString(com.ylight.app.R.string.download_notification_title),
+                null));
 
-        executor.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    download(videoId, title, author, album, thumb);
-                    notifyDone(title);
-                } catch (Exception e) {
-                    android.util.Log.w(TAG, "download failed " + videoId + ": " + e);
-                    notifyFailed(title, e);
-                } finally {
-                    // A newer start may already be queued on the executor:
-                    // stopping now would let onDestroy's shutdownNow kill it.
-                    if (startId == latestStartId) {
-                        stopForeground(true);
-                        stopSelf();
-                    }
-                }
+        if (ACTION_ENQUEUE.equals(action)) {
+            if (videoId == null || videoId.isEmpty()) {
+                stopIfIdle();
+                return START_NOT_STICKY;
             }
-        });
+            String title = intent.getStringExtra(EXTRA_TITLE);
+            String author = intent.getStringExtra(EXTRA_AUTHOR);
+            String album = intent.getStringExtra(EXTRA_ALBUM);
+            String thumb = intent.getStringExtra(EXTRA_THUMB);
+            synchronized (lock) {
+                DownloadJob existing = store.findDownloadJob(videoId);
+                if (existing != null && (existing.state == DownloadJob.STATE_RUNNING
+                        || existing.state == DownloadJob.STATE_QUEUED)) {
+                    title = existing.title;
+                } else if (existing != null && existing.state == DownloadJob.STATE_PAUSED) {
+                    store.requeueDownloadJob(existing.id);
+                    title = existing.title;
+                } else {
+                    store.enqueueDownloadJob(new DownloadJob(videoId, title, author,
+                            album, thumb, System.currentTimeMillis()));
+                }
+                ensureWorkerLocked();
+            }
+            if (title != null) {
+                NotificationManager manager =
+                        (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                manager.notify(NOTIFICATION_ID, notification(
+                        getString(com.ylight.app.R.string.download_notification_title),
+                        title));
+            }
+            return START_NOT_STICKY;
+        }
+
+        if (ACTION_PAUSE.equals(action)) {
+            pauseOne(videoId);
+        } else if (ACTION_RESUME.equals(action)) {
+            resumeOne(videoId);
+        } else if (ACTION_CANCEL.equals(action)) {
+            cancelOne(videoId);
+        } else if (ACTION_PAUSE_ALL.equals(action)) {
+            pauseAllJobs();
+        } else if (ACTION_RESUME_ALL.equals(action)) {
+            resumeAllJobs();
+        } else if (ACTION_CANCEL_ALL.equals(action)) {
+            cancelAllJobs();
+        } else {
+            synchronized (lock) {
+                ensureWorkerLocked();
+            }
+        }
+        stopIfIdle();
         return START_NOT_STICKY;
     }
 
-    private void download(String videoId, String title, String author, String album,
-                          String thumb) throws IOException {
+    @Override
+    public void onDestroy() {
+        cancelVideoId = current != null ? current.videoId : cancelVideoId;
+        executor.shutdownNow();
+        super.onDestroy();
+    }
+
+    // ------------------------------------------------------------- operations
+
+    private void pauseOne(String videoId) {
+        if (videoId == null || videoId.isEmpty()) {
+            return;
+        }
+        synchronized (lock) {
+            DownloadJob job = store.findDownloadJob(videoId);
+            if (job == null) {
+                return;
+            }
+            if (job.state == DownloadJob.STATE_RUNNING
+                    || (current != null && videoId.equals(current.videoId))) {
+                pauseVideoId = videoId;
+            } else if (job.state == DownloadJob.STATE_QUEUED) {
+                store.setDownloadJobState(job.id, DownloadJob.STATE_PAUSED, null);
+            }
+        }
+    }
+
+    private void resumeOne(String videoId) {
+        if (videoId == null || videoId.isEmpty()) {
+            return;
+        }
+        String title = null;
+        synchronized (lock) {
+            DownloadJob job = store.findDownloadJob(videoId);
+            if (job != null && (job.state == DownloadJob.STATE_PAUSED
+                    || job.state == DownloadJob.STATE_FAILED)) {
+                store.requeueDownloadJob(job.id);
+                title = job.title;
+            }
+            ensureWorkerLocked();
+        }
+        if (title != null) {
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                    .notify(NOTIFICATION_ID, notification(
+                            getString(com.ylight.app.R.string.download_notification_title),
+                            title));
+        }
+    }
+
+    private void cancelOne(String videoId) {
+        if (videoId == null || videoId.isEmpty()) {
+            return;
+        }
+        boolean deleteNow = false;
+        synchronized (lock) {
+            DownloadJob job = store.findDownloadJob(videoId);
+            if (job == null) {
+                return;
+            }
+            if (job.state == DownloadJob.STATE_RUNNING
+                    || (current != null && videoId.equals(current.videoId))) {
+                cancelVideoId = videoId;
+            } else {
+                store.removeDownloadJob(job.id);
+                deleteNow = true;
+            }
+        }
+        if (deleteNow) {
+            deletePartials(videoId);
+        }
+    }
+
+    private void pauseAllJobs() {
+        synchronized (lock) {
+            store.pauseQueuedDownloadJobs();
+            DownloadJob cur = current;
+            if (cur != null) {
+                pauseVideoId = cur.videoId;
+            }
+        }
+        stopIfIdle();
+    }
+
+    private void resumeAllJobs() {
+        synchronized (lock) {
+            for (DownloadJob job : store.downloadJobs()) {
+                if (job.state == DownloadJob.STATE_PAUSED
+                        || job.state == DownloadJob.STATE_FAILED) {
+                    store.requeueDownloadJob(job.id);
+                }
+            }
+            ensureWorkerLocked();
+        }
+    }
+
+    private void cancelAllJobs() {
+        List<String> stale = new ArrayList<String>();
+        synchronized (lock) {
+            DownloadJob cur = current;
+            if (cur != null) {
+                cancelVideoId = cur.videoId;
+            }
+            for (DownloadJob job : store.downloadJobs()) {
+                if (cur == null || !job.videoId.equals(cur.videoId)) {
+                    stale.add(job.videoId);
+                }
+            }
+            store.clearDownloadJobs();
+        }
+        for (String id : stale) {
+            deletePartials(id);
+        }
+        stopIfIdle();
+    }
+
+    private void stopIfIdle() {
+        boolean idle;
+        synchronized (lock) {
+            idle = !running && current == null && store.nextQueuedDownloadJob() == null;
+        }
+        if (idle) {
+            stopForeground(true);
+            stopSelf();
+        }
+    }
+
+    // ----------------------------------------------------------------- worker
+
+    private void ensureWorkerLocked() {
+        if (running) {
+            return;
+        }
+        if (store.nextQueuedDownloadJob() == null) {
+            return;
+        }
+        running = true;
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                workerLoop();
+            }
+        });
+    }
+
+    private void workerLoop() {
+        String lastCompletedTitle = null;
+        try {
+            while (true) {
+                DownloadJob job;
+                synchronized (lock) {
+                    job = store.nextQueuedDownloadJob();
+                    if (job == null) {
+                        break;
+                    }
+                    current = job;
+                    pauseVideoId = null;
+                    cancelVideoId = null;
+                    writtenBytes = job.writtenBytes;
+                    totalBytes = job.totalBytes;
+                    store.setDownloadJobState(job.id, DownloadJob.STATE_RUNNING, null);
+                }
+                ensureForeground(progressNotification());
+                lastCompletedTitle = null;
+                try {
+                    download(job);
+                    store.removeDownloadJob(job.id);
+                    lastCompletedTitle = job.title;
+                } catch (IOException e) {
+                    boolean wasCancelled = job.videoId.equals(cancelVideoId);
+                    boolean wasPaused = job.videoId.equals(pauseVideoId);
+                    if (wasCancelled) {
+                        deletePartials(job.videoId);
+                        store.removeDownloadJob(job.id);
+                    } else if (wasPaused) {
+                        store.setDownloadJobState(job.id,
+                                DownloadJob.STATE_PAUSED, null);
+                    } else {
+                        Log.w(TAG, "download failed " + job.videoId + ": " + e);
+                        store.setDownloadJobState(job.id,
+                                DownloadJob.STATE_FAILED, e.getMessage());
+                        notifyFailed(job.title, e);
+                    }
+                } finally {
+                    synchronized (lock) {
+                        current = null;
+                        if (job.videoId.equals(cancelVideoId)) {
+                            cancelVideoId = null;
+                        }
+                        if (job.videoId.equals(pauseVideoId)) {
+                            pauseVideoId = null;
+                        }
+                    }
+                }
+            }
+        } finally {
+            boolean restart;
+            boolean idle;
+            synchronized (lock) {
+                running = false;
+                idle = store.nextQueuedDownloadJob() == null;
+                restart = !idle;
+                if (restart) {
+                    running = true;
+                }
+            }
+            if (restart) {
+                executor.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        workerLoop();
+                    }
+                });
+            } else if (idle) {
+                stopForeground(true);
+                if (lastCompletedTitle != null) {
+                    notifyDone(lastCompletedTitle);
+                }
+                stopSelfResult(latestStartId);
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- download
+
+    private void download(DownloadJob job) throws IOException {
         AppWiring.init(this);
-        StreamInfo info = YtMusic.resolveDownload(videoId);
+        StreamInfo info = YtMusic.resolveDownload(job.videoId);
         boolean hasDirect = info != null && info.url != null && !info.url.isEmpty();
         boolean hasSabr = info != null && info.sabr != null;
         if (!hasDirect && !hasSabr) {
@@ -108,22 +478,50 @@ public final class DownloadService extends Service {
         if (!dir.exists() && !dir.mkdirs()) {
             throw new IOException("cannot create downloads dir");
         }
-        File target = new File(dir, videoId + "." + extension);
-        File part = new File(dir, videoId + "." + extension + ".part");
-
+        File target = new File(dir, job.videoId + "." + extension);
+        File part = new File(dir, job.videoId + "." + extension + ".part");
+        // Other-format partials cannot be resumed for this container.
+        File[] existingParts = dir.listFiles();
+        if (existingParts != null) {
+            for (File file : existingParts) {
+                String name = file.getName();
+                if (!file.equals(part) && name.startsWith(job.videoId + ".")
+                        && (name.endsWith(".part") || name.endsWith(".tagged"))) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                }
+            }
+        }
+        lastStoreProgressMs = 0L;
+        if (isPauseOrCancelRequested(job.videoId)) {
+            throw new IOException("cancelled");
+        }
         MediaDownloader.download(info, part, new MediaDownloader.Listener() {
             @Override
             public void onProgress(long written, long total) {
-                updateProgress(title, written, total);
+                writtenBytes = written;
+                totalBytes = total;
+                long now = SystemClock.elapsedRealtime();
+                if (now - lastStoreProgressMs >= 500 || (total > 0 && written >= total)) {
+                    lastStoreProgressMs = now;
+                    store.updateDownloadJobProgress(job.id, written, total);
+                }
+                notifyProgress(false);
             }
 
             @Override
             public boolean isCancelled() {
-                return false;
+                return isPauseOrCancelRequested(job.videoId);
             }
         });
+        if (isPauseOrCancelRequested(job.videoId)) {
+            throw new IOException("cancelled");
+        }
+        if (part.length() <= 0) {
+            throw new IOException("empty download");
+        }
         if (target.exists() && !target.delete()) {
-            android.util.Log.w(TAG, "cannot replace " + target);
+            Log.w(TAG, "cannot replace " + target);
         }
 
         // Remux only the container: embed tags + cover, keep audio bytes as-is.
@@ -131,132 +529,168 @@ public final class DownloadService extends Service {
         RemuxMetadata metadata = null;
         if (format.remux) {
             metadata = new RemuxMetadata(
-                    title, author, album, CoverArt.fetch(videoId), false, videoId);
+                    job.title, job.author, job.album, CoverArt.fetch(job.videoId),
+                    false, job.videoId);
         }
         File tagged = TaggedCopy.remux(part,
-                new File(dir, videoId + "." + extension + ".tagged"),
+                new File(dir, job.videoId + "." + extension + ".tagged"),
                 info.mimeType, metadata);
         if (tagged != null) {
             source = tagged;
         }
         if (!ContainerValidator.isPlayable(source, format.storageMime)) {
-            android.util.Log.w(TAG, "download validation failed for " + videoId);
+            Log.w(TAG, "download validation failed for " + job.videoId);
             if (source != part) {
+                //noinspection ResultOfMethodCallIgnored
                 source.delete();
                 if (ContainerValidator.isPlayable(part, format.storageMime)) {
                     source = part;
                 } else {
+                    //noinspection ResultOfMethodCallIgnored
                     part.delete();
                     throw new IOException("downloaded file failed validation");
                 }
             } else {
+                //noinspection ResultOfMethodCallIgnored
                 part.delete();
                 throw new IOException("downloaded file failed validation");
             }
+        }
+        if (isPauseOrCancelRequested(job.videoId)) {
+            throw new IOException("cancelled");
         }
         if (!source.renameTo(target)) {
             throw new IOException("cannot finalize " + target);
         }
         if (source != part) {
+            //noinspection ResultOfMethodCallIgnored
             part.delete();
         }
         // A re-download in the other format leaves the old file behind.
-        for (File stale : dir.listFiles()) {
-            String name = stale.getName();
-            if (stale.equals(target) || !name.startsWith(videoId + ".")) {
-                continue;
-            }
-            if (!name.equals(videoId + "." + extension + ".part")) {
-                stale.delete();
+        File[] staleFiles = dir.listFiles();
+        if (staleFiles != null) {
+            for (File stale : staleFiles) {
+                String name = stale.getName();
+                if (stale.equals(target) || !name.startsWith(job.videoId + ".")) {
+                    continue;
+                }
+                if (!name.equals(job.videoId + "." + extension + ".part")) {
+                    //noinspection ResultOfMethodCallIgnored
+                    stale.delete();
+                }
             }
         }
 
         // Single-copy model: the public Music/Gramophone file IS the
-        // download. The library index stores its path, and playback checks
-        // file presence - a deleted public file simply stops counting as
-        // downloaded. The internal file above is only download/remux staging.
+        // download. The internal file above is only download/remux staging.
         try {
             PublicDownloads.deleteByName(this, PublicDownloads.displayName(
-                    author, title, videoId, otherExtension(extension)));
+                    job.author, job.title, job.videoId,
+                    otherExtension(extension)));
         } catch (Exception ignored) {
         }
         String finalPath = target.getPath();
         boolean published = false;
         try {
             published = PublicDownloads.publish(this, target,
-                    PublicDownloads.displayName(author, title, videoId, extension),
+                    PublicDownloads.displayName(job.author, job.title,
+                            job.videoId, extension),
                     PublicDownloads.mimeForExtension(extension)) != null;
         } catch (Exception e) {
-            android.util.Log.w(TAG, "public publish failed for " + videoId + ": " + e);
+            Log.w(TAG, "public publish failed for " + job.videoId + ": " + e);
         }
         if (published) {
-            finalPath = PublicDownloads.publicPath(
-                    PublicDownloads.displayName(author, title, videoId, extension));
+            finalPath = PublicDownloads.publicPath(PublicDownloads.displayName(
+                    job.author, job.title, job.videoId, extension));
             if (!target.delete()) {
-                android.util.Log.w(TAG, "internal copy kept after publish: " + target);
+                Log.w(TAG, "internal copy kept after publish: " + target);
             }
         }
         LibraryRepository repository = LibraryProvider.get();
         if (repository != null) {
             repository.markDownloaded(new LibraryRepository.Item(
-                    videoId, title, author, null, thumb,
-                    finalPath, storageMime, System.currentTimeMillis()));
+                    job.videoId, job.title, job.author, null,
+                    job.thumbnailUrl, finalPath, storageMime,
+                    System.currentTimeMillis()));
         }
-        // The pinned file supersedes any automatic-cache copy of this track:
-        // drop the cache entry so the same bytes do not sit in three places.
+        // The pinned file supersedes any automatic-cache copy of this track.
         try {
             com.ylight.app.cache.CacheStore cacheStore =
                     com.ylight.app.cache.CacheProvider.get();
             if (cacheStore != null) {
                 com.ylight.app.cache.CacheEntry cached =
-                        cacheStore.findEntry(videoId);
+                        cacheStore.findEntry(job.videoId);
                 if (cached != null && cached.filePath != null) {
                     com.ylight.app.cache.CacheManager.deleteQuiet(
                             new File(cached.filePath));
                 }
-                cacheStore.removeEntry(videoId);
+                cacheStore.removeEntry(job.videoId);
             }
         } catch (Exception ignored) {
         }
+        store.updateDownloadJobProgress(job.id, target.length(), target.length());
+    }
+
+    private boolean isPauseOrCancelRequested(String videoId) {
+        return videoId.equals(pauseVideoId) || videoId.equals(cancelVideoId);
     }
 
     private static String otherExtension(String extension) {
         return "mka".equals(extension) ? "m4a" : "mka";
     }
 
-    /** JPEG cover for tag embedding; null when unavailable or not a JPEG. */
-    private void updateProgress(String title, long written, long total) {
-        if (total <= 0) {
+    private void deletePartials(String videoId) {
+        if (videoId == null) {
             return;
         }
-        int percent = (int) (written * 100 / total);
-        NotificationManager manager =
-                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        manager.notify(NOTIFICATION_ID, notification(
-                getString(com.ylight.app.R.string.download_notification_progress, percent),
-                title));
+        File dir = new File(getFilesDir(), "downloads");
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            String name = file.getName();
+            if (name.startsWith(videoId + ".")
+                    && (name.endsWith(".part") || name.endsWith(".tagged"))) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
+        }
     }
 
-    private void notifyDone(String title) {
-        NotificationManager manager =
-                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        manager.notify(NOTIFICATION_ID, new Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(com.ylight.app.R.drawable.ic_notif_download_done)
-                .setContentTitle(getString(com.ylight.app.R.string.download_done))
+    // ----------------------------------------------------------- notifications
+
+    private void notifyProgress(boolean force) {
+        long now = System.currentTimeMillis();
+        if (!force && now - lastNotifyMs < 700) {
+            return;
+        }
+        lastNotifyMs = now;
+        try {
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                    .notify(NOTIFICATION_ID, progressNotification());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "notify failed: " + e);
+        }
+    }
+
+    private Notification progressNotification() {
+        DownloadJob job = current;
+        String title = job != null && job.title != null
+                ? job.title : getString(com.ylight.app.R.string.download_notification_title);
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
+                .setSmallIcon(com.ylight.app.R.drawable.ic_notif_download)
+                .setContentTitle(getString(
+                        com.ylight.app.R.string.download_notification_title))
                 .setContentText(title)
-                .setAutoCancel(true)
-                .build());
-    }
-
-    private void notifyFailed(String title, Exception error) {
-        NotificationManager manager =
-                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        manager.notify(NOTIFICATION_ID, new Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(com.ylight.app.R.drawable.ic_notif_error)
-                .setContentTitle(getString(com.ylight.app.R.string.download_failed))
-                .setContentText(title + ": " + error.getMessage())
-                .setAutoCancel(true)
-                .build());
+                .setOngoing(true);
+        if (totalBytes > 0) {
+            int percent = (int) Math.min(100L, writtenBytes * 100L / totalBytes);
+            builder.setProgress(100, percent, false);
+        } else {
+            builder.setProgress(0, 0, true);
+        }
+        return builder.build();
     }
 
     private Notification notification(String text, String title) {
@@ -270,10 +704,48 @@ public final class DownloadService extends Service {
         return builder.build();
     }
 
+    private void notifyDone(String title) {
+        try {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            manager.notify(NOTIFICATION_ID, new Notification.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(com.ylight.app.R.drawable.ic_notif_download_done)
+                    .setContentTitle(getString(com.ylight.app.R.string.download_done))
+                    .setContentText(title)
+                    .setAutoCancel(true)
+                    .build());
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void notifyFailed(String title, Exception error) {
+        try {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            manager.notify(NOTIFICATION_ID, new Notification.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(com.ylight.app.R.drawable.ic_notif_error)
+                    .setContentTitle(getString(com.ylight.app.R.string.download_failed))
+                    .setContentText(title + (error != null && error.getMessage() != null
+                            ? ": " + error.getMessage() : ""))
+                    .setAutoCancel(true)
+                    .build());
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void ensureForeground(Notification notification) {
+        try {
+            startForeground(NOTIFICATION_ID, notification);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "startForeground failed: " + e);
+        }
+    }
+
     private void createChannel() {
         NotificationManager manager =
                 (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL_ID) == null) {
+        if (Build.VERSION.SDK_INT >= 26
+                && manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(new NotificationChannel(
                     CHANNEL_ID,
                     getString(com.ylight.app.R.string.download_channel),

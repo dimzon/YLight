@@ -10,6 +10,8 @@ import android.database.sqlite.SQLiteOpenHelper;
 import com.ylight.app.cache.CacheEntry;
 import com.ylight.app.cache.CacheJob;
 import com.ylight.app.cache.CacheStore;
+import com.ylight.app.download.DownloadJob;
+import com.ylight.app.download.DownloadStore;
 import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.PublicDownloads;
 import com.ylight.app.search.SearchHistoryRepository;
@@ -33,10 +35,11 @@ import java.util.UUID;
  * Legacy JSON documents are imported on first creation and then removed.
  */
 public final class SqliteStore extends SQLiteOpenHelper
-        implements LibraryRepository, SearchHistoryRepository, CacheStore {
+        implements LibraryRepository, SearchHistoryRepository, CacheStore,
+        DownloadStore {
 
     private static final String DB_NAME = "ylight.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 4;
 
     private static final String ITEM_COLUMNS =
             "video_id,title,author,duration_text,thumbnail,file_path,mime,added_at";
@@ -98,6 +101,7 @@ public final class SqliteStore extends SQLiteOpenHelper
                 + "current_index INTEGER NOT NULL,position_ms INTEGER NOT NULL,"
                 + "was_playing INTEGER NOT NULL,updated_at INTEGER NOT NULL)");
         createCacheTables(db);
+        createDownloadTables(db);
         migrateLegacy(db);
     }
 
@@ -116,13 +120,24 @@ public final class SqliteStore extends SQLiteOpenHelper
                 + "error TEXT,created_at INTEGER NOT NULL)");
     }
 
+    private static void createDownloadTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS download_jobs("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,album TEXT,"
+                + "thumbnail TEXT,state INTEGER NOT NULL DEFAULT 0,error TEXT,"
+                + "written_bytes INTEGER NOT NULL DEFAULT 0,"
+                + "total_bytes INTEGER NOT NULL DEFAULT -1,"
+                + "created_at INTEGER NOT NULL)");
+    }
+
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
             // Pre-release schema: recreate instead of migrating.
             for (String table : new String[]{"liked", "disliked", "history", "downloads",
                     "playlists", "playlist_items", "search_history",
-                    "queue_items", "queue_state", "cache", "cache_jobs"}) {
+                    "queue_items", "queue_state", "cache", "cache_jobs",
+                    "download_jobs"}) {
                 db.execSQL("DROP TABLE IF EXISTS " + table);
             }
             onCreate(db);
@@ -131,6 +146,9 @@ public final class SqliteStore extends SQLiteOpenHelper
         if (oldVersion < 3) {
             // Keep the library and downloads; only add the cache tables.
             createCacheTables(db);
+        }
+        if (oldVersion < 4) {
+            createDownloadTables(db);
         }
     }
 
@@ -747,6 +765,142 @@ public final class SqliteStore extends SQLiteOpenHelper
                 cursor.getInt(5), cursor.getInt(6),
                 cursor.isNull(7) ? null : cursor.getString(7),
                 cursor.getLong(8));
+    }
+
+    // ------------------------------------------------------ download jobs
+
+    @Override
+    public synchronized void enqueueDownloadJob(DownloadJob job) {
+        ContentValues values = new ContentValues();
+        values.put("video_id", job.videoId);
+        values.put("title", job.title);
+        values.put("author", job.author);
+        values.put("album", job.album);
+        values.put("thumbnail", job.thumbnailUrl);
+        values.put("state", DownloadJob.STATE_QUEUED);
+        values.put("error", (String) null);
+        values.put("written_bytes", Math.max(0L, job.writtenBytes));
+        values.put("total_bytes", job.totalBytes);
+        values.put("created_at", job.createdAtMs > 0
+                ? job.createdAtMs : System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("download_jobs", null,
+                values, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    @Override
+    public synchronized List<DownloadJob> downloadJobs() {
+        List<DownloadJob> result = new ArrayList<DownloadJob>();
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT id,video_id,title,author,album,thumbnail,state,error,"
+                        + "written_bytes,total_bytes,created_at FROM download_jobs"
+                        + " ORDER BY id ASC", null)) {
+            while (cursor.moveToNext()) {
+                result.add(readDownloadJob(cursor));
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public synchronized DownloadJob findDownloadJob(String videoId) {
+        if (videoId == null) {
+            return null;
+        }
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT id,video_id,title,author,album,thumbnail,state,error,"
+                        + "written_bytes,total_bytes,created_at FROM download_jobs"
+                        + " WHERE video_id=? LIMIT 1", args(videoId))) {
+            return cursor.moveToFirst() ? readDownloadJob(cursor) : null;
+        }
+    }
+
+    @Override
+    public synchronized DownloadJob findDownloadJobById(long id) {
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT id,video_id,title,author,album,thumbnail,state,error,"
+                        + "written_bytes,total_bytes,created_at FROM download_jobs"
+                        + " WHERE id=? LIMIT 1", args(String.valueOf(id)))) {
+            return cursor.moveToFirst() ? readDownloadJob(cursor) : null;
+        }
+    }
+
+    @Override
+    public synchronized DownloadJob nextQueuedDownloadJob() {
+        try (Cursor cursor = getWritableDatabase().rawQuery(
+                "SELECT id,video_id,title,author,album,thumbnail,state,error,"
+                        + "written_bytes,total_bytes,created_at FROM download_jobs"
+                        + " WHERE state=? ORDER BY id ASC LIMIT 1",
+                args(String.valueOf(DownloadJob.STATE_QUEUED)))) {
+            return cursor.moveToFirst() ? readDownloadJob(cursor) : null;
+        }
+    }
+
+    @Override
+    public synchronized void setDownloadJobState(long id, int state, String error) {
+        ContentValues values = new ContentValues();
+        values.put("state", state);
+        values.put("error", error);
+        getWritableDatabase().update("download_jobs", values, "id=?",
+                args(String.valueOf(id)));
+    }
+
+    @Override
+    public synchronized void updateDownloadJobProgress(long id, long writtenBytes,
+                                                       long totalBytes) {
+        ContentValues values = new ContentValues();
+        values.put("written_bytes", Math.max(0L, writtenBytes));
+        values.put("total_bytes", totalBytes);
+        getWritableDatabase().update("download_jobs", values, "id=?",
+                args(String.valueOf(id)));
+    }
+
+    @Override
+    public synchronized void resetRunningDownloadJobs() {
+        ContentValues values = new ContentValues();
+        values.put("state", DownloadJob.STATE_QUEUED);
+        getWritableDatabase().update("download_jobs", values, "state=?",
+                args(String.valueOf(DownloadJob.STATE_RUNNING)));
+    }
+
+    @Override
+    public synchronized void pauseQueuedDownloadJobs() {
+        ContentValues values = new ContentValues();
+        values.put("state", DownloadJob.STATE_PAUSED);
+        getWritableDatabase().update("download_jobs", values, "state=?",
+                args(String.valueOf(DownloadJob.STATE_QUEUED)));
+    }
+
+    @Override
+    public synchronized void requeueDownloadJob(long id) {
+        ContentValues values = new ContentValues();
+        values.put("state", DownloadJob.STATE_QUEUED);
+        values.put("error", (String) null);
+        getWritableDatabase().update("download_jobs", values, "id=?",
+                args(String.valueOf(id)));
+    }
+
+    @Override
+    public synchronized void removeDownloadJob(long id) {
+        getWritableDatabase().delete("download_jobs", "id=?",
+                args(String.valueOf(id)));
+    }
+
+    @Override
+    public synchronized void clearDownloadJobs() {
+        getWritableDatabase().delete("download_jobs", null, null);
+    }
+
+    private static DownloadJob readDownloadJob(Cursor cursor) {
+        return new DownloadJob(
+                cursor.getLong(0),
+                cursor.getString(1),
+                cursor.isNull(2) ? null : cursor.getString(2),
+                cursor.isNull(3) ? null : cursor.getString(3),
+                cursor.isNull(4) ? null : cursor.getString(4),
+                cursor.isNull(5) ? null : cursor.getString(5),
+                cursor.getInt(6),
+                cursor.isNull(7) ? null : cursor.getString(7),
+                cursor.getLong(8), cursor.getLong(9), cursor.getLong(10));
     }
 
     // ----------------------------------------------------------- helpers

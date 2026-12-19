@@ -294,4 +294,40 @@
     <string name="track_title_lines_one">Адзін радок</string>
     <string name="track_title_lines_two">Два радкі</string>
     <string name="track_title_lines_marquee">Бягучы радок</string>
+
+    <!-- Множны выбар -->
+    <string name="selection_count">Выбрана: %1$d</string>
+    <string name="selection_select_all">Выбраць усе</string>
+    <string name="selection_clear">Зняць выбар</string>
+    <string name="selection_close">Завяршыць выбар</string>
+    <string name="selection_select_track">Выбраць: %1$s</string>
+    <string name="selection_deselect_track">Зняць выбар: %1$s</string>
+    <string name="selection_play">Граць</string>
+    <string name="selection_enqueued">У чаргу дададзена: %1$d</string>
+    <string name="selection_downloading">Спампоўванне: %1$d</string>
+    <string name="selection_liked">Дададзена ў спадабаныя</string>
+    <string name="selection_unliked">Прыбрана са спадабаных</string>
+    <string name="selection_disliked">Пазначана «Не падабаецца»</string>
+    <string name="selection_dislike_removed">Ацэнка «Не падабаецца» прыбрана</string>
+    <string name="selection_deleted">Выдалена загрузак: %1$d</string>
+
+    <!-- Менеджар загрузак -->
+    <string name="downloads_filter_all">Усе (%1$d)</string>
+    <string name="downloads_filter_active">Актыўныя (%1$d)</string>
+    <string name="downloads_filter_done">Гатова (%1$d)</string>
+    <string name="downloads_filter_failed">Памылкі (%1$d)</string>
+    <string name="downloads_summary">Актыўныя: %1$d · Гатова: %2$d · Памылкі: %3$d</string>
+    <string name="downloads_empty">Загрузак пакуль няма</string>
+    <string name="downloads_section_active">У працэсе</string>
+    <string name="downloads_section_failed">Памылкі</string>
+    <string name="downloads_section_done">Завершаныя</string>
+    <string name="downloads_cache_prefix">Кэш</string>
+    <string name="downloads_status_running">Спампоўванне… %1$d%%</string>
+    <string name="downloads_status_running_indeterminate">Спампоўванне…</string>
+    <string name="downloads_status_queued">У чарзе</string>
+    <string name="downloads_status_paused">На паўзе</string>
+    <string name="downloads_status_failed">Памылка спампоўвання</string>
+    <string name="downloads_status_done">Спампавана · %1$s</string>
+    <string name="downloads_action_retry">Паўтарыць</string>
+    <string name="downloads_action_cancel">Скасаваць</string>
 </resources>
