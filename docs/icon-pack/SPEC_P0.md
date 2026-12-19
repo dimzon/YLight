@@ -1,0 +1,50 @@
+# «Граммофонъ» (YLight) · P0 Icons Handoff
+
+| Key | Category | Mirrorable | SVG | Android VectorDrawable |
+|---|---|---|---|---|
+| `action_more` | drawable | no | `src-svg/ic_action_more.svg` | `android-res/drawable/ic_action_more.xml` |
+| `badge_cached` | badge | no | `src-svg/ic_badge_cached.svg` | `android-res/drawable/ic_badge_cached.xml` |
+| `badge_downloaded` | badge | no | `src-svg/ic_badge_downloaded.svg` | `android-res/drawable/ic_badge_downloaded.xml` |
+| `card_play_badge` | badge | no | `src-svg/ic_card_play_badge.svg` | `android-res/drawable/ic_card_play_badge.xml` |
+| `dialog_cancel` | drawable | no | `src-svg/ic_dialog_cancel.svg` | `android-res/drawable/ic_dialog_cancel.xml` |
+| `download` | drawable | no | `src-svg/ic_download.svg` | `android-res/drawable/ic_download.xml` |
+| `downloaded` | drawable | no | `src-svg/ic_downloaded.svg` | `android-res/drawable/ic_downloaded.xml` |
+| `dsp` | drawable | no | `src-svg/ic_dsp.svg` | `android-res/drawable/ic_dsp.xml` |
+| `dsp_equalizer` | drawable | no | `src-svg/ic_dsp_equalizer.svg` | `android-res/drawable/ic_dsp_equalizer.xml` |
+| `fullscreen_enter` | drawable | no | `src-svg/ic_fullscreen_enter.svg` | `android-res/drawable/ic_fullscreen_enter.xml` |
+| `fullscreen_exit` | drawable | no | `src-svg/ic_fullscreen_exit.svg` | `android-res/drawable/ic_fullscreen_exit.xml` |
+| `info` | drawable | no | `src-svg/ic_info.svg` | `android-res/drawable/ic_info.xml` |
+| `mode_repeat_all` | drawable | no | `src-svg/ic_mode_repeat_all.svg` | `android-res/drawable/ic_mode_repeat_all.xml` |
+| `mode_repeat_off` | drawable | no | `src-svg/ic_mode_repeat_off.svg` | `android-res/drawable/ic_mode_repeat_off.xml` |
+| `mode_repeat_one` | drawable | no | `src-svg/ic_mode_repeat_one.svg` | `android-res/drawable/ic_mode_repeat_one.xml` |
+| `mode_shuffle_off` | drawable | no | `src-svg/ic_mode_shuffle_off.svg` | `android-res/drawable/ic_mode_shuffle_off.xml` |
+| `mode_shuffle_on` | drawable | no | `src-svg/ic_mode_shuffle_on.svg` | `android-res/drawable/ic_mode_shuffle_on.xml` |
+| `nav_back` | drawable | yes | `src-svg/ic_nav_back.svg` | `android-res/drawable/ic_nav_back.xml` |
+| `nav_close` | drawable | no | `src-svg/ic_nav_close.svg` | `android-res/drawable/ic_nav_close.xml` |
+| `nav_home` | drawable | no | `src-svg/ic_nav_home.svg` | `android-res/drawable/ic_nav_home.xml` |
+| `nav_library` | drawable | no | `src-svg/ic_nav_library.svg` | `android-res/drawable/ic_nav_library.xml` |
+| `nav_search` | drawable | no | `src-svg/ic_nav_search.svg` | `android-res/drawable/ic_nav_search.xml` |
+| `nav_settings` | drawable | no | `src-svg/ic_nav_settings.svg` | `android-res/drawable/ic_nav_settings.xml` |
+| `notif_app` | notif | no | `src-svg/ic_notif_app.svg` | `android-res/drawable-notif/ic_notif_app.xml` |
+| `notif_download` | notif | no | `src-svg/ic_notif_download.svg` | `android-res/drawable-notif/ic_notif_download.xml` |
+| `playback_next` | drawable | no | `src-svg/ic_playback_next.svg` | `android-res/drawable/ic_playback_next.xml` |
+| `playback_pause` | drawable | no | `src-svg/ic_playback_pause.svg` | `android-res/drawable/ic_playback_pause.xml` |
+| `playback_play` | drawable | no | `src-svg/ic_playback_play.svg` | `android-res/drawable/ic_playback_play.xml` |
+| `playback_previous` | drawable | no | `src-svg/ic_playback_previous.svg` | `android-res/drawable/ic_playback_previous.xml` |
+| `playlist_add` | drawable | no | `src-svg/ic_playlist_add.svg` | `android-res/drawable/ic_playlist_add.xml` |
+| `queue` | drawable | yes | `src-svg/ic_queue.svg` | `android-res/drawable/ic_queue.xml` |
+| `queue_play` | drawable | no | `src-svg/ic_queue_play.svg` | `android-res/drawable/ic_queue_play.xml` |
+| `rating_disliked` | drawable | no | `src-svg/ic_rating_disliked.svg` | `android-res/drawable/ic_rating_disliked.xml` |
+| `rating_liked` | drawable | no | `src-svg/ic_rating_liked.svg` | `android-res/drawable/ic_rating_liked.xml` |
+| `rating_none` | drawable | no | `src-svg/ic_rating_none.svg` | `android-res/drawable/ic_rating_none.xml` |
+| `reorder` | drawable | no | `src-svg/ic_reorder.svg` | `android-res/drawable/ic_reorder.xml` |
+| `share` | drawable | yes | `src-svg/ic_share.svg` | `android-res/drawable/ic_share.xml` |
+| `source_music` | badge | no | `src-svg/ic_source_music.svg` | `android-res/drawable/ic_source_music.xml` |
+| `source_video` | badge | no | `src-svg/ic_source_video.svg` | `android-res/drawable/ic_source_video.xml` |
+| `viz_exit` | drawable | no | `src-svg/ic_viz_exit.svg` | `android-res/drawable/ic_viz_exit.xml` |
+| `viz_open` | drawable | no | `src-svg/ic_viz_open.svg` | `android-res/drawable/ic_viz_open.xml` |
+| `notif_close` | notif | no | `src-svg/ic_notif_close.svg` | `android-res/drawable-notif/ic_notif_close.xml` |
+| `notif_next` | notif | no | `src-svg/ic_notif_next.svg` | `android-res/drawable-notif/ic_notif_next.xml` |
+| `notif_pause` | notif | no | `src-svg/ic_notif_pause.svg` | `android-res/drawable-notif/ic_notif_pause.xml` |
+| `notif_play` | notif | no | `src-svg/ic_notif_play.svg` | `android-res/drawable-notif/ic_notif_play.xml` |
+| `notif_previous` | notif | no | `src-svg/ic_notif_previous.svg` | `android-res/drawable-notif/ic_notif_previous.xml` |
