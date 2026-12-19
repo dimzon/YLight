@@ -741,8 +741,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         String bitrateText = bitrate > 0
                 ? String.valueOf(Math.round(bitrate / 1000f)) + " kbps" : "\u2014";
         int itag = extras.getInt("ylight_itag", 0);
-        String codec = extras.getString("ylight_codec", null);
-        if (codec == null || codec.isEmpty()) {
+        String codec = codecOf(extras.getString("ylight_codec", null));
+        if ("\u2014".equals(codec)) {
             codec = codecOf(extras.getString("ylight_mime", ""));
         }
         StringBuilder text = new StringBuilder();
@@ -760,29 +760,30 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         if (mime == null || mime.isEmpty()) {
             return "\u2014";
         }
-        int from = mime.indexOf("codecs=\"");
+        String token = mime.trim();
+        int from = token.indexOf("codecs=\"");
         if (from >= 0) {
-            int to = mime.indexOf('"', from + 8);
+            int to = token.indexOf('"', from + 8);
             if (to > from) {
-                return mime.substring(from + 8, to);
+                token = token.substring(from + 8, to);
             }
         }
-        String lower = mime.toLowerCase(java.util.Locale.ROOT);
-        if (lower.contains("audio/mp4") || lower.contains("audio/aac")
-                || lower.contains("audio/x-m4a")) {
+        String lower = token.toLowerCase(java.util.Locale.ROOT);
+        if (lower.startsWith("mp4a") || lower.contains("audio/mp4")
+                || lower.contains("audio/aac") || lower.contains("audio/x-m4a")) {
             return "AAC";
         }
-        if (lower.contains("audio/webm") || lower.contains("audio/opus")
-                || lower.contains("matroska")) {
+        if (lower.startsWith("opus") || lower.contains("audio/webm")
+                || lower.contains("audio/opus") || lower.contains("matroska")) {
             return "Opus";
         }
-        if (lower.contains("audio/flac")) {
+        if (lower.startsWith("flac") || lower.contains("audio/flac")) {
             return "FLAC";
         }
-        if (lower.contains("audio/vorbis")) {
+        if (lower.startsWith("vorbis") || lower.contains("audio/vorbis")) {
             return "Vorbis";
         }
-        if (lower.contains("audio/mpeg")) {
+        if (lower.startsWith("mp3") || lower.contains("audio/mpeg")) {
             return "MP3";
         }
         return "\u2014";
