@@ -18,6 +18,8 @@ public final class SpectrumSource {
     private final Object vizLock = new Object();
     private Visualizer visualizer;
     private int visualizerSession = -1;
+    /** Audio session whose HAL Visualizer already failed; retried only on change. */
+    private int failedSession = -2;
     private byte[] fft;
     private float peakRef = 1f;
     private final float[] scratch = new float[BARS];
@@ -36,6 +38,9 @@ public final class SpectrumSource {
             if (visualizer != null && session == visualizerSession) {
                 return;
             }
+            if (visualizer == null && session == failedSession) {
+                return; // this device has no HAL Visualizer for this session
+            }
             releaseLocked();
             try {
                 visualizer = createVisualizer(session);
@@ -48,6 +53,7 @@ public final class SpectrumSource {
                     Log.w(TAG, "visualizer unavailable: " + e2);
                     visualizer = null;
                     visualizerSession = -1;
+                    failedSession = session;
                 }
             }
         }
