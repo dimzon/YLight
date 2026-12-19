@@ -24,10 +24,25 @@ public interface LibraryRepository {
                     String thumbnailUrl, long addedAtMs) {
             this.videoId = videoId;
             this.title = title;
-            this.author = author;
+            this.author = cleanAuthor(author, durationText);
             this.durationText = durationText;
             this.thumbnailUrl = thumbnailUrl;
             this.addedAtMs = addedAtMs;
+        }
+
+        /**
+         * Old history rows stored the notification subtitle as the artist, so
+         * the duration could end up duplicated inside the author string.
+         * Keep the real artist when reading such an entry back.
+         */
+        private static String cleanAuthor(String author, String durationText) {
+            if (author == null || durationText == null || durationText.isEmpty()) {
+                return author;
+            }
+            String suffix = " \u00B7 " + durationText;
+            return author.endsWith(suffix)
+                    ? author.substring(0, author.length() - suffix.length()).trim()
+                    : author;
         }
     }
 

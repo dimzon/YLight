@@ -2596,7 +2596,13 @@ public final class PlaybackService extends MediaSessionService {
         String durationText = null;
         synchronized (queue) {
             for (Track track : queue) {
-                if (track.videoId.equals(item.mediaId)) {
+                if (item.mediaId.equals(track.videoId)) {
+                    if (track.title != null && !track.title.isEmpty()) {
+                        title = track.title;
+                    }
+                    if (track.author != null) {
+                        author = track.author;
+                    }
                     thumb = track.thumbnailUrl;
                     durationText = track.durationText;
                     break;

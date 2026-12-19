@@ -148,6 +148,15 @@ public class LibraryModelTest {
     }
 
     @Test
+    public void pollutedHistoryAuthorDurationSuffixIsDropped() {
+        LibraryRepository.Item item = new LibraryRepository.Item(
+                "v1", "Song", "Artist \u00B7 2:33", "2:33", null, 1L);
+        assertEquals("Artist", item.author);
+        assertEquals("Another Artist", new LibraryRepository.Item(
+                "v2", "Song", "Another Artist", "2:33", null, 1L).author);
+    }
+
+    @Test
     public void downloadedFilesComeFromSuppliedCatalog() {
         JsonLibraryStore store = new JsonLibraryStore(new MapStorage());
         java.util.List<LibraryRepository.Item> downloaded = java.util.Arrays.asList(
