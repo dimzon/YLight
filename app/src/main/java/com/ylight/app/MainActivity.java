@@ -77,10 +77,10 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
                 getString(R.string.tab_settings),
         };
         int[] tabIcons = {
-                R.drawable.ic_tab_home,
-                R.drawable.ic_tab_search,
-                R.drawable.ic_tab_library,
-                R.drawable.ic_tab_settings,
+                R.drawable.ic_nav_home,
+                R.drawable.ic_nav_search,
+                R.drawable.ic_nav_library,
+                R.drawable.ic_nav_settings,
         };
         // shared bottom navigation layout is included by activity_main.xml
         // (and by CollectionActivity / LibrarySectionActivity).

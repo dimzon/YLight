@@ -28,10 +28,10 @@ public final class TabBar {
     };
 
     private static final int[] ICON_RES = {
-            R.drawable.ic_tab_home,
-            R.drawable.ic_tab_search,
-            R.drawable.ic_tab_library,
-            R.drawable.ic_tab_settings,
+            R.drawable.ic_nav_home,
+            R.drawable.ic_nav_search,
+            R.drawable.ic_nav_library,
+            R.drawable.ic_nav_settings,
     };
 
     public interface Listener {

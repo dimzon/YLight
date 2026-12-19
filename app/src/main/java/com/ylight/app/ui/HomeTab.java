@@ -243,7 +243,7 @@ public final class HomeTab implements PlaybackService.Listener {
         grid.setLayoutParams(gridLp);
         content.addView(grid);
 
-        QuickTile liked = makeQuickTile(R.drawable.ic_home_heart,
+        QuickTile liked = makeQuickTile(R.drawable.ic_rating_liked,
                 R.string.library_liked, 0, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -255,7 +255,7 @@ public final class HomeTab implements PlaybackService.Listener {
         quickLikedMeta = liked.meta;
         grid.addView(liked.root, tileParams(0));
 
-        QuickTile downloads = makeQuickTile(R.drawable.ic_home_download,
+        QuickTile downloads = makeQuickTile(R.drawable.ic_download,
                 R.string.library_downloads, 1, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -266,7 +266,7 @@ public final class HomeTab implements PlaybackService.Listener {
         quickDownloadsMeta = downloads.meta;
         grid.addView(downloads.root, tileParams(1));
 
-        QuickTile playlists = makeQuickTile(R.drawable.ic_home_playlist,
+        QuickTile playlists = makeQuickTile(R.drawable.ic_media_playlist,
                 R.string.playlists_title, 2, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

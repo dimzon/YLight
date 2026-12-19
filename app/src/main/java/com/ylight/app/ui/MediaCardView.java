@@ -165,10 +165,8 @@ final class MediaCardView extends LinearLayout {
 
     private void addPlayBadge() {
         ImageView badge = new ImageView(getContext());
-        badge.setImageResource(R.drawable.ic_transport_play);
+        badge.setImageResource(R.drawable.ic_card_play_badge);
         badge.setColorFilter(Color.WHITE);
-        badge.setBackgroundResource(R.drawable.bg_home_play_badge);
-        badge.setPadding(dp(5), dp(5), dp(5), dp(5));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 dp(26), dp(26), Gravity.END | Gravity.BOTTOM);
         lp.setMargins(0, 0, dp(7), dp(7));

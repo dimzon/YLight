@@ -5,7 +5,7 @@
     android:layout_height="44dp"
     android:padding="10dp"
     android:scaleType="centerInside"
-    android:src="@drawable/ic_arrow_back"
+    android:src="@drawable/ic_nav_back"
     android:tint="?android:attr/textColorPrimary"
     android:contentDescription="@string/action_back"
     android:background="?android:attr/selectableItemBackgroundBorderless" />

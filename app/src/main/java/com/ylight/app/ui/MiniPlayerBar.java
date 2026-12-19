@@ -168,7 +168,7 @@ public final class MiniPlayerBar implements PlaybackService.Listener {
                 || PlaybackService.isLoadingItem() || PlaybackService.isBuffering();
         if (showPause != lastShowPause) {
             toggleView.setImageResource(showPause
-                    ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
+                    ? R.drawable.ic_playback_pause : R.drawable.ic_playback_play);
             lastShowPause = showPause;
         }
         if (progressView != null && !scrubbing) {

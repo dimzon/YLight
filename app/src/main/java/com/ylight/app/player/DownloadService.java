@@ -241,7 +241,7 @@ public final class DownloadService extends Service {
         NotificationManager manager =
                 (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         manager.notify(NOTIFICATION_ID, new Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setSmallIcon(com.ylight.app.R.drawable.ic_notif_download_done)
                 .setContentTitle(getString(com.ylight.app.R.string.download_done))
                 .setContentText(title)
                 .setAutoCancel(true)
@@ -252,7 +252,7 @@ public final class DownloadService extends Service {
         NotificationManager manager =
                 (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         manager.notify(NOTIFICATION_ID, new Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setSmallIcon(com.ylight.app.R.drawable.ic_notif_error)
                 .setContentTitle(getString(com.ylight.app.R.string.download_failed))
                 .setContentText(title + ": " + error.getMessage())
                 .setAutoCancel(true)
@@ -261,7 +261,7 @@ public final class DownloadService extends Service {
 
     private Notification notification(String text, String title) {
         Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setSmallIcon(com.ylight.app.R.drawable.ic_notif_download)
                 .setContentTitle(text)
                 .setOngoing(true);
         if (title != null) {

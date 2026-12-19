@@ -317,7 +317,7 @@ public final class SearchTab {
     private void setSource(boolean music) {
         sourceLabel.setText(music ? R.string.source_music : R.string.source_youtube);
         sourceIcon.setImageResource(music
-                ? R.drawable.ic_source_music : R.drawable.ic_source_youtube);
+                ? R.drawable.ic_source_music : R.drawable.ic_source_video);
         sourceRow.setVisibility(View.VISIBLE);
     }
 

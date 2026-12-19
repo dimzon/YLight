@@ -75,7 +75,7 @@
                 android:layout_margin="8dp"
                 android:padding="8dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_visualizer"
+                android:src="@drawable/ic_viz_open"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/player_visualizer"
                 android:background="?android:attr/selectableItemBackgroundBorderless" />
@@ -89,7 +89,7 @@
                 android:layout_marginEnd="8dp"
                 android:padding="8dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_fullscreen"
+                android:src="@drawable/ic_fullscreen_enter"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/player_visualizer_fullscreen"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
@@ -154,7 +154,7 @@
                 android:layout_height="40dp"
                 android:padding="9dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_heart_empty"
+                android:src="@drawable/ic_rating_none"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/player_like_none"
                 android:background="?android:attr/selectableItemBackgroundBorderless" />
@@ -165,7 +165,7 @@
                 android:layout_height="40dp"
                 android:padding="9dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_shuffle"
+                android:src="@drawable/ic_mode_shuffle_off"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/action_shuffle"
                 android:background="?android:attr/selectableItemBackgroundBorderless" />
@@ -176,7 +176,7 @@
                 android:layout_height="48dp"
                 android:padding="11dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_transport_prev"
+                android:src="@drawable/ic_playback_previous"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/action_previous"
                 android:background="?android:attr/selectableItemBackgroundBorderless" />
@@ -187,7 +187,7 @@
                 android:layout_height="56dp"
                 android:padding="12dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_transport_play"
+                android:src="@drawable/ic_playback_play"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/action_play_pause"
                 android:background="?android:attr/selectableItemBackgroundBorderless" />
@@ -198,7 +198,7 @@
                 android:layout_height="48dp"
                 android:padding="11dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_transport_next"
+                android:src="@drawable/ic_playback_next"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/action_next"
                 android:background="?android:attr/selectableItemBackgroundBorderless" />
@@ -209,7 +209,7 @@
                 android:layout_height="40dp"
                 android:padding="9dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_repeat_off"
+                android:src="@drawable/ic_mode_repeat_off"
                 android:tint="?android:attr/textColorPrimary"
                 android:contentDescription="@string/action_repeat"
                 android:background="?android:attr/selectableItemBackgroundBorderless" />

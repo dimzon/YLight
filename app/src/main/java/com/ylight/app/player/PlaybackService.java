@@ -420,7 +420,7 @@ public final class PlaybackService extends MediaSessionService {
                         NotificationManager.IMPORTANCE_LOW));
             }
             Notification notification = new Notification.Builder(this, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_media_play)
+                    .setSmallIcon(com.ylight.app.R.drawable.ic_notif_app)
                     .setContentTitle(getString(
                             com.ylight.app.R.string.playback_notification_title))
                     .setOngoing(true)

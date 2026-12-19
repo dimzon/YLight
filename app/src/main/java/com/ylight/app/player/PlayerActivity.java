@@ -588,9 +588,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 lastDisliked = actions.isDisliked(videoId);
             }
         }
-        likeButton.setImageResource(lastLiked ? R.drawable.ic_heart_filled
-                : lastDisliked ? R.drawable.ic_heart_crossed
-                : R.drawable.ic_heart_empty);
+        likeButton.setImageResource(lastLiked ? R.drawable.ic_rating_liked
+                : lastDisliked ? R.drawable.ic_rating_disliked
+                : R.drawable.ic_rating_none);
         likeButton.setContentDescription(getString(lastLiked
                 ? R.string.player_like_liked
                 : lastDisliked ? R.string.player_like_disliked
@@ -631,17 +631,20 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         tint(prev, icon);
         tint(next, icon);
         tint(toggle, icon);
+        shuffle.setImageResource(PlaybackService.isShuffleEnabled()
+                ? R.drawable.ic_mode_shuffle_on
+                : R.drawable.ic_mode_shuffle_off);
         tint(shuffle, PlaybackService.isShuffleEnabled() ? accent : icon);
         int repeatMode = PlaybackService.repeatMode();
         repeat.setImageResource(repeatMode == Player.REPEAT_MODE_ALL
-                ? R.drawable.ic_repeat_all
-                : repeatMode == Player.REPEAT_MODE_ONE ? R.drawable.ic_repeat_one
-                : R.drawable.ic_repeat_off);
+                ? R.drawable.ic_mode_repeat_all
+                : repeatMode == Player.REPEAT_MODE_ONE ? R.drawable.ic_mode_repeat_one
+                : R.drawable.ic_mode_repeat_off);
         tint(repeat, repeatMode == Player.REPEAT_MODE_OFF ? icon : accent);
         updateLikeButton(track, accent, icon);
         toggle.setImageResource(PlaybackService.isPlaying()
                 || PlaybackService.isLoadingItem() || PlaybackService.isBuffering()
-                ? R.drawable.ic_transport_pause : R.drawable.ic_transport_play);
+                ? R.drawable.ic_playback_pause : R.drawable.ic_playback_play);
         speedView.setText(PlaybackService.playbackSpeed() + "x");
         sleepView.setText(sleepMinutes > 0
                 ? getString(R.string.player_sleep_minutes, sleepMinutes)

@@ -290,11 +290,11 @@ public final class CacheService extends Service {
             builder.setProgress(0, 0, true);
         }
         builder.addAction(new Notification.Action.Builder(
-                actionIcon(android.R.drawable.ic_media_pause),
+                actionIcon(R.drawable.ic_notif_pause),
                 getString(R.string.cache_pause), serviceIntent(ACTION_PAUSE, 1))
                 .build());
         builder.addAction(new Notification.Action.Builder(
-                actionIcon(android.R.drawable.ic_menu_close_clear_cancel),
+                actionIcon(R.drawable.ic_notif_close),
                 getString(R.string.cache_cancel), serviceIntent(ACTION_CANCEL, 2))
                 .build());
         return builder.build();
@@ -305,11 +305,11 @@ public final class CacheService extends Service {
                 .setContentTitle(getString(R.string.cache_paused))
                 .setOngoing(true)
                 .addAction(new Notification.Action.Builder(
-                        actionIcon(android.R.drawable.ic_media_play),
+                        actionIcon(R.drawable.ic_notif_play),
                         getString(R.string.cache_resume),
                         serviceIntent(ACTION_RESUME, 3)).build())
                 .addAction(new Notification.Action.Builder(
-                        actionIcon(android.R.drawable.ic_menu_close_clear_cancel),
+                        actionIcon(R.drawable.ic_notif_close),
                         getString(R.string.cache_cancel),
                         serviceIntent(ACTION_CANCEL, 2)).build())
                 .build();
@@ -321,7 +321,7 @@ public final class CacheService extends Service {
         PendingIntent content = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setSmallIcon(R.drawable.ic_notif_download)
                 .setContentIntent(content);
     }
 

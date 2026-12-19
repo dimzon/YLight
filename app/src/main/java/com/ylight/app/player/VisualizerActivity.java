@@ -138,10 +138,10 @@ public final class VisualizerActivity extends Activity
         // OSD icon bar, hidden until the screen is tapped.
         iconBar = new LinearLayout(this);
         iconBar.setOrientation(LinearLayout.HORIZONTAL);
-        ImageView pickerIcon = iconButton(R.drawable.ic_visualizer,
+        ImageView pickerIcon = iconButton(R.drawable.ic_viz_picker,
                 R.string.viz_picker_title, v -> showPicker());
         iconBar.addView(pickerIcon, iconButtonLp(true));
-        ImageView settingsIcon = iconButton(R.drawable.ic_tab_settings,
+        ImageView settingsIcon = iconButton(R.drawable.ic_viz_settings,
                 R.string.viz_settings, v -> showSettings());
         iconBar.addView(settingsIcon, iconButtonLp(true));
         ImageView exitIcon = iconButton(R.drawable.ic_fullscreen_exit,
