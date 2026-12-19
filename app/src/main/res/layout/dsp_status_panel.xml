@@ -27,7 +27,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/dsp_processing"
                 android:textColor="?attr/ylTextPrimary"
-                android:textSize="15sp"
+                android:textSize="@dimen/yl_text_section"
                 android:textStyle="bold" />
 
             <TextView
@@ -36,7 +36,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
                 android:textColor="?attr/ylTextSecondary"
-                android:textSize="11.5sp" />
+                android:textSize="@dimen/yl_text_value" />
         </LinearLayout>
 
         <Switch
@@ -66,7 +66,7 @@
             android:layout_weight="1"
             android:text="@string/dsp_current_loudness"
             android:textColor="?attr/ylTextSecondary"
-            android:textSize="11.5sp" />
+            android:textSize="@dimen/yl_text_value" />
 
         <TextView
             android:id="@+id/dsp_lufs"
@@ -74,6 +74,6 @@
             android:layout_height="wrap_content"
             android:text="@string/dsp_lufs_na"
             android:textColor="?attr/ylTextPrimary"
-            android:textSize="11.5sp" />
+            android:textSize="@dimen/yl_text_value" />
     </LinearLayout>
 </LinearLayout>

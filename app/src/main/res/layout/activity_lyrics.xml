@@ -9,7 +9,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="@dimen/yl_space_16">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -45,9 +45,9 @@
             android:id="@+id/lyrics_source"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="@dimen/yl_space_8"
             android:text="@string/lyrics_source"
-            android:textSize="11sp"
+            android:textSize="@dimen/yl_text_caption"
             android:textColor="?attr/ylTextSecondary"
             android:visibility="gone" />
 

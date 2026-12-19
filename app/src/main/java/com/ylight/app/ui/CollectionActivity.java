@@ -338,12 +338,12 @@ public final class CollectionActivity extends Activity {
         actions.add(5);
         labels.add(getString(R.string.queue_more));
         actions.add(6);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(track.title != null ? track.title : track.videoId)
-                .setItems(labels.toArray(new String[0]),
-                        new android.content.DialogInterface.OnClickListener() {
+        TokenDialogs.options(this,
+                track.title != null ? track.title : track.videoId,
+                labels.toArray(new String[0]), -1, true,
+                new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         int action = actions.get(which);
                         LibraryRepository repository = AppWiring.library();
                         if (action == 0) {
@@ -373,9 +373,7 @@ public final class CollectionActivity extends Activity {
                             TrackActions.show(CollectionActivity.this, track);
                         }
                     }
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                });
     }
 
     /** Server playlist row: playback plus removal from the account list. */
@@ -391,11 +389,11 @@ public final class CollectionActivity extends Activity {
                 getString(R.string.action_remove_from_playlist),
                 getString(R.string.queue_more)
         };
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(track.title != null ? track.title : track.videoId)
-                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+        TokenDialogs.options(this,
+                track.title != null ? track.title : track.videoId,
+                labels, -1, true, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         if (which == 0) {
                             PlaybackService.playNow(new ArrayList<Track>(tracks), position);
                         } else if (which == 1) {
@@ -410,9 +408,7 @@ public final class CollectionActivity extends Activity {
                             TrackActions.show(CollectionActivity.this, track);
                         }
                     }
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                });
     }
 
     private void showRenameServerPlaylistDialog() {
@@ -420,21 +416,18 @@ public final class CollectionActivity extends Activity {
             return;
         }
         final android.widget.EditText input = new android.widget.EditText(this);
+        input.setSingleLine(true);
         input.setText(title != null ? title : "");
         input.setSelection(input.getText().length());
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.playlist_rename_title)
-                .setView(input)
-                .setPositiveButton(android.R.string.ok,
-                        new android.content.DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(android.content.DialogInterface dialog,
-                                                int which) {
-                                renameServerPlaylist(input.getText().toString().trim());
-                            }
-                        })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        TokenDialogs.styleInput(input);
+        TokenDialogs.custom(this, getString(R.string.playlist_rename_title),
+                input, getString(android.R.string.ok), false,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        renameServerPlaylist(input.getText().toString().trim());
+                    }
+                }, true);
     }
 
     private void renameServerPlaylist(final String name) {

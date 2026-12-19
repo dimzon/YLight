@@ -1,7 +1,6 @@
 package com.ylight.app.ui;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -253,6 +252,10 @@ public final class SettingsTab implements LoginController.Listener,
         section.summary = root.findViewById(R.id.settings_section_summary);
         section.body = root.findViewById(R.id.settings_section_body);
         section.title.setText(titleRes);
+        View tick = root.findViewById(R.id.settings_section_tick);
+        if (tick != null) {
+            tick.setBackground(UiStyle.accentTick(activity));
+        }
         if (landscape) {
             section.chevron.setVisibility(View.GONE);
             section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
@@ -1115,12 +1118,12 @@ public final class SettingsTab implements LoginController.Listener,
                 activity.getString(R.string.quality_low)
         };
         int current = wifi ? AppWiring.qualityWifi() : AppWiring.qualityMobile();
-        new AlertDialog.Builder(activity)
-                .setTitle(wifi ? R.string.settings_quality_wifi
-                        : R.string.settings_quality_mobile)
-                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity,
+                activity.getString(wifi ? R.string.settings_quality_wifi
+                        : R.string.settings_quality_mobile),
+                labels, current, false, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         if (wifi) {
                             AppWiring.setQualityWifi(which);
                         } else {
@@ -1128,10 +1131,8 @@ public final class SettingsTab implements LoginController.Listener,
                         }
                         updateQualityLabels();
                         refreshSummaries();
-                        dialog.dismiss();
                     }
-                })
-                .show();
+                });
     }
 
     private void showDownloadFormatDialog() {
@@ -1140,18 +1141,15 @@ public final class SettingsTab implements LoginController.Listener,
                 activity.getString(R.string.format_mka)
         };
         int current = AppWiring.downloadFormat() == 1 ? 1 : 0;
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_download_format)
-                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity, activity.getString(R.string.settings_download_format),
+                labels, current, false, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         AppWiring.setDownloadFormat(which);
                         updateDownloadFormatLabel();
                         refreshSummaries();
-                        dialog.dismiss();
                     }
-                })
-                .show();
+                });
     }
 
     private void showTrackFormatDialog() {
@@ -1159,19 +1157,15 @@ public final class SettingsTab implements LoginController.Listener,
         for (int i = 0; i < labels.length; i++) {
             labels[i] = activity.getString(TrackFormats.modeLabel(i));
         }
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_track_format)
-                .setSingleChoiceItems(labels, TrackFormats.mode(activity),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                TrackFormats.setMode(activity, which);
-                                updateTrackFormatLabel();
-                                refreshSummaries();
-                                dialog.dismiss();
-                            }
-                        })
-                .show();
+        TokenDialogs.options(activity, activity.getString(R.string.settings_track_format),
+                labels, TrackFormats.mode(activity), false, new TokenDialogs.OnPick() {
+                    @Override
+                    public void onPick(int which) {
+                        TrackFormats.setMode(activity, which);
+                        updateTrackFormatLabel();
+                        refreshSummaries();
+                    }
+                });
     }
 
     private void showTrackTitleLinesDialog() {
@@ -1180,53 +1174,41 @@ public final class SettingsTab implements LoginController.Listener,
                 activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_TWO)),
                 activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_MARQUEE))
         };
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_track_title_lines)
-                .setSingleChoiceItems(labels, TrackFormats.titleLines(activity),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                TrackFormats.setTitleLines(activity, which);
-                                updateTrackTitleLinesLabel();
-                                refreshSummaries();
-                                dialog.dismiss();
-                            }
-                        })
-                .show();
+        TokenDialogs.options(activity, activity.getString(R.string.settings_track_title_lines),
+                labels, TrackFormats.titleLines(activity), false, new TokenDialogs.OnPick() {
+                    @Override
+                    public void onPick(int which) {
+                        TrackFormats.setTitleLines(activity, which);
+                        updateTrackTitleLinesLabel();
+                        refreshSummaries();
+                    }
+                });
     }
 
     private void showOrientationDialog() {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_orientation_title)
-                .setSingleChoiceItems(orientationLabels(), AppWiring.orientationMode(),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                AppWiring.setOrientationMode(which);
-                                AppWiring.applyOrientation(activity);
-                                updateOrientationLabel();
-                                refreshSummaries();
-                                dialog.dismiss();
-                            }
-                        })
-                .show();
+        TokenDialogs.options(activity, activity.getString(R.string.settings_orientation_title),
+                orientationLabels(), AppWiring.orientationMode(), false, new TokenDialogs.OnPick() {
+                    @Override
+                    public void onPick(int which) {
+                        AppWiring.setOrientationMode(which);
+                        AppWiring.applyOrientation(activity);
+                        updateOrientationLabel();
+                        refreshSummaries();
+                    }
+                });
     }
 
     private void showAudioFocusDialog() {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_audio_focus_title)
-                .setSingleChoiceItems(audioFocusLabels(), AppWiring.audioFocusMode(),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                AppWiring.setAudioFocusMode(which);
-                                PlaybackService.applyAudioFocusMode();
-                                updateAudioFocusLabel();
-                                refreshSummaries();
-                                dialog.dismiss();
-                            }
-                        })
-                .show();
+        TokenDialogs.options(activity, activity.getString(R.string.settings_audio_focus_title),
+                audioFocusLabels(), AppWiring.audioFocusMode(), false, new TokenDialogs.OnPick() {
+                    @Override
+                    public void onPick(int which) {
+                        AppWiring.setAudioFocusMode(which);
+                        PlaybackService.applyAudioFocusMode();
+                        updateAudioFocusLabel();
+                        refreshSummaries();
+                    }
+                });
     }
 
     private void showFontDialog() {
@@ -1258,19 +1240,16 @@ public final class SettingsTab implements LoginController.Listener,
                 break;
             }
         }
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_cache_limit)
-                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity, activity.getString(R.string.settings_cache_limit),
+                labels, current, false, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         AppWiring.setCacheLimitBytes(values[which]);
                         CacheManager.evictIfNeeded();
                         updateCacheLabels();
                         refreshSummaries();
-                        dialog.dismiss();
                     }
-                })
-                .show();
+                });
     }
 
     // ---------------------------------------------------------- dialogs: network
@@ -1296,13 +1275,11 @@ public final class SettingsTab implements LoginController.Listener,
                 break;
             }
         }
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_network_mode)
-                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity, activity.getString(R.string.settings_network_mode),
+                labels, current, true, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         int mode = modes[which];
-                        dialog.dismiss();
                         if (mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
                                 || mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS) {
                             showProxyEndpointDialog(mode);
@@ -1314,58 +1291,60 @@ public final class SettingsTab implements LoginController.Listener,
                         Toast.makeText(activity, labels[which],
                                 Toast.LENGTH_SHORT).show();
                     }
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                });
     }
 
     /** Host/port form for the HTTP and SOCKS proxy modes. */
     private void showProxyEndpointDialog(final int mode) {
         LinearLayout form = new LinearLayout(activity);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(24), dp(16), dp(24), 0);
 
         final EditText host = new EditText(activity);
         host.setHint(R.string.settings_proxy_host);
         host.setSingleLine(true);
         host.setText(AppWiring.proxyHost());
-        form.addView(host);
+        TokenDialogs.styleInput(host);
+        LinearLayout.LayoutParams hostLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        hostLp.bottomMargin = dp(8);
+        form.addView(host, hostLp);
 
         final EditText port = new EditText(activity);
         port.setHint(R.string.settings_proxy_port);
         port.setSingleLine(true);
         port.setText(AppWiring.proxyPort());
-        form.addView(port);
+        TokenDialogs.styleInput(port);
+        form.addView(port, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
 
         int title = mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS
                 ? R.string.settings_network_socks : R.string.settings_network_http;
-        new AlertDialog.Builder(activity)
-                .setTitle(title)
-                .setView(form)
-                .setPositiveButton(android.R.string.ok,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                String h = host.getText().toString().trim();
-                                String p = port.getText().toString().trim();
-                                if (h.isEmpty() || p.isEmpty()) {
-                                    Toast.makeText(activity,
-                                            R.string.settings_proxy_incomplete,
-                                            Toast.LENGTH_SHORT).show();
-                                    return;
-                                }
-                                AppWiring.setNetworkMode(mode, h, p);
-                                updateNetworkLabel();
-                                refreshSummaries();
-                                Toast.makeText(activity,
-                                        activity.getString(
-                                                R.string.settings_proxy_saved,
-                                                h + ":" + p),
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                        })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        TokenDialogs.custom(activity, activity.getString(title), form,
+                activity.getString(android.R.string.ok), false,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        String h = host.getText().toString().trim();
+                        String p = port.getText().toString().trim();
+                        if (h.isEmpty() || p.isEmpty()) {
+                            Toast.makeText(activity,
+                                    R.string.settings_proxy_incomplete,
+                                    Toast.LENGTH_SHORT).show();
+                            dialog.dismissOnAction = false;
+                            return;
+                        }
+                        AppWiring.setNetworkMode(mode, h, p);
+                        updateNetworkLabel();
+                        refreshSummaries();
+                        Toast.makeText(activity,
+                                activity.getString(
+                                        R.string.settings_proxy_saved,
+                                        h + ":" + p),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                }, true);
     }
 
     // ---------------------------------------------------------- account callbacks
@@ -1509,19 +1488,17 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void confirmSignOut() {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_sign_out_confirm_title)
-                .setMessage(R.string.settings_sign_out_confirm_text)
-                .setPositiveButton(R.string.auth_sign_out,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                signingOut = true;
-                                login.signOut(SettingsTab.this);
-                            }
-                        })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        TokenDialogs.confirm(activity,
+                activity.getString(R.string.settings_sign_out_confirm_title),
+                activity.getString(R.string.settings_sign_out_confirm_text),
+                activity.getString(R.string.auth_sign_out), false,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        signingOut = true;
+                        login.signOut(SettingsTab.this);
+                    }
+                });
     }
 
     // ---------------------------------------------------------- history actions
@@ -1569,18 +1546,16 @@ public final class SettingsTab implements LoginController.Listener,
                     Toast.LENGTH_LONG).show();
             return;
         }
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_clear_youtube_history)
-                .setMessage(R.string.settings_clear_youtube_confirm)
-                .setPositiveButton(R.string.settings_action_clear,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                clearYoutubeHistory();
-                            }
-                        })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        TokenDialogs.confirm(activity,
+                activity.getString(R.string.settings_clear_youtube_history),
+                activity.getString(R.string.settings_clear_youtube_confirm),
+                activity.getString(R.string.settings_action_clear), true,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        clearYoutubeHistory();
+                    }
+                });
     }
 
     private void clearYoutubeHistory() {
@@ -1597,58 +1572,52 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void confirmClearLocalHistory() {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_clear_history)
-                .setMessage(R.string.settings_clear_local_confirm)
-                .setPositiveButton(R.string.settings_action_clear,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                history.clearLocalHistory();
-                                Toast.makeText(activity, R.string.settings_history_cleared,
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                        })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        TokenDialogs.confirm(activity,
+                activity.getString(R.string.settings_clear_history),
+                activity.getString(R.string.settings_clear_local_confirm),
+                activity.getString(R.string.settings_action_clear), true,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        history.clearLocalHistory();
+                        Toast.makeText(activity, R.string.settings_history_cleared,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 
     private void confirmClearSearchHistory() {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_clear_search)
-                .setMessage(R.string.settings_clear_search_confirm)
-                .setPositiveButton(R.string.settings_action_clear,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                history.clearSearchHistory();
-                                Toast.makeText(activity, R.string.settings_search_cleared,
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                        })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        TokenDialogs.confirm(activity,
+                activity.getString(R.string.settings_clear_search),
+                activity.getString(R.string.settings_clear_search_confirm),
+                activity.getString(R.string.settings_action_clear), true,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        history.clearSearchHistory();
+                        Toast.makeText(activity, R.string.settings_search_cleared,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 
     // ---------------------------------------------------------- cache actions
 
     private void confirmClearCache() {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_cache_clear)
-                .setMessage(R.string.settings_cache_clear_confirm)
-                .setPositiveButton(R.string.settings_action_clear,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                CacheManager.clear();
-                                updateCacheLabels();
-                                refreshSummaries();
-                                Toast.makeText(activity, R.string.settings_cache_cleared,
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                        })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+        TokenDialogs.confirm(activity,
+                activity.getString(R.string.settings_cache_clear),
+                activity.getString(R.string.settings_cache_clear_confirm),
+                activity.getString(R.string.settings_action_clear), true,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        CacheManager.clear();
+                        updateCacheLabels();
+                        refreshSummaries();
+                        Toast.makeText(activity, R.string.settings_cache_cleared,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 
     // ---------------------------------------------------------- file access
@@ -1697,27 +1666,25 @@ public final class SettingsTab implements LoginController.Listener,
         if (notes.length() > 1200) {
             notes = notes.substring(0, 1200) + "…";
         }
-        final AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_update_available_title)
-                .setMessage(notes.isEmpty() ? head : head + "\n\n" + notes)
-                .setPositiveButton(R.string.settings_update_download_install, null)
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(new View.OnClickListener() {
+        TokenDialogs.alert(activity,
+                activity.getString(R.string.settings_update_available_title),
+                notes.isEmpty() ? head : head + "\n\n" + notes,
+                activity.getString(R.string.settings_update_download_install), false,
+                new TokenDialogs.OnAction() {
                     @Override
-                    public void onClick(View v) {
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
                         // Keep this dialog up when the install permission is
                         // missing: after granting it in system settings the
                         // user simply taps the button again.
                         if (!canInstallPackages()) {
                             showInstallPermissionDialog();
+                            dialog.dismissOnAction = false;
                             return;
                         }
-                        dialog.dismiss();
                         updater.download(release, SettingsTab.this);
                     }
-                });
+                },
+                activity.getString(android.R.string.cancel), null, true);
     }
 
     @Override
@@ -1798,17 +1765,16 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void showInstallPermissionDialog() {
-        new AlertDialog.Builder(activity)
-                .setMessage(R.string.settings_update_install_permission)
-                .setPositiveButton(R.string.settings_update_open_settings,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                openInstallSettings();
-                            }
-                        })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        TokenDialogs.alert(activity, null,
+                activity.getString(R.string.settings_update_install_permission),
+                activity.getString(R.string.settings_update_open_settings), false,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        openInstallSettings();
+                    }
+                },
+                activity.getString(android.R.string.cancel), null, true);
     }
 
     private void openInstallSettings() {
@@ -1848,26 +1814,25 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void showUpdateError(String message, final String pageUrl) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_update_failed_title)
-                .setMessage(message)
-                .setPositiveButton(android.R.string.ok, null);
-        if (pageUrl != null && !pageUrl.isEmpty()) {
-            builder.setNeutralButton(R.string.settings_update_open_page,
-                    new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int which) {
-                            try {
-                                activity.startActivity(new Intent(
-                                        Intent.ACTION_VIEW, Uri.parse(pageUrl)));
-                            } catch (RuntimeException e) {
-                                Toast.makeText(activity,
-                                        String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
-                            }
+        TokenDialogs.buttons(activity,
+                activity.getString(R.string.settings_update_failed_title),
+                message, null,
+                activity.getString(android.R.string.ok), false, null,
+                null, null,
+                pageUrl != null && !pageUrl.isEmpty()
+                        ? activity.getString(R.string.settings_update_open_page) : null,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        try {
+                            activity.startActivity(new Intent(
+                                    Intent.ACTION_VIEW, Uri.parse(pageUrl)));
+                        } catch (RuntimeException e) {
+                            Toast.makeText(activity,
+                                    String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                         }
-                    });
-        }
-        builder.show();
+                    }
+                }, true);
     }
 
     // ---------------------------------------------------------- view helpers

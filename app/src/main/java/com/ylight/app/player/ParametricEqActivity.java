@@ -1,7 +1,6 @@
 package com.ylight.app.player;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
@@ -23,6 +22,7 @@ import com.ylight.app.dsp.AutoEq;
 import com.ylight.app.dsp.AutoEqPresets;
 import com.ylight.app.dsp.EqBand;
 import com.ylight.app.ui.MiniPlayerBar;
+import com.ylight.app.ui.TokenDialogs;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -116,18 +116,16 @@ public final class ParametricEqActivity extends Activity {
             @Override
             public boolean onItemLongClick(AdapterView<?> parent, View view,
                                           final int position, long id) {
-                new AlertDialog.Builder(ParametricEqActivity.this)
-                        .setTitle(R.string.parametric_delete)
-                        .setPositiveButton(android.R.string.ok,
-                                new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        bands.remove(position);
-                                        apply();
-                                    }
-                                })
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
+                TokenDialogs.confirm(ParametricEqActivity.this,
+                        getString(R.string.parametric_delete), null,
+                        getString(android.R.string.ok), true,
+                        new TokenDialogs.OnAction() {
+                            @Override
+                            public void onClick(TokenDialogs.DialogHandle dialog) {
+                                bands.remove(position);
+                                apply();
+                            }
+                        });
                 return true;
             }
         });
@@ -146,11 +144,10 @@ public final class ParametricEqActivity extends Activity {
         for (int i = 0; i < names.length; i++) {
             names[i] = presets.get(i).name;
         }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.parametric_presets)
-                .setItems(names, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(this, getString(R.string.parametric_presets), names, -1, false,
+                new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         AutoEq.Profile profile = AutoEqPresets.load(presets.get(which));
                         if (profile == null) {
                             Toast.makeText(ParametricEqActivity.this,
@@ -160,8 +157,7 @@ public final class ParametricEqActivity extends Activity {
                             applyProfile(profile);
                         }
                     }
-                })
-                .show();
+                });
     }
 
     /** Replaces the bands with a parsed profile and applies it live. */
@@ -231,7 +227,6 @@ public final class ParametricEqActivity extends Activity {
 
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(24), dp(16), dp(24), 0);
 
         final Spinner type = new Spinner(this);
         ArrayAdapter<String> typeAdapter = new ArrayAdapter<>(this,
@@ -243,7 +238,11 @@ public final class ParametricEqActivity extends Activity {
                 type.setSelection(i);
             }
         }
-        form.addView(type);
+        LinearLayout.LayoutParams typeLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        typeLp.bottomMargin = dp(8);
+        form.addView(type, typeLp);
 
         final EditText freq = numberField(form, R.string.parametric_freq,
                 String.valueOf(Math.round(existing.freqHz)));
@@ -252,47 +251,36 @@ public final class ParametricEqActivity extends Activity {
         final EditText q = numberField(form, R.string.parametric_q,
                 String.format(Locale.US, "%.2f", existing.q));
 
-        final AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(editing ? R.string.parametric_edit : R.string.parametric_add)
-                .setView(form)
-                .setPositiveButton(android.R.string.ok, null)
-                .setNegativeButton(android.R.string.cancel, null)
-                .create();
-        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
-            @Override
-            public void onShow(DialogInterface d) {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                        .setOnClickListener(new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                EqBand band = parseBand(type.getSelectedItemPosition(),
-                                        freq.getText().toString(),
-                                        gain.getText().toString(),
-                                        q.getText().toString());
-                                if (band == null) {
-                                    Toast.makeText(ParametricEqActivity.this,
-                                            R.string.parametric_invalid,
-                                            Toast.LENGTH_SHORT).show();
-                                    return;
-                                }
-                                if (editing) {
-                                    bands.set(index, band);
-                                } else if (bands.size() < DspController.MAX_PARAM_BANDS) {
-                                    bands.add(band);
-                                } else {
-                                    Toast.makeText(ParametricEqActivity.this,
-                                            R.string.parametric_max,
-                                            Toast.LENGTH_SHORT).show();
-                                    dialog.dismiss();
-                                    return;
-                                }
-                                dialog.dismiss();
-                                apply();
-                            }
-                        });
-            }
-        });
-        dialog.show();
+        TokenDialogs.custom(this,
+                getString(editing ? R.string.parametric_edit : R.string.parametric_add),
+                form, getString(android.R.string.ok), false,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        EqBand band = parseBand(type.getSelectedItemPosition(),
+                                freq.getText().toString(),
+                                gain.getText().toString(),
+                                q.getText().toString());
+                        if (band == null) {
+                            Toast.makeText(ParametricEqActivity.this,
+                                    R.string.parametric_invalid,
+                                    Toast.LENGTH_SHORT).show();
+                            dialog.dismissOnAction = false;
+                            return;
+                        }
+                        if (editing) {
+                            bands.set(index, band);
+                        } else if (bands.size() < DspController.MAX_PARAM_BANDS) {
+                            bands.add(band);
+                        } else {
+                            Toast.makeText(ParametricEqActivity.this,
+                                    R.string.parametric_max,
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        apply();
+                    }
+                }, true);
     }
 
     private EditText numberField(LinearLayout form, int hint, String value) {
@@ -303,7 +291,12 @@ public final class ParametricEqActivity extends Activity {
                 | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
                 | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
         field.setText(value);
-        form.addView(field);
+        TokenDialogs.styleInput(field);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        form.addView(field, lp);
         return field;
     }
 

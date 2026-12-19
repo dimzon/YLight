@@ -2,8 +2,7 @@
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="12dp"
-    android:paddingEnd="12dp"
+    android:paddingStart="@dimen/yl_space_12"
+    android:paddingEnd="@dimen/yl_space_12"
     android:paddingBottom="9dp"
-    android:textColor="?attr/ylTextSecondary"
-    android:textSize="11sp" />
+    style="@style/YLight.Text.RowSub" />

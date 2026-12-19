@@ -1,8 +1,6 @@
 package com.ylight.app.ui;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.widget.EditText;
 import android.widget.Toast;
 
@@ -33,11 +31,10 @@ public final class PlaylistActions {
         }
         names[playlists.size()] = activity.getString(R.string.playlist_new);
 
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.action_add_to_playlist)
-                .setItems(names, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity, activity.getString(R.string.action_add_to_playlist),
+                names, -1, true, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         if (which == playlists.size()) {
                             askName(activity, new NameCallback() {
                                 @Override
@@ -57,28 +54,26 @@ public final class PlaylistActions {
                                 activity.getString(R.string.playlist_added, playlist.name),
                                 Toast.LENGTH_SHORT).show();
                     }
-                })
-                .show();
+                });
     }
 
     /** Asks for a playlist name; the caller decides what to do with it. */
     public static void askName(final Activity activity, final NameCallback callback) {
         final EditText input = new EditText(activity);
+        input.setSingleLine(true);
         input.setHint(R.string.playlist_name_hint);
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.playlist_new)
-                .setView(input)
-                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+        TokenDialogs.styleInput(input);
+        TokenDialogs.custom(activity, activity.getString(R.string.playlist_new),
+                input, activity.getString(android.R.string.ok), false,
+                new TokenDialogs.OnAction() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
                         String name = input.getText().toString().trim();
                         if (name.isEmpty()) {
                             name = activity.getString(R.string.playlist_new);
                         }
                         callback.onName(name);
                     }
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                }, true);
     }
 }

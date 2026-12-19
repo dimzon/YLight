@@ -41,17 +41,14 @@
             android:id="@+id/picker_option_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="?attr/ylTextPrimary"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            style="@style/YLight.Text.RowTitleStrong" />
 
         <TextView
             android:id="@+id/picker_option_sub"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="?attr/ylTextSecondary"
-            android:textSize="11sp" />
+            android:layout_marginTop="@dimen/yl_space_2"
+            style="@style/YLight.Text.RowSub" />
     </LinearLayout>
 
     <TextView

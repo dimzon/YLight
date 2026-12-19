@@ -19,12 +19,12 @@
         android:id="@+id/tab_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="@dimen/yl_space_2"
         android:gravity="center"
         android:includeFontPadding="false"
         android:maxLines="1"
         android:ellipsize="end"
-        android:textSize="12sp"
+        android:textSize="@dimen/yl_text_body_small"
         android:textStyle="bold"
         android:textColor="?attr/ylTabInactive" />
 </LinearLayout>

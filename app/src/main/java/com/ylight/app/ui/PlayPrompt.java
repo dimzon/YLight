@@ -1,7 +1,6 @@
 package com.ylight.app.ui;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.widget.Toast;
 
@@ -46,11 +45,11 @@ public final class PlayPrompt {
                 activity.getString(R.string.queue_play_next),
                 activity.getString(R.string.action_enqueue)
         };
-        new AlertDialog.Builder(activity)
-                .setTitle(selected.title != null ? selected.title : selected.videoId)
-                .setItems(items, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity,
+                selected.title != null ? selected.title : selected.videoId,
+                items, -1, true, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         if (which == 0) {
                             PlaybackService.playNow(queue, startIndex);
                         } else if (which == 1) {
@@ -61,9 +60,7 @@ public final class PlayPrompt {
                                     Toast.LENGTH_SHORT).show();
                         }
                     }
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                });
     }
 
     /**
@@ -90,11 +87,9 @@ public final class PlayPrompt {
                 activity.getString(R.string.queue_play_next),
                 activity.getString(R.string.action_enqueue)
         };
-        new AlertDialog.Builder(activity)
-                .setTitle(dialogTitle)
-                .setItems(items, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity, dialogTitle, items, -1, true, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         if (which == 0) {
                             PlaybackService.playNow(queue, 0);
                         } else if (which == 1) {
@@ -105,9 +100,7 @@ public final class PlayPrompt {
                                     Toast.LENGTH_SHORT).show();
                         }
                     }
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                });
     }
 
     private static boolean confirmEnabled(Activity activity) {

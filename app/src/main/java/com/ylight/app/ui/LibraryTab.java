@@ -207,13 +207,7 @@ public final class LibraryTab implements LibraryPresenter.View {
         for (int s = 0; s < shelves.size(); s++) {
             final LibraryModel.Section section = shelves.get(s);
             final String title = sectionTitle(section);
-            TextView header = new TextView(activity);
-            header.setText(title);
-            header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-            header.setTypeface(Fonts.bold(activity));
-            header.setTextColor(Themes.textPrimary(activity));
-            header.setPadding(dp(2), dp(13), dp(2), dp(7));
-            sections.addView(header);
+            sections.addView(SectionHeader.build(activity, title, null, null, null));
 
             HorizontalScrollView scroll = new HorizontalScrollView(activity);
             scroll.setHorizontalScrollBarEnabled(false);

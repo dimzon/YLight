@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="@dimen/yl_space_8">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -95,8 +95,8 @@
             android:id="@+id/search_source"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:textSize="11sp"
+            android:layout_marginStart="@dimen/yl_space_4"
+            android:textSize="@dimen/yl_text_caption"
             android:textColor="?attr/ylTextSecondary" />
     </LinearLayout>
 

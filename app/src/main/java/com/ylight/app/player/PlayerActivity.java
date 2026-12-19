@@ -1,7 +1,6 @@
 package com.ylight.app.player;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ComponentName;
 
 import androidx.media3.session.MediaController;
@@ -33,6 +32,7 @@ import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.ui.BackButton;
 import com.ylight.app.ui.TrackActions;
 import com.ylight.app.ui.TrackAdapter;
+import com.ylight.app.ui.TokenDialogs;
 
 import java.util.List;
 import java.util.Locale;
@@ -81,7 +81,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private int dragRowHeightPx;
     private View dragRowView;
     private int dragPointerId = -1;
-    private AlertDialog openDialog;
+    private TokenDialogs.DialogHandle openDialog;
     private volatile int vizArtGeneration;
     private SeekBar seekBar;
     private ListView queueList;
@@ -259,12 +259,13 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 actions.add(4);
                 labels.add(getString(R.string.queue_more));
                 actions.add(5);
-                AlertDialog dialog = new AlertDialog.Builder(PlayerActivity.this)
-                        .setTitle(track.title != null ? track.title : track.videoId)
-                        .setItems(labels.toArray(new String[0]),
-                                new DialogInterface.OnClickListener() {
+                final TokenDialogs.DialogHandle dialog = TokenDialogs.options(
+                        PlayerActivity.this,
+                        track.title != null ? track.title : track.videoId,
+                        labels.toArray(new String[0]), -1, false,
+                        new TokenDialogs.OnPick() {
                             @Override
-                            public void onClick(DialogInterface dialog, int which) {
+                            public void onPick(int which) {
                                 int action = actions.get(which);
                                 if (action == 5) {
                                     TrackActions.show(PlayerActivity.this, track);
@@ -289,15 +290,16 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                                 }
                                 refresh();
                             }
-                        })
-                        .create();
+                        });
                 openDialog = dialog;
-                dialog.setOnDismissListener(d -> {
-                    if (openDialog == dialog) {
-                        openDialog = null;
+                dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(DialogInterface d) {
+                        if (openDialog == dialog) {
+                            openDialog = null;
+                        }
                     }
                 });
-                dialog.show();
                 return true;
             }
         });
@@ -325,23 +327,25 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             public void onClick(View v) {
                 final float[] speeds = {0.75f, 1f, 1.25f, 1.5f, 2f};
                 String[] labels = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
-                AlertDialog dialog = new AlertDialog.Builder(PlayerActivity.this)
-                        .setTitle(R.string.player_speed_title)
-                        .setItems(labels, new DialogInterface.OnClickListener() {
+                final TokenDialogs.DialogHandle dialog = TokenDialogs.options(
+                        PlayerActivity.this,
+                        getString(R.string.player_speed_title),
+                        labels, -1, false, new TokenDialogs.OnPick() {
                             @Override
-                            public void onClick(DialogInterface dialog, int which) {
+                            public void onPick(int which) {
                                 PlaybackService.setPlaybackSpeed(speeds[which]);
                                 refresh();
                             }
-                        })
-                        .create();
+                        });
                 openDialog = dialog;
-                dialog.setOnDismissListener(d -> {
-                    if (openDialog == dialog) {
-                        openDialog = null;
+                dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(DialogInterface d) {
+                        if (openDialog == dialog) {
+                            openDialog = null;
+                        }
                     }
                 });
-                dialog.show();
             }
         });
         sleepView.setOnClickListener(new View.OnClickListener() {
@@ -355,24 +359,26 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                         getString(R.string.player_sleep_minutes, 45),
                         getString(R.string.player_sleep_minutes, 60)
                 };
-                AlertDialog dialog = new AlertDialog.Builder(PlayerActivity.this)
-                        .setTitle(R.string.player_sleep)
-                        .setItems(labels, new DialogInterface.OnClickListener() {
+                final TokenDialogs.DialogHandle dialog = TokenDialogs.options(
+                        PlayerActivity.this,
+                        getString(R.string.player_sleep), labels, -1, false,
+                        new TokenDialogs.OnPick() {
                             @Override
-                            public void onClick(DialogInterface dialog, int which) {
+                            public void onPick(int which) {
                                 PlaybackService.setSleepTimerMinutes(minutes[which]);
                                 sleepMinutes = minutes[which];
                                 refresh();
                             }
-                        })
-                        .create();
+                        });
                 openDialog = dialog;
-                dialog.setOnDismissListener(d -> {
-                    if (openDialog == dialog) {
-                        openDialog = null;
+                dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(DialogInterface d) {
+                        if (openDialog == dialog) {
+                            openDialog = null;
+                        }
                     }
                 });
-                dialog.show();
             }
         });
         radioView.setOnClickListener(new View.OnClickListener() {

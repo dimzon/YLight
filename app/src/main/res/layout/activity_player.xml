@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp"
+    android:padding="@dimen/yl_space_16"
     android:background="?attr/ylWindowBg">
 
     <FrameLayout
@@ -29,21 +29,21 @@
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:layout_gravity="top|start"
-            android:layout_margin="4dp" />
+            android:layout_margin="@dimen/yl_space_4" />
 
         <TextView
             android:id="@+id/player_info_overlay"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|start"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginTop="@dimen/yl_space_8"
+            android:layout_marginBottom="@dimen/yl_space_8"
             android:layout_marginStart="56dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="@dimen/yl_space_8"
             android:background="#80000000"
             android:padding="6dp"
             android:textColor="#FFFFFF"
-            android:textSize="12sp"
+            android:textSize="@dimen/yl_text_body_small"
             android:visibility="gone" />
 
         <ImageView
@@ -51,8 +51,8 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:layout_gravity="bottom|end"
-            android:layout_margin="8dp"
-            android:padding="8dp"
+            android:layout_margin="@dimen/yl_space_8"
+            android:padding="@dimen/yl_space_8"
             android:scaleType="centerInside"
             android:src="@drawable/ic_info"
             android:tint="?android:attr/textColorPrimary"
@@ -64,8 +64,8 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:layout_gravity="top|end"
-            android:layout_margin="8dp"
-            android:padding="8dp"
+            android:layout_margin="@dimen/yl_space_8"
+            android:padding="@dimen/yl_space_8"
             android:scaleType="centerInside"
             android:src="@drawable/ic_viz_open"
             android:tint="?android:attr/textColorPrimary"
@@ -78,8 +78,8 @@
             android:layout_height="36dp"
             android:layout_gravity="top|end"
             android:layout_marginTop="52dp"
-            android:layout_marginEnd="8dp"
-            android:padding="8dp"
+            android:layout_marginEnd="@dimen/yl_space_8"
+            android:padding="@dimen/yl_space_8"
             android:scaleType="centerInside"
             android:src="@drawable/ic_fullscreen_enter"
             android:tint="?android:attr/textColorPrimary"
@@ -92,8 +92,8 @@
         android:id="@+id/player_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:textSize="20sp"
+        android:layout_marginTop="@dimen/yl_space_12"
+        android:textSize="@dimen/yl_text_title"
         android:textStyle="bold"
         android:maxLines="1"
         android:ellipsize="end"
@@ -125,19 +125,19 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textSize="12sp" />
+            android:textSize="@dimen/yl_text_body_small" />
 
         <TextView
             android:id="@+id/player_duration"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="12sp" />
+            android:textSize="@dimen/yl_text_body_small" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="@dimen/yl_space_2"
         android:gravity="center"
         android:orientation="horizontal">
 
@@ -167,7 +167,7 @@
             android:id="@+id/player_prev"
             android:layout_width="52dp"
             android:layout_height="52dp"
-            android:padding="12dp"
+            android:padding="@dimen/yl_space_12"
             android:scaleType="centerInside"
             android:src="@drawable/ic_playback_previous"
             android:tint="?android:attr/textColorPrimary"
@@ -189,7 +189,7 @@
             android:id="@+id/player_next"
             android:layout_width="52dp"
             android:layout_height="52dp"
-            android:padding="12dp"
+            android:padding="@dimen/yl_space_12"
             android:scaleType="centerInside"
             android:src="@drawable/ic_playback_next"
             android:tint="?android:attr/textColorPrimary"
@@ -216,7 +216,7 @@
         android:text="@string/player_queue"
         android:textSize="14sp"
         android:textStyle="bold"
-        android:drawablePadding="8dp" />
+        android:drawablePadding="@dimen/yl_space_8" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -228,7 +228,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:padding="6dp"
-            android:textSize="12sp"
+            android:textSize="@dimen/yl_text_body_small"
             android:text="1.0x"
             android:background="?android:attr/selectableItemBackground" />
 
@@ -236,9 +236,9 @@
             android:id="@+id/player_sleep"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginStart="@dimen/yl_space_16"
             android:padding="6dp"
-            android:textSize="12sp"
+            android:textSize="@dimen/yl_text_body_small"
             android:text="@string/player_sleep"
             android:background="?android:attr/selectableItemBackground" />
 
@@ -246,9 +246,9 @@
             android:id="@+id/player_radio"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginStart="@dimen/yl_space_16"
             android:padding="6dp"
-            android:textSize="12sp"
+            android:textSize="@dimen/yl_text_body_small"
             android:text="@string/player_radio"
             android:background="?android:attr/selectableItemBackground" />
 
@@ -256,9 +256,9 @@
             android:id="@+id/player_dsp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginStart="@dimen/yl_space_16"
             android:padding="6dp"
-            android:textSize="12sp"
+            android:textSize="@dimen/yl_text_body_small"
             android:text="@string/dsp_title"
             android:background="?android:attr/selectableItemBackground" />
     </LinearLayout>

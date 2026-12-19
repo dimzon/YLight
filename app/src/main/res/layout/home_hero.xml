@@ -6,7 +6,7 @@
     android:background="@drawable/bg_dsp_card"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:padding="@dimen/yl_space_12">
 
     <FrameLayout
         android:id="@+id/home_hero_cover"
@@ -59,22 +59,22 @@
             android:id="@+id/home_hero_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="@dimen/yl_space_2"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="?attr/ylTextPrimary"
-            android:textSize="15sp"
+            android:textSize="@dimen/yl_text_section"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/home_hero_sub"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="@dimen/yl_space_2"
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="?attr/ylTextSecondary"
-            android:textSize="11sp" />
+            android:textSize="@dimen/yl_text_caption" />
 
         <ProgressBar
             android:id="@+id/home_hero_progress"
@@ -91,11 +91,11 @@
         android:id="@+id/home_hero_action"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="@dimen/yl_space_8"
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
         android:maxLines="1"
-        android:textSize="11.5sp"
+        android:textSize="@dimen/yl_text_value"
         android:textStyle="bold" />
 </LinearLayout>

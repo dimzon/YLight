@@ -1,7 +1,6 @@
 package com.ylight.app.ui;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
@@ -83,11 +82,11 @@ public final class TrackActions {
         labels.add(activity.getString(R.string.action_share));
         final String[] items = labels.toArray(new String[0]);
 
-        new AlertDialog.Builder(activity)
-                .setTitle(track.title != null ? track.title : track.videoId)
-                .setItems(items, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity,
+                track.title != null ? track.title : track.videoId,
+                items, -1, false, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         int cursor = 0;
                         if (canRemoveFromPlaylist) {
                             if (which == cursor) {
@@ -152,8 +151,7 @@ public final class TrackActions {
                             share(activity, track);
                         }
                     }
-                })
-                .show();
+                });
     }
 
     /** Picks one of the account's YouTube playlists and adds the track. */
@@ -195,11 +193,11 @@ public final class TrackActions {
                             names[i] = card.title != null && !card.title.isEmpty()
                                     ? card.title : card.browseId;
                         }
-                        new AlertDialog.Builder(activity)
-                                .setTitle(R.string.action_add_to_yt_playlist)
-                                .setItems(names, new DialogInterface.OnClickListener() {
+                        TokenDialogs.options(activity,
+                                activity.getString(R.string.action_add_to_yt_playlist),
+                                names, -1, true, new TokenDialogs.OnPick() {
                                     @Override
-                                    public void onClick(DialogInterface dialog, int which) {
+                                    public void onPick(int which) {
                                         final YtMusic.MixCard card = choices.get(which);
                                         final String title = names[which];
                                         IO.execute(new Runnable() {
@@ -230,9 +228,7 @@ public final class TrackActions {
                                             }
                                         });
                                     }
-                                })
-                                .setNegativeButton(R.string.action_cancel, null)
-                                .show();
+                                });
                     }
                 });
             }
@@ -274,11 +270,10 @@ public final class TrackActions {
                 hasFile ? activity.getString(R.string.share_file, extension)
                         : activity.getString(R.string.share_file_plain)
         };
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.action_share)
-                .setItems(items, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity, activity.getString(R.string.action_share),
+                items, -1, true, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         if (which == 0) {
                             shareLink(activity, track);
                         } else if (cachedFile) {
@@ -287,9 +282,7 @@ public final class TrackActions {
                             shareFile(activity, track, shared, sharedMime);
                         }
                     }
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+                });
     }
 
     /**

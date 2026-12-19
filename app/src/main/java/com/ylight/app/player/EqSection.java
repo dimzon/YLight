@@ -1,6 +1,5 @@
 package com.ylight.app.player;
 
-import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.view.View;
@@ -14,6 +13,7 @@ import android.widget.TextView;
 
 import com.ylight.app.R;
 import com.ylight.app.dsp.DspSettings;
+import com.ylight.app.ui.TokenDialogs;
 
 /** Graphic 10-band EQ, presets and the parametric mode entry. */
 final class EqSection extends DspSection {
@@ -309,15 +309,13 @@ final class EqSection extends DspSection {
         for (int i = 0; i < labels.length; i++) {
             labels[i] = activity.getString(PRESET_NAMES[i]);
         }
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.dsp_preset)
-                .setItems(labels, new DialogInterface.OnClickListener() {
+        TokenDialogs.options(activity, activity.getString(R.string.dsp_preset),
+                labels, -1, false, new TokenDialogs.OnPick() {
                     @Override
-                    public void onClick(DialogInterface dialog, int which) {
+                    public void onPick(int which) {
                         applyPreset(which);
                     }
-                })
-                .show();
+                });
     }
 
     private void applyPreset(int index) {

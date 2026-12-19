@@ -17,7 +17,7 @@
         android:orientation="horizontal"
         android:paddingStart="6dp"
         android:paddingTop="11dp"
-        android:paddingEnd="12dp"
+        android:paddingEnd="@dimen/yl_space_12"
         android:paddingBottom="11dp">
 
         <TextView
@@ -27,7 +27,14 @@
             android:gravity="center"
             android:text="▾"
             android:textColor="?attr/ylTextSecondary"
-            android:textSize="11sp" />
+            android:textSize="@dimen/yl_text_caption" />
+
+        <View
+            android:id="@+id/dsp_section_tick"
+            android:layout_width="4dp"
+            android:layout_height="16dp"
+            android:layout_marginEnd="@dimen/yl_space_8"
+            android:background="@drawable/bg_section_tick" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -39,17 +46,14 @@
                 android:id="@+id/dsp_section_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="?attr/ylTextPrimary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                style="@style/YLight.Text.Section" />
 
             <TextView
                 android:id="@+id/dsp_section_summary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textColor="?attr/ylTextSecondary"
-                android:textSize="11.5sp" />
+                android:layout_marginTop="@dimen/yl_space_2"
+                style="@style/YLight.Text.SectionSummary" />
         </LinearLayout>
     </LinearLayout>
 
@@ -58,14 +62,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="12dp">
+        android:paddingStart="@dimen/yl_space_12"
+        android:paddingEnd="@dimen/yl_space_12"
+        android:paddingBottom="@dimen/yl_space_12">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="@dimen/yl_space_2"
             android:orientation="horizontal">
 
             <TextView
@@ -80,8 +84,7 @@
                 android:id="@+id/dsp_preamp_value"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="?attr/ylTextSecondary"
-                android:textSize="11.5sp" />
+                style="@style/YLight.Text.SectionSummary" />
         </LinearLayout>
 
         <SeekBar
@@ -94,13 +97,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/dsp_preamp_clip_warning"
-            android:textSize="11.5sp"
+            android:textSize="@dimen/yl_text_value"
             android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/yl_space_8"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -121,10 +124,10 @@
                     android:id="@+id/dsp_auto_headroom_hint"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="@dimen/yl_space_2"
                     android:text="@string/dsp_auto_headroom_hint"
                     android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    android:textSize="@dimen/yl_text_caption" />
             </LinearLayout>
 
             <Switch
@@ -164,10 +167,10 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="@dimen/yl_space_2"
                     android:text="@string/dsp_replay_gain_hint"
                     android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    android:textSize="@dimen/yl_text_caption" />
             </LinearLayout>
 
             <Switch
@@ -183,7 +186,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
-            android:textSize="11.5sp"
+            android:textSize="@dimen/yl_text_value"
             android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

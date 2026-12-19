@@ -48,7 +48,7 @@ final class AppearanceDialogs {
     static void showTheme(final Activity activity) {
         final View content = LayoutInflater.from(activity)
                 .inflate(R.layout.dialog_picker, null, false);
-        final Dialog dialog = createDialog(activity, content);
+        final Dialog dialog = TokenDialogs.createDialog(activity, content);
         ((TextView) content.findViewById(R.id.picker_dialog_title))
                 .setText(R.string.settings_theme);
         final LinearLayout list = content.findViewById(R.id.picker_options);
@@ -100,7 +100,7 @@ final class AppearanceDialogs {
                 }
             }
         });
-        presentShell(activity, dialog);
+        TokenDialogs.presentShell(activity, dialog);
     }
 
     private static GradientDrawable themeSwatch(Activity activity, int mode) {
@@ -145,7 +145,7 @@ final class AppearanceDialogs {
     static void showFont(final Activity activity) {
         final View content = LayoutInflater.from(activity)
                 .inflate(R.layout.dialog_picker, null, false);
-        final Dialog dialog = createDialog(activity, content);
+        final Dialog dialog = TokenDialogs.createDialog(activity, content);
         ((TextView) content.findViewById(R.id.picker_dialog_title))
                 .setText(R.string.settings_font_title);
         final LinearLayout list = content.findViewById(R.id.picker_options);
@@ -201,7 +201,7 @@ final class AppearanceDialogs {
                 }
             }
         });
-        presentShell(activity, dialog);
+        TokenDialogs.presentShell(activity, dialog);
     }
 
     // ---------------------------------------------------------- accent
@@ -223,7 +223,7 @@ final class AppearanceDialogs {
     static void showAccent(final Activity activity) {
         final View content = LayoutInflater.from(activity)
                 .inflate(R.layout.dialog_accent_picker, null, false);
-        final Dialog dialog = createDialog(activity, content);
+        final Dialog dialog = TokenDialogs.createDialog(activity, content);
 
         final AccentState initial = new AccentState();
         String stored = AppWiring.customAccentHex();
@@ -444,7 +444,7 @@ final class AppearanceDialogs {
 
         UiStyle.tintControls(content, activity);
         render.run();
-        presentShell(activity, dialog);
+        TokenDialogs.presentShell(activity, dialog);
     }
 
     private static void buildPresetRow(final Activity activity, final LinearLayout row,
@@ -520,29 +520,6 @@ final class AppearanceDialogs {
 
     // ---------------------------------------------------------- helpers
 
-    private static Dialog createDialog(Activity activity, View content) {
-        Dialog dialog = new Dialog(activity);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setContentView(content);
-        dialog.setCanceledOnTouchOutside(true);
-        return dialog;
-    }
-
-    private static void presentShell(Activity activity, Dialog dialog) {
-        dialog.show();
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            WindowManager.LayoutParams lp = window.getAttributes();
-            lp.dimAmount = 0.45f;
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            window.setAttributes(lp);
-            int width = Math.min(
-                    Math.round(activity.getResources().getDisplayMetrics().widthPixels * 0.92f),
-                    dp(activity, 420));
-            window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-    }
 
     private static void styleButtons(Activity activity, View cancel, View done) {
         styleButtons(activity, cancel, done, null);

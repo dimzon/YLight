@@ -10,7 +10,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="@dimen/yl_space_16">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -47,12 +47,12 @@
             android:id="@+id/collection_subtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textSize="13sp" />
+            android:textSize="@dimen/yl_text_body" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/yl_space_8"
             android:orientation="horizontal">
 
             <Button
@@ -66,7 +66,7 @@
                 android:id="@+id/collection_shuffle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="@dimen/yl_space_8"
                 android:text="@string/playlist_shuffle"
                 android:visibility="gone" />
 
@@ -74,7 +74,7 @@
                 android:id="@+id/collection_add"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="@dimen/yl_space_8"
                 android:text="@string/playlist_add_library"
                 android:visibility="gone" />
         </LinearLayout>
@@ -83,7 +83,7 @@
             android:id="@+id/collection_cache"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="@dimen/yl_space_4"
             android:text="@string/collection_cache_all"
             android:visibility="gone" />
 
@@ -91,7 +91,7 @@
             android:id="@+id/collection_rename"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="@dimen/yl_space_4"
             android:text="@string/playlist_rename"
             android:visibility="gone" />
 
@@ -100,7 +100,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="8dp">
+            android:layout_marginTop="@dimen/yl_space_8">
 
             <ListView
                 android:id="@+id/collection_list"

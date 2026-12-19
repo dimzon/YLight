@@ -486,35 +486,8 @@ public final class HomeTab implements PlaybackService.Listener {
 
     private LinearLayout makeSectionHeader(int titleRes, CharSequence linkText,
                                            View.OnClickListener linkClick) {
-        LinearLayout row = new LinearLayout(activity);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(2), dp(13), dp(2), dp(7));
-
-        TextView title = new TextView(activity);
-        title.setText(titleRes);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        title.setTypeface(Fonts.bold(activity));
-        title.setTextColor(Themes.textPrimary(activity));
-        row.addView(title, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        if (linkText != null) {
-            TextView link = new TextView(activity);
-            link.setText(linkText);
-            link.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            link.setTypeface(Fonts.bold(activity));
-            link.setTextColor(Themes.accentColor(activity));
-            link.setPadding(dp(8), dp(4), dp(2), dp(4));
-            link.setClickable(true);
-            link.setFocusable(true);
-            link.setForeground(UiStyle.focusForeground(activity, 8f));
-            link.setOnClickListener(linkClick);
-            row.addView(link, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
-        }
-        return row;
+        return SectionHeader.build(activity, activity.getString(titleRes),
+                null, linkText, linkClick);
     }
 
     // ---------------------------------------------------------- quick access / recent
@@ -994,13 +967,7 @@ public final class HomeTab implements PlaybackService.Listener {
     }
 
     private void addFeedHeader(String title) {
-        TextView header = new TextView(activity);
-        header.setText(title);
-        header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        header.setTypeface(Fonts.bold(activity));
-        header.setTextColor(Themes.textPrimary(activity));
-        header.setPadding(dp(2), dp(13), dp(2), dp(7));
-        shelvesContainer.addView(header);
+        shelvesContainer.addView(SectionHeader.build(activity, title, null, null, null));
     }
 
     private LinearLayout addShelfRow() {

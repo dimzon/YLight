@@ -4,9 +4,9 @@
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="12dp"
+    android:paddingStart="@dimen/yl_space_12"
     android:paddingTop="9dp"
-    android:paddingEnd="12dp"
+    android:paddingEnd="@dimen/yl_space_12"
     android:paddingBottom="9dp">
 
     <TextView
@@ -14,15 +14,13 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:textColor="?attr/ylTextPrimary"
-        android:textSize="13sp" />
+        style="@style/YLight.Text.RowTitle" />
 
     <TextView
         android:id="@+id/settings_row_value"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="@dimen/yl_space_8"
         android:gravity="end"
-        android:textColor="?attr/ylTextSecondary"
-        android:textSize="11.5sp" />
+        style="@style/YLight.Text.RowValue" />
 </LinearLayout>

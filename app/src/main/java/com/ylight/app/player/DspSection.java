@@ -51,6 +51,10 @@ abstract class DspSection {
         body = root.findViewById(R.id.dsp_section_body);
         headerSwitch = root.findViewById(R.id.dsp_section_switch);
         titleView.setText(title);
+        View tick = root.findViewById(R.id.dsp_section_tick);
+        if (tick != null) {
+            tick.setBackground(DspUi.roundedFill(DspUi.accentColor(activity), 2f, activity));
+        }
 
         if (detailMode) {
             chevron.setVisibility(View.GONE);

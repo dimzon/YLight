@@ -104,6 +104,66 @@
         <item name="android:colorBackground">#FF121212</item>
     </style>
 
+    <!-- Typography tokens. -->
+    <style name="YLight.Text" parent="" />
+
+    <style name="YLight.Text.ScreenTitle" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_title</item>
+        <item name="android:textColor">?attr/ylTextPrimary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="YLight.Text.DialogTitle" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_dialog</item>
+        <item name="android:textColor">?attr/ylTextPrimary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="YLight.Text.DialogBody" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_body</item>
+        <item name="android:textColor">?attr/ylTextSecondary</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <style name="YLight.Text.Section" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_section</item>
+        <item name="android:textColor">?attr/ylTextPrimary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="YLight.Text.SectionSummary" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_value</item>
+        <item name="android:textColor">?attr/ylTextSecondary</item>
+    </style>
+
+    <style name="YLight.Text.RowTitle" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_body</item>
+        <item name="android:textColor">?attr/ylTextPrimary</item>
+    </style>
+
+    <style name="YLight.Text.RowTitleStrong" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_body</item>
+        <item name="android:textColor">?attr/ylTextPrimary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="YLight.Text.RowSub" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_caption</item>
+        <item name="android:textColor">?attr/ylTextSecondary</item>
+    </style>
+
+    <style name="YLight.Text.RowValue" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_value</item>
+        <item name="android:textColor">?attr/ylTextSecondary</item>
+    </style>
+
+    <style name="YLight.Text.Subhead" parent="YLight.Text">
+        <item name="android:textSize">@dimen/yl_text_subhead</item>
+        <item name="android:textColor">?attr/ylTextSecondary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
     <style name="YLightDialogButton">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>

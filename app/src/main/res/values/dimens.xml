@@ -15,4 +15,14 @@
     <dimen name="yl_radius_dialog">16dp</dimen>
     <dimen name="yl_radius_sheet">20dp</dimen>
     <dimen name="yl_radius_pill">999dp</dimen>
+
+    <!-- Typography scale (sp). Mirrors the styles YLight.Text.*. -->
+    <dimen name="yl_text_title">20sp</dimen>
+    <dimen name="yl_text_dialog">16sp</dimen>
+    <dimen name="yl_text_section">15sp</dimen>
+    <dimen name="yl_text_body">13sp</dimen>
+    <dimen name="yl_text_body_small">12sp</dimen>
+    <dimen name="yl_text_value">11.5sp</dimen>
+    <dimen name="yl_text_caption">11sp</dimen>
+    <dimen name="yl_text_subhead">10.5sp</dimen>
 </resources>

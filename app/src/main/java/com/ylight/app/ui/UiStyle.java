@@ -32,6 +32,14 @@ public final class UiStyle {
         return Design.withAlpha(color, alpha);
     }
 
+    /** Small vertical accent bar used by section headers. */
+    static GradientDrawable accentTick(Context context) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(context, 2f));
+        shape.setColor(Themes.accentColor(context));
+        return shape;
+    }
+
     /** Best-contrast text color for an accent-filled control. */
     static int contrastTextColor(int color) {
         return Design.onColor(color);

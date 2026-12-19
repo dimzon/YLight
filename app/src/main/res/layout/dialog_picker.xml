@@ -13,9 +13,7 @@
         android:paddingTop="@dimen/yl_space_16"
         android:paddingEnd="@dimen/yl_space_16"
         android:paddingBottom="@dimen/yl_space_8"
-        android:textColor="?attr/ylTextPrimary"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        style="@style/YLight.Text.DialogTitle" />
 
     <ScrollView
         android:layout_width="match_parent"

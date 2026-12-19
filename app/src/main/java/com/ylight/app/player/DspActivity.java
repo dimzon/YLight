@@ -1,7 +1,6 @@
 package com.ylight.app.player;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
@@ -27,6 +26,7 @@ import com.ylight.app.Themes;
 import com.ylight.app.dsp.DspSettings;
 import com.ylight.app.ui.BackButton;
 import com.ylight.app.ui.MiniPlayerBar;
+import com.ylight.app.ui.TokenDialogs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -496,19 +496,17 @@ public final class DspActivity extends Activity implements DspPageHost {
     }
 
     private void confirmReset() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.dsp_reset_confirm_title)
-                .setMessage(R.string.dsp_reset_confirm_text)
-                .setPositiveButton(R.string.dsp_reset_confirm_ok,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                dsp.resetAll();
-                                syncFromController();
-                            }
-                        })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        TokenDialogs.confirm(this,
+                getString(R.string.dsp_reset_confirm_title),
+                getString(R.string.dsp_reset_confirm_text),
+                getString(R.string.dsp_reset_confirm_ok), true,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        dsp.resetAll();
+                        syncFromController();
+                    }
+                });
     }
 
     // ------------------------------------------------------------ lifecycle

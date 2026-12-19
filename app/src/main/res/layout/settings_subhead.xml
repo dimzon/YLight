@@ -2,11 +2,8 @@
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="12dp"
+    android:paddingStart="@dimen/yl_space_12"
     android:paddingTop="9dp"
-    android:paddingEnd="12dp"
+    android:paddingEnd="@dimen/yl_space_12"
     android:paddingBottom="3dp"
-    android:textAllCaps="true"
-    android:textColor="?attr/ylTextSecondary"
-    android:textSize="10.5sp"
-    android:textStyle="bold" />
+    style="@style/YLight.Text.Subhead" />

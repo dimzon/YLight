@@ -14,9 +14,7 @@
         android:paddingEnd="@dimen/yl_space_16"
         android:paddingBottom="@dimen/yl_space_8"
         android:text="@string/settings_accent_color"
-        android:textColor="?attr/ylTextPrimary"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        style="@style/YLight.Text.DialogTitle" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -62,9 +60,8 @@
                         android:id="@+id/accent_hex"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:textColor="?attr/ylTextSecondary"
-                        android:textSize="11sp" />
+                        android:layout_marginTop="@dimen/yl_space_2"
+                        style="@style/YLight.Text.RowSub" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -84,8 +81,7 @@
                 android:paddingBottom="@dimen/yl_space_4"
                 android:text="@string/accent_custom"
                 android:textAllCaps="true"
-                android:textColor="?attr/ylTextSecondary"
-                android:textSize="11sp"
+                style="@style/YLight.Text.RowSub"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -98,8 +94,7 @@
                     android:layout_width="82dp"
                     android:layout_height="wrap_content"
                     android:text="@string/accent_hue"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    style="@style/YLight.Text.RowSub" />
 
                 <SeekBar
                     android:id="@+id/accent_hue"
@@ -113,8 +108,7 @@
                     android:layout_width="38dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    style="@style/YLight.Text.RowSub" />
             </LinearLayout>
 
             <LinearLayout
@@ -127,8 +121,7 @@
                     android:layout_width="82dp"
                     android:layout_height="wrap_content"
                     android:text="@string/accent_saturation"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    style="@style/YLight.Text.RowSub" />
 
                 <SeekBar
                     android:id="@+id/accent_sat"
@@ -142,8 +135,7 @@
                     android:layout_width="38dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    style="@style/YLight.Text.RowSub" />
             </LinearLayout>
 
             <LinearLayout
@@ -156,8 +148,7 @@
                     android:layout_width="82dp"
                     android:layout_height="wrap_content"
                     android:text="@string/accent_brightness"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    style="@style/YLight.Text.RowSub" />
 
                 <SeekBar
                     android:id="@+id/accent_val"
@@ -171,8 +162,7 @@
                     android:layout_width="38dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    style="@style/YLight.Text.RowSub" />
             </LinearLayout>
 
             <LinearLayout
@@ -187,7 +177,7 @@
                     android:layout_height="wrap_content"
                     android:text="#"
                     android:textColor="?attr/ylTextSecondary"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/yl_text_body" />
 
                 <EditText
                     android:id="@+id/accent_hex_input"
@@ -203,7 +193,7 @@
                     android:paddingBottom="@dimen/yl_space_4"
                     android:singleLine="true"
                     android:textColor="?attr/ylTextPrimary"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/yl_text_body" />
 
                 <View
                     android:id="@+id/accent_hex_dot"
@@ -225,32 +215,28 @@
                     android:id="@+id/accent_contrast_surface"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    style="@style/YLight.Text.RowSub" />
 
                 <TextView
                     android:id="@+id/accent_contrast_on_accent"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    android:layout_marginTop="@dimen/yl_space_2"
+                    style="@style/YLight.Text.RowSub" />
 
                 <TextView
                     android:id="@+id/accent_contrast_light"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    android:layout_marginTop="@dimen/yl_space_2"
+                    style="@style/YLight.Text.RowSub" />
 
                 <TextView
                     android:id="@+id/accent_contrast_dark"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="?attr/ylTextSecondary"
-                    android:textSize="11sp" />
+                    android:layout_marginTop="@dimen/yl_space_2"
+                    style="@style/YLight.Text.RowSub" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

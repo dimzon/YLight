@@ -11,8 +11,8 @@
         android:layout_height="match_parent"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="4dp">
+        android:paddingStart="@dimen/yl_space_12"
+        android:paddingEnd="@dimen/yl_space_4">
 
         <TextView
             android:id="@+id/mini_title"
@@ -29,7 +29,7 @@
             android:id="@+id/mini_dsp"
             android:layout_width="36dp"
             android:layout_height="match_parent"
-            android:padding="8dp"
+            android:padding="@dimen/yl_space_8"
             android:scaleType="centerInside"
             android:src="@drawable/ic_dsp"
             android:tint="?android:attr/textColorPrimary"

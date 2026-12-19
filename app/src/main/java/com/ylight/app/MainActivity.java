@@ -2,7 +2,6 @@ package com.ylight.app;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -25,6 +24,7 @@ import com.ylight.app.ui.MiniPlayerBar;
 import com.ylight.app.ui.SearchTab;
 import com.ylight.app.ui.SettingsTab;
 import com.ylight.app.ui.TabBar;
+import com.ylight.app.ui.TokenDialogs;
 
 import java.util.Collections;
 import java.util.List;
@@ -53,7 +53,7 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String pendingVideoId;
-    private AlertDialog notifDialog;
+    private TokenDialogs.DialogHandle notifDialog;
     private boolean notifDialogWasShowing;
 
     @Override
@@ -299,28 +299,27 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
         if (!notifDialogWasShowing && prefs.getBoolean("notif_asked", false)) {
             return;
         }
-        notifDialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.notif_prompt_title)
-                .setMessage(R.string.notif_prompt_text)
-                .setCancelable(false)
-                .setPositiveButton(android.R.string.ok,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                prefs.edit().putBoolean("notif_asked", true).apply();
-                                requestPermissions(new String[]{
-                                        Manifest.permission.POST_NOTIFICATIONS}, 1);
-                            }
-                        })
-                .setNegativeButton(R.string.notif_prompt_deny,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                prefs.edit().putBoolean("notif_asked", true).apply();
-                            }
-                        })
-                .create();
-        notifDialog.show();
+        notifDialog = TokenDialogs.buttons(this,
+                getString(R.string.notif_prompt_title),
+                getString(R.string.notif_prompt_text),
+                null,
+                getString(android.R.string.ok), false,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        prefs.edit().putBoolean("notif_asked", true).apply();
+                        requestPermissions(new String[]{
+                                Manifest.permission.POST_NOTIFICATIONS}, 1);
+                    }
+                },
+                getString(R.string.notif_prompt_deny),
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        prefs.edit().putBoolean("notif_asked", true).apply();
+                    }
+                },
+                null, null, false);
     }
 
     private void selectTab(int index) {
