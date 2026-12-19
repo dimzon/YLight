@@ -136,9 +136,12 @@ public final class TrackActions {
                         } else if (action == 3) {
                             addToYtPlaylist(activity, track);
                         } else if (action == 4) {
-                            DownloadService.start(activity, track);
-                            Toast.makeText(activity, R.string.download_notification_title,
-                                    Toast.LENGTH_SHORT).show();
+                            if (DownloadAccess.ensure(activity)) {
+                                DownloadService.start(activity, track);
+                                Toast.makeText(activity,
+                                        R.string.download_notification_title,
+                                        Toast.LENGTH_SHORT).show();
+                            }
                         } else if (action == 5) {
                             boolean queued = CacheManager.enqueueManual(track);
                             Toast.makeText(activity, queued

@@ -1623,18 +1623,7 @@ public final class SettingsTab implements LoginController.Listener,
     // ---------------------------------------------------------- file access
 
     private void openAllFilesAccessSettings() {
-        try {
-            Intent intent = new Intent(
-                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                    Uri.parse("package:" + activity.getPackageName()));
-            activity.startActivity(intent);
-        } catch (Exception e) {
-            try {
-                activity.startActivity(new Intent(
-                        Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-            } catch (Exception ignored) {
-            }
-        }
+        DownloadAccess.openSettings(activity);
     }
 
     // ---------------------------------------------------------- self-update

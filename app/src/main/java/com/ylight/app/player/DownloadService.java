@@ -188,6 +188,15 @@ public final class DownloadService extends Service {
             String album = intent.getStringExtra(EXTRA_ALBUM);
             String duration = intent.getStringExtra(EXTRA_DURATION);
             String thumb = intent.getStringExtra(EXTRA_THUMB);
+            if (!PublicDownloads.canUsePublicFolder()) {
+                stopForeground(true);
+                notifyFailed(title != null ? title
+                                : getString(com.ylight.app.R.string.download_no_access_title),
+                        new IOException(getString(
+                                com.ylight.app.R.string.download_no_access_error)));
+                stopSelf();
+                return START_NOT_STICKY;
+            }
             synchronized (lock) {
                 DownloadJob existing = store.findDownloadJob(videoId);
                 if (existing != null && (existing.state == DownloadJob.STATE_RUNNING
@@ -466,6 +475,10 @@ public final class DownloadService extends Service {
 
     private void download(DownloadJob job) throws IOException {
         AppWiring.init(this);
+        if (!PublicDownloads.canUsePublicFolder()) {
+            throw new IOException(getString(
+                    com.ylight.app.R.string.download_no_access_error));
+        }
         StreamInfo info = YtMusic.resolveDownload(job.videoId);
         boolean hasDirect = info != null && info.url != null && !info.url.isEmpty();
         boolean hasSabr = info != null && info.sabr != null;
@@ -583,11 +596,18 @@ public final class DownloadService extends Service {
             }
         }
 
-        // Single-copy model when the public folder is accessible: the
-        // Music/Gramophone file IS the download and internal copy is staging.
-        // Without all-files access the internal copy stays as the download.
-        String finalPath = target.getPath();
-        if (PublicDownloads.canUsePublicFolder()) {
+        // Pinned downloads belong in the public Music/Gramophone folder.
+        // On Android 10+ a missing all-files grant is a failure, never a
+        // hidden internal copy; API < 29 keeps the internal fallback.
+        String finalPath;
+        if (Build.VERSION.SDK_INT >= 29) {
+            if (!PublicDownloads.canUsePublicFolder()) {
+                if (!target.delete()) {
+                    Log.w(TAG, "internal copy kept without public access: " + target);
+                }
+                throw new IOException(getString(
+                        com.ylight.app.R.string.download_no_access_error));
+            }
             try {
                 PublicDownloads.deleteByName(this, PublicDownloads.displayName(
                         job.author, job.title, job.videoId,
@@ -603,13 +623,20 @@ public final class DownloadService extends Service {
             } catch (Exception e) {
                 Log.w(TAG, "public publish failed for " + job.videoId + ": " + e);
             }
-            if (published) {
-                finalPath = PublicDownloads.publicPath(PublicDownloads.displayName(
-                        job.author, job.title, job.videoId, extension));
+            if (!published) {
                 if (!target.delete()) {
-                    Log.w(TAG, "internal copy kept after publish: " + target);
+                    Log.w(TAG, "internal copy kept after failed publish: " + target);
                 }
+                throw new IOException(getString(
+                        com.ylight.app.R.string.download_publish_error));
             }
+            finalPath = PublicDownloads.publicPath(PublicDownloads.displayName(
+                    job.author, job.title, job.videoId, extension));
+            if (!target.delete()) {
+                Log.w(TAG, "internal copy kept after publish: " + target);
+            }
+        } else {
+            finalPath = target.getPath();
         }
         // The pinned file supersedes any automatic-cache copy of this track.
         try {

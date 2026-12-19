@@ -252,6 +252,11 @@
     <string name="download_notification_progress">Downloading… %1$d%%</string>
     <string name="download_done">Download complete</string>
     <string name="download_failed">Download failed</string>
+    <string name="download_no_access_title">No access to Music/Gramophone</string>
+    <string name="download_no_access_message">Allow all-files access for YLight so downloads can be saved to the Music/Gramophone folder.</string>
+    <string name="download_no_access_settings">Open settings</string>
+    <string name="download_no_access_error">No access to Music/Gramophone</string>
+    <string name="download_publish_error">Could not save to Music/Gramophone</string>
     <string name="download_deleted">Download deleted</string>
     <string name="action_delete_download">Delete download</string>
     <string name="action_like">Like</string>

@@ -50,6 +50,9 @@ public final class TrackBatch {
         if (clean.isEmpty()) {
             return;
         }
+        if (!DownloadAccess.ensure(activity)) {
+            return;
+        }
         Set<String> seen = new HashSet<String>();
         int started = 0;
         for (Track track : clean) {

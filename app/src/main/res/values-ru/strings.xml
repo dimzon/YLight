@@ -217,6 +217,11 @@
     <string name="download_notification_progress">Скачивание… %1$d%%</string>
     <string name="download_done">Загрузка завершена</string>
     <string name="download_failed">Ошибка загрузки</string>
+    <string name="download_no_access_title">Нет доступа к Music/Gramophone</string>
+    <string name="download_no_access_message">Разрешите приложению доступ ко всем файлам, чтобы загрузки сохранялись в папку Music/Gramophone.</string>
+    <string name="download_no_access_settings">Открыть настройки</string>
+    <string name="download_no_access_error">Нет доступа к Music/Gramophone</string>
+    <string name="download_publish_error">Не удалось сохранить в Music/Gramophone</string>
     <string name="download_deleted">Загрузка удалена</string>
     <string name="action_delete_download">Удалить загрузку</string>
     <string name="action_like">Нравится</string>

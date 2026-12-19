@@ -75,6 +75,11 @@
     <string name="download_notification_progress">Спампоўка… %1$d%%</string>
     <string name="download_done">Спампоўка завершана</string>
     <string name="download_failed">Памылка спампоўкі</string>
+    <string name="download_no_access_title">Няма доступу да Music/Gramophone</string>
+    <string name="download_no_access_message">Дазвольце праграме доступ да ўсіх файлаў, каб спампоўкі захоўваліся ў тэчку Music/Gramophone.</string>
+    <string name="download_no_access_settings">Адкрыць налады</string>
+    <string name="download_no_access_error">Няма доступу да Music/Gramophone</string>
+    <string name="download_publish_error">Не ўдалося захаваць у Music/Gramophone</string>
     <string name="download_deleted">Спампоўка выдалена</string>
     <string name="action_delete_download">Выдаліць спампоўку</string>
     <string name="action_like">Падабаецца</string>

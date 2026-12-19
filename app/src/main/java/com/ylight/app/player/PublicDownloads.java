@@ -19,10 +19,10 @@ import java.io.OutputStream;
 /**
  * Publishes pinned downloads to the public Music/Gramophone folder via
  * MediaStore so the files are visible to file managers and other players.
- * Single-copy model: this public file IS the download - the library index
- * stores its path and playback checks file presence, so removing the file
- * externally simply makes the track not-downloaded again. (On API &lt; 29
- * publishing is skipped and the internal files/downloads copy is kept.)
+ * Single-copy model: this public file IS the download and is discovered by
+ * the downloaded-files scan, so removing the file externally simply makes
+ * the track not-downloaded again. On API &lt; 29 publishing is skipped and
+ * the internal files/downloads copy is kept.
  * The automatic cache is never published: it is a volume-limited LRU store.
  */
 public final class PublicDownloads {
@@ -91,9 +91,9 @@ public final class PublicDownloads {
     }
 
     /**
-     * Direct listing of the public Music/Gramophone folder needs all-files
-     * access on Android 11+. Without it, downloads stay in the internal
-     * fallback folder so they still show up and play offline.
+     * Direct access to the public Music/Gramophone folder needs all-files
+     * access on Android 11+. Without it downloads are refused with a prompt
+     * to grant access instead of being kept in a hidden internal copy.
      */
     public static boolean canUsePublicFolder() {
         return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
