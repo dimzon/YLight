@@ -18,4 +18,5 @@
     <color name="dsp_note_info_text">#A7C7EA</color>
     <color name="dsp_note_ok_bg">#102B29</color>
     <color name="dsp_note_ok_text">#8EE0D7</color>
+    <color name="settings_danger">#FF8A8A</color>
 </resources>

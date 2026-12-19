@@ -8,15 +8,20 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.provider.Settings;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.Button;
+import android.view.ViewGroup;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -25,6 +30,7 @@ import com.ylight.app.AppWiring;
 import com.ylight.app.HistoryController;
 import com.ylight.app.LoginController;
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 import com.ylight.app.cache.CacheManager;
 import com.ylight.app.player.DspActivity;
 import com.ylight.app.player.PlaybackService;
@@ -33,114 +39,381 @@ import com.ylight.app.update.UpdateChecker;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
-
 import java.util.Locale;
 
-/** Settings view: renders account state and forwards intents to controllers. */
+/** Settings view: section cards (portrait) or master-detail (landscape). */
 public final class SettingsTab implements LoginController.Listener,
         UpdateController.Listener {
 
+    private static final int SEC_ACCOUNT = 0;
+    private static final int SEC_PLAYBACK = 1;
+    private static final int SEC_QUALITY = 2;
+    private static final int SEC_DISPLAY = 3;
+    private static final int SEC_NETWORK = 4;
+    private static final int SEC_SOUND = 5;
+    private static final int SEC_FILES = 6;
+    private static final int SEC_ABOUT = 7;
+    private static final int SECTION_COUNT = 8;
+
+    private static final int ROW_NORMAL = 0;
+    private static final int ROW_DANGER = 1;
+    private static final int ROW_PRIMARY = 2;
+
     private final Activity activity;
     private final View view;
-    private final TextView status;
-    private final TextView codeView;
-    private final Button signIn;
-    private final Button signOut;
-    private final Button openPage;
-    private final Button copyCode;
+    private final boolean landscape;
+    private final Section[] sections = new Section[SECTION_COUNT];
+    private NavItem[] navItems;
+    private int selectedSection;
+
+    private LinearLayout landNav;
+    private LinearLayout landDetail;
+    private ScrollView landScroll;
+
+    // ---------------------------------------------------------- account / login
+    private TextView accountAvatar;
+    private TextView accountTitle;
+    private TextView accountSub;
+    private TextView accountAction;
+    private View loginPanel;
+    private TextView authCode;
+    private TextView authOpenPage;
+    private TextView authCopyCode;
+    private SwitchRow historyRow;
+    private View clearYoutubeHistoryRow;
+    private View clearLocalHistoryRow;
+    private View clearSearchHistoryRow;
     private String verificationUrl;
     private String signInUrl;
     private String userCode;
-    private final Switch historySwitch;
-    private final Switch confirmPlaySwitch;
-    private final Button clearLocalHistory;
-    private final Button clearSearchHistory;
-    private final Button downloads;
-    private final Button qualityWifi;
-    private final Button qualityMobile;
-    private final Button downloadFormat;
-    private final Button trackFormat;
-    private final Button trackTitleLines;
-    private final Button filesAccess;
-    private final Button orientationButton;
-    private final Button audioFocusButton;
-    private final Button fontButton;
-    private final Switch cacheAuto;
-    private final Switch cacheMobile;
-    private final Button cacheLimit;
-    private final TextView cacheUsage;
-    private final Button cacheClear;
-    private final Button theme;
-    private final Button accent;
-    private final Button clearYoutubeHistory;
-    private final Button networkButton;
-    private final Button dspButton;
-    private final TextView currentVersionView;
-    private final Button updateButton;
+    private String accountName;
+    private boolean signedInUi;
+    private boolean loginActionEnabled = true;
+    private boolean bindingSwitch;
+    private boolean signingOut;
+
+    // ---------------------------------------------------------- other sections
+    private SwitchRow confirmPlayRow;
+    private ValueRow audioFocusRow;
+    private ValueRow orientationRow;
+
+    private ValueRow qualityWifiRow;
+    private ValueRow qualityMobileRow;
+    private ValueRow downloadFormatRow;
+    private ValueRow cacheLimitRow;
+    private SwitchRow cacheAutoRow;
+    private SwitchRow cacheMobileRow;
+    private TextView cacheUsage;
+    private ActionRow cacheClearRow;
+
+    private ValueRow themeRow;
+    private ValueRow accentRow;
+    private ValueRow fontRow;
+    private ValueRow trackFormatRow;
+    private ValueRow trackTitleLinesRow;
+
+    private ValueRow networkRow;
+    private ValueRow proxyRow;
+    private View proxyDivider;
+
+    private ValueRow dspRow;
+    private ValueRow filesRow;
+
+    private StaticRow versionRow;
+    private ActionRow updateRow;
+
     private final UpdateController updater;
     private ProgressDialog progressDialog;
     private final LoginController login = new LoginController();
     private final HistoryController history = new HistoryController();
-    private boolean bindingSwitch;
-    private boolean signingOut;
+    private String installedVersion;
+
+    // ---------------------------------------------------------- holders
+
+    private static final class Section {
+        View root;
+        View header;
+        TextView chevron;
+        TextView title;
+        TextView summary;
+        LinearLayout body;
+        boolean collapsed;
+        boolean lastWasSubhead;
+    }
+
+    private static final class SwitchRow {
+        View root;
+        TextView title;
+        TextView sub;
+        Switch toggle;
+    }
+
+    private static final class ValueRow {
+        View root;
+        TextView title;
+        TextView sub;
+        TextView value;
+    }
+
+    private static final class ActionRow {
+        View root;
+        TextView title;
+    }
+
+    private static final class StaticRow {
+        View root;
+        TextView title;
+        TextView value;
+    }
+
+    private static final class NavItem {
+        View root;
+        TextView title;
+        TextView summary;
+    }
 
     public SettingsTab(Activity activity) {
         this.activity = activity;
-        view = LayoutInflater.from(activity).inflate(R.layout.settings_tab, null);
-        status = view.findViewById(R.id.auth_status);
-        codeView = view.findViewById(R.id.auth_code);
-        signIn = view.findViewById(R.id.auth_sign_in);
-        signOut = view.findViewById(R.id.auth_sign_out);
-        openPage = view.findViewById(R.id.auth_open_page);
-        copyCode = view.findViewById(R.id.auth_copy_code);
-        historySwitch = view.findViewById(R.id.settings_history);
-        confirmPlaySwitch = view.findViewById(R.id.settings_confirm_play);
-        clearLocalHistory = view.findViewById(R.id.settings_clear_history);
-        clearSearchHistory = view.findViewById(R.id.settings_clear_search);
-        downloads = view.findViewById(R.id.settings_downloads);
-        qualityWifi = view.findViewById(R.id.settings_quality_wifi);
-        qualityMobile = view.findViewById(R.id.settings_quality_mobile);
-        downloadFormat = view.findViewById(R.id.settings_download_format);
-        trackFormat = view.findViewById(R.id.settings_track_format);
-        trackTitleLines = view.findViewById(R.id.settings_track_title_lines);
-        filesAccess = view.findViewById(R.id.settings_files_access);
-        orientationButton = view.findViewById(R.id.settings_orientation);
-        audioFocusButton = view.findViewById(R.id.settings_audio_focus);
-        fontButton = view.findViewById(R.id.settings_font);
-        cacheAuto = view.findViewById(R.id.settings_cache_auto);
-        cacheMobile = view.findViewById(R.id.settings_cache_mobile);
-        cacheLimit = view.findViewById(R.id.settings_cache_limit);
-        cacheUsage = view.findViewById(R.id.settings_cache_usage);
-        cacheClear = view.findViewById(R.id.settings_cache_clear);
-        theme = view.findViewById(R.id.settings_theme);
-        accent = view.findViewById(R.id.settings_accent_color);
-        clearYoutubeHistory = view.findViewById(R.id.settings_clear_youtube_history);
-        networkButton = view.findViewById(R.id.settings_network);
-        dspButton = view.findViewById(R.id.settings_dsp);
-        currentVersionView = view.findViewById(R.id.settings_current_version);
-        updateButton = view.findViewById(R.id.settings_update);
         updater = new UpdateController(activity);
+        view = LayoutInflater.from(activity).inflate(R.layout.settings_tab, null);
+        landscape = view.findViewById(R.id.settings_land_nav) != null;
 
-        signIn.setOnClickListener(new View.OnClickListener() {
+        ViewGroup sectionParent;
+        LinearLayout portraitContainer = null;
+        if (landscape) {
+            landNav = view.findViewById(R.id.settings_land_nav);
+            landDetail = view.findViewById(R.id.settings_land_detail);
+            landScroll = view.findViewById(R.id.settings_land_scroll);
+            sectionParent = landDetail;
+        } else {
+            portraitContainer = view.findViewById(R.id.settings_portrait_sections);
+            sectionParent = portraitContainer;
+        }
+
+        sections[SEC_ACCOUNT] = createSection(R.string.settings_section_account, sectionParent);
+        sections[SEC_PLAYBACK] = createSection(R.string.settings_section_playback, sectionParent);
+        sections[SEC_QUALITY] = createSection(R.string.settings_section_quality, sectionParent);
+        sections[SEC_DISPLAY] = createSection(R.string.settings_section_display, sectionParent);
+        sections[SEC_NETWORK] = createSection(R.string.settings_section_network, sectionParent);
+        sections[SEC_SOUND] = createSection(R.string.settings_section_sound, sectionParent);
+        sections[SEC_FILES] = createSection(R.string.settings_section_files, sectionParent);
+        sections[SEC_ABOUT] = createSection(R.string.settings_section_about, sectionParent);
+
+        buildAccountSection(sections[SEC_ACCOUNT]);
+        buildPlaybackSection(sections[SEC_PLAYBACK]);
+        buildQualitySection(sections[SEC_QUALITY]);
+        buildDisplaySection(sections[SEC_DISPLAY]);
+        buildNetworkSection(sections[SEC_NETWORK]);
+        buildSoundSection(sections[SEC_SOUND]);
+        buildFilesSection(sections[SEC_FILES]);
+        buildAboutSection(sections[SEC_ABOUT]);
+
+        if (landscape) {
+            buildNav();
+            selectSection(0, false);
+        } else {
+            for (Section section : sections) {
+                portraitContainer.addView(section.root);
+            }
+        }
+
+        refreshDynamicState();
+        login.refresh(this);
+    }
+
+    public View getView() {
+        return view;
+    }
+
+    /** Called when the settings tab is shown or the activity resumes on it. */
+    public void onSelected() {
+        boolean signed = login.isSignedIn();
+        if (signed != signedInUi) {
+            if (signed) {
+                applySignedIn(accountName);
+            } else {
+                renderSignedOutUi();
+            }
+        }
+        refreshDynamicState();
+    }
+
+    // ---------------------------------------------------------- section plumbing
+
+    private Section createSection(int titleRes, ViewGroup parent) {
+        View root = LayoutInflater.from(activity).inflate(
+                R.layout.settings_section_card, parent, false);
+        Section section = new Section();
+        section.root = root;
+        section.header = root.findViewById(R.id.settings_section_header);
+        section.chevron = root.findViewById(R.id.settings_section_chevron);
+        section.title = root.findViewById(R.id.settings_section_title);
+        section.summary = root.findViewById(R.id.settings_section_summary);
+        section.body = root.findViewById(R.id.settings_section_body);
+        section.title.setText(titleRes);
+        if (landscape) {
+            section.chevron.setVisibility(View.GONE);
+            section.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+            section.header.setClickable(false);
+            section.header.setFocusable(false);
+            section.header.setBackground(null);
+            section.header.setPadding(dp(12), section.header.getPaddingTop(),
+                    section.header.getPaddingRight(), section.header.getPaddingBottom());
+        } else {
+            final Section ref = section;
+            section.header.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ref.collapsed = !ref.collapsed;
+                    ref.body.setVisibility(ref.collapsed ? View.GONE : View.VISIBLE);
+                    ref.chevron.setText(ref.collapsed ? "▸" : "▾");
+                }
+            });
+        }
+        return section;
+    }
+
+    private View addRow(Section section, View row) {
+        View divider = null;
+        if (section.body.getChildCount() > 0 && !section.lastWasSubhead) {
+            divider = makeDivider(section.body);
+            section.body.addView(divider);
+        }
+        section.body.addView(row);
+        section.lastWasSubhead = false;
+        return divider;
+    }
+
+    private void addSubhead(Section section, int textRes) {
+        if (section.body.getChildCount() > 0) {
+            section.body.addView(makeDivider(section.body));
+        }
+        TextView tv = (TextView) LayoutInflater.from(activity).inflate(
+                R.layout.settings_subhead, section.body, false);
+        tv.setText(textRes);
+        section.body.addView(tv);
+        section.lastWasSubhead = true;
+    }
+
+    private void addRaw(Section section, View child) {
+        section.body.addView(child);
+        section.lastWasSubhead = false;
+    }
+
+    private View makeDivider(LinearLayout parent) {
+        View divider = new View(activity);
+        divider.setBackgroundColor(activity.getColor(R.color.divider));
+        divider.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+        return divider;
+    }
+
+    private SwitchRow newSwitchRow(LinearLayout parent, int titleRes, int subRes,
+                                   CompoundButton.OnCheckedChangeListener listener) {
+        View root = LayoutInflater.from(activity).inflate(
+                R.layout.settings_row_switch, parent, false);
+        SwitchRow row = new SwitchRow();
+        row.root = root;
+        row.title = root.findViewById(R.id.settings_row_title);
+        row.sub = root.findViewById(R.id.settings_row_sub);
+        row.toggle = root.findViewById(R.id.settings_row_switch);
+        row.title.setText(titleRes);
+        if (subRes != 0) {
+            row.sub.setText(subRes);
+            row.sub.setVisibility(View.VISIBLE);
+        } else {
+            row.sub.setVisibility(View.GONE);
+        }
+        row.toggle.setContentDescription(activity.getString(titleRes));
+        if (listener != null) {
+            row.toggle.setOnCheckedChangeListener(listener);
+        }
+        return row;
+    }
+
+    private ValueRow newValueRow(LinearLayout parent, int titleRes, int subRes,
+                                 View.OnClickListener click) {
+        View root = LayoutInflater.from(activity).inflate(
+                R.layout.settings_row_value, parent, false);
+        ValueRow row = new ValueRow();
+        row.root = root;
+        row.title = root.findViewById(R.id.settings_row_title);
+        row.sub = root.findViewById(R.id.settings_row_sub);
+        row.value = root.findViewById(R.id.settings_row_value);
+        row.title.setText(titleRes);
+        if (subRes != 0) {
+            row.sub.setText(subRes);
+            row.sub.setVisibility(View.VISIBLE);
+        } else {
+            row.sub.setVisibility(View.GONE);
+        }
+        if (click != null) {
+            root.setOnClickListener(click);
+        }
+        return row;
+    }
+
+    private ActionRow newActionRow(LinearLayout parent, int titleRes, int kind,
+                                   View.OnClickListener click) {
+        View root = LayoutInflater.from(activity).inflate(
+                R.layout.settings_row_action, parent, false);
+        ActionRow row = new ActionRow();
+        row.root = root;
+        row.title = root.findViewById(R.id.settings_row_title);
+        row.title.setText(titleRes);
+        if (kind == ROW_DANGER) {
+            row.title.setTextColor(activity.getColor(R.color.settings_danger));
+        } else if (kind == ROW_PRIMARY) {
+            row.title.setTextColor(Themes.accentColor(activity));
+        } else {
+            row.title.setTextColor(activity.getColor(R.color.text_primary));
+        }
+        if (click != null) {
+            root.setOnClickListener(click);
+        }
+        return row;
+    }
+
+    private StaticRow newStaticRow(LinearLayout parent, int titleRes) {
+        View root = LayoutInflater.from(activity).inflate(
+                R.layout.settings_row_static, parent, false);
+        StaticRow row = new StaticRow();
+        row.root = root;
+        row.title = root.findViewById(R.id.settings_row_title);
+        row.value = root.findViewById(R.id.settings_row_value);
+        row.title.setText(titleRes);
+        return row;
+    }
+
+    // ---------------------------------------------------------- build sections
+
+    private void buildAccountSection(final Section sec) {
+        View account = LayoutInflater.from(activity).inflate(
+                R.layout.settings_row_account, sec.body, false);
+        accountAvatar = account.findViewById(R.id.settings_account_avatar);
+        accountTitle = account.findViewById(R.id.settings_account_title);
+        accountSub = account.findViewById(R.id.settings_account_sub);
+        accountAction = account.findViewById(R.id.settings_account_action);
+        addRaw(sec, account);
+        accountAction.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                login.signIn(SettingsTab.this);
+                if (login.isSignedIn()) {
+                    confirmSignOut();
+                } else if (loginActionEnabled) {
+                    login.signIn(SettingsTab.this);
+                }
             }
         });
-        signOut.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                signingOut = true;
-                login.signOut(SettingsTab.this);
-            }
-        });
-        copyCode.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                copyToClipboard(userCode);
-            }
-        });
-        openPage.setOnClickListener(new View.OnClickListener() {
+
+        loginPanel = LayoutInflater.from(activity).inflate(
+                R.layout.settings_login_panel, sec.body, false);
+        authCode = loginPanel.findViewById(R.id.auth_code);
+        authOpenPage = loginPanel.findViewById(R.id.auth_open_page);
+        authCopyCode = loginPanel.findViewById(R.id.auth_copy_code);
+        stylePill(authOpenPage, Themes.accentColor(activity), true);
+        stylePill(authCopyCode, activity.getColor(R.color.text_primary), false);
+        authOpenPage.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 String url = signInUrl != null && !signInUrl.isEmpty()
@@ -155,501 +428,477 @@ public final class SettingsTab implements LoginController.Listener,
                 }
             }
         });
+        authCopyCode.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                copyToClipboard(userCode);
+            }
+        });
+        addRaw(sec, loginPanel);
 
-        final SharedPreferences playPrefs = activity.getSharedPreferences(
-                "ylight_settings", Context.MODE_PRIVATE);
-        confirmPlaySwitch.setChecked(playPrefs.getBoolean("confirm_play", true));
-        confirmPlaySwitch.setOnCheckedChangeListener(
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
+        addSubhead(sec, R.string.settings_subhead_history);
+        historyRow = newSwitchRow(sec.body,
+                R.string.settings_history_title, R.string.settings_history_summary,
+                new CompoundButton.OnCheckedChangeListener() {
                     @Override
-                    public void onCheckedChanged(android.widget.CompoundButton button,
-                                                 boolean checked) {
-                        playPrefs.edit().putBoolean("confirm_play", checked).apply();
-                    }
-                });
-
-        bindingSwitch = true;
-        historySwitch.setChecked(AppWiring.isYoutubeHistoryEnabled());
-        bindingSwitch = false;
-        historySwitch.setOnCheckedChangeListener(
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
                         if (!bindingSwitch) {
                             onHistoryToggled(checked);
                         }
                     }
                 });
-        clearLocalHistory.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                history.clearLocalHistory();
-                Toast.makeText(activity, R.string.settings_history_cleared,
-                        Toast.LENGTH_SHORT).show();
-            }
-        });
-        clearSearchHistory.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                history.clearSearchHistory();
-                Toast.makeText(activity, R.string.settings_search_cleared,
-                        Toast.LENGTH_SHORT).show();
-            }
-        });
-        downloads.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                activity.startActivity(CollectionActivity.downloadsIntent(activity,
-                        TabBar.TAB_SETTINGS));
-            }
-        });
-        updateQualityLabels();
-        qualityWifi.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showQualityDialog(true);
-            }
-        });
-        qualityMobile.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showQualityDialog(false);
-            }
-        });
-        cacheAuto.setChecked(AppWiring.autoCacheEnabled());
-        cacheAuto.setOnCheckedChangeListener(
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
+        addRow(sec, historyRow.root);
+
+        clearYoutubeHistoryRow = newActionRow(sec.body,
+                R.string.settings_clear_youtube_history, ROW_DANGER,
+                new View.OnClickListener() {
                     @Override
-                    public void onCheckedChanged(android.widget.CompoundButton button,
-                                                 boolean checked) {
+                    public void onClick(View v) {
+                        confirmClearYoutubeHistory();
+                    }
+                }).root;
+        addRow(sec, clearYoutubeHistoryRow);
+
+        clearLocalHistoryRow = newActionRow(sec.body,
+                R.string.settings_clear_history, ROW_DANGER,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        confirmClearLocalHistory();
+                    }
+                }).root;
+        addRow(sec, clearLocalHistoryRow);
+
+        clearSearchHistoryRow = newActionRow(sec.body,
+                R.string.settings_clear_search, ROW_DANGER,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        confirmClearSearchHistory();
+                    }
+                }).root;
+        addRow(sec, clearSearchHistoryRow);
+    }
+
+    private void buildPlaybackSection(Section sec) {
+        confirmPlayRow = newSwitchRow(sec.body,
+                R.string.settings_confirm_play_title, R.string.settings_confirm_play_summary,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
+                        if (!bindingSwitch) {
+                            AppWiring.setConfirmPlayEnabled(checked);
+                            refreshSummaries();
+                        }
+                    }
+                });
+        addRow(sec, confirmPlayRow.root);
+
+        audioFocusRow = newValueRow(sec.body,
+                R.string.settings_audio_focus_title, R.string.settings_audio_focus_summary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showAudioFocusDialog();
+                    }
+                });
+        addRow(sec, audioFocusRow.root);
+
+        orientationRow = newValueRow(sec.body,
+                R.string.settings_orientation_title, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showOrientationDialog();
+                    }
+                });
+        addRow(sec, orientationRow.root);
+    }
+
+    private void buildQualitySection(final Section sec) {
+        addSubhead(sec, R.string.settings_subhead_quality);
+        qualityWifiRow = newValueRow(sec.body, R.string.settings_quality_wifi, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showQualityDialog(true);
+                    }
+                });
+        addRow(sec, qualityWifiRow.root);
+        qualityMobileRow = newValueRow(sec.body, R.string.settings_quality_mobile, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showQualityDialog(false);
+                    }
+                });
+        addRow(sec, qualityMobileRow.root);
+
+        addSubhead(sec, R.string.settings_subhead_downloads);
+        downloadFormatRow = newValueRow(sec.body, R.string.settings_download_format, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showDownloadFormatDialog();
+                    }
+                });
+        addRow(sec, downloadFormatRow.root);
+
+        ValueRow downloads = newValueRow(sec.body, R.string.settings_downloads_title,
+                R.string.settings_downloads_summary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        activity.startActivity(CollectionActivity.downloadsIntent(
+                                activity, TabBar.TAB_SETTINGS));
+                    }
+                });
+        downloads.value.setVisibility(View.GONE);
+        addRow(sec, downloads.root);
+
+        addSubhead(sec, R.string.settings_subhead_cache);
+        cacheAutoRow = newSwitchRow(sec.body, R.string.settings_cache_auto,
+                R.string.settings_cache_auto_summary,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
+                        if (bindingSwitch) {
+                            return;
+                        }
                         AppWiring.setAutoCacheEnabled(checked);
-                        cacheMobile.setEnabled(checked);
                         updateCacheLabels();
+                        refreshSummaries();
                     }
                 });
-        cacheMobile.setChecked(AppWiring.cacheOnMobile());
-        cacheMobile.setEnabled(AppWiring.autoCacheEnabled());
-        cacheMobile.setOnCheckedChangeListener(
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
+        addRow(sec, cacheAutoRow.root);
+
+        cacheMobileRow = newSwitchRow(sec.body, R.string.settings_cache_mobile, 0,
+                new CompoundButton.OnCheckedChangeListener() {
                     @Override
-                    public void onCheckedChanged(android.widget.CompoundButton button,
-                                                 boolean checked) {
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
+                        if (bindingSwitch) {
+                            return;
+                        }
                         AppWiring.setCacheOnMobile(checked);
+                        refreshSummaries();
                     }
                 });
-        updateCacheLabels();
-        cacheLimit.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showCacheLimitDialog();
-            }
-        });
-        cacheClear.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                confirmClearCache();
-            }
-        });
-        filesAccess.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                try {
-                    Intent intent = new Intent(
-                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            Uri.parse("package:" + activity.getPackageName()));
-                    activity.startActivity(intent);
-                } catch (Exception e) {
-                    try {
-                        activity.startActivity(new Intent(
-                                Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-                    } catch (Exception ignored) {
+        addRow(sec, cacheMobileRow.root);
+
+        cacheLimitRow = newValueRow(sec.body, R.string.settings_cache_limit, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showCacheLimitDialog();
                     }
+                });
+        addRow(sec, cacheLimitRow.root);
+
+        cacheUsage = (TextView) LayoutInflater.from(activity).inflate(
+                R.layout.settings_status_line, sec.body, false);
+        addRaw(sec, cacheUsage);
+
+        cacheClearRow = newActionRow(sec.body, R.string.settings_cache_clear, ROW_DANGER,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        confirmClearCache();
+                    }
+                });
+        addRow(sec, cacheClearRow.root);
+    }
+
+    private void buildDisplaySection(Section sec) {
+        themeRow = newValueRow(sec.body, R.string.settings_theme, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showThemeDialog();
+                    }
+                });
+        addRow(sec, themeRow.root);
+
+        accentRow = newValueRow(sec.body, R.string.settings_accent_color, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showAccentDialog();
+                    }
+                });
+        addRow(sec, accentRow.root);
+
+        fontRow = newValueRow(sec.body, R.string.settings_font_title, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showFontDialog();
+                    }
+                });
+        addRow(sec, fontRow.root);
+
+        addSubhead(sec, R.string.settings_subhead_track);
+        trackFormatRow = newValueRow(sec.body, R.string.settings_track_format, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showTrackFormatDialog();
+                    }
+                });
+        addRow(sec, trackFormatRow.root);
+        trackTitleLinesRow = newValueRow(sec.body, R.string.settings_track_title_lines, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showTrackTitleLinesDialog();
+                    }
+                });
+        addRow(sec, trackTitleLinesRow.root);
+    }
+
+    private void buildNetworkSection(final Section sec) {
+        networkRow = newValueRow(sec.body, R.string.settings_network_mode, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showNetworkDialog();
+                    }
+                });
+        addRow(sec, networkRow.root);
+
+        proxyRow = newValueRow(sec.body, R.string.settings_proxy_server, 0,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        int mode = AppWiring.networkMode();
+                        if (mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
+                                || mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS) {
+                            showProxyEndpointDialog(mode);
+                        }
+                    }
+                });
+        proxyDivider = addRow(sec, proxyRow.root);
+        proxyRow.root.setVisibility(View.GONE);
+    }
+
+    private void buildSoundSection(Section sec) {
+        dspRow = newValueRow(sec.body, R.string.settings_dsp_title,
+                R.string.settings_dsp_summary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        activity.startActivity(new Intent(activity, DspActivity.class));
+                    }
+                });
+        addRow(sec, dspRow.root);
+    }
+
+    private void buildFilesSection(Section sec) {
+        filesRow = newValueRow(sec.body, R.string.settings_files_access,
+                R.string.settings_files_access_summary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openAllFilesAccessSettings();
+                    }
+                });
+        addRow(sec, filesRow.root);
+    }
+
+    private void buildAboutSection(Section sec) {
+        versionRow = newStaticRow(sec.body, R.string.settings_version_title);
+        addRow(sec, versionRow.root);
+        installedVersion = UpdateController.installedVersion(activity);
+        versionRow.value.setText(installedVersion);
+
+        updateRow = newActionRow(sec.body, R.string.settings_update, ROW_PRIMARY,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        updater.check(SettingsTab.this);
+                    }
+                });
+        addRow(sec, updateRow.root);
+        setUpdateIdle();
+    }
+
+    // ---------------------------------------------------------- landscape nav
+
+    private void buildNav() {
+        navItems = new NavItem[sections.length];
+        LayoutInflater inflater = LayoutInflater.from(activity);
+        for (int i = 0; i < sections.length; i++) {
+            final int index = i;
+            View item = inflater.inflate(R.layout.settings_nav_item, landNav, false);
+            NavItem nav = new NavItem();
+            nav.root = item;
+            nav.title = item.findViewById(R.id.settings_nav_title);
+            nav.summary = item.findViewById(R.id.settings_nav_summary);
+            nav.title.setText(sections[i].title.getText());
+            item.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectSection(index, true);
                 }
+            });
+            landNav.addView(item);
+            navItems[i] = nav;
+        }
+    }
+
+    private void selectSection(int index, boolean scrollToTop) {
+        if (index < 0 || index >= sections.length) {
+            return;
+        }
+        selectedSection = index;
+        if (landscape && landDetail != null) {
+            landDetail.removeAllViews();
+            landDetail.addView(sections[index].root);
+            if (scrollToTop && landScroll != null) {
+                landScroll.scrollTo(0, 0);
             }
-        });
+        }
+        applyNavSelection();
+    }
+
+    private void applyNavSelection() {
+        if (!landscape || navItems == null) {
+            return;
+        }
+        int accent = Themes.accentColor(activity);
+        TypedValue out = new TypedValue();
+        boolean hasSelectable = activity.getTheme().resolveAttribute(
+                android.R.attr.selectableItemBackground, out, true) && out.resourceId != 0;
+        for (int i = 0; i < navItems.length; i++) {
+            if (i == selectedSection) {
+                GradientDrawable shape = new GradientDrawable();
+                shape.setCornerRadius(dp(10));
+                shape.setColor(withAlpha(accent, 0x1F));
+                navItems[i].root.setBackground(shape);
+            } else if (hasSelectable) {
+                navItems[i].root.setBackgroundResource(out.resourceId);
+            } else {
+                navItems[i].root.setBackground(null);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------- refresh / state
+
+    private void refreshDynamicState() {
+        bindingSwitch = true;
+        confirmPlayRow.toggle.setChecked(AppWiring.confirmPlayEnabled());
+        historyRow.toggle.setChecked(AppWiring.isYoutubeHistoryEnabled());
+        cacheAutoRow.toggle.setChecked(AppWiring.autoCacheEnabled());
+        cacheMobileRow.toggle.setChecked(AppWiring.cacheOnMobile());
+        bindingSwitch = false;
+
+        updateAccountAvailability();
+        updateQualityLabels();
         updateDownloadFormatLabel();
-        downloadFormat.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String[] labels = {
-                        activity.getString(R.string.format_m4a),
-                        activity.getString(R.string.format_mka)
-                };
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_download_format)
-                        .setItems(labels, new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                AppWiring.setDownloadFormat(which);
-                                updateDownloadFormatLabel();
-                            }
-                        })
-                        .show();
-            }
-        });
         updateTrackFormatLabel();
-        trackFormat.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String[] labels = new String[TrackFormats.MODES.length];
-                for (int i = 0; i < labels.length; i++) {
-                    labels[i] = activity.getString(TrackFormats.modeLabel(i));
-                }
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_track_format)
-                        .setSingleChoiceItems(labels, TrackFormats.mode(activity),
-                                new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        TrackFormats.setMode(activity, which);
-                                        updateTrackFormatLabel();
-                                        dialog.dismiss();
-                                    }
-                                })
-                        .show();
-            }
-        });
         updateTrackTitleLinesLabel();
-        trackTitleLines.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String[] labels = {
-                        activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_ONE)),
-                        activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_TWO)),
-                        activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_MARQUEE))
-                };
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_track_title_lines)
-                        .setSingleChoiceItems(labels, TrackFormats.titleLines(activity),
-                                new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        TrackFormats.setTitleLines(activity, which);
-                                        updateTrackTitleLinesLabel();
-                                        dialog.dismiss();
-                                    }
-                                })
-                        .show();
-            }
-        });
         updateOrientationLabel();
-        orientationButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_orientation_title)
-                        .setSingleChoiceItems(orientationLabels(),
-                                AppWiring.orientationMode(),
-                                new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        AppWiring.setOrientationMode(which);
-                                        AppWiring.applyOrientation(activity);
-                                        updateOrientationLabel();
-                                        dialog.dismiss();
-                                    }
-                                })
-                        .show();
-            }
-        });
         updateAudioFocusLabel();
-        audioFocusButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_audio_focus_title)
-                        .setSingleChoiceItems(audioFocusLabels(),
-                                AppWiring.audioFocusMode(),
-                                new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        AppWiring.setAudioFocusMode(which);
-                                        PlaybackService.applyAudioFocusMode();
-                                        updateAudioFocusLabel();
-                                        dialog.dismiss();
-                                    }
-                                })
-                        .show();
-            }
-        });
         updateFontLabel();
-        fontButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_font_title)
-                        .setSingleChoiceItems(fontLabels(),
-                                AppWiring.fontMode(),
-                                new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        AppWiring.setFontMode(which);
-                                        dialog.dismiss();
-                                        activity.recreate();
-                                    }
-                                })
-                        .show();
-            }
-        });
         updateThemeLabel();
         updateAccentLabel();
-        accent.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String[] labels = {
-                        activity.getString(R.string.accent_teal),
-                        activity.getString(R.string.accent_gold),
-                        activity.getString(R.string.accent_red),
-                        activity.getString(R.string.accent_copper)
-                };
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_accent_color)
-                        .setItems(labels, new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                if (AppWiring.accentIndex() != which) {
-                                    AppWiring.setAccentIndex(which);
-                                    updateAccentLabel();
-                                    activity.recreate();
-                                }
-                            }
-                        })
-                        .show();
-            }
-        });
-        theme.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String[] labels = {
-                        activity.getString(R.string.theme_system),
-                        activity.getString(R.string.theme_light),
-                        activity.getString(R.string.theme_dark)
-                };
-                new AlertDialog.Builder(activity)
-                        .setTitle(R.string.settings_theme)
-                        .setItems(labels, new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                if (AppWiring.themeMode() != which) {
-                                    AppWiring.setThemeMode(which);
-                                    updateThemeLabel();
-                                    activity.recreate();
-                                }
-                            }
-                        })
-                        .show();
-            }
-        });
-        clearYoutubeHistory.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                confirmClearYoutubeHistory();
-            }
-        });
         updateNetworkLabel();
-        networkButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showNetworkDialog();
-            }
-        });
-        dspButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                activity.startActivity(new Intent(activity, DspActivity.class));
-            }
-        });
-        currentVersionView.setText(activity.getString(
-                R.string.settings_current_version,
-                UpdateController.installedVersion(activity)));
-        setUpdateIdle();
-        updateButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                updater.check(SettingsTab.this);
-            }
-        });
-        login.refresh(this);
+        updateFileAccessLabel();
+        updateDspSummary();
+        updateCacheLabels();
+        refreshSummaries();
     }
 
-    public View getView() {
-        return view;
-    }
-
-    // ------------------------------------------------------ login callbacks
-
-    @Override
-    public void onRequestingCode() {
-        signIn.setEnabled(false);
-        openPage.setVisibility(View.GONE);
-        copyCode.setVisibility(View.GONE);
-        status.setText(R.string.auth_requesting_code);
-    }
-
-    @Override
-    public void onCodeReady(String userCode, String verificationUrl) {
-        this.userCode = userCode;
-        this.verificationUrl = verificationUrl;
-        this.signInUrl = withUserCode(verificationUrl, userCode);
-        codeView.setVisibility(View.VISIBLE);
-        codeView.setText(activity.getString(R.string.auth_enter_code,
-                userCode, verificationUrl));
-        openPage.setVisibility(View.VISIBLE);
-        copyCode.setVisibility(View.VISIBLE);
-        status.setText(R.string.auth_waiting_confirmation);
-        copyToClipboard(userCode);
-    }
-
-    /**
-     * URL the "open page" button launches: the direct accounts.google.com
-     * device page with the code pre-filled. Only the button uses this; the
-     * verification URL shown in the text above is unchanged.
-     */
-    private static String withUserCode(String url, String code) {
-        String base = "https://accounts.google.com/o/oauth2/device/usercode";
-        if (code == null || code.isEmpty()) {
-            return base;
-        }
-        return base + "?user_code=" + Uri.encode(code);
-    }
-
-    private void copyToClipboard(String code) {
-        if (code == null || code.isEmpty()) {
-            return;
-        }
-        try {
-            ClipboardManager clipboard = (ClipboardManager)
-                    activity.getSystemService(Context.CLIPBOARD_SERVICE);
-            clipboard.setPrimaryClip(ClipData.newPlainText("device code", code));
-            Toast.makeText(activity, R.string.auth_code_copied, Toast.LENGTH_SHORT).show();
-        } catch (RuntimeException ignored) {
-            // The code is still on screen; copying is a convenience.
-        }
-    }
-
-    @Override
-    public void onSignInSucceeded(String channelTitle) {
-        signIn.setEnabled(true);
-        applySignedIn(channelTitle);
-        Toast.makeText(activity, R.string.auth_success, Toast.LENGTH_SHORT).show();
-    }
-
-    @Override
-    public void onSignedIn(String channelTitle) {
-        applySignedIn(channelTitle);
-    }
-
-    @Override
-    public void onSignedOut() {
-        signIn.setEnabled(true);
-        signIn.setVisibility(View.VISIBLE);
-        signOut.setVisibility(View.GONE);
-        codeView.setVisibility(View.GONE);
-        openPage.setVisibility(View.GONE);
-        copyCode.setVisibility(View.GONE);
-        status.setText(R.string.auth_not_signed_in);
-        if (signingOut) {
-            signingOut = false;
-            Toast.makeText(activity, R.string.auth_signed_out, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    @Override
-    public void onError(String message) {
-        signIn.setEnabled(true);
-        openPage.setVisibility(View.GONE);
-        copyCode.setVisibility(View.GONE);
-        status.setText(R.string.auth_not_signed_in);
-        Toast.makeText(activity,
-                activity.getString(R.string.auth_failed)
-                        + (message != null ? ": " + message : ""),
-                Toast.LENGTH_LONG).show();
-    }
-
-    private void applySignedIn(String channelTitle) {
-        signIn.setVisibility(View.GONE);
-        signOut.setVisibility(View.VISIBLE);
-        codeView.setVisibility(View.GONE);
-        openPage.setVisibility(View.GONE);
-        copyCode.setVisibility(View.GONE);
-        status.setText(channelTitle != null
-                ? activity.getString(R.string.auth_signed_in_as, channelTitle)
-                : activity.getString(R.string.auth_signed_in));
-    }
-
-    // ----------------------------------------------------- history actions
-
-    private void onHistoryToggled(final boolean enabled) {
-        if (enabled && !login.isSignedIn()) {
-            setSwitchSilently(false);
-            Toast.makeText(activity, R.string.settings_sign_in_required,
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-        AppWiring.setYoutubeHistoryEnabled(enabled);
-        history.setYoutubeHistoryEnabled(enabled, new HistoryController.Callback() {
-            @Override
-            public void onDone(boolean success, String error) {
-                if (success) {
-                    Toast.makeText(activity,
-                            enabled ? R.string.settings_youtube_history_on
-                                    : R.string.settings_youtube_history_off,
-                            Toast.LENGTH_SHORT).show();
-                } else {
-                    AppWiring.setYoutubeHistoryEnabled(!enabled);
-                    setSwitchSilently(!enabled);
-                    Toast.makeText(activity,
-                            activity.getString(R.string.settings_youtube_history_failed)
-                                    + (error != null ? ": " + error : ""),
-                            Toast.LENGTH_LONG).show();
+    private CharSequence summaryFor(int index) {
+        switch (index) {
+            case SEC_ACCOUNT: {
+                if (!login.isSignedIn()) {
+                    return activity.getString(R.string.auth_not_signed_in);
                 }
+                String name = accountName != null && !accountName.isEmpty()
+                        ? accountName : activity.getString(R.string.auth_signed_in);
+                String hist = activity.getString(AppWiring.isYoutubeHistoryEnabled()
+                        ? R.string.settings_history_state_on : R.string.settings_history_state_off);
+                return activity.getString(R.string.settings_summary_account, name, hist);
             }
-        });
-    }
-
-    private void confirmClearYoutubeHistory() {
-        if (!login.isSignedIn()) {
-            Toast.makeText(activity, R.string.settings_sign_in_required,
-                    Toast.LENGTH_LONG).show();
-            return;
+            case SEC_PLAYBACK: {
+                int focus = AppWiring.audioFocusMode();
+                int focusRes = focus == 1 ? R.string.settings_audio_focus_short_duck
+                        : focus == 2 ? R.string.settings_audio_focus_short_ignore
+                        : R.string.settings_audio_focus_short_pause;
+                return activity.getString(R.string.settings_summary_playback,
+                        activity.getString(focusRes),
+                        orientationLabels()[AppWiring.orientationMode()]);
+            }
+            case SEC_QUALITY: {
+                long limit = AppWiring.cacheLimitBytes();
+                String cache = !AppWiring.autoCacheEnabled() || limit <= 0
+                        ? activity.getString(R.string.settings_summary_cache_off)
+                        : activity.getString(R.string.settings_summary_cache_size,
+                        (int) (limit / (1024L * 1024 * 1024)));
+                return activity.getString(R.string.settings_summary_quality,
+                        qualityLabel(AppWiring.qualityWifi()),
+                        qualityLabel(AppWiring.qualityMobile()),
+                        cache);
+            }
+            case SEC_DISPLAY:
+                return activity.getString(R.string.settings_summary_display,
+                        activity.getString(themeLabelRes(AppWiring.themeMode())),
+                        activity.getString(accentLabelRes(AppWiring.accentIndex())));
+            case SEC_NETWORK: {
+                int mode = AppWiring.networkMode();
+                String summary = activity.getString(R.string.settings_summary_network,
+                        activity.getString(networkShortLabel(mode)));
+                if (AppWiring.isProxyMode() && !AppWiring.proxyHost().isEmpty()
+                        && !AppWiring.proxyPort().isEmpty()) {
+                    summary += " · " + AppWiring.proxyHost() + ":" + AppWiring.proxyPort();
+                }
+                return summary;
+            }
+            case SEC_SOUND: {
+                boolean direct = AppWiring.dsp().settings().isDirect();
+                String state = activity.getString(direct
+                        ? R.string.dsp_direct : R.string.dsp_processing);
+                return activity.getString(R.string.settings_summary_sound, state);
+            }
+            case SEC_FILES:
+                return activity.getString(isAllFilesAccessGranted()
+                        ? R.string.settings_files_granted : R.string.settings_files_denied);
+            case SEC_ABOUT:
+                return activity.getString(R.string.settings_summary_about, installedVersion);
         }
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_clear_youtube_history)
-                .setMessage(R.string.settings_clear_youtube_confirm)
-                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        clearYoutubeHistory();
-                    }
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        return "";
     }
 
-    private void clearYoutubeHistory() {
-        history.clearYoutubeHistory(new HistoryController.Callback() {
-            @Override
-            public void onDone(boolean success, String error) {
-                Toast.makeText(activity,
-                        success ? activity.getString(R.string.settings_youtube_history_cleared)
-                                : activity.getString(R.string.settings_youtube_history_failed)
-                                + (error != null ? ": " + error : ""),
-                        Toast.LENGTH_LONG).show();
+    private void refreshSummaries() {
+        for (int i = 0; i < sections.length; i++) {
+            CharSequence text = summaryFor(i);
+            sections[i].summary.setText(text);
+            sections[i].summary.setVisibility(
+                    text == null || text.length() == 0 ? View.GONE : View.VISIBLE);
+        }
+        if (landscape && navItems != null) {
+            for (int i = 0; i < navItems.length; i++) {
+                navItems[i].summary.setText(summaryFor(i));
             }
-        });
+        }
     }
 
-    private void setSwitchSilently(boolean checked) {
-        bindingSwitch = true;
-        historySwitch.setChecked(checked);
-        bindingSwitch = false;
+    private void updateAccountAvailability() {
+        boolean signed = login.isSignedIn();
+        historyRow.toggle.setEnabled(signed);
+        historyRow.root.setAlpha(signed ? 1f : 0.55f);
+        historyRow.sub.setText(signed
+                ? R.string.settings_history_summary
+                : R.string.settings_history_sign_in_required);
+        setRowEnabled(clearYoutubeHistoryRow, signed);
     }
+
+    // ---------------------------------------------------------- labels
 
     private void updateQualityLabels() {
-        qualityWifi.setText(activity.getString(R.string.settings_quality_wifi)
-                + ": " + qualityLabel(AppWiring.qualityWifi()));
-        qualityMobile.setText(activity.getString(R.string.settings_quality_mobile)
-                + ": " + qualityLabel(AppWiring.qualityMobile()));
+        qualityWifiRow.value.setText(qualityLabel(AppWiring.qualityWifi()));
+        qualityMobileRow.value.setText(qualityLabel(AppWiring.qualityMobile()));
     }
 
     private String qualityLabel(int quality) {
@@ -658,91 +907,20 @@ public final class SettingsTab implements LoginController.Listener,
         return activity.getString(label);
     }
 
-    private void showQualityDialog(final boolean wifi) {
-        final String[] labels = {
-                activity.getString(R.string.quality_high),
-                activity.getString(R.string.quality_medium),
-                activity.getString(R.string.quality_low)
-        };
-        new AlertDialog.Builder(activity)
-                .setTitle(wifi ? R.string.settings_quality_wifi
-                        : R.string.settings_quality_mobile)
-                .setItems(labels, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        if (wifi) {
-                            AppWiring.setQualityWifi(which);
-                        } else {
-                            AppWiring.setQualityMobile(which);
-                        }
-                        updateQualityLabels();
-                    }
-                })
-                .show();
+    private void updateDownloadFormatLabel() {
+        int format = AppWiring.downloadFormat();
+        downloadFormatRow.value.setText(format == 1
+                ? R.string.format_mka : R.string.format_m4a);
     }
 
-    private void updateCacheLabels() {
-        long limit = AppWiring.cacheLimitBytes();
-        boolean off = limit <= 0;
-        if (off) {
-            cacheUsage.setText(R.string.settings_cache_off);
-        } else {
-            cacheUsage.setText(activity.getString(R.string.settings_cache_usage,
-                    formatBytes(CacheManager.usageBytes()), formatBytes(limit)));
-        }
-        cacheLimit.setText(activity.getString(R.string.settings_cache_limit)
-                + ": " + (limit <= 0 ? activity.getString(R.string.settings_cache_limit_off)
-                : activity.getString(R.string.settings_cache_limit_value,
-                (int) (limit / (1024L * 1024 * 1024)))));
+    private void updateTrackFormatLabel() {
+        trackFormatRow.value.setText(activity.getString(
+                TrackFormats.modeLabel(TrackFormats.mode(activity))));
     }
 
-    private static String formatBytes(long bytes) {
-        if (bytes >= 1024L * 1024 * 1024) {
-            return String.format(Locale.US, "%.1f GB",
-                    bytes / (1024.0 * 1024 * 1024));
-        }
-        return String.format(Locale.US, "%d MB",
-                Math.max(0, bytes / (1024 * 1024)));
-    }
-
-    private void showCacheLimitDialog() {
-        final long gb = 1024L * 1024 * 1024;
-        final long[] values = {0, 2 * gb, 4 * gb, 8 * gb};
-        final String[] labels = {
-                activity.getString(R.string.settings_cache_limit_off),
-                activity.getString(R.string.settings_cache_limit_value, 2),
-                activity.getString(R.string.settings_cache_limit_value, 4),
-                activity.getString(R.string.settings_cache_limit_value, 8)
-        };
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_cache_limit)
-                .setItems(labels, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        AppWiring.setCacheLimitBytes(values[which]);
-                        CacheManager.evictIfNeeded();
-                        updateCacheLabels();
-                    }
-                })
-                .show();
-    }
-
-    private void confirmClearCache() {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_cache_clear)
-                .setMessage(R.string.settings_cache_clear_confirm)
-                .setPositiveButton(android.R.string.ok,
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                CacheManager.clear();
-                                updateCacheLabels();
-                                Toast.makeText(activity, R.string.settings_cache_cleared,
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                        })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+    private void updateTrackTitleLinesLabel() {
+        trackTitleLinesRow.value.setText(activity.getString(
+                TrackFormats.linesLabel(TrackFormats.titleLines(activity))));
     }
 
     private String[] orientationLabels() {
@@ -762,9 +940,7 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void updateOrientationLabel() {
-        int mode = AppWiring.orientationMode();
-        orientationButton.setText(activity.getString(R.string.settings_orientation,
-                orientationLabels()[mode]));
+        orientationRow.value.setText(orientationLabels()[AppWiring.orientationMode()]);
     }
 
     private String[] audioFocusLabels() {
@@ -776,9 +952,7 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void updateAudioFocusLabel() {
-        int mode = AppWiring.audioFocusMode();
-        audioFocusButton.setText(activity.getString(R.string.settings_audio_focus,
-                audioFocusLabels()[mode]));
+        audioFocusRow.value.setText(audioFocusLabels()[AppWiring.audioFocusMode()]);
     }
 
     private String[] fontLabels() {
@@ -790,47 +964,337 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void updateFontLabel() {
-        int mode = AppWiring.fontMode();
-        fontButton.setText(activity.getString(R.string.settings_font,
-                fontLabels()[mode]));
+        fontRow.value.setText(fontLabels()[AppWiring.fontMode()]);
     }
 
-    private void updateDownloadFormatLabel() {
-        int format = AppWiring.downloadFormat();
-        int label = format == 1 ? R.string.format_mka : R.string.format_m4a;
-        downloadFormat.setText(activity.getString(R.string.settings_download_format)
-                + ": " + activity.getString(label));
+    private void updateThemeLabel() {
+        themeRow.value.setText(themeLabelRes(AppWiring.themeMode()));
     }
 
-    private void updateTrackFormatLabel() {
-        trackFormat.setText(activity.getString(R.string.settings_track_format)
-                + ": " + activity.getString(
-                TrackFormats.modeLabel(TrackFormats.mode(activity))));
+    private int themeLabelRes(int mode) {
+        return mode == 1 ? R.string.theme_light
+                : mode == 2 ? R.string.theme_dark : R.string.theme_system;
     }
 
-    private void updateTrackTitleLinesLabel() {
-        trackTitleLines.setText(activity.getString(R.string.settings_track_title_lines)
-                + ": " + activity.getString(
-                TrackFormats.linesLabel(TrackFormats.titleLines(activity))));
+    private void updateAccentLabel() {
+        accentRow.value.setText(accentLabelRes(AppWiring.accentIndex()));
+    }
+
+    private int accentLabelRes(int index) {
+        int clamped = Math.max(0, Math.min(3, index));
+        int[] labels = {
+                R.string.accent_teal, R.string.accent_gold,
+                R.string.accent_red, R.string.accent_copper};
+        return labels[clamped];
+    }
+
+    private int networkShortLabel(int mode) {
+        if (mode == com.ylight.app.core.UserSettings.NETWORK_TRICKS) {
+            return R.string.settings_network_short_tricks;
+        }
+        if (mode == com.ylight.app.core.UserSettings.NETWORK_HTTP) {
+            return R.string.settings_network_http;
+        }
+        if (mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS) {
+            return R.string.settings_network_socks;
+        }
+        return R.string.settings_network_short_system;
     }
 
     private void updateNetworkLabel() {
         int mode = AppWiring.networkMode();
-        int label = mode == com.ylight.app.core.UserSettings.NETWORK_TRICKS
-                ? R.string.settings_network_tricks
-                : mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
-                ? R.string.settings_network_http
-                : mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS
-                ? R.string.settings_network_socks
-                : R.string.settings_network_system;
-        String suffix = "";
-        if (AppWiring.isProxyMode() && !AppWiring.proxyHost().isEmpty()
-                && !AppWiring.proxyPort().isEmpty()) {
-            suffix = ": " + AppWiring.proxyHost() + ":" + AppWiring.proxyPort();
+        networkRow.value.setText(networkShortLabel(mode));
+        int hintRes;
+        if (mode == com.ylight.app.core.UserSettings.NETWORK_SYSTEM) {
+            hintRes = R.string.settings_network_system_hint;
+        } else if (mode == com.ylight.app.core.UserSettings.NETWORK_TRICKS) {
+            hintRes = R.string.settings_network_tricks;
+        } else {
+            hintRes = R.string.settings_network_proxy_hint;
         }
-        networkButton.setText(activity.getString(R.string.settings_network)
-                + ": " + activity.getString(label) + suffix);
+        networkRow.sub.setText(hintRes);
+        networkRow.sub.setVisibility(View.VISIBLE);
+
+        boolean proxy = AppWiring.isProxyMode();
+        proxyRow.root.setVisibility(proxy ? View.VISIBLE : View.GONE);
+        if (proxyDivider != null) {
+            proxyDivider.setVisibility(proxy ? View.VISIBLE : View.GONE);
+        }
+        if (proxy) {
+            proxyRow.sub.setText(mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
+                    ? R.string.settings_network_http : R.string.settings_network_socks);
+            proxyRow.sub.setVisibility(View.VISIBLE);
+            proxyRow.value.setText(AppWiring.proxyHost() + ":" + AppWiring.proxyPort());
+        }
     }
+
+    private void updateCacheLabels() {
+        long limit = AppWiring.cacheLimitBytes();
+        boolean off = limit <= 0;
+        boolean auto = AppWiring.autoCacheEnabled();
+        cacheMobileRow.toggle.setEnabled(auto);
+        cacheMobileRow.root.setAlpha(auto ? 1f : 0.55f);
+
+        long used = CacheManager.usageBytes();
+        if (off) {
+            cacheUsage.setText(R.string.settings_cache_off);
+        } else {
+            cacheUsage.setText(activity.getString(R.string.settings_cache_usage,
+                    formatBytes(used), formatBytes(limit)));
+        }
+        cacheLimitRow.value.setText(limit <= 0
+                ? activity.getString(R.string.settings_cache_limit_off)
+                : activity.getString(R.string.settings_cache_limit_value,
+                (int) (limit / (1024L * 1024 * 1024))));
+        setRowEnabled(cacheClearRow.root, used > 0);
+    }
+
+    private boolean isAllFilesAccessGranted() {
+        return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+    }
+
+    private void updateFileAccessLabel() {
+        boolean granted = isAllFilesAccessGranted();
+        filesRow.value.setText(granted
+                ? R.string.settings_files_granted : R.string.settings_files_denied);
+        filesRow.value.setTextColor(granted
+                ? Themes.accentColor(activity)
+                : activity.getColor(R.color.text_secondary));
+    }
+
+    private void updateDspSummary() {
+        boolean direct = AppWiring.dsp().settings().isDirect();
+        dspRow.value.setText(direct
+                ? R.string.dsp_direct : R.string.dsp_processing);
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes >= 1024L * 1024 * 1024) {
+            return String.format(Locale.US, "%.1f GB",
+                    bytes / (1024.0 * 1024 * 1024));
+        }
+        return String.format(Locale.US, "%d MB",
+                Math.max(0, bytes / (1024 * 1024)));
+    }
+
+    // ---------------------------------------------------------- dialogs: choices
+
+    private void showQualityDialog(final boolean wifi) {
+        final String[] labels = {
+                activity.getString(R.string.quality_high),
+                activity.getString(R.string.quality_medium),
+                activity.getString(R.string.quality_low)
+        };
+        int current = wifi ? AppWiring.qualityWifi() : AppWiring.qualityMobile();
+        new AlertDialog.Builder(activity)
+                .setTitle(wifi ? R.string.settings_quality_wifi
+                        : R.string.settings_quality_mobile)
+                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (wifi) {
+                            AppWiring.setQualityWifi(which);
+                        } else {
+                            AppWiring.setQualityMobile(which);
+                        }
+                        updateQualityLabels();
+                        refreshSummaries();
+                        dialog.dismiss();
+                    }
+                })
+                .show();
+    }
+
+    private void showDownloadFormatDialog() {
+        final String[] labels = {
+                activity.getString(R.string.format_m4a),
+                activity.getString(R.string.format_mka)
+        };
+        int current = AppWiring.downloadFormat() == 1 ? 1 : 0;
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_download_format)
+                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        AppWiring.setDownloadFormat(which);
+                        updateDownloadFormatLabel();
+                        refreshSummaries();
+                        dialog.dismiss();
+                    }
+                })
+                .show();
+    }
+
+    private void showTrackFormatDialog() {
+        final String[] labels = new String[TrackFormats.MODES.length];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = activity.getString(TrackFormats.modeLabel(i));
+        }
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_track_format)
+                .setSingleChoiceItems(labels, TrackFormats.mode(activity),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                TrackFormats.setMode(activity, which);
+                                updateTrackFormatLabel();
+                                refreshSummaries();
+                                dialog.dismiss();
+                            }
+                        })
+                .show();
+    }
+
+    private void showTrackTitleLinesDialog() {
+        final String[] labels = {
+                activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_ONE)),
+                activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_TWO)),
+                activity.getString(TrackFormats.linesLabel(TrackFormats.LINES_MARQUEE))
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_track_title_lines)
+                .setSingleChoiceItems(labels, TrackFormats.titleLines(activity),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                TrackFormats.setTitleLines(activity, which);
+                                updateTrackTitleLinesLabel();
+                                refreshSummaries();
+                                dialog.dismiss();
+                            }
+                        })
+                .show();
+    }
+
+    private void showOrientationDialog() {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_orientation_title)
+                .setSingleChoiceItems(orientationLabels(), AppWiring.orientationMode(),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                AppWiring.setOrientationMode(which);
+                                AppWiring.applyOrientation(activity);
+                                updateOrientationLabel();
+                                refreshSummaries();
+                                dialog.dismiss();
+                            }
+                        })
+                .show();
+    }
+
+    private void showAudioFocusDialog() {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_audio_focus_title)
+                .setSingleChoiceItems(audioFocusLabels(), AppWiring.audioFocusMode(),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                AppWiring.setAudioFocusMode(which);
+                                PlaybackService.applyAudioFocusMode();
+                                updateAudioFocusLabel();
+                                refreshSummaries();
+                                dialog.dismiss();
+                            }
+                        })
+                .show();
+    }
+
+    private void showFontDialog() {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_font_title)
+                .setSingleChoiceItems(fontLabels(), AppWiring.fontMode(),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                AppWiring.setFontMode(which);
+                                dialog.dismiss();
+                                activity.recreate();
+                            }
+                        })
+                .show();
+    }
+
+    private void showThemeDialog() {
+        final String[] labels = {
+                activity.getString(R.string.theme_system),
+                activity.getString(R.string.theme_light),
+                activity.getString(R.string.theme_dark)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_theme)
+                .setSingleChoiceItems(labels, AppWiring.themeMode(),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                dialog.dismiss();
+                                if (AppWiring.themeMode() != which) {
+                                    AppWiring.setThemeMode(which);
+                                    updateThemeLabel();
+                                    activity.recreate();
+                                }
+                            }
+                        })
+                .show();
+    }
+
+    private void showAccentDialog() {
+        final String[] labels = {
+                activity.getString(R.string.accent_teal),
+                activity.getString(R.string.accent_gold),
+                activity.getString(R.string.accent_red),
+                activity.getString(R.string.accent_copper)
+        };
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_accent_color)
+                .setSingleChoiceItems(labels, AppWiring.accentIndex(),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                dialog.dismiss();
+                                if (AppWiring.accentIndex() != which) {
+                                    AppWiring.setAccentIndex(which);
+                                    updateAccentLabel();
+                                    activity.recreate();
+                                }
+                            }
+                        })
+                .show();
+    }
+
+    private void showCacheLimitDialog() {
+        final long gb = 1024L * 1024 * 1024;
+        final long[] values = {0, 2 * gb, 4 * gb, 8 * gb};
+        final String[] labels = {
+                activity.getString(R.string.settings_cache_limit_off),
+                activity.getString(R.string.settings_cache_limit_value, 2),
+                activity.getString(R.string.settings_cache_limit_value, 4),
+                activity.getString(R.string.settings_cache_limit_value, 8)
+        };
+        long currentLimit = AppWiring.cacheLimitBytes();
+        int current = -1;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == currentLimit) {
+                current = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_cache_limit)
+                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        AppWiring.setCacheLimitBytes(values[which]);
+                        CacheManager.evictIfNeeded();
+                        updateCacheLabels();
+                        refreshSummaries();
+                        dialog.dismiss();
+                    }
+                })
+                .show();
+    }
+
+    // ---------------------------------------------------------- dialogs: network
 
     private void showNetworkDialog() {
         final String[] labels = {
@@ -845,12 +1309,21 @@ public final class SettingsTab implements LoginController.Listener,
                 com.ylight.app.core.UserSettings.NETWORK_HTTP,
                 com.ylight.app.core.UserSettings.NETWORK_SOCKS
         };
+        int current = 0;
+        int mode = AppWiring.networkMode();
+        for (int i = 0; i < modes.length; i++) {
+            if (modes[i] == mode) {
+                current = i;
+                break;
+            }
+        }
         new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_network)
-                .setItems(labels, new DialogInterface.OnClickListener() {
+                .setTitle(R.string.settings_network_mode)
+                .setSingleChoiceItems(labels, current, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         int mode = modes[which];
+                        dialog.dismiss();
                         if (mode == com.ylight.app.core.UserSettings.NETWORK_HTTP
                                 || mode == com.ylight.app.core.UserSettings.NETWORK_SOCKS) {
                             showProxyEndpointDialog(mode);
@@ -858,6 +1331,7 @@ public final class SettingsTab implements LoginController.Listener,
                         }
                         AppWiring.setNetworkMode(mode, null, null);
                         updateNetworkLabel();
+                        refreshSummaries();
                         Toast.makeText(activity, labels[which],
                                 Toast.LENGTH_SHORT).show();
                     }
@@ -870,7 +1344,7 @@ public final class SettingsTab implements LoginController.Listener,
     private void showProxyEndpointDialog(final int mode) {
         LinearLayout form = new LinearLayout(activity);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(48, 32, 48, 0);
+        form.setPadding(dp(24), dp(16), dp(24), 0);
 
         final EditText host = new EditText(activity);
         host.setHint(R.string.settings_proxy_host);
@@ -903,6 +1377,7 @@ public final class SettingsTab implements LoginController.Listener,
                                 }
                                 AppWiring.setNetworkMode(mode, h, p);
                                 updateNetworkLabel();
+                                refreshSummaries();
                                 Toast.makeText(activity,
                                         activity.getString(
                                                 R.string.settings_proxy_saved,
@@ -914,12 +1389,312 @@ public final class SettingsTab implements LoginController.Listener,
                 .show();
     }
 
-    // ----------------------------------------------------- self-update
+    // ---------------------------------------------------------- account callbacks
+
+    @Override
+    public void onRequestingCode() {
+        loginActionEnabled = false;
+        setAccountActionEnabled(false);
+        accountTitle.setText(R.string.auth_requesting_code);
+        loginPanel.setVisibility(View.GONE);
+        authCode.setVisibility(View.GONE);
+        authOpenPage.setVisibility(View.GONE);
+        authCopyCode.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onCodeReady(String userCode, String verificationUrl) {
+        this.userCode = userCode;
+        this.verificationUrl = verificationUrl;
+        this.signInUrl = withUserCode(verificationUrl, userCode);
+        loginPanel.setVisibility(View.VISIBLE);
+        authCode.setVisibility(View.VISIBLE);
+        authCode.setText(activity.getString(R.string.auth_enter_code,
+                userCode, verificationUrl));
+        authOpenPage.setVisibility(View.VISIBLE);
+        authCopyCode.setVisibility(View.VISIBLE);
+        accountTitle.setText(R.string.auth_waiting_confirmation);
+        copyToClipboard(userCode);
+    }
+
+    /**
+     * URL the "open page" button launches: the direct accounts.google.com
+     * device page with the code pre-filled. Only the button uses this; the
+     * verification URL shown in the text above is unchanged.
+     */
+    private static String withUserCode(String url, String code) {
+        String base = "https://accounts.google.com/o/oauth2/device/usercode";
+        if (code == null || code.isEmpty()) {
+            return base;
+        }
+        return base + "?user_code=" + Uri.encode(code);
+    }
+
+    private void copyToClipboard(String code) {
+        if (code == null || code.isEmpty()) {
+            return;
+        }
+        try {
+            ClipboardManager clipboard = (ClipboardManager)
+                    activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("device code", code));
+            Toast.makeText(activity, R.string.auth_code_copied, Toast.LENGTH_SHORT).show();
+        } catch (RuntimeException ignored) {
+            // The code is still on screen; copying is a convenience.
+        }
+    }
+
+    @Override
+    public void onSignInSucceeded(String channelTitle) {
+        loginActionEnabled = true;
+        applySignedIn(channelTitle);
+        Toast.makeText(activity, R.string.auth_success, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onSignedIn(String channelTitle) {
+        loginActionEnabled = true;
+        applySignedIn(channelTitle);
+    }
+
+    @Override
+    public void onSignedOut() {
+        loginActionEnabled = true;
+        renderSignedOutUi();
+        if (signingOut) {
+            signingOut = false;
+            Toast.makeText(activity, R.string.auth_signed_out, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    public void onError(String message) {
+        loginActionEnabled = true;
+        renderSignedOutUi();
+        Toast.makeText(activity,
+                activity.getString(R.string.auth_failed)
+                        + (message != null ? ": " + message : ""),
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void applySignedIn(String channelTitle) {
+        if (channelTitle != null && !channelTitle.isEmpty()) {
+            accountName = channelTitle;
+        }
+        signedInUi = true;
+        loginActionEnabled = true;
+        setAccountActionEnabled(true);
+        hideLoginPanel();
+        String title = accountName != null && !accountName.isEmpty()
+                ? accountName : activity.getString(R.string.auth_signed_in);
+        String avatar = accountName != null && !accountName.isEmpty()
+                ? accountName.substring(0, 1).toUpperCase(Locale.getDefault()) : "✓";
+        styleAvatar(accountAvatar, avatar, false);
+        accountTitle.setText(title);
+        accountSub.setText(R.string.settings_account_youtube);
+        accountSub.setVisibility(View.VISIBLE);
+        accountAction.setText(R.string.auth_sign_out);
+        stylePill(accountAction, activity.getColor(R.color.settings_danger), false);
+        updateAccountAvailability();
+        refreshSummaries();
+    }
+
+    private void renderSignedOutUi() {
+        signedInUi = false;
+        accountName = null;
+        loginActionEnabled = true;
+        setAccountActionEnabled(true);
+        hideLoginPanel();
+        styleAvatar(accountAvatar, "?", true);
+        accountTitle.setText(R.string.auth_not_signed_in);
+        accountSub.setText(R.string.settings_account_signed_out_hint);
+        accountSub.setVisibility(View.VISIBLE);
+        accountAction.setText(R.string.auth_sign_in);
+        stylePill(accountAction, Themes.accentColor(activity), true);
+        updateAccountAvailability();
+        refreshSummaries();
+    }
+
+    private void hideLoginPanel() {
+        loginPanel.setVisibility(View.GONE);
+        authCode.setVisibility(View.GONE);
+        authOpenPage.setVisibility(View.GONE);
+        authCopyCode.setVisibility(View.GONE);
+    }
+
+    private void setAccountActionEnabled(boolean enabled) {
+        accountAction.setEnabled(enabled);
+        accountAction.setClickable(enabled);
+        accountAction.setFocusable(enabled);
+        accountAction.setAlpha(enabled ? 1f : 0.45f);
+    }
+
+    private void confirmSignOut() {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_sign_out_confirm_title)
+                .setMessage(R.string.settings_sign_out_confirm_text)
+                .setPositiveButton(R.string.auth_sign_out,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                signingOut = true;
+                                login.signOut(SettingsTab.this);
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    // ---------------------------------------------------------- history actions
+
+    private void onHistoryToggled(final boolean enabled) {
+        if (enabled && !login.isSignedIn()) {
+            setSwitchSilently(false);
+            Toast.makeText(activity, R.string.settings_sign_in_required,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        AppWiring.setYoutubeHistoryEnabled(enabled);
+        refreshSummaries();
+        history.setYoutubeHistoryEnabled(enabled, new HistoryController.Callback() {
+            @Override
+            public void onDone(boolean success, String error) {
+                if (success) {
+                    Toast.makeText(activity,
+                            enabled ? R.string.settings_youtube_history_on
+                                    : R.string.settings_youtube_history_off,
+                            Toast.LENGTH_SHORT).show();
+                    refreshSummaries();
+                } else {
+                    AppWiring.setYoutubeHistoryEnabled(!enabled);
+                    setSwitchSilently(!enabled);
+                    refreshSummaries();
+                    Toast.makeText(activity,
+                            activity.getString(R.string.settings_youtube_history_failed)
+                                    + (error != null ? ": " + error : ""),
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+    }
+
+    private void setSwitchSilently(boolean checked) {
+        bindingSwitch = true;
+        historyRow.toggle.setChecked(checked);
+        bindingSwitch = false;
+    }
+
+    private void confirmClearYoutubeHistory() {
+        if (!login.isSignedIn()) {
+            Toast.makeText(activity, R.string.settings_sign_in_required,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_clear_youtube_history)
+                .setMessage(R.string.settings_clear_youtube_confirm)
+                .setPositiveButton(R.string.settings_action_clear,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                clearYoutubeHistory();
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void clearYoutubeHistory() {
+        history.clearYoutubeHistory(new HistoryController.Callback() {
+            @Override
+            public void onDone(boolean success, String error) {
+                Toast.makeText(activity,
+                        success ? activity.getString(R.string.settings_youtube_history_cleared)
+                                : activity.getString(R.string.settings_youtube_history_failed)
+                                + (error != null ? ": " + error : ""),
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void confirmClearLocalHistory() {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_clear_history)
+                .setMessage(R.string.settings_clear_local_confirm)
+                .setPositiveButton(R.string.settings_action_clear,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                history.clearLocalHistory();
+                                Toast.makeText(activity, R.string.settings_history_cleared,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void confirmClearSearchHistory() {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_clear_search)
+                .setMessage(R.string.settings_clear_search_confirm)
+                .setPositiveButton(R.string.settings_action_clear,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                history.clearSearchHistory();
+                                Toast.makeText(activity, R.string.settings_search_cleared,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    // ---------------------------------------------------------- cache actions
+
+    private void confirmClearCache() {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.settings_cache_clear)
+                .setMessage(R.string.settings_cache_clear_confirm)
+                .setPositiveButton(R.string.settings_action_clear,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                CacheManager.clear();
+                                updateCacheLabels();
+                                refreshSummaries();
+                                Toast.makeText(activity, R.string.settings_cache_cleared,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    // ---------------------------------------------------------- file access
+
+    private void openAllFilesAccessSettings() {
+        try {
+            Intent intent = new Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + activity.getPackageName()));
+            activity.startActivity(intent);
+        } catch (Exception e) {
+            try {
+                activity.startActivity(new Intent(
+                        Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    // ---------------------------------------------------------- self-update
 
     @Override
     public void onChecking() {
-        updateButton.setEnabled(false);
-        updateButton.setText(R.string.settings_update_checking);
+        setRowEnabled(updateRow.root, false);
+        updateRow.title.setText(R.string.settings_update_checking);
     }
 
     @Override
@@ -968,8 +1743,8 @@ public final class SettingsTab implements LoginController.Listener,
 
     @Override
     public void onDownloadStarted() {
-        updateButton.setEnabled(false);
-        updateButton.setText(R.string.settings_update_downloading);
+        setRowEnabled(updateRow.root, false);
+        updateRow.title.setText(R.string.settings_update_downloading);
         progressDialog = new ProgressDialog(activity);
         progressDialog.setTitle(R.string.settings_update_downloading);
         progressDialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
@@ -992,8 +1767,7 @@ public final class SettingsTab implements LoginController.Listener,
         if (total > 0) {
             progressDialog.setIndeterminate(false);
             progressDialog.setMax(100);
-            progressDialog.setProgress(
-                    (int) Math.min(100, done * 100 / total));
+            progressDialog.setProgress((int) Math.min(100, done * 100 / total));
         } else {
             progressDialog.setIndeterminate(true);
         }
@@ -1028,9 +1802,8 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void setUpdateIdle() {
-        updateButton.setEnabled(true);
-        updateButton.setText(activity.getString(R.string.settings_update)
-                + ": " + UpdateController.installedVersion(activity));
+        setRowEnabled(updateRow.root, true);
+        updateRow.title.setText(R.string.settings_update);
     }
 
     private void dismissProgress() {
@@ -1110,8 +1883,7 @@ public final class SettingsTab implements LoginController.Listener,
                                         Intent.ACTION_VIEW, Uri.parse(pageUrl)));
                             } catch (RuntimeException e) {
                                 Toast.makeText(activity,
-                                        String.valueOf(e.getMessage()),
-                                        Toast.LENGTH_LONG).show();
+                                        String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show();
                             }
                         }
                     });
@@ -1119,20 +1891,60 @@ public final class SettingsTab implements LoginController.Listener,
         builder.show();
     }
 
-    private void updateThemeLabel() {
-        int mode = AppWiring.themeMode();
-        int label = mode == 1 ? R.string.theme_light
-                : mode == 2 ? R.string.theme_dark : R.string.theme_system;
-        theme.setText(activity.getString(R.string.settings_theme)
-                + ": " + activity.getString(label));
+    // ---------------------------------------------------------- view helpers
+
+    private int dp(int value) {
+        return Math.round(value * activity.getResources().getDisplayMetrics().density);
     }
 
-    private void updateAccentLabel() {
-        int[] labels = {
-                R.string.accent_teal, R.string.accent_gold,
-                R.string.accent_red, R.string.accent_copper};
-        int index = AppWiring.accentIndex();
-        accent.setText(activity.getString(R.string.settings_accent_color)
-                + ": " + activity.getString(labels[index]));
+    private void setRowEnabled(View row, boolean enabled) {
+        row.setEnabled(enabled);
+        row.setClickable(enabled);
+        row.setFocusable(enabled);
+        row.setAlpha(enabled ? 1f : 0.42f);
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+    }
+
+    private static int contrastTextColor(int color) {
+        double luminance = 0.299 * Color.red(color)
+                + 0.587 * Color.green(color)
+                + 0.114 * Color.blue(color);
+        return luminance > 186 ? 0xFF06201E : Color.WHITE;
+    }
+
+    private void styleAvatar(TextView avatar, String text, boolean muted) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.OVAL);
+        if (muted) {
+            shape.setColor(activity.getColor(R.color.divider));
+            avatar.setTextColor(activity.getColor(R.color.text_secondary));
+        } else {
+            int accent = Themes.accentColor(activity);
+            shape.setColor(withAlpha(accent, 0x20));
+            avatar.setTextColor(accent);
+        }
+        avatar.setBackground(shape);
+        avatar.setText(text);
+    }
+
+    private void stylePill(TextView view, int color, boolean filled) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(9));
+        if (filled) {
+            shape.setColor(color);
+            view.setTextColor(contrastTextColor(color));
+        } else {
+            shape.setColor(Color.TRANSPARENT);
+            shape.setStroke(Math.max(1, dp(1)), activity.getColor(R.color.divider));
+            view.setTextColor(color);
+        }
+        view.setBackground(shape);
+        view.setGravity(android.view.Gravity.CENTER);
+        view.setPadding(dp(10), dp(6), dp(10), dp(6));
+        view.setMinimumWidth(0);
+        view.setMinimumHeight(0);
     }
 }

@@ -21,4 +21,5 @@
     <color name="dsp_note_info_text">#2C5B8A</color>
     <color name="dsp_note_ok_bg">#EAF6F4</color>
     <color name="dsp_note_ok_text">#0B625F</color>
+    <color name="settings_danger">#B23B3B</color>
 </resources>

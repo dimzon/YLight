@@ -23,6 +23,7 @@ import com.ylight.app.player.PlaybackService;
 import com.ylight.app.ui.CollectionActivity;
 import com.ylight.app.ui.MiniPlayerBar;
 import com.ylight.app.ui.SearchTab;
+import com.ylight.app.ui.SettingsTab;
 import com.ylight.app.ui.TabBar;
 
 import java.util.Collections;
@@ -44,6 +45,7 @@ public class MainActivity extends Activity {
     private ImageView[] tabIconViews;
     private View[] contents;
     private SearchTab searchTab;
+    private SettingsTab settingsTab;
     private com.ylight.app.ui.HomeTab homeTab;
     private com.ylight.app.ui.LibraryTab libraryTab;
     private MiniPlayerBar miniPlayer;
@@ -102,7 +104,8 @@ public class MainActivity extends Activity {
                 libraryTab = new com.ylight.app.ui.LibraryTab(this);
                 tabContent = libraryTab.getView();
             } else if (i == 3) {
-                tabContent = new com.ylight.app.ui.SettingsTab(this).getView();
+                settingsTab = new SettingsTab(this);
+                tabContent = settingsTab.getView();
             } else {
                 TextView placeholder = new TextView(this);
                 placeholder.setText(names[i] + " (phase " + (i + 3) + ")");
@@ -243,6 +246,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (settingsTab != null && currentTab() == 3) {
+            settingsTab.onSelected();
+        }
         maybeShowNotificationPrompt();
     }
 
@@ -321,6 +327,9 @@ public class MainActivity extends Activity {
         }
         if (index == 2 && libraryTab != null) {
             libraryTab.onSelected();
+        }
+        if (index == 3 && settingsTab != null) {
+            settingsTab.onSelected();
         }
     }
 

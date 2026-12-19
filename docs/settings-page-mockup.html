@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Настройки — макет пересобранной страницы</title>
+<style>
+:root {
+  --body-bg: #e8eceb;
+  --surface: #ffffff;
+  --surface-2: #f4f6f6;
+  --surface-nav: #f6f8f7;
+  --text: #1f2321;
+  --text-2: #6b7370;
+  --divider: rgba(31, 35, 33, .11);
+  --accent: #0E7C7B;
+  --accent-soft: rgba(14, 124, 123, .12);
+  --accent-fg: #ffffff;
+  --danger: #B23B3B;
+  --danger-soft: rgba(178, 59, 59, .10);
+  --ok: #2E7D5B;
+  --row-hover: rgba(0, 0, 0, .03);
+  --shadow: 0 18px 44px rgba(20, 30, 28, .16);
+  --track: #c8cfcd;
+  --input-bg: #ffffff;
+}
+html[data-theme="dark"] {
+  --body-bg: #0b0c0d;
+  --surface: #16181a;
+  --surface-2: #1f2225;
+  --surface-nav: #131517;
+  --text: #f1f3f2;
+  --text-2: #a3aaa7;
+  --divider: rgba(255, 255, 255, .10);
+  --accent: #2EC4B6;
+  --accent-soft: rgba(46, 196, 182, .16);
+  --accent-fg: #06201e;
+  --danger: #FF8A8A;
+  --danger-soft: rgba(255, 138, 138, .13);
+  --ok: #7BD8AE;
+  --row-hover: rgba(255, 255, 255, .04);
+  --shadow: 0 18px 44px rgba(0, 0, 0, .55);
+  --track: #3a4140;
+  --input-bg: #141618;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--body-bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+  min-height: 100vh;
+}
+
+/* ---------- Demo toolbar ---------- */
+.toolbar {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 22px 24px 6px;
+}
+.toolbar-inner {
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.toolbar h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; }
+.toolbar p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+  max-width: 800px;
+}
+.toolbar-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg-control {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+}
+.seg-control button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.seg-control button.active { background: var(--accent); color: var(--accent-fg); }
+
+.workspace {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 18px 24px 48px;
+  display: flex;
+  gap: 28px;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.workspace[data-view="portrait"] .frame-block[data-frame="landscape"],
+.workspace[data-view="landscape"] .frame-block[data-frame="portrait"] { display: none; }
+.frame-block { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.frame-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: .02em;
+}
+
+/* ---------- Frames ---------- */
+.frame-portrait {
+  width: 380px;
+  height: 790px;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.frame-landscape {
+  width: 860px;
+  height: 500px;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+}
+.topbar {
+  height: 50px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.topbar-title { font-size: 17px; font-weight: 700; }
+.scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.content-pad { padding: 12px 12px 26px; }
+
+/* ---------- Switches ---------- */
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  cursor: pointer;
+}
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+.switch .slot {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--track);
+  transition: background .16s ease;
+}
+.switch .slot::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+  transition: transform .16s ease;
+}
+.switch input:checked + .slot { background: var(--accent); }
+.switch input:checked + .slot::after { transform: translateX(18px); }
+.switch input:disabled + .slot { opacity: .45; }
+.switch input:disabled ~ .slot { cursor: not-allowed; }
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  margin-bottom: 9px;
+  overflow: hidden;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 11px 10px 9px;
+  cursor: pointer;
+  user-select: none;
+}
+.card-head:active { background: var(--row-hover); }
+.collapse-chev {
+  width: 18px;
+  flex: none;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 11px;
+}
+.card-head-text { flex: 1; min-width: 0; }
+.card-title { font-size: 15px; font-weight: 650; line-height: 1.25; }
+.card-summary {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.card-body { padding: 0 0 4px; }
+
+/* ---------- Settings rows ---------- */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.row + .row { border-top: 1px solid var(--divider); }
+.row-btn { cursor: pointer; }
+.row-btn:hover { background: var(--row-hover); }
+.row-btn:active { background: var(--accent-soft); }
+.row.is-disabled { opacity: .5; }
+.row-btn.disabled { opacity: .42; pointer-events: none; }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-size: 13px; font-weight: 550; line-height: 1.3; }
+.row-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.row-value {
+  flex: none;
+  max-width: 56%;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--text-2);
+  text-align: right;
+}
+.row-value.accent { color: var(--accent); font-weight: 650; }
+.row-value.ok { color: var(--ok); font-weight: 650; }
+.chev {
+  flex: none;
+  color: var(--text-2);
+  font-size: 19px;
+  line-height: 1;
+  margin-left: 1px;
+  padding-bottom: 1px;
+}
+.row-danger .row-title { color: var(--danger); font-weight: 600; }
+.row-primary .row-title { color: var(--accent); font-weight: 600; }
+.subhead {
+  margin: 0;
+  padding: 9px 12px 2px;
+  border-top: 1px solid var(--divider);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.card-body > .subhead:first-child { border-top: 0; padding-top: 2px; }
+.subhead + .row { border-top: 0; padding-top: 6px; }
+.status-line {
+  padding: 0 12px 9px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.account-row { padding-top: 11px; padding-bottom: 11px; }
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 15px;
+}
+.avatar.muted { background: var(--divider); color: var(--text-2); }
+.btn-small {
+  flex: none;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--divider);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.btn-small:active { transform: translateY(1px); }
+.btn-small.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn-small.danger { color: var(--danger); border-color: var(--divider); }
+
+/* ---------- Landscape master-detail ---------- */
+.land-left {
+  width: 282px;
+  flex: none;
+  background: var(--surface-nav);
+  border-right: 1px solid var(--divider);
+  padding: 12px 11px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.land-topbar {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  margin: 0 0 8px 4px;
+}
+.land-topbar .title { font-size: 16px; font-weight: 700; }
+.nav-list { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.nav-item {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-item:hover { background: var(--row-hover); }
+.nav-item.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.nav-title { display: block; font-size: 13px; font-weight: 650; line-height: 1.25; }
+.nav-sum {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.land-right {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 26px;
+}
+.detail-head { margin-bottom: 11px; }
+.detail-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.detail-sum { margin-top: 3px; font-size: 11.5px; color: var(--text-2); }
+.detail-panel {
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  overflow: hidden;
+  padding-bottom: 4px;
+}
+.detail-panel .row { padding-top: 11px; padding-bottom: 11px; }
+.detail-panel .subhead { padding-top: 11px; }
+
+/* ---------- Toast & modal ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 12px);
+  background: #222725;
+  color: #fff;
+  font-size: 12.5px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+  z-index: 100;
+}
+html[data-theme="dark"] .toast { background: #e9eeec; color: #141715; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 11, .48);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 90;
+}
+.modal {
+  width: min(380px, 100%);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  padding: 17px 17px 15px;
+  box-shadow: var(--shadow);
+}
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 5px; }
+.modal-text { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.modal-list {
+  margin-top: 10px;
+  overflow-y: auto;
+  border-top: 1px solid var(--divider);
+}
+.modal-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.modal-option:hover { background: var(--row-hover); }
+.modal-option.selected { color: var(--accent); font-weight: 650; }
+.modal-option .check { width: 16px; flex: none; color: var(--accent); font-weight: 700; }
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 15px;
+}
+.btn {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+html[data-theme="dark"] .btn-danger { color: #1a0a0a; }
+.code-box {
+  margin: 12px 0 4px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px dashed var(--divider);
+  text-align: center;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  font-variant-numeric: tabular-nums;
+}
+.form-field { margin-top: 11px; }
+.form-label { display: block; font-size: 11.5px; color: var(--text-2); margin-bottom: 4px; }
+.form-input {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--divider);
+  border-radius: 9px;
+  padding: 9px 10px;
+}
+.form-error { margin-top: 6px; font-size: 11.5px; color: var(--danger); }
+
+@media (max-width: 920px) {
+  .workspace { padding: 14px 12px 36px; }
+  .frame-portrait { width: 360px; height: 720px; }
+  .frame-landscape {
+    width: 860px;
+    height: 500px;
+    transform: scale(.72);
+    transform-origin: top center;
+    margin-bottom: -140px;
+  }
+}
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <div class="toolbar-inner">
+    <div>
+      <h1>Настройки: пересобранная страница</h1>
+      <p>Интерактивный макет. Секции по задачам, значения справа, переходы и выборы через строки, опасные действия — с подтверждением. Портрет и ландшафт синхронны по состоянию; акцент в «Отображении» применяется к макету.</p>
+    </div>
+    <div class="toolbar-controls">
+      <div class="seg-control" role="group" aria-label="Что показать">
+        <button type="button" class="active" data-view="both">Оба</button>
+        <button type="button" data-view="portrait">Портрет</button>
+        <button type="button" data-view="landscape">Ландшафт</button>
+      </div>
+      <button type="button" class="btn" id="theme-toggle">Тёмная тема</button>
+    </div>
+  </div>
+</header>
+
+<main class="workspace" data-view="both">
+  <section class="frame-block" data-frame="portrait">
+    <div class="frame-label">Портрет — карточки разделов</div>
+    <div class="frame-portrait" id="frame-portrait"></div>
+  </section>
+  <section class="frame-block" data-frame="landscape">
+    <div class="frame-label">Ландшафт — разделы слева, настройки справа</div>
+    <div class="frame-landscape" id="frame-landscape"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal-backdrop" id="modal-root" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TITLES = {
+    account: 'Аккаунт и история',
+    playback: 'Воспроизведение',
+    quality: 'Качество и загрузки',
+    display: 'Отображение',
+    network: 'Сеть',
+    sound: 'Звук',
+    files: 'Файлы',
+    about: 'О приложении'
+  };
+  var ORDER = ['account', 'playback', 'quality', 'display', 'network', 'sound', 'files', 'about'];
+
+  var AUDIO_FOCUS = [
+    'Пауза при потере фокуса',
+    'Снижать громкость при потере фокуса',
+    'Игнорировать аудиофокус'
+  ];
+  var AUDIO_FOCUS_SHORT = ['Пауза', 'Снижение громкости', 'Игнорировать'];
+  var ORIENTATIONS = [
+    'Автоматически (система)', 'Портретная', 'Альбомная',
+    'Портретная (обратная)', 'Альбомная (обратная)', 'По датчику',
+    'По датчику (портрет)', 'По датчику (ландшафт)', 'Полностью по датчику',
+    'Как в системе', 'Закреплённая'
+  ];
+  var ORIENTATION_SHORT = ['Авто', 'Портрет', 'Ландшафт', 'Портрет ↕',
+    'Ландшафт ↕', 'По датчику', 'Датчик · портрет', 'Датчик · ландшафт',
+    'Полный датчик', 'Как в системе', 'Закреплена'];
+  var QUALITY = ['Высокое', 'Среднее', 'Низкое'];
+  var DOWNLOAD_FORMATS = ['M4A (AAC)', 'MKA (Opus)'];
+  var APP_THEMES = ['Системная', 'Светлая', 'Тёмная'];
+  var ACCENTS = ['Бирюза', 'Золото', 'Красный', 'Медь'];
+  var FONTS = ['Системный', 'Play', 'PT Sans Narrow'];
+  var TRACK_FORMATS = [
+    'Название / Исполнитель', 'Только название', 'Исполнитель - Название',
+    'Название / Исполнитель · Длительность', 'Название / Альбом'
+  ];
+  var TITLE_LINES = ['Одна строка', 'Две строки', 'Бегущая строка'];
+  var NETWORK_VALUES = ['Системно', 'Без ограничений', 'HTTP-прокси', 'SOCKS-прокси'];
+  var NETWORK_OPTIONS = [
+    'Системно (напрямую)',
+    'Доступ к YouTube Music без ограничений',
+    'HTTP-прокси',
+    'SOCKS-прокси'
+  ];
+  var ACCENT_PALETTE = [
+    { light: '#0E7C7B', dark: '#2EC4B6' },
+    { light: '#9A6B14', dark: '#E3B341' },
+    { light: '#E62117', dark: '#FF5252' },
+    { light: '#A0522D', dark: '#E0915F' }
+  ];
+  var CACHE_LIMITS = [0, 2, 4, 8];
+
+  var state = {
+    theme: 'light',
+    signedIn: true,
+    accountName: 'Dmitrii Aleksandrov',
+    historyYoutube: true,
+    confirmPlay: true,
+    audioFocus: 0,
+    orientation: 0,
+    qualityWifi: 0,
+    qualityMobile: 0,
+    downloadFormat: 0,
+    autoCache: true,
+    cacheMobile: true,
+    cacheLimit: 4,
+    cacheUsed: 1.2,
+    appTheme: 0,
+    accent: 0,
+    font: 0,
+    trackFormat: 0,
+    titleLines: 0,
+    networkMode: 1,
+    proxyHost: '127.0.0.1',
+    proxyPort: '21000',
+    fileAccess: false,
+    collapsed: {},
+    selected: 'quality'
+  };
+
+  // ------------------------------------------------------------ helpers
+
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function () { el.classList.remove('show'); }, 1900);
+  }
+
+  function hexToRgb(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function contrastColor(hex) {
+    var rgb = hexToRgb(hex);
+    var lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+    return lum > 186 ? '#06201E' : '#FFFFFF';
+  }
+
+  function rgba(hex, alpha) {
+    var rgb = hexToRgb(hex);
+    return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')';
+  }
+
+  function applyAccent() {
+    var palette = ACCENT_PALETTE[state.accent];
+    var color = state.theme === 'dark' ? palette.dark : palette.light;
+    var root = document.documentElement.style;
+    root.setProperty('--accent', color);
+    root.setProperty('--accent-fg', contrastColor(color));
+    root.setProperty('--accent-soft', rgba(color, state.theme === 'dark' ? 0.16 : 0.12));
+  }
+
+  function cacheStatusText() {
+    if (!state.autoCache || state.cacheLimit === 0) return 'Кэш выключен';
+    return 'Занято ' + state.cacheUsed.toFixed(1) + ' ГБ из ' + state.cacheLimit + ' ГБ';
+  }
+
+  function sectionSummary(key) {
+    switch (key) {
+      case 'account':
+        return state.signedIn
+          ? state.accountName + ' · история ' + (state.historyYoutube ? 'вкл' : 'выкл')
+          : 'Вы не вошли';
+      case 'playback':
+        return 'Аудиофокус: ' + AUDIO_FOCUS_SHORT[state.audioFocus]
+          + ' · ' + ORIENTATION_SHORT[state.orientation];
+      case 'quality':
+        return 'Wi-Fi: ' + QUALITY[state.qualityWifi]
+          + ' · Моб.: ' + QUALITY[state.qualityMobile]
+          + ' · ' + (state.autoCache && state.cacheLimit > 0
+              ? 'кэш ' + state.cacheLimit + ' ГБ' : 'кэш выкл');
+      case 'display':
+        return 'Тема: ' + APP_THEMES[state.appTheme]
+          + ' · ' + ACCENTS[state.accent];
+      case 'network':
+        return 'Режим сети: ' + NETWORK_VALUES[state.networkMode]
+          + (state.networkMode >= 2 ? ' · ' + state.proxyHost + ':' + state.proxyPort : '');
+      case 'sound':
+        return 'DSP · прямой режим';
+      case 'files':
+        return state.fileAccess ? 'Доступ выдан' : 'Доступ не выдан';
+      case 'about':
+        return 'Версия 0.1.0';
+    }
+    return '';
+  }
+
+  function networkHint() {
+    if (state.networkMode === 0) return 'Как настроено в системе';
+    if (state.networkMode === 1) return 'Доступ к YouTube Music без ограничений';
+    return 'Указать хост и порт вручную';
+  }
+
+  // ------------------------------------------------------------ rows
+
+  function switchRow(title, sub, bind, checked, disabled) {
+    return '<div class="row' + (disabled ? ' is-disabled' : '') + '">'
+      + '<div class="row-main"><div class="row-title">' + title + '</div>'
+      + (sub ? '<div class="row-sub">' + sub + '</div>' : '')
+      + '</div>'
+      + '<label class="switch"><input type="checkbox" data-bind="' + bind + '"'
+      + (checked ? ' checked' : '') + (disabled ? ' disabled' : '')
+      + ' aria-label="' + title + '"><span class="slot"></span></label>'
+      + '</div>';
+  }
+
+  function selectRow(title, sub, value, selectKey, valueClass) {
+    return '<button type="button" class="row row-btn" data-select="' + selectKey + '">'
+      + '<div class="row-main"><div class="row-title">' + title + '</div>'
+      + (sub ? '<div class="row-sub">' + sub + '</div>' : '')
+      + '</div>'
+      + '<span class="row-value' + (valueClass ? ' ' + valueClass : '') + '">' + value + '</span>'
+      + '<span class="chev">›</span>'
+      + '</button>';
+  }
+
+  function linkRow(title, sub, action, value) {
+    return '<button type="button" class="row row-btn" data-action="' + action + '">'
+      + '<div class="row-main"><div class="row-title">' + title + '</div>'
+      + (sub ? '<div class="row-sub">' + sub + '</div>' : '')
+      + '</div>'
+      + (value ? '<span class="row-value">' + value + '</span>' : '')
+      + '<span class="chev">›</span>'
+      + '</button>';
+  }
+
+  function actionRow(title, action, kind, disabled) {
+    return '<button type="button" class="row row-btn row-' + kind
+      + (disabled ? ' disabled' : '') + '" data-action="' + action + '"'
+      + (disabled ? ' aria-disabled="true"' : '') + '>'
+      + '<div class="row-main"><div class="row-title">' + title + '</div></div>'
+      + '</button>';
+  }
+
+  function staticRow(title, value) {
+    return '<div class="row"><div class="row-main"><div class="row-title">'
+      + title + '</div></div><span class="row-value">' + value + '</span></div>';
+  }
+
+  function subhead(text) {
+    return '<div class="subhead">' + text + '</div>';
+  }
+
+  // ------------------------------------------------------------ section bodies
+
+  function renderAccountBody() {
+    var html = '';
+    if (state.signedIn) {
+      html += '<div class="row account-row">'
+        + '<div class="avatar">' + state.accountName.charAt(0) + '</div>'
+        + '<div class="row-main"><div class="row-title">' + state.accountName + '</div>'
+        + '<div class="row-sub">Аккаунт YouTube</div></div>'
+        + '<button type="button" class="btn-small danger" data-action="signOut">Выйти</button>'
+        + '</div>';
+    } else {
+      html += '<div class="row account-row">'
+        + '<div class="avatar muted">?</div>'
+        + '<div class="row-main"><div class="row-title">Вы не вошли</div>'
+        + '<div class="row-sub">Войдите, чтобы синхронизировать историю и рекомендации</div></div>'
+        + '<button type="button" class="btn-small primary" data-action="signIn">Войти по коду</button>'
+        + '</div>';
+    }
+    html += subhead('История');
+    html += switchRow('Сохранять историю в YouTube',
+      state.signedIn
+        ? 'Локальная история всегда хранится на устройстве. Если включено, прослушивания также отправляются в аккаунт YouTube и влияют на рекомендации.'
+        : 'Доступно после входа в аккаунт',
+      'historyYoutube', state.historyYoutube, !state.signedIn);
+    html += actionRow('Очистить историю YouTube…', 'clearYoutubeHistory', 'danger',
+      !state.signedIn);
+    html += actionRow('Очистить локальную историю', 'clearLocalHistory', 'danger', false);
+    html += actionRow('Очистить историю поиска', 'clearSearchHistory', 'danger', false);
+    return html;
+  }
+
+  function renderPlaybackBody() {
+    return switchRow('Спрашивать при активном воспроизведении',
+        'При тапе по треку спросит: играть сейчас, следующим или добавить в очередь — вместо замены очереди.',
+        'confirmPlay', state.confirmPlay, false)
+      + selectRow('Аудиофокус', 'Что делать при звонке или системном уведомлении',
+        AUDIO_FOCUS[state.audioFocus], 'audioFocus')
+      + selectRow('Ориентация экрана', '',
+        ORIENTATIONS[state.orientation], 'orientation');
+  }
+
+  function renderQualityBody() {
+    var html = subhead('Качество');
+    html += selectRow('Качество по Wi-Fi', '', QUALITY[state.qualityWifi], 'qualityWifi');
+    html += selectRow('Качество в моб. сети', '', QUALITY[state.qualityMobile], 'qualityMobile');
+    html += subhead('Загрузки');
+    html += selectRow('Формат загрузок', '', DOWNLOAD_FORMATS[state.downloadFormat], 'downloadFormat');
+    html += linkRow('Загрузки', 'Список загруженных треков и альбомов', 'openDownloads', '');
+    html += subhead('Кэш');
+    html += switchRow('Кэшировать прослушанное',
+      'Хранит недавно прослушанную музыку офлайн в пределах лимита. Загрузки не вытесняются.',
+      'autoCache', state.autoCache, false);
+    html += switchRow('Кэшировать в моб. сети', '', 'cacheMobile',
+      state.cacheMobile, !state.autoCache);
+    html += selectRow('Размер кэша', '',
+      state.cacheLimit === 0 ? 'Выкл.' : state.cacheLimit + ' ГБ', 'cacheLimit');
+    html += '<div class="status-line">' + cacheStatusText() + '</div>';
+    html += actionRow('Очистить кэш…', 'clearCache', 'danger',
+      !state.autoCache || state.cacheLimit === 0 || state.cacheUsed <= 0);
+    return html;
+  }
+
+  function renderDisplayBody() {
+    return selectRow('Тема', '', APP_THEMES[state.appTheme], 'appTheme')
+      + selectRow('Акцентный цвет', '', ACCENTS[state.accent], 'accent')
+      + selectRow('Шрифт', '', FONTS[state.font], 'font')
+      + subhead('Трек')
+      + selectRow('Формат трека', '', TRACK_FORMATS[state.trackFormat], 'trackFormat')
+      + selectRow('Длина названия трека', '', TITLE_LINES[state.titleLines], 'titleLines');
+  }
+
+  function renderNetworkBody() {
+    var html = selectRow('Режим сети', networkHint(),
+      NETWORK_VALUES[state.networkMode], 'networkMode');
+    if (state.networkMode >= 2) {
+      html += selectRow('Прокси-сервер', state.networkMode === 2 ? 'HTTP-прокси' : 'SOCKS-прокси',
+        state.proxyHost + ':' + state.proxyPort, 'proxy');
+    }
+    return html;
+  }
+
+  function renderSoundBody() {
+    return linkRow('Обработка звука (DSP)',
+      'Эквалайзер, пространство, динамика, громкость',
+      'openDsp', 'Прямой режим');
+  }
+
+  function renderFilesBody() {
+    return selectRow('Доступ ко всем файлам',
+      'Чтобы приложение могло напрямую играть и управлять загруженными треками в публичной папке Music/Gramophone.',
+      state.fileAccess ? 'Выдан' : 'Не выдан', 'fileAccess',
+      state.fileAccess ? 'ok' : '');
+  }
+
+  function renderAboutBody() {
+    return staticRow('Версия', '0.1.0')
+      + actionRow('Проверить обновление', 'checkUpdate', 'primary', false);
+  }
+
+  function renderBody(key) {
+    switch (key) {
+      case 'account': return renderAccountBody();
+      case 'playback': return renderPlaybackBody();
+      case 'quality': return renderQualityBody();
+      case 'display': return renderDisplayBody();
+      case 'network': return renderNetworkBody();
+      case 'sound': return renderSoundBody();
+      case 'files': return renderFilesBody();
+      case 'about': return renderAboutBody();
+    }
+    return '';
+  }
+
+  // ------------------------------------------------------------ portrait & landscape
+
+  function renderCard(key) {
+    var collapsed = !!state.collapsed[key];
+    return '<section class="card">'
+      + '<div class="card-head" data-toggle="' + key + '">'
+      + '<span class="collapse-chev">' + (collapsed ? '▸' : '▾') + '</span>'
+      + '<div class="card-head-text">'
+      + '<div class="card-title">' + TITLES[key] + '</div>'
+      + '<div class="card-summary">' + sectionSummary(key) + '</div>'
+      + '</div></div>'
+      + (collapsed ? '' : '<div class="card-body">' + renderBody(key) + '</div>')
+      + '</section>';
+  }
+
+  function renderPortrait() {
+    return '<div class="topbar"><div class="topbar-title">Настройки</div></div>'
+      + '<div class="scroll-area" id="portrait-scroll">'
+      + '<div class="content-pad">'
+      + ORDER.map(renderCard).join('')
+      + '</div></div>';
+  }
+
+  function renderDetail(key) {
+    return '<div class="detail-head">'
+      + '<h2 class="detail-title">' + TITLES[key] + '</h2>'
+      + '<div class="detail-sum">' + sectionSummary(key) + '</div>'
+      + '</div>'
+      + '<div class="detail-panel">' + renderBody(key) + '</div>';
+  }
+
+  function renderLandscape() {
+    var nav = ORDER.map(function (k) {
+      return '<button type="button" class="nav-item'
+        + (state.selected === k ? ' active' : '')
+        + '" data-nav="' + k + '">'
+        + '<span class="nav-text">'
+        + '<span class="nav-title">' + TITLES[k] + '</span>'
+        + '<span class="nav-sum">' + sectionSummary(k) + '</span>'
+        + '</span></button>';
+    }).join('');
+    return '<aside class="land-left" id="land-left">'
+      + '<div class="land-topbar"><div class="title">Настройки</div></div>'
+      + '<div class="nav-list">' + nav + '</div>'
+      + '</aside>'
+      + '<main class="land-right" id="land-right">'
+      + renderDetail(state.selected)
+      + '</main>';
+  }
+
+  function renderAll() {
+    var scrolls = {};
+    ['portrait-scroll', 'land-left', 'land-right'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) scrolls[id] = el.scrollTop;
+    });
+    document.getElementById('frame-portrait').innerHTML = renderPortrait();
+    document.getElementById('frame-landscape').innerHTML = renderLandscape();
+    Object.keys(scrolls).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.scrollTop = scrolls[id];
+    });
+  }
+
+  // ------------------------------------------------------------ modals
+
+  var modalRoot = document.getElementById('modal-root');
+  var modalHandlers = {};
+
+  function closeModal() {
+    modalRoot.hidden = true;
+    modalRoot.innerHTML = '';
+    modalHandlers = {};
+  }
+
+  function openSelect(title, options, current, onPick) {
+    var list = options.map(function (opt, i) {
+      return '<button type="button" class="modal-option'
+        + (i === current ? ' selected' : '') + '" data-pick="' + i + '">'
+        + '<span class="check">' + (i === current ? '✓' : '') + '</span>'
+        + '<span>' + opt + '</span></button>';
+    }).join('');
+    modalRoot.innerHTML = '<div class="modal" role="dialog" aria-modal="true">'
+      + '<div class="modal-title">' + title + '</div>'
+      + '<div class="modal-list">' + list + '</div>'
+      + '<div class="modal-actions"><button type="button" class="btn" data-modal-cancel>Отмена</button></div>'
+      + '</div>';
+    modalRoot.hidden = false;
+    modalHandlers.pick = function (i) { closeModal(); onPick(i); };
+  }
+
+  function openConfirm(title, message, confirmLabel, danger, onConfirm) {
+    modalRoot.innerHTML = '<div class="modal" role="dialog" aria-modal="true">'
+      + '<div class="modal-title">' + title + '</div>'
+      + '<div class="modal-text">' + message + '</div>'
+      + '<div class="modal-actions">'
+      + '<button type="button" class="btn" data-modal-cancel>Отмена</button>'
+      + '<button type="button" class="btn ' + (danger ? 'btn-danger' : 'btn-primary')
+      + '" data-modal-confirm>' + confirmLabel + '</button>'
+      + '</div></div>';
+    modalRoot.hidden = false;
+    modalHandlers.confirm = function () { closeModal(); onConfirm(); };
+  }
+
+  function openSignIn() {
+    modalRoot.innerHTML = '<div class="modal" role="dialog" aria-modal="true">'
+      + '<div class="modal-title">Вход по коду</div>'
+      + '<div class="modal-text">Откройте google.com/device на телефоне или компьютере и введите код:</div>'
+      + '<div class="code-box">KQ7M-P2XA</div>'
+      + '<div class="modal-actions">'
+      + '<button type="button" class="btn" data-modal-cancel>Отмена</button>'
+      + '<button type="button" class="btn" data-open-device>Открыть страницу</button>'
+      + '<button type="button" class="btn btn-primary" data-signin-confirm>Войти</button>'
+      + '</div></div>';
+    modalRoot.hidden = false;
+    modalHandlers.signIn = function () {
+      state.signedIn = true;
+      if (!state.historyYoutube) state.historyYoutube = true;
+      closeModal();
+      renderAll();
+      toast('Вход выполнен');
+    };
+    modalHandlers.openDevice = function () {
+      toast('Откроется google.com/device (демо)');
+    };
+  }
+
+  function openProxyDialog() {
+    modalRoot.innerHTML = '<div class="modal" role="dialog" aria-modal="true">'
+      + '<div class="modal-title">'
+      + (state.networkMode === 2 ? 'HTTP-прокси' : 'SOCKS-прокси') + '</div>'
+      + '<div class="form-field"><label class="form-label" for="proxy-host">Хост, например 127.0.0.1</label>'
+      + '<input class="form-input" id="proxy-host" type="text" value="' + state.proxyHost + '"></div>'
+      + '<div class="form-field"><label class="form-label" for="proxy-port">Порт, например 21000</label>'
+      + '<input class="form-input" id="proxy-port" type="text" inputmode="numeric" value="' + state.proxyPort + '"></div>'
+      + '<div class="form-error" id="proxy-error" hidden>Укажите хост и порт</div>'
+      + '<div class="modal-actions">'
+      + '<button type="button" class="btn" data-modal-cancel>Отмена</button>'
+      + '<button type="button" class="btn btn-primary" data-proxy-save>Сохранить</button>'
+      + '</div></div>';
+    modalRoot.hidden = false;
+    modalHandlers.saveProxy = function () {
+      var host = document.getElementById('proxy-host').value.trim();
+      var port = document.getElementById('proxy-port').value.trim();
+      var err = document.getElementById('proxy-error');
+      if (!host || !port) {
+        err.hidden = false;
+        return;
+      }
+      state.proxyHost = host;
+      state.proxyPort = port;
+      closeModal();
+      renderAll();
+      toast('Прокси: ' + host + ':' + port);
+    };
+  }
+
+  // ------------------------------------------------------------ select definitions
+
+  var SELECTS = {
+    audioFocus: {
+      title: 'Аудиофокус', options: AUDIO_FOCUS,
+      get: function () { return state.audioFocus; },
+      set: function (i) { state.audioFocus = i; }
+    },
+    orientation: {
+      title: 'Ориентация экрана', options: ORIENTATIONS,
+      get: function () { return state.orientation; },
+      set: function (i) { state.orientation = i; }
+    },
+    qualityWifi: {
+      title: 'Качество по Wi-Fi', options: QUALITY,
+      get: function () { return state.qualityWifi; },
+      set: function (i) { state.qualityWifi = i; }
+    },
+    qualityMobile: {
+      title: 'Качество в моб. сети', options: QUALITY,
+      get: function () { return state.qualityMobile; },
+      set: function (i) { state.qualityMobile = i; }
+    },
+    downloadFormat: {
+      title: 'Формат загрузок', options: DOWNLOAD_FORMATS,
+      get: function () { return state.downloadFormat; },
+      set: function (i) { state.downloadFormat = i; }
+    },
+    cacheLimit: {
+      title: 'Размер кэша',
+      options: ['Выкл.', '2 ГБ', '4 ГБ', '8 ГБ'],
+      get: function () { return CACHE_LIMITS.indexOf(state.cacheLimit); },
+      set: function (i) { state.cacheLimit = CACHE_LIMITS[i]; }
+    },
+    appTheme: {
+      title: 'Тема', options: APP_THEMES,
+      get: function () { return state.appTheme; },
+      set: function (i) { state.appTheme = i; }
+    },
+    accent: {
+      title: 'Акцентный цвет', options: ACCENTS,
+      get: function () { return state.accent; },
+      set: function (i) {
+        state.accent = i;
+        applyAccent();
+      }
+    },
+    font: {
+      title: 'Шрифт', options: FONTS,
+      get: function () { return state.font; },
+      set: function (i) { state.font = i; }
+    },
+    trackFormat: {
+      title: 'Формат трека', options: TRACK_FORMATS,
+      get: function () { return state.trackFormat; },
+      set: function (i) { state.trackFormat = i; }
+    },
+    titleLines: {
+      title: 'Длина названия трека', options: TITLE_LINES,
+      get: function () { return state.titleLines; },
+      set: function (i) { state.titleLines = i; }
+    },
+    networkMode: {
+      title: 'Режим сети', options: NETWORK_OPTIONS,
+      get: function () { return state.networkMode; },
+      set: function (i) {
+        state.networkMode = i;
+        if (i >= 2) {
+          renderAll();
+          openProxyDialog();
+        }
+      }
+    },
+    fileAccess: {
+      title: 'Доступ ко всем файлам',
+      options: ['Не выдан', 'Выдан (разрешено в системе)'],
+      get: function () { return state.fileAccess ? 1 : 0; },
+      set: function (i) {
+        state.fileAccess = i === 1;
+        toast(state.fileAccess
+          ? 'Доступ выдан (как в системных настройках)'
+          : 'Доступ не выдан');
+      }
+    }
+  };
+
+  // ------------------------------------------------------------ actions
+
+  function confirmAction(action) {
+    if (action === 'signOut') {
+      openConfirm('Выйти из аккаунта?',
+        'История YouTube и рекомендации перестанут синхронизироваться с аккаунтом.',
+        'Выйти', true, function () {
+          state.signedIn = false;
+          renderAll();
+          toast('Вы вышли');
+        });
+    } else if (action === 'clearYoutubeHistory') {
+      openConfirm('Очистить историю YouTube?',
+        'Очистить историю просмотров в аккаунте YouTube? Это затронет все устройства.',
+        'Очистить', true, function () {
+          toast('История YouTube очищена');
+        });
+    } else if (action === 'clearLocalHistory') {
+      openConfirm('Очистить локальную историю?',
+        'Локальная история хранится только на этом устройстве.',
+        'Очистить', true, function () {
+          toast('Локальная история очищена');
+        });
+    } else if (action === 'clearSearchHistory') {
+      openConfirm('Очистить историю поиска?',
+        'История поисковых запросов на этом устройстве будет удалена.',
+        'Очистить', true, function () {
+          toast('История поиска очищена');
+        });
+    } else if (action === 'clearCache') {
+      openConfirm('Очистить кэш?',
+        'Удалить всю автоматически закэшированную музыку? Загрузки останутся на устройстве.',
+        'Очистить', true, function () {
+          state.cacheUsed = 0;
+          renderAll();
+          toast('Кэш очищен');
+        });
+    } else if (action === 'checkUpdate') {
+      toast('Установлена последняя версия (0.1.0)');
+    } else if (action === 'openDownloads') {
+      toast('Откроется список загрузок');
+    } else if (action === 'openDsp') {
+      toast('Откроется страница DSP');
+    }
+  }
+
+  function handleAction(action) {
+    if (action === 'signIn') {
+      openSignIn();
+      return;
+    }
+    if (action === 'signOut' || action.indexOf('clear') === 0
+        || action === 'checkUpdate' || action === 'openDownloads'
+        || action === 'openDsp') {
+      confirmAction(action);
+    }
+  }
+
+  // ------------------------------------------------------------ events
+
+  document.addEventListener('click', function (e) {
+    if (!modalRoot.hidden) {
+      if (e.target === modalRoot) {
+        closeModal();
+        return;
+      }
+      var cancel = e.target.closest('[data-modal-cancel]');
+      if (cancel) { closeModal(); return; }
+      var pick = e.target.closest('[data-pick]');
+      if (pick && modalHandlers.pick) {
+        modalHandlers.pick(parseInt(pick.getAttribute('data-pick'), 10));
+        return;
+      }
+      var confirm = e.target.closest('[data-modal-confirm]');
+      if (confirm && modalHandlers.confirm) {
+        modalHandlers.confirm();
+        return;
+      }
+      var signInConfirm = e.target.closest('[data-signin-confirm]');
+      if (signInConfirm && modalHandlers.signIn) {
+        modalHandlers.signIn();
+        return;
+      }
+      var openDevice = e.target.closest('[data-open-device]');
+      if (openDevice && modalHandlers.openDevice) {
+        modalHandlers.openDevice();
+        return;
+      }
+      var proxySave = e.target.closest('[data-proxy-save]');
+      if (proxySave && modalHandlers.saveProxy) {
+        modalHandlers.saveProxy();
+        return;
+      }
+      return;
+    }
+
+    var nav = e.target.closest('[data-nav]');
+    if (nav) {
+      state.selected = nav.getAttribute('data-nav');
+      renderAll();
+      var right = document.getElementById('land-right');
+      if (right) right.scrollTop = 0;
+      return;
+    }
+    var toggle = e.target.closest('[data-toggle]');
+    if (toggle) {
+      var key = toggle.getAttribute('data-toggle');
+      state.collapsed[key] = !state.collapsed[key];
+      renderAll();
+      return;
+    }
+    var sel = e.target.closest('[data-select]');
+    if (sel) {
+      var selectKey = sel.getAttribute('data-select');
+      if (selectKey === 'proxy') {
+        openProxyDialog();
+        return;
+      }
+      var def = SELECTS[selectKey];
+      if (!def) return;
+      openSelect(def.title, def.options, def.get(), function (i) {
+        def.set(i);
+        renderAll();
+      });
+      return;
+    }
+    var act = e.target.closest('[data-action]');
+    if (act) {
+      handleAction(act.getAttribute('data-action'));
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.matches('input[type="checkbox"][data-bind]')) {
+      state[t.getAttribute('data-bind')] = t.checked;
+      renderAll();
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modalRoot.hidden) {
+      closeModal();
+    }
+  });
+
+  document.querySelectorAll('[data-view]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var view = btn.getAttribute('data-view');
+      document.querySelector('.workspace').setAttribute('data-view', view);
+      document.querySelectorAll('[data-view]').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  document.getElementById('theme-toggle').addEventListener('click', function () {
+    state.theme = state.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    this.textContent = state.theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
+    applyAccent();
+  });
+
+  applyAccent();
+  renderAll();
+})();
+</script>
+</body>
+</html>

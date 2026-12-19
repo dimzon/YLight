@@ -3,9 +3,9 @@ package com.ylight.app.ui;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
-import android.content.SharedPreferences;
 import android.widget.Toast;
 
+import com.ylight.app.AppWiring;
 import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.TrackQueue;
@@ -20,9 +20,6 @@ import java.util.List;
  * next, or enqueue. With nothing playing the tap starts immediately.
  */
 public final class PlayPrompt {
-
-    private static final String PREFS = "ylight_settings";
-    private static final String KEY_CONFIRM = "confirm_play";
 
     private PlayPrompt() {
     }
@@ -114,8 +111,6 @@ public final class PlayPrompt {
     }
 
     private static boolean confirmEnabled(Activity activity) {
-        SharedPreferences prefs = activity.getSharedPreferences(
-                PREFS, Activity.MODE_PRIVATE);
-        return prefs.getBoolean(KEY_CONFIRM, true);
+        return AppWiring.confirmPlayEnabled();
     }
 }
