@@ -195,7 +195,7 @@ Evidence files for this session (host):
 | `core/src/main/java/com/ylight/app/sabr/SabrBootstrap.java` | immutable session parameters (`audioOnly = true`) |
 | `core/src/main/java/com/ylight/app/sabr/SabrCodec.java` | `VideoPlaybackAbrRequest` encoder and UMP decoders |
 | `core/src/main/java/com/ylight/app/sabr/SabrDownloader.java` | request loop, cookie echo, segment assembly |
-| `app/src/main/java/com/ylight/app/player/DownloadService.java` | foreground service: resolve, container choice, SABR/direct fetch, remux, finalize, library index |
+| `app/src/main/java/com/ylight/app/player/DownloadService.java` | foreground service: resolve, container choice, SABR/direct fetch, remux, finalize into Music/Gramophone |
 
 ---
 
@@ -204,6 +204,8 @@ Evidence files for this session (host):
 Раздел описывает **текущий код** (2026-12-09), в отличие от замеров §1-5,
 сделанных 2026-12-08. Механика записи файла общая для ANDROID и TV-путей:
 меняется только клиент, которым получен `serverAbrStreamingUrl`.
+Номера строк в §9.1-9.5 — на момент 2026-12-09 и могли сдвинуться; §9.6
+обновлён 2026-12-20 под файловую модель загрузок.
 
 ## 9.1. Точка входа
 
@@ -319,15 +321,26 @@ WebM → `mka` + `audio/x-matroska` + ремукс, иначе `m4a` + `audio/mp
 
 ## 9.6. Финализация и индекс
 
-- старый `target` удаляется (`:122-124`), `.tagged` (или исходный `.part`)
-  переименовывается в `target` (`:146-148`), промежуточный `.part` удаляется
-  (`:149-151`);
-- `:152-161` — удаляются файлы того же `videoId` с другим расширением, чтобы
-  повторное скачивание в M4A не оставляло рядом старый MKA;
-- `:163-168` — `LibraryRepository.markDownloaded(...)` сохраняет
-  `videoId/title/author/thumb/localPath/storageMime/time`; локальный путь —
-  `filesDir/downloads/<videoId>.<ext>` (приватное хранилище приложения, без
-  MediaStore/SAF).
+Актуальная модель (2026-12-20): скачанный файл — единственный источник истины,
+отдельного индекса загрузок в БД больше нет.
+
+- старый `target` удаляется, `.tagged` (или исходный `.part`)
+  переименовывается в `target`, промежуточный `.part` удаляется;
+- удаляются файлы того же `videoId` с другим расширением, чтобы повторное
+  скачивание в M4A не оставляло рядом старый MKA;
+- на Android 10+ файл публикуется единственной копией в
+  `Music/Gramophone` через MediaStore (`PublicDownloads`), внутренняя копия
+  после публикации удаляется. Без доступа ко всем файлам загрузка
+  отклоняется с диалогом «Нет доступа к Music/Gramophone»; на API < 29
+  остаётся внутренняя папка `files/downloads`;
+- `DownloadedLibrary`/`LocalDownloads` сканируют папки и читают метаданные
+  (`videoId`, название, исполнитель, альбом, длительность, обложка) прямо из
+  тегов файла (`LocalMediaTags`), кэшируя их в памяти по path+mtime+size.
+  Менеджер загрузок, бейджи и `StreamResolver` используют этот каталог;
+- активная очередь загрузок живёт в памяти (`DownloadQueue`). После смерти
+  процесса незавершённые задания теряются: при следующем старте сервис
+  удаляет нерезюмируемые staging-файлы (`.part.part`, `.tagged`), а прямой
+  `.part` остаётся для Range-докачки при повторной загрузке того же трека.
 
 ## 9.7. Что важно не сломать
 

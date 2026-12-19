@@ -157,6 +157,27 @@ public final class DownloadService extends Service {
         AppWiring.init(this);
         store = QUEUE;
         createChannel();
+        deleteUnresumableStaging();
+    }
+
+    /**
+     * The queue is in-memory, so after a process death nothing references the
+     * staging files. SABR and remux staging can never be resumed and only
+     * waste space; the direct-download .part is kept because Range resume
+     * reuses it when the same track is downloaded again.
+     */
+    private void deleteUnresumableStaging() {
+        File[] files = new File(getFilesDir(), "downloads").listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            String name = file.getName();
+            if (name.endsWith(".part.part") || name.endsWith(".tagged")) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
+        }
     }
 
     @Override

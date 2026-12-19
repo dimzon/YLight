@@ -8,8 +8,9 @@ import java.util.Map;
 /**
  * In-memory queue for active pinned downloads. Nothing here is persisted:
  * completed downloads are discovered from their files, and losing the queue
- * on process death simply loses unfinished jobs (partial .part files are
- * never treated as downloads).
+ * on process death simply loses unfinished jobs. Their staging files are
+ * never treated as downloads: the service drops the unresumable SABR/remux
+ * staging on next start, while a direct-download .part stays for Range resume.
  */
 public final class DownloadQueue {
 
