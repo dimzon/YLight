@@ -1,5 +1,7 @@
 package com.ylight.app.player;
 
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.CompoundButton;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -12,13 +14,16 @@ import com.ylight.app.dsp.DspSettings;
 final class DynamicsSection extends DspSection {
 
     private Switch compressorSwitch;
+    private View compressorBody;
     private SeekBar compThreshold;
     private TextView compThresholdValue;
     private SeekBar compRatio;
     private TextView compRatioValue;
     private SeekBar compMakeup;
     private TextView compMakeupValue;
+
     private Switch limiterSwitch;
+    private View limiterBody;
     private SeekBar ceiling;
     private TextView ceilingValue;
     private SeekBar release;
@@ -26,20 +31,23 @@ final class DynamicsSection extends DspSection {
     private SeekBar lookahead;
     private TextView lookaheadValue;
 
-    DynamicsSection(DspActivity activity) {
-        super(activity, activity);
+    DynamicsSection(DspActivity activity, int layoutRes, boolean detailMode, ViewGroup parent) {
+        super(activity, activity, layoutRes, R.string.dsp_dynamics, detailMode, parent);
     }
 
     @Override
     void bindViews() {
         compressorSwitch = root.findViewById(R.id.dsp_compressor);
+        compressorBody = root.findViewById(R.id.dsp_compressor_body);
         compThreshold = root.findViewById(R.id.dsp_comp_threshold);
         compThresholdValue = root.findViewById(R.id.dsp_comp_threshold_value);
         compRatio = root.findViewById(R.id.dsp_comp_ratio);
         compRatioValue = root.findViewById(R.id.dsp_comp_ratio_value);
         compMakeup = root.findViewById(R.id.dsp_comp_makeup);
         compMakeupValue = root.findViewById(R.id.dsp_comp_makeup_value);
+
         limiterSwitch = root.findViewById(R.id.dsp_limiter);
+        limiterBody = root.findViewById(R.id.dsp_limiter_body);
         ceiling = root.findViewById(R.id.dsp_ceiling);
         ceilingValue = root.findViewById(R.id.dsp_ceiling_value);
         release = root.findViewById(R.id.dsp_release);
@@ -94,7 +102,7 @@ final class DynamicsSection extends DspSection {
                         if (binding) {
                             return;
                         }
-                        host.updateEnabledState();
+                        updateVisibility();
                         host.publishNow();
                     }
                 };
@@ -114,6 +122,9 @@ final class DynamicsSection extends DspSection {
         compRatio.setProgress(Math.round((settings.compressorRatio - 1f) * 10f));
         compMakeup.setProgress(Math.round(settings.compressorMakeupDb * 10f) + 120);
         binding = false;
+        updateVisibility();
+        updateLabels();
+        refreshSummary();
     }
 
     @Override
@@ -131,50 +142,30 @@ final class DynamicsSection extends DspSection {
     }
 
     @Override
-    void updateLabels() {
-        ceilingValue.setText(DspUi.dbLabel(-ceiling.getProgress() / 10f));
-        releaseValue.setText((DspUi.RELEASE_MIN_MS + release.getProgress()) + " ms");
-        lookaheadValue.setText((lookahead.getProgress() / 2)
-                + (lookahead.getProgress() % 2 == 0 ? ".0 ms" : ".5 ms"));
-        compThresholdValue.setText((compThreshold.getProgress() - 60) + " dB");
-        compRatioValue.setText((1 + compRatio.getProgress() / 10)
-                + "." + (compRatio.getProgress() % 10) + ":1");
-        compMakeupValue.setText(DspUi.dbLabel((compMakeup.getProgress() - 120) / 10f));
+    CharSequence summary() {
+        String comp = activity.getString(compressorSwitch.isChecked()
+                ? R.string.dsp_toggle_on : R.string.dsp_toggle_off);
+        String lim = activity.getString(limiterSwitch.isChecked()
+                ? R.string.dsp_toggle_on : R.string.dsp_toggle_off);
+        return activity.getString(R.string.dsp_summary_dynamics, comp, lim);
     }
 
-    @Override
-    void setEnabled(boolean master) {
-        DspUi.setEnabled(limiterSwitch, master);
-        boolean limiter = master && limiterSwitch.isChecked();
-        DspUi.setEnabled(ceiling, limiter);
-        DspUi.setEnabled(ceilingValue, limiter);
-        DspUi.setEnabled(release, limiter);
-        DspUi.setEnabled(releaseValue, limiter);
-        DspUi.setEnabled(lookahead, limiter);
-        DspUi.setEnabled(lookaheadValue, limiter);
-
-        DspUi.setEnabled(compressorSwitch, master);
-        boolean compressor = master && compressorSwitch.isChecked();
-        DspUi.setEnabled(compThreshold, compressor);
-        DspUi.setEnabled(compThresholdValue, compressor);
-        DspUi.setEnabled(compRatio, compressor);
-        DspUi.setEnabled(compRatioValue, compressor);
-        DspUi.setEnabled(compMakeup, compressor);
-        DspUi.setEnabled(compMakeupValue, compressor);
+    private void updateVisibility() {
+        compressorBody.setVisibility(compressorSwitch.isChecked() ? View.VISIBLE : View.GONE);
+        limiterBody.setVisibility(limiterSwitch.isChecked() ? View.VISIBLE : View.GONE);
     }
 
-    @Override
-    void resetDefaults() {
-        binding = true;
-        limiterSwitch.setChecked(false);
-        ceiling.setProgress(Math.round(-DspController.DEFAULT_CEILING_DB * 10f));
-        release.setProgress(Math.round(DspController.DEFAULT_RELEASE_MS)
-                - DspUi.RELEASE_MIN_MS);
-        lookahead.setProgress(Math.round(DspController.DEFAULT_LOOKAHEAD_MS * 2f));
-        compressorSwitch.setChecked(false);
-        compThreshold.setProgress(Math.round(DspController.DEFAULT_COMP_THRESHOLD_DB) + 60);
-        compRatio.setProgress(Math.round((DspController.DEFAULT_COMP_RATIO - 1f) * 10f));
-        compMakeup.setProgress(120);
-        binding = false;
+    private void updateLabels() {
+        ceilingValue.setText(DspUi.ceilingDb(activity, -ceiling.getProgress() / 10f));
+        releaseValue.setText(DspUi.msLabel(activity,
+                DspUi.RELEASE_MIN_MS + release.getProgress(), 0));
+        lookaheadValue.setText(DspUi.msLabel(activity,
+                lookahead.getProgress() / 2f, 1));
+        compThresholdValue.setText(DspUi.thresholdDb(activity,
+                compThreshold.getProgress() - 60f));
+        compRatioValue.setText(DspUi.ratioLabel(activity,
+                1f + compRatio.getProgress() / 10f));
+        compMakeupValue.setText(DspUi.signedDb(activity,
+                (compMakeup.getProgress() - 120) / 10f));
     }
 }

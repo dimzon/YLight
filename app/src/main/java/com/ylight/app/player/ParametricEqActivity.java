@@ -13,7 +13,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.Spinner;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -47,7 +46,6 @@ public final class ParametricEqActivity extends Activity {
     private final List<EqBand> bands = new ArrayList<>();
     private DspController dsp;
     private ArrayAdapter<String> adapter;
-    private Switch enabledSwitch;
     private TextView summary;
 
     @Override
@@ -65,7 +63,6 @@ public final class ParametricEqActivity extends Activity {
         BackButton.bind(this);
         dsp = com.ylight.app.AppWiring.dsp();
 
-        enabledSwitch = findViewById(R.id.param_enabled);
         summary = findViewById(R.id.param_summary);
         ListView list = findViewById(R.id.param_list);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
@@ -74,15 +71,6 @@ public final class ParametricEqActivity extends Activity {
         for (EqBand band : dsp.parametricBands()) {
             bands.add(band);
         }
-        enabledSwitch.setChecked(dsp.parametricEnabled());
-        enabledSwitch.setOnCheckedChangeListener(
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(android.widget.CompoundButton button,
-                                                 boolean checked) {
-                        apply();
-                    }
-                });
 
         findViewById(R.id.param_add).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -109,7 +97,6 @@ public final class ParametricEqActivity extends Activity {
             @Override
             public void onClick(View v) {
                 bands.clear();
-                enabledSwitch.setChecked(false);
                 apply();
             }
         });
@@ -178,7 +165,6 @@ public final class ParametricEqActivity extends Activity {
         for (int i = 0; i < limit; i++) {
             bands.add(profile.bands[i]);
         }
-        enabledSwitch.setChecked(!bands.isEmpty());
         apply();
         dsp.setPreamp(
                 Math.max(-12f, Math.min(12f, profile.preampDb)));
@@ -189,8 +175,7 @@ public final class ParametricEqActivity extends Activity {
     }
 
     private void apply() {
-        dsp.setParametric( bands.toArray(new EqBand[0]),
-                enabledSwitch.isChecked());
+        dsp.setParametric(bands.toArray(new EqBand[0]), true);
         refresh();
     }
 

@@ -357,15 +357,45 @@
 
     <!-- DSP settings page -->
     <string name="dsp_title">DSP</string>
+    <string name="dsp_processing">Audio processing</string>
     <string name="dsp_direct">Direct mode</string>
-    <string name="dsp_lufs">LUFS: %1$s</string>
-    <string name="dsp_lufs_na">LUFS: —</string>
-    <string name="dsp_direct_summary">All DSP off. The sound passes through untouched.</string>
-    <string name="dsp_state_direct">No processing</string>
-    <string name="dsp_state_active">Processing is on</string>
+    <string name="dsp_direct_summary">Direct mode — sound passes through untouched</string>
+    <string name="dsp_active_prefix">Active: %1$s</string>
+    <string name="dsp_active_none">Active: nothing enabled</string>
+    <string name="dsp_current_loudness">Current loudness</string>
+    <string name="dsp_lufs_value">%1$s LUFS</string>
+    <string name="dsp_lufs_na">—</string>
+    <string name="dsp_direct_empty_title">Direct mode</string>
+    <string name="dsp_direct_empty_text">All DSP is off. Turn on “Audio processing” above to configure and enable modules.</string>
     <string name="dsp_eq">Equalizer</string>
-    <string name="dsp_eq_hint">10 bands, 31 Hz to 16 kHz. Boosts are compensated by automatic headroom.</string>
+    <string name="dsp_eq_summary_graphic">Graphic · %1$s</string>
+    <string name="dsp_eq_summary_parametric">Parametric · %1$s</string>
+    <string name="dsp_eq_off_hint">Equalizer is off. Turn it on with the switch above to choose a mode and configure it.</string>
+    <string name="dsp_eq_graphic">Graphic</string>
+    <string name="dsp_eq_parametric">Parametric</string>
+    <string name="dsp_parametric">Parametric EQ</string>
+    <string name="dsp_parametric_row_title">Parametric equalizer</string>
+    <string name="dsp_parametric_row_hint">%1$s · AutoEq import and editing in a separate editor</string>
+    <string name="dsp_parametric_change">Edit…</string>
+    <string-array name="dsp_band_labels">
+        <item>31 Hz</item>
+        <item>63 Hz</item>
+        <item>125 Hz</item>
+        <item>250 Hz</item>
+        <item>500 Hz</item>
+        <item>1 kHz</item>
+        <item>2 kHz</item>
+        <item>4 kHz</item>
+        <item>8 kHz</item>
+        <item>16 kHz</item>
+    </string-array>
+    <plurals name="dsp_bands_count">
+        <item quantity="one">%d band</item>
+        <item quantity="other">%d bands</item>
+    </plurals>
     <string name="dsp_preset">Preset</string>
+    <string name="dsp_preset_current">Preset: %1$s</string>
+    <string name="dsp_preset_user">Custom</string>
     <string name="dsp_preset_flat">Flat</string>
     <string name="dsp_preset_bass">Bass</string>
     <string name="dsp_preset_vocal">Vocal</string>
@@ -374,44 +404,79 @@
     <string name="dsp_preset_podcast">Podcast</string>
     <string name="dsp_preamp">Preamp</string>
     <string name="dsp_auto_headroom">Automatic headroom</string>
+    <string name="dsp_auto_headroom_hint">Compensates for EQ boosts</string>
+    <string name="dsp_auto_headroom_unavailable">Available when the equalizer is on</string>
+    <string name="dsp_replay_gain">ReplayGain</string>
+    <string name="dsp_replay_gain_hint">Track loudness normalization from tags</string>
+    <string name="dsp_replay_gain_current">Current track: %1$s · peak %2$s</string>
+    <string name="dsp_preamp_clip_warning">Positive preamp without the limiter can clip. Turn on the limiter in “Dynamics &amp; protection”.</string>
+    <string name="dsp_summary_volume">Preamp %1$s · ReplayGain %2$s</string>
+    <string name="dsp_toggle_on">on</string>
+    <string name="dsp_toggle_off">off</string>
+    <string name="dsp_value_db">%1$s dB</string>
+    <string name="dsp_value_ms">%1$s ms</string>
+    <string name="dsp_value_ratio">%1$s : 1</string>
+    <string name="dsp_value_width">%1$s×</string>
+    <string name="dsp_volume">Volume</string>
+    <string name="dsp_spatial_section">Space &amp; stereo</string>
+    <string name="dsp_spatial">Spatial processing</string>
+    <string name="dsp_stereo">Stereo</string>
+    <string name="dsp_off">Off</string>
+    <string name="dsp_crossfeed">Crossfeed</string>
+    <string name="dsp_crossfeed_mix">Mix</string>
+    <string name="dsp_binaural">Binaural</string>
+    <string name="dsp_binaural_mix">Mix</string>
+    <string name="dsp_binaural_engine">Engine</string>
+    <string name="dsp_binaural_parametric_model">Parametric model</string>
+    <string name="dsp_binaural_hrir_profile">Measured profile (HRIR)</string>
+    <string name="dsp_hrir_load">Load HRIR…</string>
+    <string name="dsp_clear">Remove</string>
+    <string name="dsp_hrir_not_loaded">Profile not loaded — using the parametric model.</string>
+    <string name="dsp_hrir_current">Profile: %1$s</string>
+    <string name="dsp_hrir_failed_fallback">HRIR: %1$s (not loaded) — using the parametric model.</string>
+    <string name="dsp_head_tracking">Head tracking</string>
+    <string name="dsp_head_tracking_no_sensor">No orientation sensor</string>
+    <string name="dsp_head_tracking_hint">Rotates the scene using the device orientation sensor</string>
+    <string name="dsp_width">Stereo width</string>
+    <string name="dsp_balance">Balance</string>
+    <string name="dsp_summary_width">Width %1$s×</string>
+    <string name="dsp_summary_balance">Balance %1$s</string>
+    <string name="dsp_summary_spatial_off">Spatial off</string>
+    <string name="dsp_summary_crossfeed">Crossfeed %1$d%%</string>
+    <string name="dsp_summary_binaural">Binaural %1$d%%</string>
+    <string name="dsp_dynamics">Dynamics &amp; protection</string>
+    <string name="dsp_compressor">Compressor</string>
+    <string name="dsp_compressor_hint">Smooths loud passages</string>
+    <string name="dsp_threshold">Threshold</string>
+    <string name="dsp_ratio">Ratio</string>
+    <string name="dsp_makeup">Makeup gain</string>
     <string name="dsp_limiter">Limiter</string>
+    <string name="dsp_limiter_hint">Prevents clipping at the end of the chain</string>
     <string name="dsp_ceiling">Ceiling</string>
     <string name="dsp_release">Release</string>
     <string name="dsp_lookahead">Look-ahead</string>
-    <string name="dsp_reset">Reset</string>
-    <string name="dsp_spatial">Spatial processing</string>
-    <string name="dsp_off">Off</string>
-    <string name="dsp_eq_graphic">Graphic</string>
-    <string name="dsp_binaural_parametric">Parametric HRTF</string>
-    <string name="dsp_crossfeed">Crossfeed</string>
-    <string name="dsp_stereo">Stereo</string>
-    <string name="dsp_width">Stereo width</string>
-    <string name="dsp_balance">Balance</string>
-    <string name="dsp_binaural">Binaural</string>
-    <string name="dsp_compressor">Compressor</string>
-    <string name="dsp_threshold">Threshold</string>
-    <string name="dsp_ratio">Ratio</string>
-    <string name="dsp_makeup">Makeup</string>
-    <string name="dsp_dither">Dither</string>
-    <string name="dsp_replay_gain">ReplayGain</string>
+    <string name="dsp_lookahead_hint">Peak detection delay</string>
+    <string name="dsp_summary_dynamics">Compressor %1$s · Limiter %2$s</string>
+    <string name="dsp_extra">Advanced</string>
     <string name="dsp_convolver">Convolver</string>
+    <string name="dsp_convolver_hint">Convolution with an impulse response — room or headphone correction</string>
     <string name="dsp_convolver_load">Load impulse response…</string>
-    <string name="dsp_convolver_none">No impulse response</string>
+    <string name="dsp_convolver_not_loaded">Impulse response not loaded — the convolver is inactive.</string>
     <string name="dsp_convolver_current">IR: %1$s</string>
-    <string name="dsp_resampler">HQ resampler (48 kHz)</string>
-    <string name="dsp_resampler_restart">Applies after playback restarts</string>
-    <string name="dsp_hrir">HRIR profile</string>
-    <string name="dsp_hrir_load">Load HRIR profile…</string>
-    <string name="dsp_hrir_none">No HRIR profile</string>
-    <string name="dsp_hrir_current">HRIR: %1$s</string>
-    <string name="dsp_hrir_failed">HRIR: %1$s (failed to load)</string>
-    <string name="dsp_head_tracking">Head tracking</string>
-    <string name="dsp_head_tracking_no_sensor">Head tracking (no orientation sensor)</string>
+    <string name="dsp_convolver_failed">IR: %1$s (not loaded — the convolver is inactive)</string>
+    <string name="dsp_resampler">Resampler 48 kHz</string>
+    <string name="dsp_resampler_hint">High-quality conversion to 48 kHz</string>
+    <string name="dsp_resampler_restart">Takes effect after playback restarts.</string>
+    <string name="dsp_dither">Dither</string>
+    <string name="dsp_dither_hint">TPDF noise for 16-bit output only</string>
+    <string name="dsp_summary_extra_none">All off</string>
+    <string name="dsp_reset">Reset all DSP settings…</string>
+    <string name="dsp_reset_confirm_title">Reset all DSP settings?</string>
+    <string name="dsp_reset_confirm_text">All modules will be turned off, equalizer bands reset, parametric bands and loaded files cleared. Sound will return to direct mode.</string>
+    <string name="dsp_reset_confirm_ok">Reset</string>
 
     <!-- Parametric EQ -->
-    <string name="dsp_preamp_clip_warning">Positive preamp without the limiter can clip</string>
     <string name="parametric_title">Parametric EQ</string>
-    <string name="parametric_enabled">Use parametric EQ</string>
     <string name="parametric_summary">Bands: %1$d of %2$d. Tap a band to edit, long-press to delete.</string>
     <string name="parametric_add">Add</string>
     <string name="parametric_presets">Built-in profiles</string>
@@ -433,9 +498,6 @@
     <string name="param_type_low_pass">Low-pass</string>
     <string name="param_type_band_pass">Band-pass</string>
     <string name="param_type_notch">Notch</string>
-    <string name="dsp_parametric">Parametric EQ</string>
-    <string name="dsp_parametric_edit">Configure parametric EQ (%1$d)</string>
-    <string name="dsp_parametric_edit_empty">Configure parametric EQ</string>
     <string name="action_back">Back</string>
     <string name="pull_to_refresh">Pull to refresh</string>
     <string name="release_to_refresh">Release to refresh</string>

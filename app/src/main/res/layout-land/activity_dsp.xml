@@ -2,574 +2,100 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/window_bg">
-
-    <include layout="@layout/back_button" />
+    android:background="@color/window_bg"
+    android:orientation="horizontal">
 
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:baselineAligned="false"
-        android:orientation="horizontal"
-        android:padding="12dp">
-
-    <!-- Left: master controls and limiter. -->
-    <ScrollView
-        android:layout_width="0dp"
+        android:layout_width="292dp"
         android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:fillViewport="true">
+        android:background="@color/tab_bg"
+        android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingEnd="12dp">
+            android:layout_height="50dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="10dp">
+
+            <include layout="@layout/back_button" />
 
             <TextView
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="@string/dsp_title"
-                android:textSize="20sp"
+                android:layout_marginStart="2dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="@string/dsp_processing"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dsp_state"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/dsp_lufs"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/dsp_lufs_na"
-                android:textSize="12sp" />
-
-            <Switch
-                android:id="@+id/dsp_direct"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/dsp_direct"
-                android:textSize="15sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/dsp_direct_summary"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/dsp_preset"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/dsp_preset" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/dsp_preamp"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/dsp_preamp_value"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="+0.0 dB"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <SeekBar
-                android:id="@+id/dsp_preamp"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <Switch
-                android:id="@+id/dsp_auto_headroom"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/dsp_auto_headroom"
-                android:textSize="13sp" />
-
-            <include layout="@layout/dsp_modules" />
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="8dp"
-                android:background="@color/divider" />
-
-            <Switch
-                android:id="@+id/dsp_limiter"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/dsp_limiter"
-                android:textSize="15sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/dsp_ceiling"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/dsp_ceiling_value"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="-0.5 dB"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <SeekBar
-                android:id="@+id/dsp_ceiling"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/dsp_release"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/dsp_release_value"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="150 ms"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <SeekBar
-                android:id="@+id/dsp_release"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/dsp_lookahead"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/dsp_lookahead_value"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="2.0 ms"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <SeekBar
-                android:id="@+id/dsp_lookahead"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <Switch
-                android:id="@+id/dsp_dither"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/dsp_dither"
-                android:textSize="13sp" />
-
-            <Switch
-                android:id="@+id/dsp_resampler"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/dsp_resampler"
-                android:textSize="13sp" />
-
-            <Switch
-                android:id="@+id/dsp_replay_gain"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/dsp_replay_gain"
-                android:textSize="13sp" />
-
-            <Button
-                android:id="@+id/dsp_reset"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="12dp"
-                android:text="@string/dsp_reset" />
         </LinearLayout>
-    </ScrollView>
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="18dp">
+
+                <include layout="@layout/dsp_status_panel" />
+
+                <LinearLayout
+                    android:id="@+id/dsp_land_nav"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <Button
+                    android:id="@+id/dsp_reset_land"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/dsp_reset"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
 
     <View
         android:layout_width="1dp"
         android:layout_height="match_parent"
         android:background="@color/divider" />
 
-    <!-- Right: the 10-band EQ as two columns of five. -->
     <ScrollView
+        android:id="@+id/dsp_land_right_scroll"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="2"
+        android:layout_weight="1"
         android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="12dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/dsp_eq"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/dsp_eq_hint"
-                android:textSize="11sp" />
+            android:padding="16dp">
 
             <LinearLayout
+                android:id="@+id/dsp_land_detail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
+                android:orientation="vertical" />
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:paddingEnd="8dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="31"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_0"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_0"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="63"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_1"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_1"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="125"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_2"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_2"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="250"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_3"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_3"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="500"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_4"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_4"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="1k"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_5"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_5"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="2k"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_6"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_6"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="4k"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_7"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_7"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="8k"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_8"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_8"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="16k"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:id="@+id/dsp_band_value_9"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0.0 dB"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/dsp_band_9"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <RadioGroup
-                android:id="@+id/dsp_eq_mode_group"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-
-                <RadioButton
-                    android:id="@+id/dsp_eq_off"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/dsp_off"
-                    android:textSize="14sp" />
-
-                <RadioButton
-                    android:id="@+id/dsp_eq_graphic"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/dsp_eq_graphic"
-                    android:textSize="14sp" />
-
-                <RadioButton
-                    android:id="@+id/dsp_eq_parametric"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/dsp_parametric"
-                    android:textSize="14sp" />
-            </RadioGroup>
-
-            <Button
-                android:id="@+id/dsp_parametric_edit"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/dsp_parametric_edit_empty" />
+            <include
+                android:id="@+id/dsp_land_direct_empty"
+                layout="@layout/dsp_direct_empty"
+                android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
-    </LinearLayout>
 </LinearLayout>

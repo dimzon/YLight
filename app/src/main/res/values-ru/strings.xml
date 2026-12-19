@@ -322,15 +322,47 @@
 
     <!-- DSP settings page -->
     <string name="dsp_title">DSP</string>
+    <string name="dsp_processing">Обработка звука</string>
     <string name="dsp_direct">Прямой режим</string>
-    <string name="dsp_lufs">LUFS: %1$s</string>
-    <string name="dsp_lufs_na">LUFS: —</string>
-    <string name="dsp_direct_summary">Все DSP выключены. Звук проходит без изменений.</string>
-    <string name="dsp_state_direct">Без обработки</string>
-    <string name="dsp_state_active">Обработка включена</string>
+    <string name="dsp_direct_summary">Прямой режим — звук идёт без изменений</string>
+    <string name="dsp_active_prefix">Активно: %1$s</string>
+    <string name="dsp_active_none">Активно: ничего не включено</string>
+    <string name="dsp_current_loudness">Текущая громкость</string>
+    <string name="dsp_lufs_value">%1$s LUFS</string>
+    <string name="dsp_lufs_na">—</string>
+    <string name="dsp_direct_empty_title">Прямой режим</string>
+    <string name="dsp_direct_empty_text">Все DSP выключены. Включите «Обработка звука» наверху, чтобы настроить и включить модули.</string>
     <string name="dsp_eq">Эквалайзер</string>
-    <string name="dsp_eq_hint">10 полос, 31 Гц … 16 кГц. Подъём компенсируется автоматическим запасом.</string>
+    <string name="dsp_eq_summary_graphic">Графический · %1$s</string>
+    <string name="dsp_eq_summary_parametric">Параметрический · %1$s</string>
+    <string name="dsp_eq_off_hint">Эквалайзер выключен. Включите его переключателем выше, чтобы выбрать режим и настроить параметры.</string>
+    <string name="dsp_eq_graphic">Графический</string>
+    <string name="dsp_eq_parametric">Параметрический</string>
+    <string name="dsp_parametric">Параметрический EQ</string>
+    <string name="dsp_parametric_row_title">Параметрический эквалайзер</string>
+    <string name="dsp_parametric_row_hint">%1$s · импорт AutoEq и редактирование в отдельном редакторе</string>
+    <string name="dsp_parametric_change">Изменить…</string>
+    <string-array name="dsp_band_labels">
+        <item>31 Гц</item>
+        <item>63 Гц</item>
+        <item>125 Гц</item>
+        <item>250 Гц</item>
+        <item>500 Гц</item>
+        <item>1 кГц</item>
+        <item>2 кГц</item>
+        <item>4 кГц</item>
+        <item>8 кГц</item>
+        <item>16 кГц</item>
+    </string-array>
+    <plurals name="dsp_bands_count">
+        <item quantity="one">%d полоса</item>
+        <item quantity="few">%d полосы</item>
+        <item quantity="many">%d полос</item>
+        <item quantity="other">%d полос</item>
+    </plurals>
     <string name="dsp_preset">Пресет</string>
+    <string name="dsp_preset_current">Пресет: %1$s</string>
+    <string name="dsp_preset_user">Пользовательский</string>
     <string name="dsp_preset_flat">Плоский</string>
     <string name="dsp_preset_bass">Бас</string>
     <string name="dsp_preset_vocal">Вокал</string>
@@ -339,44 +371,79 @@
     <string name="dsp_preset_podcast">Подкаст</string>
     <string name="dsp_preamp">Предусиление</string>
     <string name="dsp_auto_headroom">Автоматический запас</string>
+    <string name="dsp_auto_headroom_hint">Компенсирует подъём эквалайзера</string>
+    <string name="dsp_auto_headroom_unavailable">Доступно при включённом эквалайзере</string>
+    <string name="dsp_replay_gain">ReplayGain</string>
+    <string name="dsp_replay_gain_hint">Выравнивание громкости по тегам трека</string>
+    <string name="dsp_replay_gain_current">Текущий трек: %1$s · пик %2$s</string>
+    <string name="dsp_preamp_clip_warning">Положительное предусиление без лимитера может клиппировать. Включите лимитер в разделе «Динамика и защита».</string>
+    <string name="dsp_summary_volume">Предусиление %1$s · ReplayGain %2$s</string>
+    <string name="dsp_toggle_on">вкл</string>
+    <string name="dsp_toggle_off">выкл</string>
+    <string name="dsp_value_db">%1$s дБ</string>
+    <string name="dsp_value_ms">%1$s мс</string>
+    <string name="dsp_value_ratio">%1$s : 1</string>
+    <string name="dsp_value_width">%1$s×</string>
+    <string name="dsp_volume">Громкость</string>
+    <string name="dsp_spatial_section">Пространство и стерео</string>
+    <string name="dsp_spatial">Пространственная обработка</string>
+    <string name="dsp_stereo">Стерео</string>
+    <string name="dsp_off">Выкл</string>
+    <string name="dsp_crossfeed">Кроссфид</string>
+    <string name="dsp_crossfeed_mix">Смешивание</string>
+    <string name="dsp_binaural">Бинауральный</string>
+    <string name="dsp_binaural_mix">Микс</string>
+    <string name="dsp_binaural_engine">Движок</string>
+    <string name="dsp_binaural_parametric_model">Параметрическая модель</string>
+    <string name="dsp_binaural_hrir_profile">Измеренный профиль (HRIR)</string>
+    <string name="dsp_hrir_load">Загрузить HRIR…</string>
+    <string name="dsp_clear">Убрать</string>
+    <string name="dsp_hrir_not_loaded">Профиль не загружен — используется параметрическая модель.</string>
+    <string name="dsp_hrir_current">Профиль: %1$s</string>
+    <string name="dsp_hrir_failed_fallback">HRIR: %1$s (не загружен) — используется параметрическая модель.</string>
+    <string name="dsp_head_tracking">Отслеживание головы</string>
+    <string name="dsp_head_tracking_no_sensor">Нет датчика ориентации</string>
+    <string name="dsp_head_tracking_hint">Поворот сцены по датчику ориентации устройства</string>
+    <string name="dsp_width">Ширина стерео</string>
+    <string name="dsp_balance">Баланс</string>
+    <string name="dsp_summary_width">Ширина %1$s×</string>
+    <string name="dsp_summary_balance">Баланс %1$s</string>
+    <string name="dsp_summary_spatial_off">Пространство выкл</string>
+    <string name="dsp_summary_crossfeed">Кроссфид %1$d%%</string>
+    <string name="dsp_summary_binaural">Бинауральный %1$d%%</string>
+    <string name="dsp_dynamics">Динамика и защита</string>
+    <string name="dsp_compressor">Компрессор</string>
+    <string name="dsp_compressor_hint">Сглаживает громкие места</string>
+    <string name="dsp_threshold">Порог</string>
+    <string name="dsp_ratio">Степень сжатия</string>
+    <string name="dsp_makeup">Компенсация усиления</string>
     <string name="dsp_limiter">Лимитер</string>
+    <string name="dsp_limiter_hint">Защищает от клиппинга в конце цепочки</string>
     <string name="dsp_ceiling">Потолок</string>
     <string name="dsp_release">Восстановление</string>
     <string name="dsp_lookahead">Упреждение</string>
-    <string name="dsp_reset">Сброс</string>
-    <string name="dsp_spatial">Пространственная обработка</string>
-    <string name="dsp_off">Выключено</string>
-    <string name="dsp_eq_graphic">Графический</string>
-    <string name="dsp_binaural_parametric">Параметрическая HRTF</string>
-    <string name="dsp_crossfeed">Кроссфид</string>
-    <string name="dsp_stereo">Стерео</string>
-    <string name="dsp_width">Ширина стерео</string>
-    <string name="dsp_balance">Баланс</string>
-    <string name="dsp_binaural">Бинауральный режим</string>
-    <string name="dsp_compressor">Компрессор</string>
-    <string name="dsp_threshold">Порог</string>
-    <string name="dsp_ratio">Сжатие</string>
-    <string name="dsp_makeup">Компенсация</string>
-    <string name="dsp_dither">Дизеринг</string>
-    <string name="dsp_replay_gain">ReplayGain</string>
+    <string name="dsp_lookahead_hint">Задержка обнаружения пиков</string>
+    <string name="dsp_summary_dynamics">Компрессор %1$s · Лимитер %2$s</string>
+    <string name="dsp_extra">Дополнительно</string>
     <string name="dsp_convolver">Конвольвер</string>
+    <string name="dsp_convolver_hint">Свёртка с импульсной характеристикой — коррекция комнаты или наушников</string>
     <string name="dsp_convolver_load">Загрузить импульсную характеристику…</string>
-    <string name="dsp_convolver_none">Импульсная характеристика не загружена</string>
+    <string name="dsp_convolver_not_loaded">Импульсная характеристика не загружена — конвольвер не работает.</string>
     <string name="dsp_convolver_current">ИХ: %1$s</string>
-    <string name="dsp_resampler">Качественный ресемплер (48 кГц)</string>
-    <string name="dsp_resampler_restart">Применится после перезапуска воспроизведения</string>
-    <string name="dsp_hrir">HRIR-профиль</string>
-    <string name="dsp_hrir_load">Загрузить HRIR-профиль…</string>
-    <string name="dsp_hrir_none">HRIR-профиль не загружен</string>
-    <string name="dsp_hrir_current">HRIR: %1$s</string>
-    <string name="dsp_hrir_failed">HRIR: %1$s (не загружен)</string>
-    <string name="dsp_head_tracking">Отслеживание головы</string>
-    <string name="dsp_head_tracking_no_sensor">Отслеживание головы (нет датчика ориентации)</string>
+    <string name="dsp_convolver_failed">ИХ: %1$s (не загружена — конвольвер не работает)</string>
+    <string name="dsp_resampler">Ресемплер 48 кГц</string>
+    <string name="dsp_resampler_hint">Качественное приведение к 48 кГц</string>
+    <string name="dsp_resampler_restart">Применится после перезапуска воспроизведения.</string>
+    <string name="dsp_dither">Дизеринг</string>
+    <string name="dsp_dither_hint">TPDF-шум только для 16-битного вывода</string>
+    <string name="dsp_summary_extra_none">Всё выключено</string>
+    <string name="dsp_reset">Сбросить все настройки DSP…</string>
+    <string name="dsp_reset_confirm_title">Сбросить все настройки DSP?</string>
+    <string name="dsp_reset_confirm_text">Будут выключены все модули, полосы эквалайзера обнулены, параметрические полосы и загруженные файлы очищены. Звук вернётся в прямой режим.</string>
+    <string name="dsp_reset_confirm_ok">Сбросить</string>
 
     <!-- Parametric EQ -->
-    <string name="dsp_preamp_clip_warning">Положительный preamp без лимитера может клиппировать</string>
     <string name="parametric_title">Параметрический EQ</string>
-    <string name="parametric_enabled">Использовать параметрический EQ</string>
     <string name="parametric_summary">Полос: %1$d из %2$d. Нажмите для редактирования, удерживайте для удаления.</string>
     <string name="parametric_add">Добавить</string>
     <string name="parametric_presets">Готовые профили</string>
@@ -398,9 +465,6 @@
     <string name="param_type_low_pass">ФНЧ</string>
     <string name="param_type_band_pass">Полосовой</string>
     <string name="param_type_notch">Режектор</string>
-    <string name="dsp_parametric">Параметрический EQ</string>
-    <string name="dsp_parametric_edit">Настроить параметрический EQ (%1$d)</string>
-    <string name="dsp_parametric_edit_empty">Настроить параметрический EQ</string>
     <string name="action_back">Назад</string>
     <string name="pull_to_refresh">Потяните для обновления</string>
     <string name="release_to_refresh">Отпустите для обновления</string>

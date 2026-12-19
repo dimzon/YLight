@@ -212,6 +212,22 @@ public final class DspController {
         }
     }
 
+    /**
+     * Resets every DSP setting: modules off, direct mode on, parametric bands
+     * cleared and loaded impulse responses dropped.
+     */
+    public void resetAll() {
+        float[] zeros = new float[GraphicEq.ISO_FREQS.length];
+        cachedParametric = NO_BANDS;
+        cachedEqMode = EQ_OFF;
+        cachedImpulseResponse = null;
+        loadedIrUri = null;
+        cachedHrir = null;
+        loadedHrirUri = null;
+        headYawDeg = 0f;
+        publish(DspSettings.DIRECT, zeros);
+    }
+
     /** Stores and publishes a new snapshot. Cheap enough for slider moves. */
     public void publish(DspSettings settings, float[] gains) {
         cachedGains = gains.clone();

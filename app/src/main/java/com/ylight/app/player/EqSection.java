@@ -3,17 +3,19 @@ package com.ylight.app.player;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
+import android.widget.CompoundButton;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 
 import com.ylight.app.R;
 import com.ylight.app.dsp.DspSettings;
 
-/** Graphic 10-band EQ, preamp/headroom and the parametric mode entry. */
+/** Graphic 10-band EQ, presets and the parametric mode entry. */
 final class EqSection extends DspSection {
 
     private static final int BANDS = 10;
@@ -27,6 +29,15 @@ final class EqSection extends DspSection {
             R.id.dsp_band_value_3, R.id.dsp_band_value_4, R.id.dsp_band_value_5,
             R.id.dsp_band_value_6, R.id.dsp_band_value_7, R.id.dsp_band_value_8,
             R.id.dsp_band_value_9
+    };
+    private static final int[] BAND_FREQ_IDS = {
+            R.id.dsp_band_freq_0, R.id.dsp_band_freq_1, R.id.dsp_band_freq_2,
+            R.id.dsp_band_freq_3, R.id.dsp_band_freq_4, R.id.dsp_band_freq_5,
+            R.id.dsp_band_freq_6, R.id.dsp_band_freq_7, R.id.dsp_band_freq_8,
+            R.id.dsp_band_freq_9
+    };
+    private static final String[] PRESET_KEYS = {
+            "flat", "bass", "vocal", "rock", "electronic", "podcast"
     };
     private static final int[] PRESET_NAMES = {
             R.string.dsp_preset_flat, R.string.dsp_preset_bass,
@@ -44,18 +55,24 @@ final class EqSection extends DspSection {
 
     private final SeekBar[] bands = new SeekBar[BANDS];
     private final TextView[] bandValues = new TextView[BANDS];
-    private SeekBar preamp;
-    private TextView preampValue;
-    private Switch autoHeadroomSwitch;
+    private final TextView[] bandFreqs = new TextView[BANDS];
+
+    private DspSegmented modeSeg;
+    private FrameLayout modeContainer;
+    private LinearLayout graphicGroup;
+    private LinearLayout parametricGroup;
+    private TextView offHint;
+    private TextView parametricSummary;
     private Button presetButton;
     private Button parametricEdit;
-    private RadioGroup eqModeGroup;
-    private RadioButton eqOff;
-    private RadioButton eqGraphic;
-    private RadioButton eqParametric;
 
-    EqSection(DspActivity activity) {
-        super(activity, activity);
+    private boolean eqEnabled;
+    private int eqMode = DspController.EQ_OFF;
+    private int lastMode = DspController.EQ_GRAPHIC;
+    private String presetKey = "user";
+
+    EqSection(DspActivity activity, int layoutRes, boolean detailMode, ViewGroup parent) {
+        super(activity, activity, layoutRes, R.string.dsp_eq, detailMode, parent);
     }
 
     @Override
@@ -63,16 +80,26 @@ final class EqSection extends DspSection {
         for (int i = 0; i < BANDS; i++) {
             bands[i] = root.findViewById(BAND_IDS[i]);
             bandValues[i] = root.findViewById(BAND_VALUE_IDS[i]);
+            bandFreqs[i] = root.findViewById(BAND_FREQ_IDS[i]);
         }
-        preamp = root.findViewById(R.id.dsp_preamp);
-        preampValue = root.findViewById(R.id.dsp_preamp_value);
-        autoHeadroomSwitch = root.findViewById(R.id.dsp_auto_headroom);
-        presetButton = root.findViewById(R.id.dsp_preset);
+        String[] labels = activity.getResources().getStringArray(R.array.dsp_band_labels);
+        for (int i = 0; i < BANDS && i < labels.length; i++) {
+            bandFreqs[i].setText(labels[i]);
+        }
+        modeContainer = root.findViewById(R.id.dsp_eq_mode_container);
+        graphicGroup = root.findViewById(R.id.dsp_eq_graphic_group);
+        parametricGroup = root.findViewById(R.id.dsp_eq_parametric_group);
+        offHint = root.findViewById(R.id.dsp_eq_off_hint);
+        parametricSummary = root.findViewById(R.id.dsp_parametric_summary);
+        presetButton = root.findViewById(R.id.dsp_eq_preset);
         parametricEdit = root.findViewById(R.id.dsp_parametric_edit);
-        eqModeGroup = root.findViewById(R.id.dsp_eq_mode_group);
-        eqOff = root.findViewById(R.id.dsp_eq_off);
-        eqGraphic = root.findViewById(R.id.dsp_eq_graphic);
-        eqParametric = root.findViewById(R.id.dsp_eq_parametric);
+
+        modeSeg = new DspSegmented(activity);
+        modeSeg.setItems(new String[]{
+                activity.getString(R.string.dsp_eq_graphic),
+                activity.getString(R.string.dsp_eq_parametric)
+        });
+        modeContainer.addView(modeSeg);
     }
 
     @Override
@@ -80,69 +107,70 @@ final class EqSection extends DspSection {
         for (SeekBar band : bands) {
             band.setMax(DspUi.DB_TENTHS_MAX);
         }
-        preamp.setMax(DspUi.DB_TENTHS_MAX);
     }
 
     @Override
     void installListeners() {
-        SeekBar.OnSeekBarChangeListener seekListener =
-                new SeekBar.OnSeekBarChangeListener() {
-                    @Override
-                    public void onProgressChanged(SeekBar seekBar, int progress,
-                                                  boolean fromUser) {
-                        updateLabels();
-                        if (fromUser && !binding) {
-                            host.publishThrottled();
-                        }
+        if (headerSwitch != null) {
+            headerSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(CompoundButton button, boolean checked) {
+                    if (binding) {
+                        return;
                     }
-
-                    @Override
-                    public void onStartTrackingTouch(SeekBar seekBar) {
-                    }
-
-                    @Override
-                    public void onStopTrackingTouch(SeekBar seekBar) {
-                        host.publishNow();
-                        if (seekBar == preamp
-                                && DspUi.progressToDb(preamp.getProgress()) > 0f
-                                && !host.dsp().settings().limiterEnabled) {
-                            android.widget.Toast.makeText(activity,
-                                    R.string.dsp_preamp_clip_warning,
-                                    android.widget.Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                };
-        for (SeekBar band : bands) {
-            band.setOnSeekBarChangeListener(seekListener);
+                    int target = checked ? lastMode : DspController.EQ_OFF;
+                    host.dsp().setEqMode(target);
+                    host.syncFromController();
+                }
+            });
         }
-        preamp.setOnSeekBarChangeListener(seekListener);
-
-        eqModeGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+        modeSeg.setOnChangeListener(new DspSegmented.OnChangeListener() {
             @Override
-            public void onCheckedChanged(RadioGroup group, int checkedId) {
+            public void onChanged(int index) {
                 if (binding) {
                     return;
                 }
-                int mode = checkedId == R.id.dsp_eq_off
-                        ? DspController.EQ_OFF
-                        : checkedId == R.id.dsp_eq_parametric
-                        ? DspController.EQ_PARAMETRIC
-                        : DspController.EQ_GRAPHIC;
+                int mode = index == 0 ? DspController.EQ_GRAPHIC : DspController.EQ_PARAMETRIC;
+                lastMode = mode;
                 host.dsp().setEqMode(mode);
-                updateParametricButton();
-                host.updateEnabledState();
+                host.syncFromController();
             }
         });
-        parametricEdit.setOnClickListener(new android.view.View.OnClickListener() {
+
+        SeekBar.OnSeekBarChangeListener seekListener = new SeekBar.OnSeekBarChangeListener() {
             @Override
-            public void onClick(android.view.View v) {
-                activity.startActivity(new Intent(activity, ParametricEqActivity.class));
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                updateLabels();
+                if (fromUser && !binding) {
+                    presetKey = "user";
+                    updatePresetButton();
+                    host.publishThrottled();
+                }
             }
-        });
-        presetButton.setOnClickListener(new android.view.View.OnClickListener() {
+
             @Override
-            public void onClick(android.view.View v) {
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                host.publishNow();
+            }
+        };
+        for (SeekBar band : bands) {
+            band.setOnSeekBarChangeListener(seekListener);
+        }
+
+        presetButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
                 showPresetDialog();
+            }
+        });
+        parametricEdit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                activity.startActivity(new Intent(activity, ParametricEqActivity.class));
             }
         });
     }
@@ -150,22 +178,47 @@ final class EqSection extends DspSection {
     @Override
     void load(DspSettings settings) {
         binding = true;
-        preamp.setProgress(DspUi.dbToProgress(settings.preampDb));
-        autoHeadroomSwitch.setChecked(settings.autoHeadroom);
+        int mode = host.dsp().eqMode();
+        if (mode == DspController.EQ_PARAMETRIC) {
+            lastMode = DspController.EQ_PARAMETRIC;
+        } else if (mode == DspController.EQ_GRAPHIC) {
+            lastMode = DspController.EQ_GRAPHIC;
+        }
+        eqMode = mode == DspController.EQ_PARAMETRIC ? DspController.EQ_PARAMETRIC
+                : mode == DspController.EQ_GRAPHIC ? DspController.EQ_GRAPHIC
+                : DspController.EQ_OFF;
+        eqEnabled = eqMode != DspController.EQ_OFF;
+        if (headerSwitch != null) {
+            headerSwitch.setChecked(eqEnabled);
+        }
+        modeSeg.setSelectedIndex(eqMode == DspController.EQ_PARAMETRIC ? 1 : 0);
         float[] gains = host.dsp().gains();
-        for (int i = 0; i < BANDS; i++) {
+        for (int i = 0; i < BANDS && i < gains.length; i++) {
             bands[i].setProgress(DspUi.dbToProgress(gains[i]));
         }
-        int mode = host.dsp().eqMode();
-        if (mode == DspController.EQ_OFF) {
-            eqOff.setChecked(true);
-        } else if (mode == DspController.EQ_PARAMETRIC) {
-            eqParametric.setChecked(true);
-        } else {
-            eqGraphic.setChecked(true);
-        }
+        presetKey = detectPreset(gains);
         binding = false;
-        updateParametricButton();
+
+        updateLabels();
+        updatePresetButton();
+        updateParametricSummary();
+        updateModeVisibility();
+        refreshSummary();
+    }
+
+    @Override
+    protected boolean isBodyAvailable() {
+        return eqEnabled || detailMode;
+    }
+
+    private void updateModeVisibility() {
+        boolean graphic = eqEnabled && eqMode == DspController.EQ_GRAPHIC;
+        boolean parametric = eqEnabled && eqMode == DspController.EQ_PARAMETRIC;
+        offHint.setVisibility(eqEnabled ? View.GONE : View.VISIBLE);
+        modeContainer.setVisibility(eqEnabled ? View.VISIBLE : View.GONE);
+        graphicGroup.setVisibility(graphic ? View.VISIBLE : View.GONE);
+        parametricGroup.setVisibility(parametric ? View.VISIBLE : View.GONE);
+        refreshBodyVisibility();
     }
 
     @Override
@@ -175,9 +228,7 @@ final class EqSection extends DspSection {
 
     /** Same, with the gains read once by the caller. */
     void writeTo(DspSettings.Builder builder, DspSettings current, float[] gains) {
-        builder.preampDb(DspUi.progressToDb(preamp.getProgress()))
-                .autoHeadroom(autoHeadroomSwitch.isChecked())
-                .eqBands(host.dsp().activeEqBands(gains));
+        builder.eqBands(host.dsp().activeEqBands(gains));
     }
 
     float[] gains() {
@@ -189,64 +240,68 @@ final class EqSection extends DspSection {
     }
 
     @Override
-    void updateLabels() {
+    CharSequence summary() {
+        if (!eqEnabled) {
+            return activity.getString(R.string.dsp_off);
+        }
+        if (eqMode == DspController.EQ_PARAMETRIC) {
+            int count = host.dsp().parametricBandCount();
+            String bandsText = activity.getResources()
+                    .getQuantityString(R.plurals.dsp_bands_count, count, count);
+            return activity.getString(R.string.dsp_eq_summary_parametric, bandsText);
+        }
+        return activity.getString(R.string.dsp_eq_summary_graphic, presetLabel());
+    }
+
+    @Override
+    void refreshDerivedState() {
+        updateParametricSummary();
+    }
+
+    private void updateLabels() {
         for (int i = 0; i < BANDS; i++) {
-            bandValues[i].setText(DspUi.dbLabel(
+            bandValues[i].setText(DspUi.signedDb(activity,
                     DspUi.progressToDb(bands[i].getProgress())));
         }
-        preampValue.setText(DspUi.dbLabel(DspUi.progressToDb(preamp.getProgress())));
     }
 
-    @Override
-    void setEnabled(boolean master) {
-        boolean graphic = master && eqGraphic.isChecked();
-        for (int i = 0; i < BANDS; i++) {
-            DspUi.setEnabled(bands[i], graphic);
-            DspUi.setEnabled(bandValues[i], graphic);
-        }
-        DspUi.setEnabled(eqModeGroup, master);
-        DspUi.setEnabled(eqOff, master);
-        DspUi.setEnabled(eqGraphic, master);
-        DspUi.setEnabled(eqParametric, master);
-        DspUi.setEnabled(parametricEdit, master && eqParametric.isChecked());
-        DspUi.setEnabled(preamp, master);
-        DspUi.setEnabled(preampValue, master);
-        DspUi.setEnabled(autoHeadroomSwitch, master);
-        DspUi.setEnabled(presetButton, graphic);
+    private void updatePresetButton() {
+        presetButton.setText(activity.getString(R.string.dsp_preset_current, presetLabel()));
     }
 
-    @Override
-    void resetDefaults() {
-        binding = true;
-        preamp.setProgress(DspUi.dbToProgress(0f));
-        for (SeekBar band : bands) {
-            band.setProgress(DspUi.dbToProgress(0f));
-        }
-        autoHeadroomSwitch.setChecked(true);
-        binding = false;
-    }
-
-    @Override
-    void onResume() {
-        // The parametric editor changes the mode behind our back.
-        binding = true;
-        int mode = host.dsp().eqMode();
-        if (mode == DspController.EQ_OFF) {
-            eqOff.setChecked(true);
-        } else if (mode == DspController.EQ_PARAMETRIC) {
-            eqParametric.setChecked(true);
-        } else {
-            eqGraphic.setChecked(true);
-        }
-        binding = false;
-        updateParametricButton();
-    }
-
-    private void updateParametricButton() {
+    private void updateParametricSummary() {
         int count = host.dsp().parametricBandCount();
-        parametricEdit.setText(count == 0
-                ? activity.getString(R.string.dsp_parametric_edit_empty)
-                : activity.getString(R.string.dsp_parametric_edit, count));
+        String bandsText = activity.getResources()
+                .getQuantityString(R.plurals.dsp_bands_count, count, count);
+        parametricSummary.setText(activity.getString(R.string.dsp_parametric_row_hint, bandsText));
+    }
+
+    private String presetLabel() {
+        if ("user".equals(presetKey)) {
+            return activity.getString(R.string.dsp_preset_user);
+        }
+        for (int i = 0; i < PRESET_KEYS.length; i++) {
+            if (PRESET_KEYS[i].equals(presetKey)) {
+                return activity.getString(PRESET_NAMES[i]);
+            }
+        }
+        return activity.getString(R.string.dsp_preset_user);
+    }
+
+    private static String detectPreset(float[] gains) {
+        for (int p = 0; p < PRESETS.length; p++) {
+            boolean match = true;
+            for (int i = 0; i < BANDS; i++) {
+                if (Math.abs(gains[i] - PRESETS[p][i]) > 0.06f) {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) {
+                return PRESET_KEYS[p];
+            }
+        }
+        return "user";
     }
 
     private void showPresetDialog() {
@@ -270,8 +325,10 @@ final class EqSection extends DspSection {
         for (int i = 0; i < BANDS; i++) {
             bands[i].setProgress(DspUi.dbToProgress(PRESETS[index][i]));
         }
+        presetKey = PRESET_KEYS[index];
         binding = false;
         updateLabels();
+        updatePresetButton();
         host.publishNow();
     }
 }

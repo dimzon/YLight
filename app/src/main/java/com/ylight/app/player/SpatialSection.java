@@ -1,9 +1,10 @@
 package com.ylight.app.player;
 
-import android.net.Uri;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
+import android.widget.CompoundButton;
+import android.widget.FrameLayout;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -11,56 +12,83 @@ import android.widget.TextView;
 import com.ylight.app.R;
 import com.ylight.app.dsp.DspSettings;
 
-/** Spatial processing: crossfeed or binaural, stereo tools, HRIR, head tracking. */
+/** Spatial processing (crossfeed / binaural), stereo tools, HRIR, head tracking. */
 final class SpatialSection extends DspSection {
 
-    private RadioGroup spatialGroup;
-    private RadioButton spatialOff;
-    private RadioButton spatialCrossfeed;
-    private RadioButton spatialBinaural;
+    private static final int MODE_OFF = 0;
+    private static final int MODE_CROSSFEED = 1;
+    private static final int MODE_BINAURAL = 2;
+
+    private DspSegmented spatialModeSeg;
+    private DspSegmented engineSeg;
+    private View crossfeedGroup;
+    private View binauralGroup;
+    private View hrirGroup;
     private SeekBar crossfeedMix;
     private TextView crossfeedValue;
     private SeekBar width;
     private TextView widthValue;
     private SeekBar balance;
     private TextView balanceValue;
-    private RadioGroup binauralEngineGroup;
-    private RadioButton binauralParametric;
-    private RadioButton hrirRadio;
     private SeekBar binauralMix;
     private TextView binauralValue;
     private Button hrirLoad;
-    private TextView hrirName;
+    private Button hrirClear;
+    private TextView hrirStatus;
     private Switch headTrackingSwitch;
+    private TextView headTrackingHint;
 
     private final boolean headTrackingAvailable;
+    private int mode = MODE_OFF;
+    private boolean engineHrir;
     private String hrirPath;
 
-    SpatialSection(DspActivity activity) {
-        super(activity, activity);
+    SpatialSection(DspActivity activity, int layoutRes, boolean detailMode, ViewGroup parent) {
+        super(activity, activity, layoutRes, R.string.dsp_spatial_section, detailMode, parent);
         headTrackingAvailable = new HeadTracker(activity).available();
     }
 
     @Override
     void bindViews() {
-        spatialGroup = root.findViewById(R.id.dsp_spatial_group);
-        spatialOff = root.findViewById(R.id.dsp_spatial_off);
-        spatialCrossfeed = root.findViewById(R.id.dsp_spatial_crossfeed);
-        spatialBinaural = root.findViewById(R.id.dsp_spatial_binaural);
+        crossfeedGroup = root.findViewById(R.id.dsp_crossfeed_group);
+        binauralGroup = root.findViewById(R.id.dsp_binaural_group);
+        hrirGroup = root.findViewById(R.id.dsp_hrir_group);
         crossfeedMix = root.findViewById(R.id.dsp_crossfeed_mix);
         crossfeedValue = root.findViewById(R.id.dsp_crossfeed_value);
         width = root.findViewById(R.id.dsp_width);
         widthValue = root.findViewById(R.id.dsp_width_value);
         balance = root.findViewById(R.id.dsp_balance);
         balanceValue = root.findViewById(R.id.dsp_balance_value);
-        binauralEngineGroup = root.findViewById(R.id.dsp_binaural_engine_group);
-        binauralParametric = root.findViewById(R.id.dsp_binaural_parametric);
-        hrirRadio = root.findViewById(R.id.dsp_hrir);
         binauralMix = root.findViewById(R.id.dsp_binaural_mix);
         binauralValue = root.findViewById(R.id.dsp_binaural_value);
         hrirLoad = root.findViewById(R.id.dsp_hrir_load);
-        hrirName = root.findViewById(R.id.dsp_hrir_name);
+        hrirClear = root.findViewById(R.id.dsp_hrir_clear);
+        hrirStatus = root.findViewById(R.id.dsp_hrir_status);
         headTrackingSwitch = root.findViewById(R.id.dsp_head_tracking);
+        headTrackingHint = root.findViewById(R.id.dsp_head_tracking_hint);
+
+        spatialModeSeg = new DspSegmented(activity);
+        spatialModeSeg.setItems(new String[]{
+                activity.getString(R.string.dsp_off),
+                activity.getString(R.string.dsp_crossfeed),
+                activity.getString(R.string.dsp_binaural)
+        });
+        FrameLayout spatialHolder = root.findViewById(R.id.dsp_spatial_mode_container);
+        spatialHolder.addView(spatialModeSeg);
+
+        engineSeg = new DspSegmented(activity);
+        engineSeg.setItems(new String[]{
+                activity.getString(R.string.dsp_binaural_parametric_model),
+                activity.getString(R.string.dsp_binaural_hrir_profile)
+        });
+        FrameLayout engineHolder = root.findViewById(R.id.dsp_binaural_engine_container);
+        engineHolder.addView(engineSeg);
+
+        if (!headTrackingAvailable) {
+            headTrackingHint.setText(R.string.dsp_head_tracking_no_sensor);
+            headTrackingSwitch.setEnabled(false);
+            headTrackingSwitch.setAlpha(0.45f);
+        }
     }
 
     @Override
@@ -98,127 +126,131 @@ final class SpatialSection extends DspSection {
         balance.setOnSeekBarChangeListener(seekListener);
         binauralMix.setOnSeekBarChangeListener(seekListener);
 
-        RadioGroup.OnCheckedChangeListener radioListener =
-                new RadioGroup.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(RadioGroup group, int checkedId) {
-                        if (binding) {
-                            return;
-                        }
-                        host.updateEnabledState();
-                        host.publishNow();
-                    }
-                };
-        spatialGroup.setOnCheckedChangeListener(radioListener);
-        binauralEngineGroup.setOnCheckedChangeListener(radioListener);
-
-        hrirLoad.setOnClickListener(new android.view.View.OnClickListener() {
+        spatialModeSeg.setOnChangeListener(new DspSegmented.OnChangeListener() {
             @Override
-            public void onClick(android.view.View v) {
+            public void onChanged(int index) {
+                if (binding) {
+                    return;
+                }
+                mode = index;
+                updateVisibility();
+                refreshSummary();
+                host.publishNow();
+            }
+        });
+        engineSeg.setOnChangeListener(new DspSegmented.OnChangeListener() {
+            @Override
+            public void onChanged(int index) {
+                if (binding) {
+                    return;
+                }
+                engineHrir = index == 1;
+                updateVisibility();
+                updateHrirStatus();
+                refreshSummary();
+                host.publishNow();
+            }
+        });
+
+        hrirLoad.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
                 host.openDocumentPicker(DspActivity.REQUEST_HRIR_PROFILE);
             }
         });
-        headTrackingSwitch.setOnCheckedChangeListener(
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(android.widget.CompoundButton button,
-                                                 boolean checked) {
-                        if (!binding) {
-                            host.publishNow();
-                        }
-                    }
-                });
-        if (!headTrackingAvailable) {
-            headTrackingSwitch.setText(R.string.dsp_head_tracking_no_sensor);
-        }
+        hrirClear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hrirPath = null;
+                host.dsp().loadHrirProfile(null);
+                updateHrirStatus();
+                host.publishNow();
+            }
+        });
+        headTrackingSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton button, boolean checked) {
+                if (!binding) {
+                    host.publishNow();
+                }
+            }
+        });
     }
 
     @Override
     void load(DspSettings settings) {
         binding = true;
         if (settings.crossfeedEnabled) {
-            spatialCrossfeed.setChecked(true);
+            mode = MODE_CROSSFEED;
         } else if (settings.binauralEnabled) {
-            spatialBinaural.setChecked(true);
+            mode = MODE_BINAURAL;
         } else {
-            spatialOff.setChecked(true);
+            mode = MODE_OFF;
         }
+        spatialModeSeg.setSelectedIndex(mode);
         crossfeedMix.setProgress(Math.round(settings.crossfeedMix * 100f));
         width.setProgress(Math.round(settings.stereoWidth * 100f));
         balance.setProgress(Math.round(settings.balance * 100f) + 100);
         binauralMix.setProgress(Math.round(settings.binauralMix * 100f));
-        if (settings.binauralHrirEnabled) {
-            hrirRadio.setChecked(true);
-        } else {
-            binauralParametric.setChecked(true);
-        }
-        headTrackingSwitch.setChecked(headTrackingAvailable
-                && settings.headTrackingEnabled);
+        engineHrir = settings.binauralHrirEnabled;
+        engineSeg.setSelectedIndex(engineHrir ? 1 : 0);
+        headTrackingSwitch.setChecked(headTrackingAvailable && settings.headTrackingEnabled);
         hrirPath = settings.hrirPath;
         binding = false;
-        updateHrirLabel();
+        updateLabels();
+        updateVisibility();
+        updateHrirStatus();
+        refreshSummary();
     }
 
     @Override
     void writeTo(DspSettings.Builder builder, DspSettings current) {
-        builder.crossfeedEnabled(spatialCrossfeed.isChecked())
+        builder.crossfeedEnabled(mode == MODE_CROSSFEED)
                 .crossfeedMix(crossfeedMix.getProgress() / 100f)
                 .crossfeedCutoffHz(current.crossfeedCutoffHz)
                 .stereoWidth(width.getProgress() / 100f)
                 .balance((balance.getProgress() - 100) / 100f)
-                .binauralEnabled(spatialBinaural.isChecked())
+                .binauralEnabled(mode == MODE_BINAURAL)
                 .binauralMix(binauralMix.getProgress() / 100f)
                 .binauralAzimuthDeg(current.binauralAzimuthDeg)
-                .binauralHrirEnabled(hrirRadio.isChecked())
+                .binauralHrirEnabled(engineHrir)
                 .hrirPath(hrirPath)
-                .headTrackingEnabled(headTrackingSwitch.isChecked());
+                .headTrackingEnabled(headTrackingSwitch.isChecked()
+                        && headTrackingAvailable);
     }
 
     @Override
-    void updateLabels() {
-        crossfeedValue.setText(crossfeedMix.getProgress() + "%");
-        widthValue.setText(DspUi.hundredthsLabel(width.getProgress(), false));
-        balanceValue.setText(DspUi.hundredthsLabel(balance.getProgress() - 100, true));
-        binauralValue.setText(binauralMix.getProgress() + "%");
+    CharSequence summary() {
+        float widthValue = width.getProgress() / 100f;
+        float balanceValue = (balance.getProgress() - 100) / 100f;
+        String widthPart = activity.getString(R.string.dsp_summary_width,
+                DspUi.widthNumber(widthValue));
+        String balancePart = activity.getString(R.string.dsp_summary_balance,
+                DspUi.balanceLabel(balanceValue));
+        String spatialPart;
+        if (mode == MODE_CROSSFEED) {
+            spatialPart = activity.getString(R.string.dsp_summary_crossfeed,
+                    crossfeedMix.getProgress());
+        } else if (mode == MODE_BINAURAL) {
+            spatialPart = activity.getString(R.string.dsp_summary_binaural,
+                    binauralMix.getProgress());
+        } else {
+            spatialPart = activity.getString(R.string.dsp_summary_spatial_off);
+        }
+        return widthPart + " · " + balancePart + " · " + spatialPart;
     }
 
-    @Override
-    void setEnabled(boolean master) {
-        DspUi.setEnabled(spatialGroup, master);
-        DspUi.setEnabled(spatialOff, master);
-        DspUi.setEnabled(spatialCrossfeed, master);
-        DspUi.setEnabled(spatialBinaural, master);
-        boolean crossfeed = master && spatialCrossfeed.isChecked();
-        DspUi.setEnabled(crossfeedMix, crossfeed);
-        DspUi.setEnabled(crossfeedValue, crossfeed);
-
-        DspUi.setEnabled(width, master);
-        DspUi.setEnabled(widthValue, master);
-        DspUi.setEnabled(balance, master);
-        DspUi.setEnabled(balanceValue, master);
-
-        boolean binaural = master && spatialBinaural.isChecked();
-        DspUi.setEnabled(binauralMix, binaural);
-        DspUi.setEnabled(binauralValue, binaural);
-        DspUi.setEnabled(binauralEngineGroup, binaural);
-        DspUi.setEnabled(binauralParametric, binaural);
-        DspUi.setEnabled(hrirRadio, binaural);
-        DspUi.setEnabled(hrirLoad, binaural);
-        DspUi.setEnabled(hrirName, binaural);
-        DspUi.setEnabled(headTrackingSwitch, binaural && headTrackingAvailable);
+    private void updateVisibility() {
+        crossfeedGroup.setVisibility(mode == MODE_CROSSFEED ? View.VISIBLE : View.GONE);
+        binauralGroup.setVisibility(mode == MODE_BINAURAL ? View.VISIBLE : View.GONE);
+        hrirGroup.setVisibility(engineHrir ? View.VISIBLE : View.GONE);
     }
 
-    @Override
-    void resetDefaults() {
-        binding = true;
-        spatialOff.setChecked(true);
-        crossfeedMix.setProgress(Math.round(DspController.DEFAULT_CROSSFEED_MIX * 100f));
-        width.setProgress(100);
-        balance.setProgress(100);
-        binauralMix.setProgress(Math.round(DspController.DEFAULT_BINAURAL_MIX * 100f));
-        binauralParametric.setChecked(true);
-        headTrackingSwitch.setChecked(false);
-        binding = false;
+    private void updateLabels() {
+        crossfeedValue.setText(DspUi.percentLabel(crossfeedMix.getProgress()));
+        widthValue.setText(DspUi.widthLabel(activity, width.getProgress() / 100f));
+        balanceValue.setText(DspUi.balanceLabel((balance.getProgress() - 100) / 100f));
+        binauralValue.setText(DspUi.percentLabel(binauralMix.getProgress()));
     }
 
     void onHrirPicked(String uri) {
@@ -226,16 +258,21 @@ final class SpatialSection extends DspSection {
         host.loadAudioFileAsync(uri, false);
     }
 
-    void updateHrirLabel() {
+    void updateHrirStatus() {
         if (hrirPath == null || hrirPath.isEmpty()) {
-            hrirName.setText(R.string.dsp_hrir_none);
+            hrirClear.setVisibility(View.GONE);
+            hrirStatus.setText(R.string.dsp_hrir_not_loaded);
+            DspUi.applyNote(hrirStatus, DspUi.NOTE_WARN);
             return;
         }
-        String name = Uri.parse(hrirPath).getLastPathSegment();
-        if (name == null) {
-            name = hrirPath;
+        String name = DspUi.displayName(hrirPath);
+        hrirClear.setVisibility(View.VISIBLE);
+        if (host.dsp().hrirProfile() != null) {
+            hrirStatus.setText(activity.getString(R.string.dsp_hrir_current, name));
+            DspUi.applyNote(hrirStatus, DspUi.NOTE_OK);
+        } else {
+            hrirStatus.setText(activity.getString(R.string.dsp_hrir_failed_fallback, name));
+            DspUi.applyNote(hrirStatus, DspUi.NOTE_WARN);
         }
-        hrirName.setText(activity.getString(host.dsp().hrirProfile() != null
-                ? R.string.dsp_hrir_current : R.string.dsp_hrir_failed, name));
     }
 }

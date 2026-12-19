@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSP — макет пересобранной страницы</title>
+<style>
+:root {
+  --body-bg: #e8eceb;
+  --surface: #ffffff;
+  --surface-2: #f4f6f6;
+  --surface-nav: #f6f8f7;
+  --text: #1f2321;
+  --text-2: #6b7370;
+  --divider: rgba(31, 35, 33, .11);
+  --accent: #0E7C7B;
+  --accent-soft: rgba(14, 124, 123, .12);
+  --accent-fg: #ffffff;
+  --warn-bg: #fff5e5;
+  --warn-border: #e08a00;
+  --warn-text: #7a4a00;
+  --ok-bg: #eaf6f4;
+  --ok-text: #0b625f;
+  --info-bg: #eef4fb;
+  --info-text: #2c5b8a;
+  --shadow: 0 18px 44px rgba(20, 30, 28, .16);
+  --track: #c8cfcd;
+}
+html[data-theme="dark"] {
+  --body-bg: #0b0c0d;
+  --surface: #16181a;
+  --surface-2: #1f2225;
+  --surface-nav: #131517;
+  --text: #f1f3f2;
+  --text-2: #a3aaa7;
+  --divider: rgba(255, 255, 255, .10);
+  --accent: #2EC4B6;
+  --accent-soft: rgba(46, 196, 182, .16);
+  --accent-fg: #06201e;
+  --warn-bg: #33270f;
+  --warn-border: #d89b33;
+  --warn-text: #f1d19a;
+  --ok-bg: #102b29;
+  --ok-text: #8ee0d7;
+  --info-bg: #172536;
+  --info-text: #a7c7ea;
+  --shadow: 0 18px 44px rgba(0, 0, 0, .55);
+  --track: #3a4140;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--body-bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+  min-height: 100vh;
+}
+
+/* ---------- Demo toolbar ---------- */
+.toolbar {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 22px 24px 6px;
+}
+.toolbar-inner {
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.toolbar h1 {
+  font-size: 20px;
+  margin: 0 0 4px;
+  letter-spacing: -.01em;
+}
+.toolbar p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+  max-width: 760px;
+}
+.toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.seg-control {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+}
+.seg-control button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.seg-control button.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.workspace {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 18px 24px 48px;
+  display: flex;
+  gap: 28px;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.workspace[data-view="portrait"] .frame-block[data-frame="landscape"],
+.workspace[data-view="landscape"] .frame-block[data-frame="portrait"] {
+  display: none;
+}
+.frame-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+.frame-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: .02em;
+}
+
+/* ---------- Frames ---------- */
+.frame-portrait {
+  width: 380px;
+  height: 780px;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.frame-landscape {
+  width: 860px;
+  height: 500px;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+}
+
+.topbar {
+  height: 50px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  border-bottom: 1px solid var(--divider);
+}
+.topbar-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.back {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.back:hover { background: var(--surface-2); }
+
+.scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.content-pad { padding: 12px 12px 26px; }
+
+/* ---------- Status panel ---------- */
+.status-panel {
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  padding: 13px 13px 11px;
+  margin-bottom: 10px;
+}
+.status-panel.compact { padding: 11px 11px 9px; margin-bottom: 8px; }
+.master-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.master-text { flex: 1; min-width: 0; }
+.master-title {
+  font-size: 15.5px;
+  font-weight: 650;
+}
+.compact .master-title { font-size: 14px; }
+.master-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.master-sub.direct {
+  color: var(--accent);
+  font-weight: 600;
+}
+.meter-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--divider);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.meter-val { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 550; }
+.compact .meter-row { margin-top: 8px; padding-top: 7px; font-size: 11px; }
+
+/* ---------- Switches ---------- */
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+.switch .slot {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--track);
+  transition: background .16s ease;
+}
+.switch .slot::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+  transition: transform .16s ease;
+}
+.switch input:checked + .slot { background: var(--accent); }
+.switch input:checked + .slot::after { transform: translateX(18px); }
+.switch input:disabled + .slot { opacity: .45; }
+.switch input:disabled ~ .slot { cursor: not-allowed; }
+.switch.switch-lg { width: 50px; height: 30px; }
+.switch.switch-lg .slot::after { width: 24px; height: 24px; }
+.switch.switch-lg input:checked + .slot::after { transform: translateX(20px); }
+
+/* ---------- Cards (portrait) ---------- */
+.card {
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  margin-bottom: 9px;
+  overflow: hidden;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 11px 11px 9px;
+  cursor: pointer;
+  user-select: none;
+}
+.card-head:active { background: rgba(0, 0, 0, .025); }
+.chev {
+  width: 18px;
+  flex: none;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 11px;
+}
+.card-head-text { flex: 1; min-width: 0; }
+.card-title { font-size: 15px; font-weight: 650; line-height: 1.25; }
+.card-summary {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.card-body { padding: 0 12px 12px; }
+
+/* ---------- Controls ---------- */
+.segmented {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  margin: 2px 0 11px;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 11px;
+}
+.segmented button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 8px 5px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.segmented button.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.subhead {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin: 11px 0 1px;
+}
+.sep { height: 1px; background: var(--divider); margin: 11px 0; }
+
+.slider-block { margin: 7px 0 9px; }
+.slider-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  margin-bottom: 1px;
+}
+.val {
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 25px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.slider-hint { margin-top: -3px; }
+
+.bands { margin-top: 2px; }
+.band-row {
+  display: grid;
+  grid-template-columns: 50px 1fr 62px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.band-row .freq {
+  font-size: 11.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.band-row .val { text-align: right; }
+
+.select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 0 8px;
+  font-size: 12.5px;
+}
+select {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 9px;
+  padding: 7px 9px;
+  max-width: 62%;
+}
+
+.param-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0 2px;
+}
+.param-title { font-size: 13px; font-weight: 600; }
+
+.btn {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.btn-reset {
+  width: 100%;
+  margin-top: 4px;
+  color: var(--text-2);
+  background: transparent;
+}
+.link {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 2px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.hint {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.note {
+  font-size: 11.5px;
+  line-height: 1.4;
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin-top: 7px;
+}
+.note.warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-left: 3px solid var(--warn-border);
+}
+.note.info { background: var(--info-bg); color: var(--info-text); }
+.note.ok { background: var(--ok-bg); color: var(--ok-text); }
+.hint-box {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px dashed var(--divider);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 9px 0;
+}
+.switch-row.is-disabled .switch-title { color: var(--text-2); }
+.switch-text { flex: 1; min-width: 0; }
+.switch-title { font-size: 12.5px; font-weight: 550; }
+.switch-row .hint { margin-top: 2px; }
+
+.module + .module {
+  border-top: 1px solid var(--divider);
+  margin-top: 11px;
+  padding-top: 11px;
+}
+.module-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.module-title { font-size: 13px; font-weight: 650; }
+.module-head .hint { margin-top: 2px; }
+.module-body { margin-top: 5px; }
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+.file-row .btn { flex: 1; min-width: 0; text-align: center; }
+
+.empty-state {
+  border: 1px dashed var(--divider);
+  border-radius: 14px;
+  padding: 28px 18px;
+  text-align: center;
+  margin-top: 6px;
+}
+.empty-title { font-size: 15px; font-weight: 650; margin-bottom: 5px; }
+.empty-text { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.land-empty { margin-top: 48px; padding: 40px 28px; }
+
+/* ---------- Landscape master-detail ---------- */
+.land-left {
+  width: 282px;
+  flex: none;
+  background: var(--surface-nav);
+  border-right: 1px solid var(--divider);
+  padding: 12px 11px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.land-topbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 8px -3px;
+}
+.land-topbar .title { font-size: 15.5px; font-weight: 700; }
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 10px;
+}
+.nav-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-item:hover { background: rgba(0, 0, 0, .035); }
+html[data-theme="dark"] .nav-item:hover { background: rgba(255, 255, 255, .04); }
+.nav-item.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.nav-item.disabled {
+  opacity: .42;
+  pointer-events: none;
+}
+.nav-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--divider);
+  flex: none;
+}
+.nav-dot.on { background: var(--accent); }
+.nav-text { min-width: 0; }
+.nav-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.nav-sum {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.land-left .btn-reset { margin-top: 12px; font-size: 11.5px; padding: 7px 8px; }
+
+.land-right {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 26px;
+}
+.detail-head { margin-bottom: 11px; }
+.detail-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.detail-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.detail-sum {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.detail-panel {
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  padding: 13px 14px;
+}
+.land-right .band-row { grid-template-columns: 56px 1fr 68px; }
+.land-right .slider-block { margin: 8px 0 11px; }
+
+/* ---------- Toast & modal ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 12px);
+  background: #222725;
+  color: #fff;
+  font-size: 12.5px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+  z-index: 100;
+}
+html[data-theme="dark"] .toast { background: #e9eeec; color: #141715; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 11, .48);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 90;
+}
+.modal {
+  width: min(360px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 7px; }
+.modal-text { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Narrow screens: let frames fit horizontally by scaling the wide landscape frame */
+@media (max-width: 920px) {
+  .workspace { padding: 14px 12px 36px; }
+  .frame-portrait { width: 360px; height: 720px; }
+  .frame-landscape {
+    width: 860px;
+    height: 500px;
+    transform: scale(.72);
+    transform-origin: top center;
+    margin-bottom: -140px;
+  }
+}
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <div class="toolbar-inner">
+    <div>
+      <h1>DSP: пересобранная страница</h1>
+      <p>Интерактивный макет. Мастер-переключатель «Обработка звука», неактивные модули и режимы скрыты, секции собраны по задачам. Портрет и ландшафт синхронны по состоянию; ландшафт — список разделов слева и выбранный раздел справа.</p>
+    </div>
+    <div class="toolbar-controls">
+      <div class="seg-control" role="group" aria-label="Что показать">
+        <button type="button" class="active" data-view="both">Оба</button>
+        <button type="button" data-view="portrait">Портрет</button>
+        <button type="button" data-view="landscape">Ландшафт</button>
+      </div>
+      <button type="button" class="btn" id="theme-toggle">Тёмная тема</button>
+    </div>
+  </div>
+</header>
+
+<main class="workspace" data-view="both">
+  <section class="frame-block" data-frame="portrait">
+    <div class="frame-label">Портрет — карточки разделов</div>
+    <div class="frame-portrait" id="frame-portrait"></div>
+  </section>
+
+  <section class="frame-block" data-frame="landscape">
+    <div class="frame-label">Ландшафт — разделы слева, настройки справа</div>
+    <div class="frame-landscape" id="frame-landscape"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal-backdrop" id="reset-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+    <div class="modal-title" id="reset-title">Сбросить все настройки DSP?</div>
+    <div class="modal-text">Будут выключены все модули, полосы эквалайзера обнулены, параметрические полосы и загруженные файлы очищены. Звук вернётся в прямой режим.</div>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-modal-close>Отмена</button>
+      <button type="button" class="btn btn-primary" id="reset-confirm">Сбросить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TITLES = {
+    eq: 'Эквалайзер',
+    spatial: 'Пространство и стерео',
+    volume: 'Громкость',
+    dynamics: 'Динамика и защита',
+    extra: 'Дополнительно'
+  };
+  var ORDER = ['eq', 'spatial', 'volume', 'dynamics', 'extra'];
+  var BANDS = ['31 Гц', '63 Гц', '125 Гц', '250 Гц', '500 Гц',
+    '1 кГц', '2 кГц', '4 кГц', '8 кГц', '16 кГц'];
+  var PRESET_NAMES = {
+    user: 'Пользовательский',
+    flat: 'Плоский',
+    bass: 'Бас',
+    vocal: 'Вокал',
+    rock: 'Рок',
+    electronic: 'Электроника',
+    podcast: 'Подкаст'
+  };
+  var PRESETS = {
+    flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    bass: [6, 5, 3, 1, 0, 0, 0, 0, 0, 0],
+    vocal: [-2, -1, 0, 2, 4, 4, 3, 1, 0, -1],
+    rock: [5, 4, 2, 0, -1, 0, 2, 3, 4, 4],
+    electronic: [6, 5, 2, 0, -1, 1, 2, 3, 5, 5],
+    podcast: [-4, -3, -1, 2, 4, 4, 3, 1, -1, -3]
+  };
+
+  var state = {
+    master: true,
+    theme: 'light',
+    collapsed: { eq: false, spatial: false, volume: false, dynamics: true, extra: true },
+    selected: 'eq',
+    eq: {
+      on: true,
+      mode: 'graphic',
+      preset: 'rock',
+      bands: PRESETS.rock.slice(),
+      paramCount: 4
+    },
+    spatial: {
+      width: 1,
+      balance: 0,
+      mode: 'crossfeed',
+      crossfeedMix: 50,
+      binauralMix: 60,
+      engine: 'parametric',
+      hrirLoaded: false,
+      hrirName: null,
+      headTracking: false
+    },
+    volume: {
+      preamp: 0,
+      autoHeadroom: true,
+      replayGain: true,
+      trackGain: -3.2
+    },
+    dynamics: {
+      compOn: false,
+      threshold: -18,
+      ratio: 3,
+      makeup: 0,
+      limiterOn: true,
+      ceiling: -0.5,
+      release: 150,
+      lookahead: 2
+    },
+    extra: {
+      convolverOn: false,
+      irLoaded: false,
+      irName: null,
+      resamplerOn: false,
+      ditherOn: false
+    }
+  };
+
+  // ------------------------------------------------------------ state helpers
+
+  function getPath(obj, path) {
+    return path.split('.').reduce(function (o, k) { return o[k]; }, obj);
+  }
+
+  function setPath(obj, path, value) {
+    var parts = path.split('.');
+    var o = obj;
+    for (var i = 0; i < parts.length - 1; i++) {
+      o = o[parts[i]];
+    }
+    o[parts[parts.length - 1]] = value;
+  }
+
+  function pluralBands(n) {
+    var m10 = n % 10;
+    var m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return n + ' полоса';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return n + ' полосы';
+    return n + ' полос';
+  }
+
+  // ------------------------------------------------------------ formatting
+
+  function signedDb(v) {
+    var a = Math.abs(v).toFixed(1);
+    return (v < -0.0001 ? '−' : '+') + a + ' дБ';
+  }
+
+  function dbValue(v) {
+    var a = Math.abs(v).toFixed(1);
+    return (v < -0.0001 ? '−' : '') + a + ' дБ';
+  }
+
+  function dbInt(v) {
+    var r = Math.round(v);
+    return (r < 0 ? '−' : '') + Math.abs(r) + ' дБ';
+  }
+
+  function balanceLabel(v) {
+    if (Math.abs(v) < 0.005) return '0';
+    return (v > 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+  }
+
+  function fmtFor(path, v) {
+    if (path.indexOf('eq.bands.') === 0) return signedDb(v);
+    if (path === 'volume.preamp' || path === 'dynamics.makeup') return signedDb(v);
+    if (path === 'dynamics.threshold') return dbInt(v);
+    if (path === 'dynamics.ceiling') return dbValue(v);
+    if (path === 'dynamics.ratio') return v.toFixed(1) + ' : 1';
+    if (path === 'dynamics.release') return Math.round(v) + ' мс';
+    if (path === 'dynamics.lookahead') return v.toFixed(1) + ' мс';
+    if (path === 'spatial.width') return v.toFixed(2) + '×';
+    if (path === 'spatial.balance') return balanceLabel(v);
+    if (path === 'spatial.crossfeedMix' || path === 'spatial.binauralMix') {
+      return Math.round(v) + '%';
+    }
+    return String(v);
+  }
+
+  // ------------------------------------------------------------ summaries
+
+  function sectionActive(key) {
+    if (!state.master) return false;
+    if (key === 'eq') return state.eq.on;
+    if (key === 'spatial') {
+      return state.spatial.mode !== 'off'
+        || Math.abs(state.spatial.width - 1) > 0.001
+        || Math.abs(state.spatial.balance) > 0.001;
+    }
+    if (key === 'volume') {
+      return Math.abs(state.volume.preamp) > 0.001 || state.volume.replayGain;
+    }
+    if (key === 'dynamics') {
+      return state.dynamics.compOn || state.dynamics.limiterOn;
+    }
+    if (key === 'extra') {
+      return state.extra.convolverOn || state.extra.resamplerOn || state.extra.ditherOn;
+    }
+    return false;
+  }
+
+  function sectionSummary(key) {
+    if (key === 'eq') {
+      var e = state.eq;
+      if (!e.on) return 'Выкл';
+      if (e.mode === 'graphic') {
+        return 'Графический · ' + PRESET_NAMES[e.preset];
+      }
+      return 'Параметрический · ' + pluralBands(e.paramCount);
+    }
+    if (key === 'spatial') {
+      var s = state.spatial;
+      var parts = [
+        'Ширина ' + s.width.toFixed(2) + '×',
+        'Баланс ' + balanceLabel(s.balance)
+      ];
+      if (s.mode === 'crossfeed') {
+        parts.push('Кроссфид ' + Math.round(s.crossfeedMix) + '%');
+      } else if (s.mode === 'binaural') {
+        parts.push('Бинауральный ' + Math.round(s.binauralMix) + '%');
+      } else {
+        parts.push('Пространство выкл');
+      }
+      return parts.join(' · ');
+    }
+    if (key === 'volume') {
+      var v = state.volume;
+      return 'Предусиление ' + signedDb(v.preamp)
+        + ' · ReplayGain ' + (v.replayGain ? 'вкл' : 'выкл');
+    }
+    if (key === 'dynamics') {
+      var d = state.dynamics;
+      return 'Компрессор ' + (d.compOn ? 'вкл' : 'выкл')
+        + ' · Лимитер ' + (d.limiterOn ? 'вкл' : 'выкл');
+    }
+    if (key === 'extra') {
+      var x = state.extra;
+      var a = [];
+      if (x.convolverOn) a.push('Конвольвер');
+      if (x.resamplerOn) a.push('Ресемплер');
+      if (x.ditherOn) a.push('Дизеринг');
+      return a.length ? a.join(' · ') : 'Всё выключено';
+    }
+    return '';
+  }
+
+  function activeModules() {
+    if (!state.master) return [];
+    var a = [];
+    if (state.eq.on) {
+      a.push(state.eq.mode === 'graphic' ? 'Эквалайзер' : 'Параметрический EQ');
+    }
+    var s = state.spatial;
+    if (s.mode === 'crossfeed') a.push('Кроссфид');
+    else if (s.mode === 'binaural') a.push('Бинауральный режим');
+    if (Math.abs(s.width - 1) > 0.001 || Math.abs(s.balance) > 0.001) a.push('Стерео');
+    if (Math.abs(state.volume.preamp) > 0.001) a.push('Предусиление');
+    if (state.volume.replayGain) a.push('ReplayGain');
+    if (state.dynamics.compOn) a.push('Компрессор');
+    if (state.dynamics.limiterOn) a.push('Лимитер');
+    if (state.extra.convolverOn) a.push('Конвольвер');
+    if (state.extra.resamplerOn) a.push('Ресемплер');
+    if (state.extra.ditherOn) a.push('Дизеринг');
+    return a;
+  }
+
+  // ------------------------------------------------------------ markup helpers
+
+  function switchHtml(bind, checked, cls, aria, disabled) {
+    return '<label class="switch ' + (cls || '') + '">'
+      + '<input type="checkbox" data-bind="' + bind + '"'
+      + (checked ? ' checked' : '')
+      + (disabled ? ' disabled' : '')
+      + ' aria-label="' + (aria || bind) + '">'
+      + '<span class="slot"></span></label>';
+  }
+
+  function sliderBlock(label, bind, min, max, step, value, hint) {
+    return '<div class="slider-block">'
+      + '<div class="slider-label"><span>' + label + '</span>'
+      + '<span class="val" data-val="' + bind + '">' + fmtFor(bind, value) + '</span></div>'
+      + '<input type="range" min="' + min + '" max="' + max + '" step="' + step
+      + '" value="' + value + '" data-bind="' + bind + '" aria-label="' + label + '">'
+      + (hint ? '<div class="hint slider-hint">' + hint + '</div>' : '')
+      + '</div>';
+  }
+
+  function switchRow(title, bind, checked, hint, disabled) {
+    return '<div class="switch-row' + (disabled ? ' is-disabled' : '') + '">'
+      + '<div class="switch-text"><div class="switch-title">' + title + '</div>'
+      + (hint ? '<div class="hint">' + hint + '</div>' : '')
+      + '</div>'
+      + switchHtml(bind, checked, '', title, disabled)
+      + '</div>';
+  }
+
+  function statusPanel(compact) {
+    var active = activeModules();
+    var sub;
+    if (!state.master) {
+      sub = 'Прямой режим — звук идёт без изменений';
+    } else if (active.length) {
+      sub = 'Активно: ' + active.join(' · ');
+    } else {
+      sub = 'Активно: ничего не включено';
+    }
+    var lufs = state.master && active.length ? '−14.2 LUFS' : '—';
+    return '<div class="status-panel' + (compact ? ' compact' : '') + '">'
+      + '<div class="master-row">'
+      + '<div class="master-text">'
+      + '<div class="master-title">Обработка звука</div>'
+      + '<div class="master-sub' + (state.master ? '' : ' direct') + '">' + sub + '</div>'
+      + '</div>'
+      + switchHtml('master', state.master, 'switch-lg', 'Обработка звука')
+      + '</div>'
+      + '<div class="meter-row"><span>Текущая громкость</span>'
+      + '<span class="meter-val">' + lufs + '</span></div>'
+      + '</div>';
+  }
+
+  // ------------------------------------------------------------ section bodies
+
+  function renderEqBody() {
+    var e = state.eq;
+    if (!e.on) {
+      return '<div class="hint-box">Эквалайзер выключен. Включите его '
+        + 'переключателем выше, чтобы выбрать режим и настроить параметры.</div>';
+    }
+    var html = '<div class="segmented" role="group" aria-label="Режим эквалайзера">'
+      + '<button type="button" class="' + (e.mode === 'graphic' ? 'active' : '')
+      + '" data-set="eq.mode" data-value="graphic">Графический</button>'
+      + '<button type="button" class="' + (e.mode === 'parametric' ? 'active' : '')
+      + '" data-set="eq.mode" data-value="parametric">Параметрический</button>'
+      + '</div>';
+
+    if (e.mode === 'graphic') {
+      html += '<div class="select-row"><span>Пресет</span><select data-select="preset" aria-label="Пресет">';
+      Object.keys(PRESET_NAMES).forEach(function (k) {
+        html += '<option value="' + k + '"' + (e.preset === k ? ' selected' : '') + '>'
+          + PRESET_NAMES[k] + '</option>';
+      });
+      html += '</select></div><div class="bands">';
+      for (var i = 0; i < 10; i++) {
+        html += '<div class="band-row">'
+          + '<span class="freq">' + BANDS[i] + '</span>'
+          + '<input type="range" min="-12" max="12" step="0.1" value="' + e.bands[i]
+          + '" data-bind="eq.bands.' + i + '" aria-label="' + BANDS[i] + '">'
+          + '<span class="val" data-val="eq.bands.' + i + '">'
+          + signedDb(e.bands[i]) + '</span>'
+          + '</div>';
+      }
+      html += '</div>';
+    } else {
+      html += '<div class="param-row">'
+        + '<div><div class="param-title">Параметрический эквалайзер</div>'
+        + '<div class="hint">' + pluralBands(e.paramCount)
+        + ' · импорт AutoEq и редактирование в отдельном редакторе</div></div>'
+        + '<button type="button" class="btn" data-action="openParametric">Изменить…</button>'
+        + '</div>';
+    }
+    return html;
+  }
+
+  function renderSpatialBody() {
+    var s = state.spatial;
+    var html = '<div class="subhead">Стерео</div>'
+      + sliderBlock('Ширина стерео', 'spatial.width', 0, 2, 0.01, s.width)
+      + sliderBlock('Баланс', 'spatial.balance', -1, 1, 0.01, s.balance)
+      + '<div class="sep"></div>'
+      + '<div class="subhead">Пространственная обработка</div>'
+      + '<div class="segmented" role="group" aria-label="Пространственная обработка">'
+      + '<button type="button" class="' + (s.mode === 'off' ? 'active' : '')
+      + '" data-set="spatial.mode" data-value="off">Выкл</button>'
+      + '<button type="button" class="' + (s.mode === 'crossfeed' ? 'active' : '')
+      + '" data-set="spatial.mode" data-value="crossfeed">Кроссфид</button>'
+      + '<button type="button" class="' + (s.mode === 'binaural' ? 'active' : '')
+      + '" data-set="spatial.mode" data-value="binaural">Бинауральный</button>'
+      + '</div>';
+
+    if (s.mode === 'crossfeed') {
+      html += sliderBlock('Смешивание', 'spatial.crossfeedMix', 0, 100, 1, s.crossfeedMix);
+    } else if (s.mode === 'binaural') {
+      html += sliderBlock('Микс', 'spatial.binauralMix', 0, 100, 1, s.binauralMix);
+      html += '<div class="subhead">Движок</div>'
+        + '<div class="segmented" role="group" aria-label="Движок бинаурального режима">'
+        + '<button type="button" class="' + (s.engine === 'parametric' ? 'active' : '')
+        + '" data-set="spatial.engine" data-value="parametric">Параметрическая модель</button>'
+        + '<button type="button" class="' + (s.engine === 'hrir' ? 'active' : '')
+        + '" data-set="spatial.engine" data-value="hrir">Измеренный профиль (HRIR)</button>'
+        + '</div>';
+      if (s.engine === 'hrir') {
+        html += '<div class="file-row">'
+          + '<button type="button" class="btn" data-action="loadHrir">Загрузить HRIR…</button>'
+          + (s.hrirLoaded
+            ? '<button type="button" class="link" data-action="clearHrir">Убрать</button>'
+            : '')
+          + '</div>';
+        if (s.hrirLoaded) {
+          html += '<div class="note ok">Профиль: ' + s.hrirName + '</div>';
+        } else {
+          html += '<div class="note warn">Профиль не загружен — используется '
+            + 'параметрическая модель.</div>';
+        }
+      }
+      html += '<div class="sep"></div>'
+        + switchRow('Отслеживание головы', 'spatial.headTracking',
+          s.headTracking, 'Поворот сцены по датчику ориентации устройства');
+    }
+    return html;
+  }
+
+  function renderVolumeBody() {
+    var v = state.volume;
+    var eqOn = state.eq.on;
+    var html = sliderBlock('Предусиление', 'volume.preamp', -12, 12, 0.1, v.preamp)
+      + switchRow('Автоматический запас', 'volume.autoHeadroom', v.autoHeadroom,
+        eqOn ? 'Компенсирует подъём эквалайзера'
+          : 'Доступно при включённом эквалайзере', !eqOn);
+    if (eqOn && v.preamp > 0.05 && !state.dynamics.limiterOn) {
+      html += '<div class="note warn">Положительное предусиление без лимитера '
+        + 'может клиппировать. Включите лимитер в разделе '
+        + '«Динамика и защита».</div>';
+    }
+    html += '<div class="sep"></div>'
+      + switchRow('ReplayGain', 'volume.replayGain', v.replayGain,
+        'Выравнивание громкости по тегам трека');
+    if (v.replayGain) {
+      html += '<div class="note info">Текущий трек: ' + signedDb(v.trackGain)
+        + ' · пик 0.98</div>';
+    }
+    return html;
+  }
+
+  function renderDynamicsBody() {
+    var d = state.dynamics;
+    var html = '<div class="module">'
+      + '<div class="module-head"><div>'
+      + '<div class="module-title">Компрессор</div>'
+      + '<div class="hint">Сглаживает громкие места</div></div>'
+      + switchHtml('dynamics.compOn', d.compOn, '', 'Компрессор')
+      + '</div>';
+    if (d.compOn) {
+      html += '<div class="module-body">'
+        + sliderBlock('Порог', 'dynamics.threshold', -60, 0, 1, d.threshold)
+        + sliderBlock('Степень сжатия', 'dynamics.ratio', 1, 20, 0.1, d.ratio)
+        + sliderBlock('Компенсация усиления', 'dynamics.makeup', -12, 12, 0.1, d.makeup)
+        + '</div>';
+    }
+    html += '</div><div class="module">'
+      + '<div class="module-head"><div>'
+      + '<div class="module-title">Лимитер</div>'
+      + '<div class="hint">Защищает от клиппинга в конце цепочки</div></div>'
+      + switchHtml('dynamics.limiterOn', d.limiterOn, '', 'Лимитер')
+      + '</div>';
+    if (d.limiterOn) {
+      html += '<div class="module-body">'
+        + sliderBlock('Потолок', 'dynamics.ceiling', -6, 0, 0.1, d.ceiling)
+        + sliderBlock('Восстановление', 'dynamics.release', 20, 500, 1, d.release)
+        + sliderBlock('Упреждение', 'dynamics.lookahead', 0, 5, 0.5, d.lookahead,
+          'Задержка обнаружения пиков')
+        + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderExtraBody() {
+    var x = state.extra;
+    var html = '<div class="module">'
+      + '<div class="module-head"><div>'
+      + '<div class="module-title">Конвольвер</div>'
+      + '<div class="hint">Свёртка с импульсной характеристикой — коррекция '
+      + 'комнаты или наушников</div></div>'
+      + switchHtml('extra.convolverOn', x.convolverOn, '', 'Конвольвер')
+      + '</div>';
+    if (x.convolverOn) {
+      html += '<div class="module-body"><div class="file-row">'
+        + '<button type="button" class="btn" data-action="loadIr">Загрузить '
+        + 'импульсную характеристику…</button>'
+        + (x.irLoaded
+          ? '<button type="button" class="link" data-action="clearIr">Убрать</button>'
+          : '')
+        + '</div>';
+      if (x.irLoaded) {
+        html += '<div class="note ok">ИХ: ' + x.irName + '</div>';
+      } else {
+        html += '<div class="note warn">Импульсная характеристика не загружена — '
+          + 'конвольвер не работает.</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div><div class="module">'
+      + '<div class="module-head"><div>'
+      + '<div class="module-title">Ресемплер 48 кГц</div>'
+      + '<div class="hint">Качественное приведение к 48 кГц</div></div>'
+      + switchHtml('extra.resamplerOn', x.resamplerOn, '', 'Ресемплер')
+      + '</div>';
+    if (x.resamplerOn) {
+      html += '<div class="note info" style="margin-top:7px">Применится после '
+        + 'перезапуска воспроизведения.</div>';
+    } else {
+      html += '<div class="hint" style="margin-top:6px">Применится после '
+        + 'перезапуска воспроизведения.</div>';
+    }
+    html += '</div><div class="module">'
+      + '<div class="module-head"><div>'
+      + '<div class="module-title">Дизеринг</div>'
+      + '<div class="hint">TPDF-шум только для 16-битного вывода</div></div>'
+      + switchHtml('extra.ditherOn', x.ditherOn, '', 'Дизеринг')
+      + '</div></div>';
+    return html;
+  }
+
+  function renderBody(key) {
+    if (key === 'eq') return renderEqBody();
+    if (key === 'spatial') return renderSpatialBody();
+    if (key === 'volume') return renderVolumeBody();
+    if (key === 'dynamics') return renderDynamicsBody();
+    if (key === 'extra') return renderExtraBody();
+    return '';
+  }
+
+  // ------------------------------------------------------------ portrait
+
+  function renderCard(key) {
+    var collapsed = !!state.collapsed[key];
+    var isEq = key === 'eq';
+    var body = '';
+    if (!collapsed && !(isEq && !state.eq.on)) {
+      body = '<div class="card-body">' + renderBody(key) + '</div>';
+    }
+    return '<section class="card">'
+      + '<div class="card-head" data-toggle="' + key + '">'
+      + '<span class="chev">' + (collapsed ? '▸' : '▾') + '</span>'
+      + '<div class="card-head-text">'
+      + '<div class="card-title">' + TITLES[key] + '</div>'
+      + '<div class="card-summary">' + sectionSummary(key) + '</div>'
+      + '</div>'
+      + (isEq ? switchHtml('eq.on', state.eq.on, '', 'Эквалайзер') : '')
+      + '</div>'
+      + body
+      + '</section>';
+  }
+
+  function renderPortrait() {
+    var content = state.master
+      ? ORDER.map(renderCard).join('')
+        + '<button type="button" class="btn btn-reset" data-action="resetAll">'
+        + 'Сбросить все настройки DSP…</button>'
+      : '<div class="empty-state">'
+        + '<div class="empty-title">Прямой режим</div>'
+        + '<div class="empty-text">Все DSP выключены. Включите «Обработка звука» '
+        + 'наверху, чтобы настроить и включить модули.</div>'
+        + '</div>';
+    return '<div class="topbar">'
+      + '<button type="button" class="back" aria-label="Назад">←</button>'
+      + '<div class="topbar-title">Обработка звука</div>'
+      + '</div>'
+      + '<div class="scroll-area" id="portrait-scroll">'
+      + '<div class="content-pad">'
+      + statusPanel(false)
+      + content
+      + '</div></div>';
+  }
+
+  // ------------------------------------------------------------ landscape
+
+  function renderDetail(key) {
+    var titleRow = '<h2 class="detail-title">' + TITLES[key] + '</h2>';
+    if (key === 'eq') {
+      titleRow += switchHtml('eq.on', state.eq.on, '', 'Эквалайзер');
+    }
+    return '<div class="detail-head">'
+      + '<div class="detail-title-row">' + titleRow + '</div>'
+      + '<div class="detail-sum">' + sectionSummary(key) + '</div>'
+      + '</div>'
+      + '<div class="detail-panel">' + renderBody(key) + '</div>';
+  }
+
+  function renderLandscape() {
+    var nav = ORDER.map(function (k) {
+      return '<button type="button" class="nav-item'
+        + (state.selected === k ? ' active' : '')
+        + (state.master ? '' : ' disabled')
+        + '" data-nav="' + k + '">'
+        + '<span class="nav-dot' + (sectionActive(k) ? ' on' : '') + '"></span>'
+        + '<span class="nav-text">'
+        + '<span class="nav-title">' + TITLES[k] + '</span>'
+        + '<span class="nav-sum">' + sectionSummary(k) + '</span>'
+        + '</span></button>';
+    }).join('');
+
+    var right = state.master
+      ? renderDetail(state.selected)
+      : '<div class="empty-state land-empty">'
+        + '<div class="empty-title">Прямой режим</div>'
+        + '<div class="empty-text">Звук проходит без изменений. Включите '
+        + '«Обработка звука», чтобы настроить модули.</div></div>';
+
+    return '<aside class="land-left" id="land-left">'
+      + '<div class="land-topbar">'
+      + '<button type="button" class="back" aria-label="Назад">←</button>'
+      + '<div class="title">Обработка звука</div>'
+      + '</div>'
+      + statusPanel(true)
+      + '<nav class="nav-list" aria-label="Разделы">' + nav + '</nav>'
+      + (state.master
+        ? '<button type="button" class="btn btn-reset" data-action="resetAll">'
+          + 'Сбросить все настройки…</button>'
+        : '')
+      + '</aside>'
+      + '<main class="land-right" id="land-right">' + right + '</main>';
+  }
+
+  // ------------------------------------------------------------ render
+
+  function renderAll() {
+    var scrolls = {};
+    ['portrait-scroll', 'land-left', 'land-right'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) scrolls[id] = el.scrollTop;
+    });
+
+    document.getElementById('frame-portrait').innerHTML = renderPortrait();
+    document.getElementById('frame-landscape').innerHTML = renderLandscape();
+
+    Object.keys(scrolls).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.scrollTop = scrolls[id];
+    });
+  }
+
+  function updateLiveLabels() {
+    document.querySelectorAll('[data-val]').forEach(function (el) {
+      var path = el.getAttribute('data-val');
+      el.textContent = fmtFor(path, getPath(state, path));
+    });
+    document.querySelectorAll('select[data-select="preset"]').forEach(function (sel) {
+      sel.value = state.eq.preset;
+    });
+  }
+
+  // ------------------------------------------------------------ actions
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+
+  var modal = document.getElementById('reset-modal');
+  function openModal() { modal.hidden = false; }
+  function closeModal() { modal.hidden = true; }
+
+  function doReset() {
+    state.master = false;
+    state.eq = {
+      on: false,
+      mode: 'graphic',
+      preset: 'flat',
+      bands: PRESETS.flat.slice(),
+      paramCount: 0
+    };
+    state.spatial = {
+      width: 1,
+      balance: 0,
+      mode: 'off',
+      crossfeedMix: 50,
+      binauralMix: 60,
+      engine: 'parametric',
+      hrirLoaded: false,
+      hrirName: null,
+      headTracking: false
+    };
+    state.volume = {
+      preamp: 0,
+      autoHeadroom: true,
+      replayGain: false,
+      trackGain: -3.2
+    };
+    state.dynamics = {
+      compOn: false,
+      threshold: -18,
+      ratio: 3,
+      makeup: 0,
+      limiterOn: false,
+      ceiling: -0.5,
+      release: 150,
+      lookahead: 2
+    };
+    state.extra = {
+      convolverOn: false,
+      irLoaded: false,
+      irName: null,
+      resamplerOn: false,
+      ditherOn: false
+    };
+    state.collapsed = { eq: false, spatial: false, volume: false, dynamics: true, extra: true };
+    renderAll();
+    toast('Настройки DSP сброшены, включён прямой режим');
+  }
+
+  function handleAction(action) {
+    if (action === 'loadHrir') {
+      state.spatial.hrirLoaded = true;
+      state.spatial.hrirName = 'hd650_hrir.wav';
+      renderAll();
+      toast('Профиль HRIR загружен');
+      return;
+    }
+    if (action === 'clearHrir') {
+      state.spatial.hrirLoaded = false;
+      state.spatial.hrirName = null;
+      renderAll();
+      return;
+    }
+    if (action === 'loadIr') {
+      state.extra.irLoaded = true;
+      state.extra.irName = 'room_small.wav';
+      renderAll();
+      toast('Импульсная характеристика загружена');
+      return;
+    }
+    if (action === 'clearIr') {
+      state.extra.irLoaded = false;
+      state.extra.irName = null;
+      renderAll();
+      return;
+    }
+    if (action === 'openParametric') {
+      toast('Откроется редактор параметрического EQ');
+      return;
+    }
+    if (action === 'resetAll') {
+      openModal();
+    }
+  }
+
+  // ------------------------------------------------------------ events
+
+  document.addEventListener('click', function (e) {
+    var modalClose = e.target.closest('[data-modal-close]');
+    if (modalClose) {
+      closeModal();
+      return;
+    }
+    if (e.target === modal) {
+      closeModal();
+      return;
+    }
+
+    var nav = e.target.closest('[data-nav]');
+    if (nav) {
+      state.selected = nav.getAttribute('data-nav');
+      renderAll();
+      return;
+    }
+
+    var toggle = e.target.closest('[data-toggle]');
+    if (toggle && document.body.contains(toggle) && !e.target.closest('.switch')) {
+      var key = toggle.getAttribute('data-toggle');
+      state.collapsed[key] = !state.collapsed[key];
+      renderAll();
+      return;
+    }
+
+    var seg = e.target.closest('[data-set]');
+    if (seg) {
+      setPath(state, seg.getAttribute('data-set'), seg.getAttribute('data-value'));
+      renderAll();
+      return;
+    }
+
+    var act = e.target.closest('[data-action]');
+    if (act) {
+      handleAction(act.getAttribute('data-action'));
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.matches('input[type="range"][data-bind]')) {
+      var path = t.getAttribute('data-bind');
+      setPath(state, path, parseFloat(t.value));
+      if (path.indexOf('eq.bands.') === 0) {
+        state.eq.preset = 'user';
+      }
+      updateLiveLabels();
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.matches('input[type="checkbox"][data-bind]')) {
+      setPath(state, t.getAttribute('data-bind'), t.checked);
+      renderAll();
+      return;
+    }
+    if (t.matches('select[data-select="preset"]')) {
+      var v = t.value;
+      state.eq.preset = v;
+      if (v !== 'user' && PRESETS[v]) {
+        state.eq.bands = PRESETS[v].slice();
+      }
+      renderAll();
+      return;
+    }
+    if (t.matches('input[type="range"][data-bind]')) {
+      var path = t.getAttribute('data-bind');
+      if (path.indexOf('eq.bands.') === 0) {
+        state.eq.preset = 'user';
+      }
+      renderAll();
+    }
+  });
+
+  document.getElementById('reset-confirm').addEventListener('click', function () {
+    closeModal();
+    doReset();
+  });
+
+  // Toolbar: view mode
+  document.querySelectorAll('[data-view]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var view = btn.getAttribute('data-view');
+      document.querySelector('.workspace').setAttribute('data-view', view);
+      document.querySelectorAll('[data-view]').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  // Toolbar: theme
+  document.getElementById('theme-toggle').addEventListener('click', function () {
+    state.theme = state.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    this.textContent = state.theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

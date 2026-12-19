@@ -12,4 +12,10 @@
     <color name="divider">#33FFFFFF</color>
     <color name="accent">#2EC4B6</color>
     <color name="lyrics_active">#2EC4B6</color>
+    <color name="dsp_note_warn_bg">#33270F</color>
+    <color name="dsp_note_warn_text">#F1D19A</color>
+    <color name="dsp_note_info_bg">#172536</color>
+    <color name="dsp_note_info_text">#A7C7EA</color>
+    <color name="dsp_note_ok_bg">#102B29</color>
+    <color name="dsp_note_ok_text">#8EE0D7</color>
 </resources>
