@@ -288,12 +288,9 @@ public final class DownloadsAdapter extends BaseAdapter {
         String author = entry.author();
         holder.subtitle.setText(author != null ? author
                 : (entry.videoId() != null ? entry.videoId() : ""));
-        String thumbUrl = entry.thumbnailUrl();
-        if (thumbUrl != null && !thumbUrl.isEmpty()) {
-            ImageLoader.load(thumbUrl, holder.thumb);
-        } else {
-            ImageLoader.load(null, holder.thumb);
-        }
+        String thumbUrl = TrackAdapter.thumbUrlFor(entry.videoId(), entry.thumbnailUrl(),
+                "mqdefault");
+        ImageLoader.load(thumbUrl, holder.thumb);
         holder.badge.setVisibility(entry.isCompleted() ? View.VISIBLE : View.GONE);
         if (entry.isCompleted()) {
             holder.badge.setColorFilter(accent);

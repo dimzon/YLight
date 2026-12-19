@@ -310,11 +310,16 @@ public final class TrackAdapter extends BaseAdapter {
 
     /** Rows use mqdefault, the player artwork hqdefault: same fallback frame, half the bytes. */
     public static String thumbUrlFor(Track track, String quality) {
-        if (track.thumbnailUrl != null && !track.thumbnailUrl.isEmpty()) {
-            return track.thumbnailUrl;
+        return thumbUrlFor(track.videoId, track.thumbnailUrl, quality);
+    }
+
+    /** Own thumbnail URL, or the standard YouTube frame for a bare video id. */
+    public static String thumbUrlFor(String videoId, String ownThumbUrl, String quality) {
+        if (ownThumbUrl != null && !ownThumbUrl.isEmpty()) {
+            return ownThumbUrl;
         }
-        if (track.videoId != null && VIDEO_ID_PATTERN.matcher(track.videoId).matches()) {
-            return "https://i.ytimg.com/vi/" + track.videoId + "/" + quality + ".jpg";
+        if (videoId != null && VIDEO_ID_PATTERN.matcher(videoId).matches()) {
+            return "https://i.ytimg.com/vi/" + videoId + "/" + quality + ".jpg";
         }
         return null;
     }

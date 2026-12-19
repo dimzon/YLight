@@ -995,7 +995,11 @@ public final class PlaybackService extends MediaSessionService {
             if (format.codecs != null && !format.codecs.isEmpty()) {
                 extras.putString("ylight_codec", format.codecs);
             }
-            if (extras.getString("ylight_mime", "").isEmpty() && format.sampleMimeType != null) {
+            String mime = extras.getString("ylight_mime", "");
+            if (format.sampleMimeType != null && !format.sampleMimeType.isEmpty()
+                    && (mime.isEmpty() || isContainerMime(mime))) {
+                // Downloaded MKA files are indexed as audio/x-matroska
+                // (container only); the playing format knows the codec.
                 extras.putString("ylight_mime", format.sampleMimeType);
             }
             break;
@@ -1021,6 +1025,16 @@ public final class PlaybackService extends MediaSessionService {
                 }
             }
         }
+    }
+
+    private static boolean isContainerMime(String mime) {
+        if (mime == null) {
+            return false;
+        }
+        String lower = mime.toLowerCase(java.util.Locale.ROOT);
+        return lower.equals("audio/webm") || lower.equals("audio/mp4")
+                || lower.equals("audio/x-m4a") || lower.equals("audio/ogg")
+                || lower.contains("matroska");
     }
 
     public static List<Track> queueSnapshot() {

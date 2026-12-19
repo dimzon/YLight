@@ -767,11 +767,23 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 return mime.substring(from + 8, to);
             }
         }
-        if (mime.contains("audio/mp4")) {
+        String lower = mime.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("audio/mp4") || lower.contains("audio/aac")
+                || lower.contains("audio/x-m4a")) {
             return "AAC";
         }
-        if (mime.contains("audio/webm")) {
+        if (lower.contains("audio/webm") || lower.contains("audio/opus")
+                || lower.contains("matroska")) {
             return "Opus";
+        }
+        if (lower.contains("audio/flac")) {
+            return "FLAC";
+        }
+        if (lower.contains("audio/vorbis")) {
+            return "Vorbis";
+        }
+        if (lower.contains("audio/mpeg")) {
+            return "MP3";
         }
         return "\u2014";
     }
