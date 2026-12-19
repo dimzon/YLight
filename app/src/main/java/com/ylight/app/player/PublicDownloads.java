@@ -90,6 +90,15 @@ public final class PublicDownloads {
         return "audio/mp4";
     }
 
+    /**
+     * Direct listing of the public Music/Gramophone folder needs all-files
+     * access on Android 11+. Without it, downloads stay in the internal
+     * fallback folder so they still show up and play offline.
+     */
+    public static boolean canUsePublicFolder() {
+        return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+    }
+
     /** Absolute public path for a published display name. */
     public static String publicPath(String displayName) {
         return new File(Environment.getExternalStorageDirectory(),
@@ -99,7 +108,8 @@ public final class PublicDownloads {
     /** Copies {@code source} into Music/Gramophone. Returns the media Uri. */
     public static Uri publish(Context context, File source,
                               String displayName, String mime) {
-        if (Build.VERSION.SDK_INT < 29 || context == null || source == null) {
+        if (Build.VERSION.SDK_INT < 29 || !canUsePublicFolder()
+                || context == null || source == null) {
             return null;
         }
         ContentResolver resolver = context.getContentResolver();

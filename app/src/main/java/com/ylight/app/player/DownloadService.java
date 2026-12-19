@@ -583,29 +583,32 @@ public final class DownloadService extends Service {
             }
         }
 
-        // Single-copy model: the public Music/Gramophone file IS the
-        // download. The internal file above is only download/remux staging.
-        try {
-            PublicDownloads.deleteByName(this, PublicDownloads.displayName(
-                    job.author, job.title, job.videoId,
-                    otherExtension(extension)));
-        } catch (Exception ignored) {
-        }
+        // Single-copy model when the public folder is accessible: the
+        // Music/Gramophone file IS the download and internal copy is staging.
+        // Without all-files access the internal copy stays as the download.
         String finalPath = target.getPath();
-        boolean published = false;
-        try {
-            published = PublicDownloads.publish(this, target,
-                    PublicDownloads.displayName(job.author, job.title,
-                            job.videoId, extension),
-                    PublicDownloads.mimeForExtension(extension)) != null;
-        } catch (Exception e) {
-            Log.w(TAG, "public publish failed for " + job.videoId + ": " + e);
-        }
-        if (published) {
-            finalPath = PublicDownloads.publicPath(PublicDownloads.displayName(
-                    job.author, job.title, job.videoId, extension));
-            if (!target.delete()) {
-                Log.w(TAG, "internal copy kept after publish: " + target);
+        if (PublicDownloads.canUsePublicFolder()) {
+            try {
+                PublicDownloads.deleteByName(this, PublicDownloads.displayName(
+                        job.author, job.title, job.videoId,
+                        otherExtension(extension)));
+            } catch (Exception ignored) {
+            }
+            boolean published = false;
+            try {
+                published = PublicDownloads.publish(this, target,
+                        PublicDownloads.displayName(job.author, job.title,
+                                job.videoId, extension),
+                        PublicDownloads.mimeForExtension(extension)) != null;
+            } catch (Exception e) {
+                Log.w(TAG, "public publish failed for " + job.videoId + ": " + e);
+            }
+            if (published) {
+                finalPath = PublicDownloads.publicPath(PublicDownloads.displayName(
+                        job.author, job.title, job.videoId, extension));
+                if (!target.delete()) {
+                    Log.w(TAG, "internal copy kept after publish: " + target);
+                }
             }
         }
         // The pinned file supersedes any automatic-cache copy of this track.
