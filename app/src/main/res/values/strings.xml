@@ -563,4 +563,23 @@
     <string name="settings_version_title">Version</string>
     <string name="settings_summary_about">Version %1$s</string>
     <string name="settings_summary_account">%1$s · %2$s</string>
+    <!-- Home page (rebuilt) -->
+    <string name="home_quick_access">Quick access</string>
+    <string name="home_continue">Continue</string>
+    <string name="home_daily_mix_subtitle">From your listening history</string>
+    <string name="home_daily_mix_build">Build mix</string>
+    <string name="home_daily_mix_building_button">Building…</string>
+    <string name="home_daily_mix_ready_sub">Ready: %1$s</string>
+    <string name="home_play">Play</string>
+    <string name="home_mix_loading">Loading…</string>
+    <string name="home_retry">Retry</string>
+    <string name="home_fallback_notice">Showing YouTube recommendations</string>
+    <plurals name="home_track_count">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <plurals name="home_playlist_count">
+        <item quantity="one">%d playlist</item>
+        <item quantity="other">%d playlists</item>
+    </plurals>
 </resources>

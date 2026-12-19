@@ -38,9 +38,12 @@ public final class LibraryTab implements LibraryPresenter.View {
     private final LinearLayout sections;
     private final PullToRefreshLayout refresh;
     private final LibraryPresenter presenter;
+    private LibraryModel lastModel;
+    private final boolean wide;
 
     public LibraryTab(Activity activity) {
         this.activity = activity;
+        wide = activity.getResources().getConfiguration().screenWidthDp >= 600;
         view = LayoutInflater.from(activity).inflate(R.layout.library_tab, null);
         status = view.findViewById(R.id.library_status);
         sections = view.findViewById(R.id.library_sections);
@@ -80,7 +83,28 @@ public final class LibraryTab implements LibraryPresenter.View {
 
     @Override
     public void showModel(LibraryModel model) {
+        lastModel = model;
         renderShelves(model);
+    }
+
+    /**
+     * Opens a library section as a full list screen, or returns false when it
+     * has no rows (e.g. liked/playlists empty).
+     */
+    public boolean openSectionByTitle(String title) {
+        presenter.refresh();
+        if (lastModel == null || title == null) {
+            return false;
+        }
+        List<LibraryModel.Section> shelves = lastModel.sections();
+        for (int i = 0; i < shelves.size(); i++) {
+            LibraryModel.Section section = shelves.get(i);
+            if (title.equals(section.title)) {
+                openSection(i, sectionTitle(section));
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -184,9 +208,10 @@ public final class LibraryTab implements LibraryPresenter.View {
             final String title = sectionTitle(section);
             TextView header = new TextView(activity);
             header.setText(title);
-            header.setTextSize(18);
+            header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
             header.setTypeface(Fonts.bold(activity));
-            header.setPadding(dp(8), dp(12), dp(8), dp(8));
+            header.setTextColor(activity.getColor(R.color.text_primary));
+            header.setPadding(dp(2), dp(13), dp(2), dp(7));
             sections.addView(header);
 
             HorizontalScrollView scroll = new HorizontalScrollView(activity);
@@ -243,119 +268,35 @@ public final class LibraryTab implements LibraryPresenter.View {
     }
 
     private View buildAllCard(String title, int count, View.OnClickListener onClick) {
-        LinearLayout layout = cardShell();
-        layout.setGravity(Gravity.CENTER_HORIZONTAL);
-
-        // Same structure as buildCard (80dp block + 2-line title + 1-line
-        // subtitle) so every card in the shelf has identical height.
-        TextView all = new TextView(activity);
-        all.setText(R.string.library_all);
-        all.setAllCaps(true);
-        all.setTextSize(20);
-        all.setTypeface(Fonts.bold(activity));
-        all.setTextColor(activity.getColor(R.color.card_title));
-        all.setGravity(Gravity.CENTER);
-        all.setBackgroundColor(activity.getColor(R.color.tab_bg));
-        layout.addView(all, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(80)));
-
-        TextView name = new TextView(activity);
-        name.setText(title);
-        name.setTextSize(15);
-        name.setTypeface(Fonts.bold(activity));
-        name.setTextColor(activity.getColor(R.color.card_title));
-        name.setMaxLines(2);
-        name.setMinLines(2);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        name.setPadding(0, dp(6), 0, 0);
-        layout.addView(name);
-
-        TextView subtitle = cardSubtitle(String.valueOf(count));
-        layout.addView(subtitle);
-        layout.setOnClickListener(onClick);
-        return layout;
+        MediaCardView card = new MediaCardView(activity,
+                MediaCardView.shelfWidth(wide), false, false);
+        card.setContent(title, String.valueOf(count), null,
+                activity.getString(R.string.library_all));
+        card.setOnClickListener(onClick);
+        return card;
     }
 
     private View buildCard(final LibraryModel.Row modelRow, final int position) {
-        LinearLayout layout = cardShell();
-        layout.setGravity(Gravity.CENTER_HORIZONTAL);
-
-        if (modelRow.thumbnailUrl != null && !modelRow.thumbnailUrl.isEmpty()) {
-            ImageView cover = new ImageView(activity);
-            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            layout.addView(cover, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(80)));
-            ImageLoader.load(modelRow.thumbnailUrl, cover);
-        } else {
-            TextView placeholder = new TextView(activity);
-            placeholder.setText(placeholderGlyph(modelRow));
-            placeholder.setTextSize(26);
-            placeholder.setGravity(Gravity.CENTER);
-            placeholder.setTextColor(activity.getColor(R.color.card_subtitle));
-            placeholder.setBackgroundColor(activity.getColor(R.color.tab_bg));
-            layout.addView(placeholder, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(80)));
-        }
-
-        TextView title = new TextView(activity);
-        title.setText(modelRow.title != null ? modelRow.title : modelRow.id);
-        title.setTextSize(15);
-        title.setTypeface(Fonts.bold(activity));
-        title.setTextColor(activity.getColor(R.color.card_title));
-        // Exactly two lines in every card: single-line titles would leave
-        // that card shorter than its neighbors in the same shelf.
-        title.setMaxLines(2);
-        title.setMinLines(2);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setPadding(0, dp(6), 0, 0);
-        layout.addView(title);
-
-        // Always present (invisible when empty) so heights stay equal.
-        String subtitleText = modelRow.subtitle != null ? modelRow.subtitle : "";
-        layout.addView(cardSubtitle(subtitleText.isEmpty() ? " " : subtitleText));
-        if (subtitleText.isEmpty()) {
-            ((TextView) layout.getChildAt(layout.getChildCount() - 1))
-                    .setVisibility(View.INVISIBLE);
-        }
-
-        layout.setOnClickListener(new View.OnClickListener() {
+        MediaCardView card = new MediaCardView(activity,
+                MediaCardView.shelfWidth(wide), false, false);
+        String title = modelRow.title != null ? modelRow.title : modelRow.id;
+        String subtitle = modelRow.subtitle != null ? modelRow.subtitle : "";
+        card.setContent(title, subtitle, modelRow.thumbnailUrl,
+                placeholderGlyph(modelRow));
+        card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 presenter.onClick(position);
             }
         });
-        layout.setOnLongClickListener(new View.OnLongClickListener() {
+        card.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
                 presenter.onLongClick(trackForRow(modelRow), position);
                 return true;
             }
         });
-        return layout;
-    }
-
-    /** Uniform one-line subtitle row for both card builders. */
-    private TextView cardSubtitle(String text) {
-        TextView subtitle = new TextView(activity);
-        subtitle.setText(text);
-        subtitle.setTextSize(12);
-        subtitle.setTextColor(activity.getColor(R.color.card_subtitle));
-        subtitle.setMaxLines(1);
-        subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        return subtitle;
-    }
-
-    private LinearLayout cardShell() {
-        LinearLayout layout = new LinearLayout(activity);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(10);
-        layout.setPadding(pad, pad, pad, pad);
-        layout.setBackgroundColor(activity.getColor(R.color.card_bg));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                dp(140), LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.setMargins(dp(6), 0, dp(6), 0);
-        layout.setLayoutParams(params);
-        return layout;
+        return card;
     }
 
     private String placeholderGlyph(LibraryModel.Row row) {

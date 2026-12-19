@@ -530,4 +530,27 @@
     <string name="settings_version_title">Версия</string>
     <string name="settings_summary_about">Версия %1$s</string>
     <string name="settings_summary_account">%1$s · %2$s</string>
+    <!-- Home page (rebuilt) -->
+    <string name="home_quick_access">Быстрый доступ</string>
+    <string name="home_continue">Продолжить</string>
+    <string name="home_daily_mix_subtitle">Из вашей истории прослушиваний</string>
+    <string name="home_daily_mix_build">Собрать микс</string>
+    <string name="home_daily_mix_building_button">Собираю…</string>
+    <string name="home_daily_mix_ready_sub">Готов: %1$s</string>
+    <string name="home_play">Играть</string>
+    <string name="home_mix_loading">Загружаю…</string>
+    <string name="home_retry">Повторить</string>
+    <string name="home_fallback_notice">Показаны рекомендации YouTube</string>
+    <plurals name="home_track_count">
+        <item quantity="one">%d трек</item>
+        <item quantity="few">%d трека</item>
+        <item quantity="many">%d треков</item>
+        <item quantity="other">%d треков</item>
+    </plurals>
+    <plurals name="home_playlist_count">
+        <item quantity="one">%d плейлист</item>
+        <item quantity="few">%d плейлиста</item>
+        <item quantity="many">%d плейлистов</item>
+        <item quantity="other">%d плейлистов</item>
+    </plurals>
 </resources>

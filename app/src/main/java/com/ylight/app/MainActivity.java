@@ -32,7 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Single-activity shell with a framework-only bottom tab bar and mini-player. */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.Navigator {
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(com.ylight.app.Themes.wrap(base));
@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
             tabIconViews[i] = icon;
             View tabContent;
             if (i == 0) {
-                homeTab = new com.ylight.app.ui.HomeTab(this);
+                homeTab = new com.ylight.app.ui.HomeTab(this, this);
                 tabContent = homeTab.getView();
             } else if (i == 1) {
                 searchTab = new SearchTab(this);
@@ -244,8 +244,21 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void openLibrarySection(int titleRes) {
+        if (libraryTab == null) {
+            return;
+        }
+        if (!libraryTab.openSectionByTitle(getString(titleRes))) {
+            selectTab(TabBar.TAB_LIBRARY);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        if (homeTab != null && currentTab() == 0) {
+            homeTab.onSelected();
+        }
         if (settingsTab != null && currentTab() == 3) {
             settingsTab.onSelected();
         }
