@@ -76,7 +76,9 @@ public final class DownloadsModel {
                 case CACHE_JOB:
                     return "cache:" + cacheJob.id;
                 case DOWNLOADED:
-                    return "done:" + downloaded.videoId;
+                    // Two files can carry the same video id (re-download in
+                    // another format, external copies): the path is unique.
+                    return "done:" + downloaded.filePath;
                 default:
                     return null;
             }

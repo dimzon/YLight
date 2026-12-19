@@ -177,6 +177,44 @@ public final class TrackBatch {
         });
     }
 
+    /** Deletes downloaded files by their exact path (duplicates share ids). */
+    public static void removeDownloadFiles(final Activity activity,
+                                           final List<String> paths,
+                                           final Runnable onDone) {
+        if (paths == null || paths.isEmpty()) {
+            if (onDone != null) {
+                onDone.run();
+            }
+            return;
+        }
+        IO.execute(new Runnable() {
+            @Override
+            public void run() {
+                com.ylight.app.player.DownloadedLibrary downloads = AppWiring.downloaded();
+                int deleted = 0;
+                if (downloads != null) {
+                    for (String path : paths) {
+                        if (downloads.deleteByPath(path)) {
+                            deleted++;
+                        }
+                    }
+                }
+                final int count = deleted;
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        Toast.makeText(activity,
+                                activity.getString(R.string.selection_deleted, count),
+                                Toast.LENGTH_SHORT).show();
+                        if (onDone != null) {
+                            onDone.run();
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     public static void removeFromPlaylist(final Activity activity,
                                           final String playlistId,
                                           final List<Track> tracks,

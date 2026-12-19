@@ -125,6 +125,18 @@ public final class LocalDownloads {
         return videoId != null ? byVideoId.get(videoId) : null;
     }
 
+    public synchronized DownloadedFile findByPath(String path) {
+        if (path == null) {
+            return null;
+        }
+        for (DownloadedFile file : snapshot) {
+            if (path.equals(file.filePath)) {
+                return file;
+            }
+        }
+        return null;
+    }
+
     public synchronized Set<String> videoIds(Collection<String> videoIds) {
         Set<String> out = new HashSet<String>();
         if (videoIds != null) {

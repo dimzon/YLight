@@ -433,8 +433,13 @@ public final class DownloadsActivity extends Activity {
             adapter.clearSelection();
             refreshSoon();
         } else if (actionId == SEL_DELETE) {
-            List<Track> tracks = completedTracks(selected);
-            TrackBatch.removeDownloads(this, tracks, new Runnable() {
+            List<String> paths = new ArrayList<String>();
+            for (DownloadsModel.Entry entry : selected) {
+                if (entry.isCompleted() && entry.downloaded != null) {
+                    paths.add(entry.downloaded.filePath);
+                }
+            }
+            TrackBatch.removeDownloadFiles(this, paths, new Runnable() {
                 @Override
                 public void run() {
                     adapter.clearSelection();

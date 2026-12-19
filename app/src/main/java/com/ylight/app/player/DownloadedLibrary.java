@@ -56,6 +56,10 @@ public final class DownloadedLibrary {
         return scanner.findByVideoId(videoId);
     }
 
+    public DownloadedFile findByPath(String path) {
+        return scanner.findByPath(path);
+    }
+
     public Set<String> videoIds(Collection<String> videoIds) {
         return scanner.videoIds(videoIds);
     }
@@ -78,6 +82,15 @@ public final class DownloadedLibrary {
 
     public boolean delete(String videoId) {
         DownloadedFile file = scanner.findByVideoId(videoId);
+        if (file == null) {
+            refresh();
+            return false;
+        }
+        return deleteFile(file);
+    }
+
+    public boolean deleteByPath(String path) {
+        DownloadedFile file = scanner.findByPath(path);
         if (file == null) {
             refresh();
             return false;

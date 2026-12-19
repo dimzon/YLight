@@ -98,7 +98,8 @@ public class DownloadsModelTest {
         assertEquals(1, doneOnly.entries.size());
         assertTrue(doneOnly.entries.get(0).isCompleted());
         assertEquals("ddddddddddd", doneOnly.entries.get(0).videoId());
-        assertEquals("done:ddddddddddd", doneOnly.entries.get(0).selectionKey());
+        assertEquals("done:/downloads/ddddddddddd.mka",
+                doneOnly.entries.get(0).selectionKey());
         assertEquals("2:03", doneOnly.entries.get(0).durationText());
         assertEquals(2048L, doneOnly.entries.get(0).sizeBytes);
     }
