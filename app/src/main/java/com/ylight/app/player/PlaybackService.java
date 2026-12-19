@@ -66,6 +66,8 @@ public final class PlaybackService extends MediaSessionService {
     private static final int NOTIFICATION_ID = 1001;
 
     private static volatile PlaybackService instance;
+    /** Mirrors onIsPlayingChanged for renderer threads without touching ExoPlayer. */
+    private static volatile boolean playingCache;
 
     /** Direct stream URL -> track, so the recording data source can name cache entries. */
     private static final java.util.Map<String, Track> STREAM_TRACKS =
@@ -245,6 +247,7 @@ public final class PlaybackService extends MediaSessionService {
     @Override
     public void onCreate() {
         super.onCreate();
+        playingCache = false;
         instance = this;
         com.ylight.app.AppWiring.init(this);
         dspProcessor = new DspAudioProcessor(this);
@@ -348,6 +351,7 @@ public final class PlaybackService extends MediaSessionService {
         player.addListener(new Player.Listener() {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
+                playingCache = isPlaying;
                 notifyChanged();
                 savePlaybackState(true);
                 if (!isPlaying) {
@@ -460,6 +464,7 @@ public final class PlaybackService extends MediaSessionService {
         // instead of touching the released player.
         queueGeneration.incrementAndGet();
         instance = null;
+        playingCache = false;
         stopForeground(true);
         main.removeCallbacks(clockTicker);
         abandonAudioFocus();
@@ -658,6 +663,11 @@ public final class PlaybackService extends MediaSessionService {
     public static boolean isPlaying() {
         PlaybackService svc = instance;
         return svc != null && svc.player != null && svc.player.isPlaying();
+    }
+
+    /** Thread-safe cached playing state for GL/background threads. */
+    public static boolean isPlayingCached() {
+        return instance != null && playingCache;
     }
 
     /** Audio session of the underlying track; 0 = global mix / unset. */

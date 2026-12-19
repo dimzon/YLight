@@ -2104,8 +2104,12 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 || drawnBloom != settings.bloom || drawnPaletteSeed != seed) {
             return false;
         }
-        // No PlaybackService.isPlaying() here: ExoPlayer may only be
-        // touched on the application thread, and this runs on viz-gl.
+        // ExoPlayer may only be touched on the application thread, so
+        // renderer threads read the listener-cached playing flag. While
+        // paused the current frame stays on screen and no swaps happen.
+        if (!PlaybackService.isPlayingCached()) {
+            return true;
+        }
         // Tap freshness is enough: while playing it updates every hop.
         long upd = PlaybackService.spectrumUpdatedMs();
         boolean stale = upd == 0
@@ -2140,21 +2144,6 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 }
             }
         }
-        if (transparent) {
-            GLES20.glClearColor(0f, 0f, 0f, 0f);
-        } else if (vizMode.isClassic()) {
-            GLES20.glClearColor(0f, 0f, 0f, 1f);
-        } else {
-            GLES20.glClearColor(bgRgb[0], bgRgb[1], bgRgb[2], 1f);
-        }
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
-        if (textureMode) {
-            if (progTex == 0) {
-                return;
-            }
-        } else if (progColor == 0) {
-            return;
-        }
         source.fillLevels(target);
         long upd = PlaybackService.spectrumUpdatedMs();
         if (upd > 0 && upd != lastHistUpd) {
@@ -2182,11 +2171,19 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         long activePaletteSeed = vizMode.supportsPalette()
                 && styleParam == PALETTE_NAMES.length - 1
                 ? settings.paletteSeed() : 0L;
-        if (isIdle()) {
-            drawnMode = vizMode.id;
-            drawnStyle = styleParam;
-            drawnBloom = settings.bloom;
-            drawnPaletteSeed = activePaletteSeed;
+        if (transparent) {
+            GLES20.glClearColor(0f, 0f, 0f, 0f);
+        } else if (vizMode.isClassic()) {
+            GLES20.glClearColor(0f, 0f, 0f, 1f);
+        } else {
+            GLES20.glClearColor(bgRgb[0], bgRgb[1], bgRgb[2], 1f);
+        }
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+        if (textureMode) {
+            if (progTex == 0) {
+                return;
+            }
+        } else if (progColor == 0) {
             return;
         }
         boolean useBloom = settings.bloom && progComp != 0 && progBright != 0

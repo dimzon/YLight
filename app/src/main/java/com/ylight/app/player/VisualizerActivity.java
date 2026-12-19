@@ -47,8 +47,11 @@ public final class VisualizerActivity extends Activity
     private final Runnable renderTick = new Runnable() {
         @Override
         public void run() {
-            glView.requestRender();
-            main.postDelayed(this, spectrumRenderer.isIdle() ? 250 : 16);
+            boolean idle = spectrumRenderer.isIdle();
+            if (!idle) {
+                glView.requestRender();
+            }
+            main.postDelayed(this, idle ? 250 : 16);
         }
     };
 
@@ -570,6 +573,7 @@ public final class VisualizerActivity extends Activity
         updateModeButtons();
         updateSettingsPanel();
         spectrumSource.ensure();
+        glView.requestRender();
         main.post(renderTick);
     }
 
@@ -585,6 +589,9 @@ public final class VisualizerActivity extends Activity
     public void onChanged() {
         refreshTitle();
         spectrumSource.ensure();
+        if (!spectrumRenderer.isIdle()) {
+            glView.requestRender();
+        }
     }
 
     private void refreshTitle() {
