@@ -3,7 +3,7 @@
     android:id="@+id/mini_player"
     android:layout_width="match_parent"
     android:layout_height="48dp"
-    android:background="@color/tab_bg"
+    android:background="?attr/ylTabBg"
     android:visibility="gone">
 
     <LinearLayout

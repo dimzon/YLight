@@ -14,7 +14,7 @@
         android:id="@+id/track_thumb_frame"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="@color/tab_bg">
+        android:background="?attr/ylTabBg">
 
         <ImageView
             android:id="@+id/track_thumb"

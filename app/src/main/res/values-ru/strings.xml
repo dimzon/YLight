@@ -553,4 +553,28 @@
         <item quantity="many">%d плейлистов</item>
         <item quantity="other">%d плейлистов</item>
     </plurals>
+
+    <!-- Оформление и дизайн-система -->
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_system_sub">Как в системе</string>
+    <string name="theme_light_sub">Белые поверхности, тёмный текст</string>
+    <string name="theme_dark_sub">Тёмно-серые поверхности, светлый текст</string>
+    <string name="theme_amoled_sub">Чёрный фон для OLED-экранов</string>
+    <string name="font_system_sub">Как в системе</string>
+    <string name="font_play_sub">Основной шрифт приложения</string>
+    <string name="font_pt_sans_narrow_sub">Узкий — больше текста в списках</string>
+    <string name="accent_custom">Свой цвет</string>
+    <string name="accent_custom_value">Свой · %1$s</string>
+    <string name="accent_hue">Оттенок</string>
+    <string name="accent_saturation">Насыщенность</string>
+    <string name="accent_brightness">Яркость</string>
+    <string name="accent_contrast_surface">Акцент на фоне: %1$s:1</string>
+    <string name="accent_contrast_on_accent">Текст на акценте: %1$s:1</string>
+    <string name="accent_contrast_light">Светлая тема: %1$s · белый текст %2$s:1</string>
+    <string name="accent_contrast_dark">Тёмная / AMOLED: %1$s · на фоне %2$s:1</string>
+    <string name="accent_contrast_pass">✓</string>
+    <string name="accent_contrast_fail">⚠</string>
+    <string name="appearance_reset">Сброс</string>
+    <string name="appearance_done">Готово</string>
+    <string name="appearance_cancel">Отмена</string>
 </resources>

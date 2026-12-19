@@ -29,7 +29,7 @@
             android:id="@+id/settings_account_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/ylTextPrimary"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -38,7 +38,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/ylTextSecondary"
             android:textSize="11sp" />
     </LinearLayout>
 

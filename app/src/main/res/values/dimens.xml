@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design-system spacing scale (dp). Mirrors Design.SPACE_*. -->
+    <dimen name="yl_space_2">2dp</dimen>
+    <dimen name="yl_space_4">4dp</dimen>
+    <dimen name="yl_space_8">8dp</dimen>
+    <dimen name="yl_space_12">12dp</dimen>
+    <dimen name="yl_space_16">16dp</dimen>
+    <dimen name="yl_space_24">24dp</dimen>
+    <dimen name="yl_space_32">32dp</dimen>
+
+    <!-- Radius scale (dp). Mirrors Design.RADIUS_*. -->
+    <dimen name="yl_radius_button">10dp</dimen>
+    <dimen name="yl_radius_card">14dp</dimen>
+    <dimen name="yl_radius_dialog">16dp</dimen>
+    <dimen name="yl_radius_sheet">20dp</dimen>
+    <dimen name="yl_radius_pill">999dp</dimen>
+</resources>

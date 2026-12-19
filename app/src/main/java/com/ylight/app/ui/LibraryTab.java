@@ -14,6 +14,7 @@ import com.ylight.app.AppWiring;
 import com.ylight.app.Fonts;
 import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.library.LibraryModel;
 import com.ylight.app.player.PlaybackService;
@@ -210,7 +211,7 @@ public final class LibraryTab implements LibraryPresenter.View {
             header.setText(title);
             header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
             header.setTypeface(Fonts.bold(activity));
-            header.setTextColor(activity.getColor(R.color.text_primary));
+            header.setTextColor(Themes.textPrimary(activity));
             header.setPadding(dp(2), dp(13), dp(2), dp(7));
             sections.addView(header);
 

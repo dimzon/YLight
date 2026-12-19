@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="52dp"
     android:orientation="horizontal"
-    android:background="@color/tab_bg"
+    android:background="?attr/ylTabBg"
     android:baselineAligned="false">
 
     <include

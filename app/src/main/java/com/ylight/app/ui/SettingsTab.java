@@ -153,6 +153,7 @@ public final class SettingsTab implements LoginController.Listener,
         TextView title;
         TextView sub;
         TextView value;
+        View swatch;
     }
 
     private static final class ActionRow {
@@ -218,6 +219,7 @@ public final class SettingsTab implements LoginController.Listener,
         }
 
         refreshDynamicState();
+        UiStyle.tintControls(view, activity);
         login.refresh(this);
     }
 
@@ -302,7 +304,7 @@ public final class SettingsTab implements LoginController.Listener,
 
     private View makeDivider(LinearLayout parent) {
         View divider = new View(activity);
-        divider.setBackgroundColor(activity.getColor(R.color.divider));
+        divider.setBackgroundColor(Themes.dividerColor(activity));
         divider.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
         return divider;
@@ -328,6 +330,7 @@ public final class SettingsTab implements LoginController.Listener,
         if (listener != null) {
             row.toggle.setOnCheckedChangeListener(listener);
         }
+        UiStyle.tintControls(row.root, activity);
         return row;
     }
 
@@ -340,6 +343,7 @@ public final class SettingsTab implements LoginController.Listener,
         row.title = root.findViewById(R.id.settings_row_title);
         row.sub = root.findViewById(R.id.settings_row_sub);
         row.value = root.findViewById(R.id.settings_row_value);
+        row.swatch = root.findViewById(R.id.settings_row_swatch);
         row.title.setText(titleRes);
         if (subRes != 0) {
             row.sub.setText(subRes);
@@ -362,11 +366,11 @@ public final class SettingsTab implements LoginController.Listener,
         row.title = root.findViewById(R.id.settings_row_title);
         row.title.setText(titleRes);
         if (kind == ROW_DANGER) {
-            row.title.setTextColor(activity.getColor(R.color.settings_danger));
+            row.title.setTextColor(Themes.danger(activity));
         } else if (kind == ROW_PRIMARY) {
             row.title.setTextColor(Themes.accentColor(activity));
         } else {
-            row.title.setTextColor(activity.getColor(R.color.text_primary));
+            row.title.setTextColor(Themes.textPrimary(activity));
         }
         if (click != null) {
             root.setOnClickListener(click);
@@ -412,7 +416,7 @@ public final class SettingsTab implements LoginController.Listener,
         authOpenPage = loginPanel.findViewById(R.id.auth_open_page);
         authCopyCode = loginPanel.findViewById(R.id.auth_copy_code);
         stylePill(authOpenPage, Themes.accentColor(activity), true);
-        stylePill(authCopyCode, activity.getColor(R.color.text_primary), false);
+        stylePill(authCopyCode, Themes.textPrimary(activity), false);
         authOpenPage.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -844,7 +848,7 @@ public final class SettingsTab implements LoginController.Listener,
             case SEC_DISPLAY:
                 return activity.getString(R.string.settings_summary_display,
                         activity.getString(themeLabelRes(AppWiring.themeMode())),
-                        activity.getString(accentLabelRes(AppWiring.accentIndex())));
+                        accentDisplayName());
             case SEC_NETWORK: {
                 int mode = AppWiring.networkMode();
                 String summary = activity.getString(R.string.settings_summary_network,
@@ -972,12 +976,37 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private int themeLabelRes(int mode) {
-        return mode == 1 ? R.string.theme_light
-                : mode == 2 ? R.string.theme_dark : R.string.theme_system;
+        int clamped = Themes.clampThemeMode(mode);
+        int[] labels = {
+                R.string.theme_system, R.string.theme_light,
+                R.string.theme_dark, R.string.theme_amoled};
+        return labels[clamped];
     }
 
     private void updateAccentLabel() {
-        accentRow.value.setText(accentLabelRes(AppWiring.accentIndex()));
+        String custom = AppWiring.customAccentHex();
+        if (custom != null && !custom.isEmpty()) {
+            accentRow.value.setText(activity.getString(
+                    R.string.accent_custom_value, "#" + custom));
+        } else {
+            accentRow.value.setText(accentLabelRes(AppWiring.accentIndex()));
+        }
+        if (accentRow.swatch != null) {
+            accentRow.swatch.setVisibility(View.VISIBLE);
+            GradientDrawable dot = new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);
+            dot.setColor(Themes.accentColor(activity));
+            dot.setStroke(Math.max(1, dp(1)), Themes.dividerColor(activity));
+            accentRow.swatch.setBackground(dot);
+        }
+    }
+
+    private String accentDisplayName() {
+        String custom = AppWiring.customAccentHex();
+        if (custom != null && !custom.isEmpty()) {
+            return activity.getString(R.string.accent_custom_value, "#" + custom);
+        }
+        return activity.getString(accentLabelRes(AppWiring.accentIndex()));
     }
 
     private int accentLabelRes(int index) {
@@ -1059,7 +1088,7 @@ public final class SettingsTab implements LoginController.Listener,
                 ? R.string.settings_files_granted : R.string.settings_files_denied);
         filesRow.value.setTextColor(granted
                 ? Themes.accentColor(activity)
-                : activity.getColor(R.color.text_secondary));
+                : Themes.textSecondary(activity));
     }
 
     private void updateDspSummary() {
@@ -1201,65 +1230,15 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private void showFontDialog() {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_font_title)
-                .setSingleChoiceItems(fontLabels(), AppWiring.fontMode(),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                AppWiring.setFontMode(which);
-                                dialog.dismiss();
-                                activity.recreate();
-                            }
-                        })
-                .show();
+        AppearanceDialogs.showFont(activity);
     }
 
     private void showThemeDialog() {
-        final String[] labels = {
-                activity.getString(R.string.theme_system),
-                activity.getString(R.string.theme_light),
-                activity.getString(R.string.theme_dark)
-        };
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_theme)
-                .setSingleChoiceItems(labels, AppWiring.themeMode(),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                dialog.dismiss();
-                                if (AppWiring.themeMode() != which) {
-                                    AppWiring.setThemeMode(which);
-                                    updateThemeLabel();
-                                    activity.recreate();
-                                }
-                            }
-                        })
-                .show();
+        AppearanceDialogs.showTheme(activity);
     }
 
     private void showAccentDialog() {
-        final String[] labels = {
-                activity.getString(R.string.accent_teal),
-                activity.getString(R.string.accent_gold),
-                activity.getString(R.string.accent_red),
-                activity.getString(R.string.accent_copper)
-        };
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.settings_accent_color)
-                .setSingleChoiceItems(labels, AppWiring.accentIndex(),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which) {
-                                dialog.dismiss();
-                                if (AppWiring.accentIndex() != which) {
-                                    AppWiring.setAccentIndex(which);
-                                    updateAccentLabel();
-                                    activity.recreate();
-                                }
-                            }
-                        })
-                .show();
+        AppearanceDialogs.showAccent(activity);
     }
 
     private void showCacheLimitDialog() {
@@ -1494,7 +1473,7 @@ public final class SettingsTab implements LoginController.Listener,
         accountSub.setText(R.string.settings_account_youtube);
         accountSub.setVisibility(View.VISIBLE);
         accountAction.setText(R.string.auth_sign_out);
-        stylePill(accountAction, activity.getColor(R.color.settings_danger), false);
+        stylePill(accountAction, Themes.danger(activity), false);
         updateAccountAvailability();
         refreshSummaries();
     }
@@ -1905,22 +1884,19 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private static int withAlpha(int color, int alpha) {
-        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+        return UiStyle.withAlpha(color, alpha);
     }
 
     private static int contrastTextColor(int color) {
-        double luminance = 0.299 * Color.red(color)
-                + 0.587 * Color.green(color)
-                + 0.114 * Color.blue(color);
-        return luminance > 186 ? 0xFF06201E : Color.WHITE;
+        return UiStyle.contrastTextColor(color);
     }
 
     private void styleAvatar(TextView avatar, String text, boolean muted) {
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.OVAL);
         if (muted) {
-            shape.setColor(activity.getColor(R.color.divider));
-            avatar.setTextColor(activity.getColor(R.color.text_secondary));
+            shape.setColor(Themes.dividerColor(activity));
+            avatar.setTextColor(Themes.textSecondary(activity));
         } else {
             int accent = Themes.accentColor(activity);
             shape.setColor(withAlpha(accent, 0x20));
@@ -1938,7 +1914,7 @@ public final class SettingsTab implements LoginController.Listener,
             view.setTextColor(contrastTextColor(color));
         } else {
             shape.setColor(Color.TRANSPARENT);
-            shape.setStroke(Math.max(1, dp(1)), activity.getColor(R.color.divider));
+            shape.setStroke(Math.max(1, dp(1)), Themes.dividerColor(activity));
             view.setTextColor(color);
         }
         view.setBackground(shape);

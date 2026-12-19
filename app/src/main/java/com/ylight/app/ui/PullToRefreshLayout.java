@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 
 /**
  * Pull-to-refresh for one scrollable child, framework-only (no AndroidX).
@@ -65,7 +66,7 @@ public final class PullToRefreshLayout extends FrameLayout {
         indicator = new TextView(context);
         indicator.setText(R.string.pull_to_refresh);
         indicator.setTextSize(13);
-        indicator.setTextColor(context.getColor(R.color.text_secondary));
+        indicator.setTextColor(Themes.textSecondary(context));
         indicator.setGravity(Gravity.CENTER);
         indicator.setPadding(0, dp(6), 0, dp(6));
         indicator.setVisibility(INVISIBLE);

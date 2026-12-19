@@ -337,7 +337,7 @@ public final class HomeTab implements PlaybackService.Listener {
         title.setText(titleRes);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         title.setTypeface(Fonts.bold(activity));
-        title.setTextColor(activity.getColor(R.color.text_primary));
+        title.setTextColor(Themes.textPrimary(activity));
         title.setMaxLines(1);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setGravity(wide ? Gravity.START : Gravity.CENTER_HORIZONTAL);
@@ -347,7 +347,7 @@ public final class HomeTab implements PlaybackService.Listener {
 
         TextView meta = new TextView(activity);
         meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-        meta.setTextColor(activity.getColor(R.color.text_secondary));
+        meta.setTextColor(Themes.textSecondary(activity));
         meta.setMaxLines(1);
         meta.setEllipsize(TextUtils.TruncateAt.END);
         meta.setGravity(wide ? Gravity.START : Gravity.CENTER_HORIZONTAL);
@@ -434,7 +434,7 @@ public final class HomeTab implements PlaybackService.Listener {
         TextView text = new TextView(activity);
         text.setText(R.string.home_loading);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        text.setTextColor(activity.getColor(R.color.text_secondary));
+        text.setTextColor(Themes.textSecondary(activity));
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -456,7 +456,7 @@ public final class HomeTab implements PlaybackService.Listener {
 
         feedErrorText = new TextView(activity);
         feedErrorText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        feedErrorText.setTextColor(activity.getColor(R.color.text_primary));
+        feedErrorText.setTextColor(Themes.textPrimary(activity));
         feedErrorText.setText(R.string.home_failed);
         box.addView(feedErrorText);
 
@@ -495,7 +495,7 @@ public final class HomeTab implements PlaybackService.Listener {
         title.setText(titleRes);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         title.setTypeface(Fonts.bold(activity));
-        title.setTextColor(activity.getColor(R.color.text_primary));
+        title.setTextColor(Themes.textPrimary(activity));
         row.addView(title, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -998,7 +998,7 @@ public final class HomeTab implements PlaybackService.Listener {
         header.setText(title);
         header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         header.setTypeface(Fonts.bold(activity));
-        header.setTextColor(activity.getColor(R.color.text_primary));
+        header.setTextColor(Themes.textPrimary(activity));
         header.setPadding(dp(2), dp(13), dp(2), dp(7));
         shelvesContainer.addView(header);
     }

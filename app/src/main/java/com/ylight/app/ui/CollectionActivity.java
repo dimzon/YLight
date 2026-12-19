@@ -127,8 +127,7 @@ public final class CollectionActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_collection);
         startService(new Intent(this, PlaybackService.class));

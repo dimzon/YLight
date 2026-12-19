@@ -266,8 +266,8 @@ public final class TrackAdapter extends BaseAdapter {
             if (row.getForeground() != null) {
                 row.setForeground(null);
             }
-            holder.title.setTextColor(activity.getColor(header
-                    ? R.color.text_secondary : R.color.text_primary));
+            holder.title.setTextColor(header
+                    ? Themes.textSecondary(activity) : Themes.textPrimary(activity));
             holder.title.setTypeface(header
                     ? Fonts.bold(activity) : Fonts.regular(activity));
         }
@@ -283,7 +283,7 @@ public final class TrackAdapter extends BaseAdapter {
         holder.badgeCached.setContentDescription(cached
                 ? activity.getString(R.string.track_badge_cached) : null);
         if (cached) {
-            holder.badgeCached.setColorFilter(activity.getColor(R.color.text_secondary));
+            holder.badgeCached.setColorFilter(Themes.textSecondary(activity));
         }
         String thumbUrl = !header ? thumbUrlFor(track, "mqdefault") : null;
         boolean hasThumb = thumbUrl != null && !thumbUrl.isEmpty();

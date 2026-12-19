@@ -37,6 +37,7 @@ public final class AppWiring {
     private static final String KEY_CACHE_ON_MOBILE = "cache_on_mobile";
     private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_ACCENT_COLOR = "accent_color";
+    private static final String KEY_ACCENT_CUSTOM = "accent_color_custom";
     private static final String KEY_NETWORK_MODE = "network_mode";
     private static final String KEY_PROXY_HOST = "proxy_host";
     private static final String KEY_PROXY_PORT = "proxy_port";
@@ -702,9 +703,11 @@ public final class AppWiring {
 
     }
 
-    /** 0 = follow system, 1 = light, 2 = dark. */
+    /** 0 = follow system, 1 = light, 2 = dark, 3 = AMOLED. */
     public static int themeMode() {
-        return settings != null ? settings.getInt(KEY_THEME_MODE, 0) : 0;
+        return settings != null
+                ? Themes.clampThemeMode(settings.getInt(KEY_THEME_MODE, 0))
+                : 0;
     }
 
     /**
@@ -716,8 +719,9 @@ public final class AppWiring {
      */
     public static int themeModeFromDisk(Context context) {
         try {
-            return context.getSharedPreferences("ylight_settings",
-                    Context.MODE_PRIVATE).getInt(KEY_THEME_MODE, 0);
+            return Themes.clampThemeMode(context.getSharedPreferences(
+                    "ylight_settings", Context.MODE_PRIVATE)
+                    .getInt(KEY_THEME_MODE, 0));
         } catch (RuntimeException e) {
             return 0;
         }
@@ -725,7 +729,8 @@ public final class AppWiring {
 
     public static void setThemeMode(int mode) {
         if (settings != null) {
-            settings.edit().putInt(KEY_THEME_MODE, mode).apply();
+            settings.edit().putInt(KEY_THEME_MODE,
+                    Themes.clampThemeMode(mode)).apply();
         }
     }
 
@@ -751,11 +756,44 @@ public final class AppWiring {
         }
     }
 
+    /** Picks a preset accent and clears any custom color. */
     public static void setAccentIndex(int index) {
         if (settings != null) {
             settings.edit().putInt(KEY_ACCENT_COLOR,
-                    Themes.clampAccent(index)).apply();
+                    Themes.clampAccent(index)).remove(KEY_ACCENT_CUSTOM).apply();
         }
+    }
+
+    /** Custom accent base color (RRGGBB), or "" when a preset is active. */
+    public static String customAccentHex() {
+        if (settings == null) {
+            return "";
+        }
+        return normalizeCustomAccent(settings.getString(KEY_ACCENT_CUSTOM, ""));
+    }
+
+    /** Custom accent read straight from persisted prefs (for theme selection). */
+    public static String customAccentHexFromDisk(Context context) {
+        try {
+            return normalizeCustomAccent(context.getSharedPreferences(
+                    "ylight_settings", Context.MODE_PRIVATE)
+                    .getString(KEY_ACCENT_CUSTOM, ""));
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    /** Stores a custom accent base color; blank or malformed input is ignored. */
+    public static void setCustomAccentHex(String hex) {
+        String normalized = Design.normalizeHex(hex);
+        if (settings != null && normalized != null) {
+            settings.edit().putString(KEY_ACCENT_CUSTOM, normalized).apply();
+        }
+    }
+
+    private static String normalizeCustomAccent(String raw) {
+        String normalized = Design.normalizeHex(raw);
+        return normalized == null ? "" : normalized;
     }
 
     /**

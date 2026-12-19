@@ -58,8 +58,7 @@ public final class ParametricEqActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_parametric_eq);
         BackButton.bind(this);

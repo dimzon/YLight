@@ -8,7 +8,9 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.TextView;
 
+import com.ylight.app.Design;
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 
 import java.util.Locale;
 
@@ -53,14 +55,7 @@ final class DspUi {
     }
 
     static int accentColor(Context context) {
-        TypedValue tv = new TypedValue();
-        if (context.getTheme().resolveAttribute(android.R.attr.colorAccent, tv, true)) {
-            if (tv.resourceId != 0) {
-                return context.getColor(tv.resourceId);
-            }
-            return tv.data;
-        }
-        return context.getColor(R.color.accent);
+        return Themes.accentColor(context);
     }
 
     static int withAlpha(int color, int alpha) {
@@ -156,7 +151,7 @@ final class DspUi {
             fgRes = R.color.dsp_note_ok_text;
         } else {
             view.setBackground(null);
-            view.setTextColor(context.getColor(R.color.text_secondary));
+            view.setTextColor(Themes.textSecondary(context));
             view.setPadding(dp(context, 2), dp(context, 4),
                     dp(context, 2), dp(context, 4));
             return;
@@ -168,9 +163,6 @@ final class DspUi {
     }
 
     static int contrastTextColor(int accent) {
-        double luminance = 0.299 * Color.red(accent)
-                + 0.587 * Color.green(accent)
-                + 0.114 * Color.blue(accent);
-        return luminance > 186 ? 0xFF06201E : Color.WHITE;
+        return Design.onColor(accent);
     }
 }

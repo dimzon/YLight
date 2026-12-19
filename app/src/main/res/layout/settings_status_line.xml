@@ -5,5 +5,5 @@
     android:paddingStart="12dp"
     android:paddingEnd="12dp"
     android:paddingBottom="9dp"
-    android:textColor="@color/text_secondary"
+    android:textColor="?attr/ylTextSecondary"
     android:textSize="11sp" />

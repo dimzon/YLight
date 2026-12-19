@@ -26,7 +26,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="▾"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/ylTextSecondary"
             android:textSize="11sp" />
 
         <LinearLayout
@@ -39,7 +39,7 @@
                 android:id="@+id/dsp_section_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/ylTextPrimary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -48,7 +48,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/ylTextSecondary"
                 android:textSize="11.5sp" />
         </LinearLayout>
 
@@ -74,7 +74,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/dsp_eq_off_hint"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/ylTextSecondary"
             android:textSize="12sp"
             android:visibility="gone" />
 
@@ -109,7 +109,7 @@
                     android:id="@+id/dsp_band_freq_0"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -123,7 +123,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -137,7 +137,7 @@
                     android:id="@+id/dsp_band_freq_1"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -151,7 +151,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -165,7 +165,7 @@
                     android:id="@+id/dsp_band_freq_2"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -179,7 +179,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -193,7 +193,7 @@
                     android:id="@+id/dsp_band_freq_3"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -207,7 +207,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -221,7 +221,7 @@
                     android:id="@+id/dsp_band_freq_4"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -235,7 +235,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -249,7 +249,7 @@
                     android:id="@+id/dsp_band_freq_5"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -263,7 +263,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -277,7 +277,7 @@
                     android:id="@+id/dsp_band_freq_6"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -291,7 +291,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -305,7 +305,7 @@
                     android:id="@+id/dsp_band_freq_7"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -319,7 +319,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -333,7 +333,7 @@
                     android:id="@+id/dsp_band_freq_8"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -347,7 +347,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -361,7 +361,7 @@
                     android:id="@+id/dsp_band_freq_9"
                     android:layout_width="50dp"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
 
                 <SeekBar
@@ -375,7 +375,7 @@
                     android:layout_width="66dp"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
         </LinearLayout>
@@ -399,7 +399,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/dsp_parametric_row_title"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -408,7 +408,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 

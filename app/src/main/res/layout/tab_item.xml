@@ -26,5 +26,5 @@
         android:ellipsize="end"
         android:textSize="12sp"
         android:textStyle="bold"
-        android:textColor="@color/tab_inactive" />
+        android:textColor="?attr/ylTabInactive" />
 </LinearLayout>

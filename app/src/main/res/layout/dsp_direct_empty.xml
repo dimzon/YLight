@@ -11,7 +11,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/dsp_direct_empty_title"
-        android:textColor="@color/text_primary"
+        android:textColor="?attr/ylTextPrimary"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -21,6 +21,6 @@
         android:layout_marginTop="5dp"
         android:gravity="center"
         android:text="@string/dsp_direct_empty_text"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/ylTextSecondary"
         android:textSize="12.5sp" />
 </LinearLayout>

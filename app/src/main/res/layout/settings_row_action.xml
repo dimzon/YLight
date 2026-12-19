@@ -17,6 +17,6 @@
         android:id="@+id/settings_row_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/text_primary"
+        android:textColor="?attr/ylTextPrimary"
         android:textSize="13sp" />
 </LinearLayout>

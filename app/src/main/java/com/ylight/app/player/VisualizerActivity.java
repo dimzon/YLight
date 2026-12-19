@@ -73,8 +73,7 @@ public final class VisualizerActivity extends Activity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         com.ylight.app.AppWiring.init(this);
-        setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);

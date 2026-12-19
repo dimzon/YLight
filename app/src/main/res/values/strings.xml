@@ -582,4 +582,28 @@
         <item quantity="one">%d playlist</item>
         <item quantity="other">%d playlists</item>
     </plurals>
+
+    <!-- Appearance & design system -->
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_system_sub">Matches your device</string>
+    <string name="theme_light_sub">White surfaces, dark text</string>
+    <string name="theme_dark_sub">Dark grey surfaces, light text</string>
+    <string name="theme_amoled_sub">True black background for OLED screens</string>
+    <string name="font_system_sub">Matches your device</string>
+    <string name="font_play_sub">Default app font</string>
+    <string name="font_pt_sans_narrow_sub">Narrow — more text in lists</string>
+    <string name="accent_custom">Custom color</string>
+    <string name="accent_custom_value">Custom · %1$s</string>
+    <string name="accent_hue">Hue</string>
+    <string name="accent_saturation">Saturation</string>
+    <string name="accent_brightness">Brightness</string>
+    <string name="accent_contrast_surface">Accent on background: %1$s:1</string>
+    <string name="accent_contrast_on_accent">Text on accent: %1$s:1</string>
+    <string name="accent_contrast_light">Light theme: %1$s · white text %2$s:1</string>
+    <string name="accent_contrast_dark">Dark / AMOLED: %1$s · on background %2$s:1</string>
+    <string name="accent_contrast_pass">✓</string>
+    <string name="accent_contrast_fail">⚠</string>
+    <string name="appearance_reset">Reset</string>
+    <string name="appearance_done">Done</string>
+    <string name="appearance_cancel">Cancel</string>
 </resources>

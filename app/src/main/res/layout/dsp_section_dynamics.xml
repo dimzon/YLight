@@ -26,7 +26,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="▾"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/ylTextSecondary"
             android:textSize="11sp" />
 
         <LinearLayout
@@ -39,7 +39,7 @@
                 android:id="@+id/dsp_section_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/ylTextPrimary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -48,7 +48,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/ylTextSecondary"
                 android:textSize="11.5sp" />
         </LinearLayout>
     </LinearLayout>
@@ -78,7 +78,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/dsp_compressor"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -87,7 +87,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/dsp_compressor_hint"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -117,14 +117,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/dsp_threshold"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/dsp_comp_threshold_value"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -144,14 +144,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/dsp_ratio"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/dsp_comp_ratio_value"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -171,14 +171,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/dsp_makeup"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/dsp_comp_makeup_value"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -193,7 +193,7 @@
             android:layout_height="1dp"
             android:layout_marginTop="11dp"
             android:layout_marginBottom="11dp"
-            android:background="@color/divider" />
+            android:background="?attr/ylDivider" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -211,7 +211,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/dsp_limiter"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -220,7 +220,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/dsp_limiter_hint"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -250,14 +250,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/dsp_ceiling"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/dsp_ceiling_value"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -277,14 +277,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/dsp_release"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/dsp_release_value"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -304,14 +304,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/dsp_lookahead"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/dsp_lookahead_value"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
 
@@ -325,7 +325,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="-2dp"
                 android:text="@string/dsp_lookahead_hint"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/ylTextSecondary"
                 android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>

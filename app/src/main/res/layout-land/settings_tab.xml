@@ -2,13 +2,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/window_bg"
+    android:background="?attr/ylWindowBg"
     android:orientation="horizontal">
 
     <LinearLayout
         android:layout_width="292dp"
         android:layout_height="match_parent"
-        android:background="@color/tab_bg"
+        android:background="?attr/ylTabBg"
         android:orientation="vertical">
 
         <LinearLayout
@@ -23,7 +23,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/settings_title"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/ylTextPrimary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -49,7 +49,7 @@
     <View
         android:layout_width="1dp"
         android:layout_height="match_parent"
-        android:background="@color/divider" />
+        android:background="?attr/ylDivider" />
 
     <ScrollView
         android:id="@+id/settings_land_scroll"

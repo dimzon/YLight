@@ -113,10 +113,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         com.ylight.app.AppWiring.init(this);
-        setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_player);
+        com.ylight.app.ui.UiStyle.tintControls(getWindow().getDecorView(), this);
         BackButton.bind(this);
         art = findViewById(R.id.player_art);
         infoOverlay = findViewById(R.id.player_info_overlay);
@@ -603,7 +603,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         if (vizRenderer != null) {
             vizRenderer.setAccent(accent);
         }
-        int icon = getColor(R.color.player_icon);
+        int icon = Themes.playerIcon(PlayerActivity.this);
         seekBar.setProgressTintList(ColorStateList.valueOf(accent));
         seekBar.setThumbTintList(ColorStateList.valueOf(accent));
 
@@ -650,7 +650,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 ? getString(R.string.player_sleep_minutes, sleepMinutes)
                 : getString(R.string.player_sleep));
         radioView.setTextColor(AppWiring.radioSeedEnabled()
-                ? accent : getColor(R.color.player_icon));
+                ? accent : Themes.playerIcon(PlayerActivity.this));
         if (showInfo) {
             infoOverlay.setText(sourceInfoText());
             infoOverlay.setVisibility(View.VISIBLE);

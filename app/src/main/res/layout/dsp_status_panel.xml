@@ -26,7 +26,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/dsp_processing"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/ylTextPrimary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -35,7 +35,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/ylTextSecondary"
                 android:textSize="11.5sp" />
         </LinearLayout>
 
@@ -51,7 +51,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="10dp"
-        android:background="@color/divider" />
+        android:background="?attr/ylDivider" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -65,7 +65,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/dsp_current_loudness"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/ylTextSecondary"
             android:textSize="11.5sp" />
 
         <TextView
@@ -73,7 +73,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/dsp_lufs_na"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/ylTextPrimary"
             android:textSize="11.5sp" />
     </LinearLayout>
 </LinearLayout>

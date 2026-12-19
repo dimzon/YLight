@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_picker_dialog"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/accent_dialog_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/yl_space_16"
+        android:paddingTop="@dimen/yl_space_16"
+        android:paddingEnd="@dimen/yl_space_16"
+        android:paddingBottom="@dimen/yl_space_8"
+        android:text="@string/settings_accent_color"
+        android:textColor="?attr/ylTextPrimary"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:overScrollMode="ifContentScrolls">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/yl_space_16"
+            android:paddingEnd="@dimen/yl_space_16"
+            android:paddingBottom="@dimen/yl_space_8">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="@dimen/yl_space_12">
+
+                <View
+                    android:id="@+id/accent_preview"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:layout_marginEnd="@dimen/yl_space_12" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/accent_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/ylTextPrimary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/accent_hex"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="?attr/ylTextSecondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/accent_presets"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingTop="@dimen/yl_space_4"
+                android:paddingBottom="@dimen/yl_space_8" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="@dimen/yl_space_8"
+                android:paddingBottom="@dimen/yl_space_4"
+                android:text="@string/accent_custom"
+                android:textAllCaps="true"
+                android:textColor="?attr/ylTextSecondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="82dp"
+                    android:layout_height="wrap_content"
+                    android:text="@string/accent_hue"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+
+                <SeekBar
+                    android:id="@+id/accent_hue"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="360" />
+
+                <TextView
+                    android:id="@+id/accent_hue_value"
+                    android:layout_width="38dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="82dp"
+                    android:layout_height="wrap_content"
+                    android:text="@string/accent_saturation"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+
+                <SeekBar
+                    android:id="@+id/accent_sat"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="100" />
+
+                <TextView
+                    android:id="@+id/accent_sat_value"
+                    android:layout_width="38dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="82dp"
+                    android:layout_height="wrap_content"
+                    android:text="@string/accent_brightness"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+
+                <SeekBar
+                    android:id="@+id/accent_val"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="100" />
+
+                <TextView
+                    android:id="@+id/accent_val_value"
+                    android:layout_width="38dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/yl_space_8"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="#"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/accent_hex_input"
+                    android:layout_width="96dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/yl_space_8"
+                    android:background="@drawable/bg_hex_field"
+                    android:inputType="textCapCharacters|textNoSuggestions"
+                    android:maxLength="6"
+                    android:paddingStart="@dimen/yl_space_8"
+                    android:paddingTop="@dimen/yl_space_4"
+                    android:paddingEnd="@dimen/yl_space_8"
+                    android:paddingBottom="@dimen/yl_space_4"
+                    android:singleLine="true"
+                    android:textColor="?attr/ylTextPrimary"
+                    android:textSize="13sp" />
+
+                <View
+                    android:id="@+id/accent_hex_dot"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginStart="@dimen/yl_space_12" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/accent_contrast_box"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/yl_space_12"
+                android:background="@drawable/bg_token_panel"
+                android:orientation="vertical"
+                android:padding="@dimen/yl_space_8">
+
+                <TextView
+                    android:id="@+id/accent_contrast_surface"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/accent_contrast_on_accent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/accent_contrast_light"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/accent_contrast_dark"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/yl_space_8"
+        android:paddingTop="@dimen/yl_space_4"
+        android:paddingEnd="@dimen/yl_space_8"
+        android:paddingBottom="@dimen/yl_space_8">
+
+        <TextView
+            android:id="@+id/accent_reset"
+            style="@style/YLightDialogButton"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:gravity="start"
+            android:text="@string/appearance_reset" />
+
+        <TextView
+            android:id="@+id/accent_cancel"
+            style="@style/YLightDialogButton"
+            android:text="@string/appearance_cancel" />
+
+        <TextView
+            android:id="@+id/accent_done"
+            style="@style/YLightDialogButton"
+            android:text="@string/appearance_done" />
+    </LinearLayout>
+</LinearLayout>

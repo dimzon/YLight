@@ -14,7 +14,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:textColor="@color/text_primary"
+        android:textColor="?attr/ylTextPrimary"
         android:textSize="13sp" />
 
     <TextView
@@ -23,6 +23,6 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:gravity="end"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/ylTextSecondary"
         android:textSize="11.5sp" />
 </LinearLayout>

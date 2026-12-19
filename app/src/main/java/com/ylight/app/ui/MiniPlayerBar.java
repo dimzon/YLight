@@ -51,6 +51,7 @@ public final class MiniPlayerBar implements PlaybackService.Listener {
         titleView = root.findViewById(R.id.mini_title);
         toggleView = root.findViewById(R.id.mini_toggle);
         progressView = root.findViewById(R.id.mini_progress);
+        UiStyle.tintControls(progressView, activity);
 
         progressView.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override

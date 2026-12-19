@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Light theme semantic palette. Values mirror docs/appearance-mockup.html;
+         AMOLED overrides surfaces in ThemeOverlay.YLight.Amoled. -->
     <color name="primary">#D32F2F</color>
     <color name="primary_dark">#9A1414</color>
     <color name="accent">#0E7C7B</color>
@@ -9,11 +11,16 @@
     <color name="tab_inactive">#8A8A8A</color>
     <color name="player_icon">#212121</color>
     <color name="text_primary">#212121</color>
-    <color name="text_secondary">#757575</color>
-    <color name="card_bg">#EEEEEE</color>
+    <color name="text_secondary">#6E7371</color>
+    <color name="card_bg">#F1F3F3</color>
     <color name="card_title">#212121</color>
-    <color name="card_subtitle">#616161</color>
-    <color name="divider">#33333333</color>
+    <color name="card_subtitle">#6E7371</color>
+    <color name="field_bg">#E9EBEB</color>
+    <color name="surface_elevated">#F7F8F8</color>
+    <color name="divider">#1F000000</color>
+    <color name="divider_solid">#D8DADA</color>
+    <color name="track">#C8CFCD</color>
+    <color name="ok">#2E7D5B</color>
     <color name="lyrics_active">#0E7C7B</color>
     <color name="dsp_note_warn_bg">#FFF5E5</color>
     <color name="dsp_note_warn_text">#7A4A00</color>

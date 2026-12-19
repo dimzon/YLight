@@ -70,7 +70,7 @@ public final class TabBar {
         for (int i = 0; i < TAB_COUNT; i++) {
             boolean active = i == index;
             int color = active ? Themes.accentColor(activity)
-                    : activity.getColor(R.color.tab_inactive);
+                    : Themes.tabInactive(activity);
             labels[i].setTextColor(color);
             icons[i].setColorFilter(color);
         }

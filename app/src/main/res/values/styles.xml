@@ -1,13 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Framework-only theming: no appcompat to keep the APK small.
-         Light is the default; values-night switches to the dark Material theme. -->
+         Light is the default; values-night switches to the dark Material theme.
+         yl* attrs are the design-system semantic palette read by layouts,
+         drawables and Themes.* helpers. -->
     <style name="Theme.YLight" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">@color/primary</item>
         <item name="android:colorPrimaryDark">@color/primary_dark</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:statusBarColor">@color/primary_dark</item>
+
+        <item name="ylWindowBg">@color/window_bg</item>
+        <item name="ylCardBg">@color/card_bg</item>
+        <item name="ylElevated">@color/surface_elevated</item>
+        <item name="ylTabBg">@color/tab_bg</item>
+        <item name="ylFieldBg">@color/field_bg</item>
+        <item name="ylTextPrimary">@color/text_primary</item>
+        <item name="ylTextSecondary">@color/text_secondary</item>
+        <item name="ylDivider">@color/divider</item>
+        <item name="ylTabInactive">@color/tab_inactive</item>
+        <item name="ylCardTitle">@color/card_title</item>
+        <item name="ylCardSubtitle">@color/card_subtitle</item>
+        <item name="ylPlayerIcon">@color/player_icon</item>
+        <item name="ylDanger">@color/settings_danger</item>
+        <item name="ylOk">@color/ok</item>
     </style>
 
     <!-- Accent variants: same base theme, only colorAccent differs.
@@ -64,6 +81,46 @@
         <item name="android:fontFamily">@font/pt_sans_narrow</item>
     </style>
 
+    <!-- AMOLED: applied on top of the (night) activity theme via
+         Themes.apply() when theme_mode == MODE_AMOLED. Surfaces go true black
+         / near-black; text and accents stay as in the dark theme. -->
+    <style name="ThemeOverlay.YLight.Amoled" parent="">
+        <item name="ylWindowBg">#FF000000</item>
+        <item name="ylCardBg">#FF121212</item>
+        <item name="ylElevated">#FF1B1B1B</item>
+        <item name="ylTabBg">#FF0A0A0A</item>
+        <item name="ylFieldBg">#FF1C1C1C</item>
+        <item name="ylTextPrimary">#FFF2F2F2</item>
+        <item name="ylTextSecondary">#FFA6A6A6</item>
+        <item name="ylDivider">#1FFFFFFF</item>
+        <item name="ylTabInactive">#FF9A9A9A</item>
+        <item name="ylCardTitle">#FFF2F2F2</item>
+        <item name="ylCardSubtitle">#FFA6A6A6</item>
+        <item name="ylPlayerIcon">#FFFFFFFF</item>
+        <item name="ylDanger">#FFFF8A8A</item>
+        <item name="ylOk">#FF7BD8AE</item>
+        <item name="android:windowBackground">#FF000000</item>
+        <item name="android:statusBarColor">#FF000000</item>
+        <item name="android:colorBackground">#FF121212</item>
+    </style>
+
+    <style name="YLightDialogButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingTop">9dp</item>
+        <item name="android:paddingEnd">11dp</item>
+        <item name="android:paddingBottom">9dp</item>
+        <item name="android:textColor">?attr/ylTextSecondary</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
     <style name="TabItem">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
@@ -71,7 +128,7 @@
         <item name="android:gravity">center</item>
         <item name="android:textSize">12sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/tab_inactive</item>
+        <item name="android:textColor">?attr/ylTabInactive</item>
         <item name="android:drawablePadding">2dp</item>
         <item name="android:background">?android:attr/selectableItemBackground</item>
     </style>

@@ -7,6 +7,6 @@
     android:paddingEnd="12dp"
     android:paddingBottom="3dp"
     android:textAllCaps="true"
-    android:textColor="@color/text_secondary"
+    android:textColor="?attr/ylTextSecondary"
     android:textSize="10.5sp"
     android:textStyle="bold" />

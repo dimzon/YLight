@@ -26,7 +26,7 @@
         android:layout_width="80dp"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:background="@color/tab_bg"
+        android:background="?attr/ylTabBg"
         android:baselineAligned="false">
 
         <include

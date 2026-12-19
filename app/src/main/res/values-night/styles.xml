@@ -7,6 +7,21 @@
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:statusBarColor">@color/window_bg</item>
         <item name="android:windowLightStatusBar">false</item>
+
+        <item name="ylWindowBg">@color/window_bg</item>
+        <item name="ylCardBg">@color/card_bg</item>
+        <item name="ylElevated">@color/surface_elevated</item>
+        <item name="ylTabBg">@color/tab_bg</item>
+        <item name="ylFieldBg">@color/field_bg</item>
+        <item name="ylTextPrimary">@color/text_primary</item>
+        <item name="ylTextSecondary">@color/text_secondary</item>
+        <item name="ylDivider">@color/divider</item>
+        <item name="ylTabInactive">@color/tab_inactive</item>
+        <item name="ylCardTitle">@color/card_title</item>
+        <item name="ylCardSubtitle">@color/card_subtitle</item>
+        <item name="ylPlayerIcon">@color/player_icon</item>
+        <item name="ylDanger">@color/settings_danger</item>
+        <item name="ylOk">@color/ok</item>
     </style>
 
     <!-- Accent variants (dark): parent resolves to the dark Theme.YLight. -->

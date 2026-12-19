@@ -78,8 +78,7 @@ public final class LyricsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_lyrics);
         BackButton.bind(this);
@@ -274,7 +273,7 @@ public final class LyricsActivity extends Activity {
             row.setTypeface(active ? com.ylight.app.Fonts.bold(LyricsActivity.this)
                     : com.ylight.app.Fonts.regular(LyricsActivity.this));
             row.setTextColor(active ? Themes.accentColor(LyricsActivity.this)
-                    : getColor(R.color.text_primary));
+                    : Themes.textPrimary(LyricsActivity.this));
             return row;
         }
     }

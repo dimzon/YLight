@@ -4,7 +4,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="16dp"
-    android:background="@color/window_bg">
+    android:background="?attr/ylWindowBg">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -15,7 +15,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
-            android:background="@color/tab_bg"
+            android:background="?attr/ylTabBg"
             android:contentDescription="@null" />
 
         <TextureView

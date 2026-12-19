@@ -26,7 +26,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="▾"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/ylTextSecondary"
             android:textSize="11sp" />
 
         <LinearLayout
@@ -39,7 +39,7 @@
                 android:id="@+id/dsp_section_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/ylTextPrimary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -48,7 +48,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/ylTextSecondary"
                 android:textSize="11.5sp" />
         </LinearLayout>
     </LinearLayout>
@@ -78,7 +78,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/dsp_convolver"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -87,7 +87,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/dsp_convolver_hint"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -144,7 +144,7 @@
             android:layout_height="1dp"
             android:layout_marginTop="11dp"
             android:layout_marginBottom="11dp"
-            android:background="@color/divider" />
+            android:background="?attr/ylDivider" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -162,7 +162,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/dsp_resampler"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -171,7 +171,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/dsp_resampler_hint"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -196,7 +196,7 @@
             android:layout_height="1dp"
             android:layout_marginTop="11dp"
             android:layout_marginBottom="11dp"
-            android:background="@color/divider" />
+            android:background="?attr/ylDivider" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -214,7 +214,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/dsp_dither"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/ylTextPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -223,7 +223,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/dsp_dither_hint"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/ylTextSecondary"
                     android:textSize="11sp" />
             </LinearLayout>
 

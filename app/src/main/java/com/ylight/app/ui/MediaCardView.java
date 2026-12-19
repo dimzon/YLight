@@ -16,6 +16,7 @@ import android.widget.TextView;
 import com.ylight.app.Fonts;
 import com.ylight.app.ImageLoader;
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 
 /**
  * The single media card used by Home shelves and Library shelves.
@@ -56,14 +57,14 @@ final class MediaCardView extends LinearLayout {
                 : Math.round(innerWidthDp * 9f / 16f);
 
         cover = new FrameLayout(context);
-        cover.setBackgroundColor(context.getColor(R.color.tab_bg));
+        cover.setBackgroundColor(Themes.tabBg(context));
         UiStyle.clipRounded(cover, 10f);
         addView(cover, new LayoutParams(LayoutParams.MATCH_PARENT, dp(coverHeightDp)));
 
         placeholder = new TextView(context);
         placeholder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
         placeholder.setTypeface(Fonts.bold(context));
-        placeholder.setTextColor(context.getColor(R.color.card_subtitle));
+        placeholder.setTextColor(Themes.textSecondary(context));
         placeholder.setGravity(Gravity.CENTER);
         cover.addView(placeholder, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -83,7 +84,7 @@ final class MediaCardView extends LinearLayout {
         titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         titleView.setTypeface(Fonts.bold(context));
-        titleView.setTextColor(context.getColor(R.color.card_title));
+        titleView.setTextColor(Themes.textPrimary(context));
         titleView.setMaxLines(2);
         titleView.setMinLines(2);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -93,7 +94,7 @@ final class MediaCardView extends LinearLayout {
 
         subtitleView = new TextView(context);
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        subtitleView.setTextColor(context.getColor(R.color.card_subtitle));
+        subtitleView.setTextColor(Themes.textSecondary(context));
         subtitleView.setMaxLines(1);
         subtitleView.setMinLines(1);
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);

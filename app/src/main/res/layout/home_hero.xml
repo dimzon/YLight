@@ -12,14 +12,14 @@
         android:id="@+id/home_hero_cover"
         android:layout_width="58dp"
         android:layout_height="58dp"
-        android:background="@color/tab_bg">
+        android:background="?attr/ylTabBg">
 
         <TextView
             android:id="@+id/home_hero_cover_glyph"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/ylTextPrimary"
             android:textSize="22sp"
             android:textStyle="bold" />
 
@@ -35,7 +35,7 @@
         android:id="@+id/home_hero_mosaic"
         android:layout_width="58dp"
         android:layout_height="58dp"
-        android:background="@color/tab_bg"
+        android:background="?attr/ylTabBg"
         android:visibility="gone" />
 
     <LinearLayout
@@ -62,7 +62,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/ylTextPrimary"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -73,7 +73,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/ylTextSecondary"
             android:textSize="11sp" />
 
         <ProgressBar
@@ -83,7 +83,7 @@
             android:layout_height="4dp"
             android:layout_marginTop="6dp"
             android:max="1000"
-            android:progressBackgroundTint="@color/divider"
+            android:progressBackgroundTint="?attr/ylDivider"
             android:progressTint="?android:attr/colorAccent" />
     </LinearLayout>
 

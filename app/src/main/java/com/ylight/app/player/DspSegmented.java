@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.ylight.app.R;
+import com.ylight.app.Themes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +36,7 @@ final class DspSegmented extends LinearLayout {
         super(context);
         accentColor = DspUi.accentColor(context);
         accentTextColor = DspUi.contrastTextColor(accentColor);
-        secondaryColor = context.getColor(R.color.text_secondary);
+        secondaryColor = Themes.textSecondary(context);
         setOrientation(HORIZONTAL);
         setBackgroundResource(R.drawable.bg_dsp_segment_group);
         setPadding(DspUi.dp(context, 3), DspUi.dp(context, 3),

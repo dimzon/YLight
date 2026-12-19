@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design-system theme attributes. Values live in Theme.YLight
+         (values/styles.xml + values-night/styles.xml) and are overridden by
+         ThemeOverlay.YLight.Amoled. Layouts/drawables reference ?attr/yl*
+         so switching theme or AMOLED recolors them without reinflation code. -->
+    <attr name="ylWindowBg" format="color" />
+    <attr name="ylCardBg" format="color" />
+    <attr name="ylElevated" format="color" />
+    <attr name="ylTabBg" format="color" />
+    <attr name="ylFieldBg" format="color" />
+    <attr name="ylTextPrimary" format="color" />
+    <attr name="ylTextSecondary" format="color" />
+    <attr name="ylDivider" format="color" />
+    <attr name="ylTabInactive" format="color" />
+    <attr name="ylCardTitle" format="color" />
+    <attr name="ylCardSubtitle" format="color" />
+    <attr name="ylPlayerIcon" format="color" />
+    <attr name="ylDanger" format="color" />
+    <attr name="ylOk" format="color" />
+</resources>

@@ -55,8 +55,7 @@ public final class LibrarySectionActivity extends Activity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        Themes.apply(this);
         setContentView(R.layout.activity_library_section);
         BackButton.bind(this);
         miniPlayer = new MiniPlayerBar(this, findViewById(R.id.mini_player));

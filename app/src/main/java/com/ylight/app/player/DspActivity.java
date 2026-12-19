@@ -115,8 +115,7 @@ public final class DspActivity extends Activity implements DspPageHost {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        Themes.apply(this);
         AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_dsp);
         BackButton.bind(this);
@@ -208,6 +207,7 @@ public final class DspActivity extends Activity implements DspPageHost {
         if (landscape) {
             selectSection(selectedIndex, false);
         }
+        com.ylight.app.ui.UiStyle.tintControls(getWindow().getDecorView(), this);
         syncFromController();
         restoreAudioFilesAsync();
         // Live loudness readout: metering runs while the page is visible.
@@ -257,6 +257,7 @@ public final class DspActivity extends Activity implements DspPageHost {
         }
         landDetail.removeAllViews();
         landDetail.addView(sections[index].getRoot());
+        com.ylight.app.ui.UiStyle.tintControls(sections[index].getRoot(), this);
         if (scrollToTop && landRightScroll != null) {
             landRightScroll.scrollTo(0, 0);
         }
@@ -281,7 +282,7 @@ public final class DspActivity extends Activity implements DspPageHost {
                 nav.root.setBackground(null);
             }
             boolean active = master && !settings.direct && sectionActive(i, settings);
-            int dotColor = active ? accent : getColor(R.color.divider);
+            int dotColor = active ? accent : Themes.dividerColor(this);
             GradientDrawable dot = new GradientDrawable();
             dot.setShape(GradientDrawable.OVAL);
             dot.setColor(dotColor);
@@ -389,10 +390,10 @@ public final class DspActivity extends Activity implements DspPageHost {
                 activeSummary.setText(getString(R.string.dsp_active_prefix,
                         TextUtils.join(" · ", active)));
             }
-            activeSummary.setTextColor(getColor(R.color.text_secondary));
+            activeSummary.setTextColor(Themes.textSecondary(this));
         } else {
             activeSummary.setText(R.string.dsp_direct_summary);
-            activeSummary.setTextColor(getColor(R.color.accent));
+            activeSummary.setTextColor(Themes.accentColor(this));
         }
         for (DspSection section : sections) {
             section.refreshSummary();

@@ -59,8 +59,7 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setTheme(Themes.accentThemeRes(this));
-        getWindow().setStatusBarColor(Themes.statusBarColor(this));
+        Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_main);
         com.ylight.app.AppWiring.init(this);
@@ -143,6 +142,7 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
         if (pendingVideoId == null) {
             openSharedPlaylist(extractPlaylistId(getIntent()));
         }
+        com.ylight.app.ui.UiStyle.tintControls(getWindow().getDecorView(), this);
     }
 
     @Override
@@ -328,7 +328,7 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
             boolean active = i == index;
             contents[i].setVisibility(active ? View.VISIBLE : View.GONE);
             int color = active ? Themes.accentColor(this)
-                    : getColor(R.color.tab_inactive);
+                    : Themes.tabInactive(this);
             tabs[i].setTextColor(color);
             tabIconViews[i].setColorFilter(color);
         }

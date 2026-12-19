@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Оформление — дизайн-система, тема и акцент</title>
+<style>
+@font-face {
+  font-family: 'YLight Play';
+  src: url('../app/src/main/res/font/play_regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'YLight Play';
+  src: url('../app/src/main/res/font/play_bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'YLight PT Narrow';
+  src: url('../app/src/main/res/font/pt_sans_narrow_regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'YLight PT Narrow';
+  src: url('../app/src/main/res/font/pt_sans_narrow_bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --body-bg: #e8eceb;
+  --bg: #ffffff;
+  --card: #f1f3f3;
+  --elevated: #f7f8f8;
+  --tab: #f2f2f2;
+  --field: #e9ebeb;
+  --text: #212121;
+  --text-2: #6e7371;
+  --divider: rgba(0, 0, 0, .12);
+  --divider-solid: #d8dada;
+  --accent: #0E7C7B;
+  --accent-soft: rgba(14, 124, 123, .12);
+  --on-accent: #ffffff;
+  --danger: #b23b3b;
+  --danger-soft: rgba(178, 59, 59, .10);
+  --ok: #2e7d5b;
+  --ok-soft: rgba(46, 125, 91, .13);
+  --track: #c8cfcd;
+  --row-hover: rgba(0, 0, 0, .04);
+  --scrim: rgba(0, 0, 0, .38);
+  --shadow: 0 18px 44px rgba(20, 30, 28, .16);
+  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --radius-card: 14px;
+  --radius-btn: 10px;
+  --radius-sheet: 20px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--body-bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+  min-height: 100vh;
+  transition: background .18s ease, color .18s ease;
+}
+button, input { font-family: inherit; }
+
+/* ---------- Toolbar ---------- */
+.toolbar {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 22px 24px 6px;
+}
+.toolbar-inner {
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.toolbar h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; color: var(--text); }
+.toolbar p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+  max-width: 780px;
+}
+.state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--divider);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.state-chip::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ---------- Workspace ---------- */
+.workspace {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 18px 24px 48px;
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.frame-block { display: flex; flex-direction: column; align-items: center; gap: 9px; flex: none; }
+.frame-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: .02em;
+}
+
+.frame-portrait {
+  position: relative;
+  width: 384px;
+  height: 792px;
+  background: var(--bg);
+  border: 1px solid var(--divider);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  font-family: var(--ui-font);
+  transition: background .18s ease, border-color .18s ease;
+}
+.topbar {
+  height: 50px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--divider);
+}
+.topbar-title { font-size: 17px; font-weight: 700; }
+
+.scroll-area { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.content-pad { padding: 12px 12px 18px; }
+
+/* ---------- Section cards ---------- */
+.section-card {
+  background: var(--card);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-card);
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px 10px 8px;
+}
+.section-chev {
+  width: 18px;
+  flex: none;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 11px;
+}
+.section-head-text { flex: 1; min-width: 0; }
+.section-title { font-size: 15px; font-weight: 700; line-height: 1.25; }
+.section-summary {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.section-body { padding-bottom: 4px; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.row + .row { border-top: 1px solid var(--divider); }
+.row-btn { cursor: pointer; }
+.row-btn:hover { background: var(--row-hover); }
+.row-btn:active { background: var(--accent-soft); }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.row-sub { margin-top: 2px; font-size: 11px; line-height: 1.35; color: var(--text-2); }
+.row-value {
+  flex: none;
+  max-width: 58%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--text-2);
+  text-align: right;
+}
+.value-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 1px solid var(--divider);
+  flex: none;
+}
+.chev { flex: none; color: var(--text-2); font-size: 19px; line-height: 1; padding-bottom: 1px; }
+
+/* ---------- Phone preview content ---------- */
+.demo-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+}
+.demo-track + .demo-track { border-top: 1px solid var(--divider); }
+.demo-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  flex: none;
+  background:
+    radial-gradient(circle at 30% 28%, var(--accent) 0 24%, transparent 25%),
+    linear-gradient(135deg, var(--elevated), var(--card));
+  border: 1px solid var(--divider);
+}
+.demo-track-main { flex: 1; min-width: 0; }
+.demo-track-title { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.demo-track-sub { margin-top: 2px; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.icon-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.preview-block { padding: 10px 12px 12px; border-top: 1px solid var(--divider); }
+.preview-block:first-child { border-top: 0; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--divider);
+  background: transparent;
+  color: var(--text-2);
+}
+.chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip.tonal { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.btn-accent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: var(--radius-btn);
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-tonal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 14px;
+  border-radius: var(--radius-btn);
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.preview-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.progress-line { height: 4px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 10px; }
+.progress-line > i { display: block; width: 62%; height: 100%; background: var(--accent); }
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  cursor: pointer;
+}
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+.switch .slot {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--track);
+  transition: background .16s ease;
+}
+.switch .slot::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+  transition: transform .16s ease;
+}
+.switch input:checked + .slot { background: var(--accent); }
+.switch input:checked + .slot::after { transform: translateX(18px); }
+
+/* ---------- Mini player ---------- */
+.mini-player {
+  position: relative;
+  flex: none;
+  background: var(--tab);
+  border-top: 1px solid var(--divider);
+  padding: 9px 12px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mini-player::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 2px;
+  width: 54%;
+  background: var(--accent);
+}
+.mini-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  flex: none;
+  background:
+    radial-gradient(circle at 65% 35%, var(--accent) 0 27%, transparent 28%),
+    linear-gradient(135deg, var(--elevated), var(--card));
+  border: 1px solid var(--divider);
+}
+.mini-main { flex: 1; min-width: 0; }
+.mini-title { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-sub { font-size: 10.5px; color: var(--text-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-play {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+  cursor: pointer;
+}
+.mini-play svg { width: 15px; height: 15px; fill: currentColor; }
+
+/* ---------- Modal inside phone ---------- */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: var(--scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--elevated);
+  color: var(--text);
+  border: 1px solid var(--divider);
+  border-radius: 18px;
+  padding: 16px 14px 8px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .32);
+}
+.modal-title { font-size: 16px; font-weight: 700; padding: 0 4px 10px; }
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 4px;
+}
+.btn-text {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 9px 11px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.btn-text:hover { background: var(--row-hover); }
+.btn-text.accent { color: var(--accent); }
+.btn-text.left { margin-right: auto; }
+
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.option-row:hover { background: var(--row-hover); }
+.option-row.selected { background: var(--accent-soft); }
+.option-main { flex: 1; min-width: 0; }
+.option-title { display: block; font-size: 13px; font-weight: 650; }
+.option-sub { display: block; margin-top: 2px; font-size: 11px; color: var(--text-2); line-height: 1.35; }
+.option-check { width: 18px; flex: none; text-align: center; color: var(--accent); font-weight: 700; font-size: 14px; }
+
+.theme-swatch {
+  width: 48px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--divider);
+  flex: none;
+  position: relative;
+  overflow: hidden;
+}
+.theme-swatch::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 14px;
+  bottom: 6px;
+  height: 11px;
+  border-radius: 3px;
+}
+.theme-swatch::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.sw-light { background: #ffffff; }
+.sw-light::before { background: #e9ebeb; }
+.sw-dark { background: #101010; }
+.sw-dark::before { background: #232426; }
+.sw-amoled { background: #000000; }
+.sw-amoled::before { background: #141414; }
+.sw-system { background: linear-gradient(115deg, #ffffff 0 50%, #101010 50% 100%); }
+.sw-system::before { background: linear-gradient(115deg, #e9ebeb 0 50%, #232426 50% 100%); }
+
+.font-sample {
+  width: 40px;
+  flex: none;
+  text-align: center;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sample-system { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+.sample-play { font-family: 'YLight Play', 'Segoe UI', sans-serif; }
+.sample-narrow { font-family: 'YLight PT Narrow', 'Arial Narrow', sans-serif; }
+
+/* ---------- Accent picker ---------- */
+.accent-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 4px 12px;
+}
+.accent-big {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--divider);
+  flex: none;
+  background: var(--accent);
+}
+.accent-name { font-size: 14px; font-weight: 700; }
+.accent-hex { font-size: 11px; color: var(--text-2); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.preset-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 2px 12px;
+}
+.preset-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 6px 2px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.preset-btn:hover { background: var(--row-hover); }
+.preset-btn.selected { color: var(--text); }
+.preset-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 2px var(--elevated);
+  cursor: pointer;
+}
+.preset-btn.selected .preset-dot {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.custom-block {
+  border-top: 1px solid var(--divider);
+  padding: 10px 4px 4px;
+}
+.custom-title { font-size: 11px; font-weight: 700; color: var(--text-2); letter-spacing: .03em; text-transform: uppercase; margin-bottom: 8px; }
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  color: var(--text-2);
+  margin-bottom: 7px;
+}
+.slider-row label { width: 74px; flex: none; }
+.slider-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.slider-row .val { width: 30px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.hex-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.hex-row span { color: var(--text-2); font-size: 13px; font-family: ui-monospace, Consolas, monospace; }
+.hex-input {
+  width: 92px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--divider);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  letter-spacing: .05em;
+  font-family: ui-monospace, Consolas, monospace;
+  outline: none;
+}
+.hex-input:focus { border-color: var(--accent); }
+.contrast-box {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--card);
+  border: 1px solid var(--divider);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.contrast-line { display: flex; align-items: center; gap: 7px; }
+.contrast-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--divider);
+  flex: none;
+}
+.pass { color: var(--ok); font-weight: 700; }
+.fail { color: var(--danger); font-weight: 700; }
+
+/* ---------- Right panel: tokens + components ---------- */
+.panel {
+  flex: 1 1 560px;
+  max-width: 760px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: var(--ui-font);
+}
+.panel-card {
+  background: var(--card);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-card);
+  padding: 14px 16px 16px;
+  color: var(--text);
+}
+.panel-title { font-size: 14px; font-weight: 700; margin: 0 0 2px; }
+.panel-sub { font-size: 11.5px; color: var(--text-2); margin: 0 0 12px; line-height: 1.45; }
+
+.token-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.token {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--elevated);
+  border: 1px solid var(--divider);
+  min-width: 0;
+}
+.token-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  flex: none;
+  border: 1px solid var(--divider);
+}
+.token-text { min-width: 0; }
+.token-name { font-size: 11px; font-weight: 650; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.token-value { font-size: 10px; color: var(--text-2); font-family: ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.scale-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.scale-item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; color: var(--text-2); }
+.scale-bar { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 3px; height: 18px; }
+.radius-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.radius-item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; color: var(--text-2); }
+.radius-box { width: 42px; height: 34px; border: 1.5px solid var(--accent); background: var(--accent-soft); }
+.type-scale { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider); }
+.type-row { display: flex; align-items: baseline; gap: 10px; }
+.type-name { width: 122px; flex: none; font-size: 10px; color: var(--text-2); font-family: ui-monospace, Consolas, monospace; }
+.type-sample { color: var(--text); min-width: 0; }
+
+.comp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.comp-box {
+  background: var(--bg);
+  border: 1px solid var(--divider);
+  border-radius: 11px;
+  padding: 11px 12px;
+  min-width: 0;
+}
+.comp-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin-bottom: 9px;
+}
+.comp-stack { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.comp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.sec-head-demo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+}
+.sec-tick { width: 4px; height: 16px; border-radius: 2px; background: var(--accent); flex: none; }
+.sec-title-demo { font-size: 15px; font-weight: 700; flex: 1; min-width: 0; }
+.sec-count { font-size: 11px; color: var(--text-2); }
+.sec-cta { font-size: 11.5px; font-weight: 650; color: var(--accent); white-space: nowrap; }
+
+.demo-list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.demo-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  flex: none;
+  background:
+    radial-gradient(circle at 35% 30%, var(--accent) 0 24%, transparent 25%),
+    linear-gradient(135deg, var(--elevated), var(--card));
+  border: 1px solid var(--divider);
+}
+.demo-list-main { flex: 1; min-width: 0; }
+.demo-list-title { font-size: 12.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.demo-list-sub { font-size: 10.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+
+.focus-demo { display: flex; gap: 8px; flex-wrap: wrap; }
+.focus-chip {
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1.5px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.focus-chip.plain { border-color: var(--divider); background: transparent; color: var(--text-2); }
+
+.footnote {
+  max-width: 1280px;
+  margin: -22px auto 36px;
+  padding: 0 24px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+@media (max-width: 900px) {
+  .workspace { padding: 14px 12px 34px; gap: 18px; }
+  .toolbar { padding: 16px 14px 4px; }
+  .footnote { padding: 0 14px; }
+  .frame-portrait { width: min(384px, calc(100vw - 24px)); }
+}
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <div class="toolbar-inner">
+    <div>
+      <h1>Оформление — дизайн-система, тема и акцент</h1>
+      <p>Макет раздела «Настройки → Оформление» и общих токенов. В телефоне открой строки «Тема», «Акцентный цвет» и «Шрифт»: палитра, компоненты и мини-плеер обновляются сразу. AMOLED — 4-й режим темы; акцент — 4 пресета и свой цвет с автоподбором контраста.</p>
+    </div>
+    <div class="state-chip" id="state-chip">Светлая · Бирюза · Системный</div>
+  </div>
+</header>
+
+<main class="workspace">
+  <section class="frame-block">
+    <div class="frame-label">Телефон · Настройки → Оформление</div>
+    <div class="frame-portrait" id="phone">
+      <div class="topbar"><div class="topbar-title">Настройки</div></div>
+      <div class="scroll-area">
+        <div class="content-pad">
+
+          <div class="section-card">
+            <div class="section-head">
+              <span class="section-chev">▾</span>
+              <div class="section-head-text">
+                <div class="section-title">Оформление</div>
+                <div class="section-summary" id="appearance-summary">Тема: Системная · Акцент: Бирюза</div>
+              </div>
+            </div>
+            <div class="section-body">
+              <button type="button" class="row row-btn" data-open="theme">
+                <div class="row-main"><div class="row-title">Тема</div></div>
+                <div class="row-value"><span id="theme-value">Системная</span></div>
+                <span class="chev">›</span>
+              </button>
+              <button type="button" class="row row-btn" data-open="accent">
+                <div class="row-main"><div class="row-title">Акцентный цвет</div></div>
+                <div class="row-value"><span class="value-dot" id="accent-dot"></span><span id="accent-value">Бирюза</span></div>
+                <span class="chev">›</span>
+              </button>
+              <button type="button" class="row row-btn" data-open="font">
+                <div class="row-main"><div class="row-title">Шрифт</div></div>
+                <div class="row-value"><span id="font-value">Системный</span></div>
+                <span class="chev">›</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-head">
+              <span class="section-chev">▾</span>
+              <div class="section-head-text">
+                <div class="section-title">Предпросмотр</div>
+                <div class="section-summary">Как тема, акцент и шрифт выглядят в UI</div>
+              </div>
+            </div>
+            <div class="section-body">
+              <div class="preview-block">
+                <div class="chip-row">
+                  <span class="chip active">Все</span>
+                  <span class="chip">Треки</span>
+                  <span class="chip">Альбомы</span>
+                  <span class="chip tonal">Подборка дня</span>
+                </div>
+              </div>
+              <div class="demo-track">
+                <div class="demo-cover"></div>
+                <div class="demo-track-main">
+                  <div class="demo-track-title">Midnight City</div>
+                  <div class="demo-track-sub">M83 · Hurry Up, We're Dreaming</div>
+                </div>
+                <span class="badge">FLAC</span>
+                <button type="button" class="icon-btn" aria-label="Меню">⋮</button>
+              </div>
+              <div class="preview-block">
+                <div class="row" style="padding: 0; gap: 12px;">
+                  <div class="row-main">
+                    <div class="row-title">Нормализация громкости</div>
+                    <div class="row-sub">Выравнивает громкость треков</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" checked>
+                    <span class="slot"></span>
+                  </label>
+                </div>
+                <div class="preview-actions">
+                  <button type="button" class="btn-accent">Слушать</button>
+                  <button type="button" class="btn-tonal">В очередь</button>
+                </div>
+                <div class="progress-line"><i></i></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="mini-player">
+        <div class="mini-cover"></div>
+        <div class="mini-main">
+          <div class="mini-title">Midnight City</div>
+          <div class="mini-sub">M83</div>
+        </div>
+        <button type="button" class="mini-play" aria-label="Пауза">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-backdrop" id="phone-modal" hidden></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-card">
+      <h2 class="panel-title">Семантические токены</h2>
+      <p class="panel-sub">Роли поверхностей, текста и состояния. В приложении — <code>@color/*</code> → <code>?attr/yl*</code> и <code>Themes</code>; значения меняются от темы, акцент — от выбранного цвета.</p>
+      <div class="token-grid" id="token-grid"></div>
+    </div>
+
+    <div class="panel-card">
+      <h2 class="panel-title">Шкала и типографика</h2>
+      <p class="panel-sub">Отступы 4 / 8 / 12 / 16 / 24 / 32, радиусы 10 / 14 / 20 / pill, единая шкала текста.</p>
+      <div class="scale-row" id="spacing-scale"></div>
+      <div class="radius-row" id="radius-scale"></div>
+      <div class="type-scale" id="type-scale"></div>
+    </div>
+
+    <div class="panel-card">
+      <h2 class="panel-title">Компоненты</h2>
+      <p class="panel-sub">Заголовок секции с акцентной рисковой, кнопки, чипы, переключатель, строка трека и фокус-состояние — всё на одних токенах.</p>
+      <div class="comp-grid">
+        <div class="comp-box">
+          <div class="comp-label">Заголовок секции</div>
+          <div class="sec-head-demo">
+            <span class="sec-tick"></span>
+            <span class="sec-title-demo">Для вас</span>
+            <span class="sec-count">24</span>
+            <span class="sec-cta">Все ›</span>
+          </div>
+          <div class="comp-label" style="margin-top: 14px;">Фокус / выбор</div>
+          <div class="focus-demo">
+            <span class="focus-chip">Фокус</span>
+            <span class="focus-chip plain">Обычный</span>
+          </div>
+        </div>
+
+        <div class="comp-box">
+          <div class="comp-label">Кнопки</div>
+          <div class="comp-stack">
+            <div class="comp-row">
+              <button type="button" class="btn-accent">Слушать</button>
+              <button type="button" class="btn-tonal">В очередь</button>
+            </div>
+            <div class="comp-row">
+              <button type="button" class="btn-text accent" style="padding-left: 0;">Текстом</button>
+              <button type="button" class="btn-text" style="color: var(--danger);">Удалить</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="comp-box">
+          <div class="comp-label">Чипы и переключатель</div>
+          <div class="comp-stack">
+            <div class="chip-row">
+              <span class="chip active">Треки</span>
+              <span class="chip">Альбомы</span>
+              <span class="chip tonal">Ещё</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" checked>
+              <span class="slot"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="comp-box">
+          <div class="comp-label">Строка трека</div>
+          <div class="demo-list-row">
+            <div class="demo-thumb"></div>
+            <div class="demo-list-main">
+              <div class="demo-list-title">Radioactive</div>
+              <div class="demo-list-sub">Imagine Dragons · Night Visions</div>
+            </div>
+            <span class="badge">320</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="footnote">
+  Поведение акцента: в светлой теме цвет автозатемняется до относительной яркости ≤ 0.30, чтобы белый текст на кнопках проходил WCAG 4.5:1; в тёмной и AMOLED — осветляется до контраста ≥ 4.5:1 на фоне. Пресеты сохраняют свои светлый и тёмный варианты. Шрифты Play и PT Sans Narrow подключены из ресурсов приложения.
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var PRESETS = [
+    { id: 'teal', name: 'Бирюза', light: '#0E7C7B', dark: '#2EC4B6' },
+    { id: 'gold', name: 'Золото', light: '#9A6B14', dark: '#E3B341' },
+    { id: 'red', name: 'Красный', light: '#E62117', dark: '#FF5252' },
+    { id: 'copper', name: 'Медь', light: '#A0522D', dark: '#E0915F' }
+  ];
+
+  var THEMES = [
+    { id: 'system', name: 'Системная', sub: 'Как в системе: светлая или тёмная', swatch: 'sw-system' },
+    { id: 'light', name: 'Светлая', sub: 'Белые поверхности, тёмный текст', swatch: 'sw-light' },
+    { id: 'dark', name: 'Тёмная', sub: 'Тёмно-серые поверхности, светлый текст', swatch: 'sw-dark' },
+    { id: 'amoled', name: 'AMOLED', sub: 'Чёрный фон для OLED-экранов', swatch: 'sw-amoled' }
+  ];
+
+  var FONTS = [
+    { id: 'system', name: 'Системный', sub: 'Как в системе', sample: 'Аа', cls: 'sample-system' },
+    { id: 'play', name: 'Play', sub: 'Основной шрифт приложения', sample: 'Аа', cls: 'sample-play' },
+    { id: 'narrow', name: 'PT Sans Narrow', sub: 'Узкий — больше текста в списках', sample: 'Аа', cls: 'sample-narrow' }
+  ];
+
+  var PALETTES = {
+    light: {
+      bodyBg: '#e8eceb', bg: '#ffffff', card: '#f1f3f3', elevated: '#f7f8f8',
+      tab: '#f2f2f2', field: '#e9ebeb', text: '#212121', text2: '#6e7371',
+      divider: 'rgba(0,0,0,.12)', dividerSolid: '#d8dada', track: '#c8cfcd',
+      danger: '#b23b3b', ok: '#2e7d5b', rowHover: 'rgba(0,0,0,.04)',
+      scrim: 'rgba(0,0,0,.38)', shadow: '0 18px 44px rgba(20,30,28,.16)',
+      softAlpha: 0.12, surfaceForContrast: '#ffffff'
+    },
+    dark: {
+      bodyBg: '#090a0b', bg: '#101010', card: '#202022', elevated: '#2a2b2d',
+      tab: '#1c1c1c', field: '#2b2c2e', text: '#f2f2f2', text2: '#a9adab',
+      divider: 'rgba(255,255,255,.14)', dividerSolid: '#3a3b3d', track: '#3f4241',
+      danger: '#ff8a8a', ok: '#7bd8ae', rowHover: 'rgba(255,255,255,.05)',
+      scrim: 'rgba(0,0,0,.6)', shadow: '0 18px 44px rgba(0,0,0,.55)',
+      softAlpha: 0.18, surfaceForContrast: '#101010'
+    },
+    amoled: {
+      bodyBg: '#000000', bg: '#000000', card: '#121212', elevated: '#1b1b1b',
+      tab: '#0a0a0a', field: '#1c1c1c', text: '#f2f2f2', text2: '#a6a6a6',
+      divider: 'rgba(255,255,255,.12)', dividerSolid: '#2e2e2e', track: '#343434',
+      danger: '#ff8a8a', ok: '#7bd8ae', rowHover: 'rgba(255,255,255,.06)',
+      scrim: 'rgba(0,0,0,.72)', shadow: '0 18px 44px rgba(0,0,0,.8)',
+      softAlpha: 0.2, surfaceForContrast: '#000000'
+    }
+  };
+
+  var state = {
+    theme: 'system',
+    accent: { kind: 'preset', id: 'teal' },
+    font: 'system'
+  };
+  var pickerHSV = null;
+  var snapshot = null;
+  var modalKind = null;
+
+  /* ---------- color math ---------- */
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function hexToRgb(hex) {
+    var h = String(hex || '').replace('#', '').trim();
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+  }
+  function toHex(n) { return clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0').toUpperCase(); }
+  function rgbToHex(c) { return '#' + toHex(c.r) + toHex(c.g) + toHex(c.b); }
+  function srgbToLinear(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function luminance(c) {
+    return 0.2126 * srgbToLinear(c.r) + 0.7152 * srgbToLinear(c.g) + 0.0722 * srgbToLinear(c.b);
+  }
+  function contrast(a, b) {
+    var la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  function parseHex(hex) { var c = hexToRgb(hex); return c || { r: 0, g: 0, b: 0 }; }
+  function mix(a, b, t) {
+    return { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t };
+  }
+  function rgba(hex, a) {
+    var c = parseHex(hex);
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+  }
+  function rgbToHsv(c) {
+    var r = c.r / 255, g = c.g / 255, b = c.b / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    var h = 0;
+    if (d !== 0) {
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+      if (h < 0) h += 360;
+    }
+    return { h: h, s: max === 0 ? 0 : d / max, v: max };
+  }
+  function hsvToRgb(h, s, v) {
+    h = ((h % 360) + 360) % 360;
+    var c = v * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = v - c;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
+  }
+  function darkenedAccent(color) {
+    if (luminance(color) <= 0.30) return color;
+    var lo = 0, hi = 1;
+    for (var i = 0; i < 18; i++) {
+      var mid = (lo + hi) / 2;
+      var c = { r: color.r * mid, g: color.g * mid, b: color.b * mid };
+      if (luminance(c) <= 0.30) lo = mid; else hi = mid;
+    }
+    return { r: Math.round(color.r * lo), g: Math.round(color.g * lo), b: Math.round(color.b * lo) };
+  }
+  function lightenedForDark(color, bgHex) {
+    var bg = parseHex(bgHex);
+    if (contrast(color, bg) >= 4.5) return color;
+    var lo = 0, hi = 1;
+    var white = { r: 255, g: 255, b: 255 };
+    for (var i = 0; i < 18; i++) {
+      var mid = (lo + hi) / 2;
+      var c = mix(color, white, mid);
+      if (contrast(c, bg) >= 4.5) hi = mid; else lo = mid;
+    }
+    return mix(color, white, hi);
+  }
+  function bestOn(accentHex) {
+    var a = parseHex(accentHex);
+    var white = { r: 255, g: 255, b: 255 };
+    var dark = { r: 6, g: 32, b: 30 };
+    return contrast(white, a) >= contrast(dark, a) ? '#ffffff' : '#06201E';
+  }
+  function presetById(id) {
+    for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) return PRESETS[i];
+    return PRESETS[0];
+  }
+  function resolveTheme(mode) {
+    if (mode === 'system') {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return mode;
+  }
+  function accentFor(resolved, accent) {
+    if (accent.kind === 'preset') {
+      var p = presetById(accent.id);
+      return resolved === 'light' ? p.light : p.dark;
+    }
+    var base = parseHex(accent.base);
+    if (resolved === 'light') return rgbToHex(darkenedAccent(base));
+    var bg = resolved === 'amoled' ? PALETTES.amoled.surfaceForContrast : PALETTES.dark.surfaceForContrast;
+    return rgbToHex(lightenedForDark(base, bg));
+  }
+  function baseColorOf(accent) {
+    if (accent.kind === 'preset') return presetById(accent.id).light;
+    return accent.base;
+  }
+  function accentName(accent) {
+    if (accent.kind === 'preset') return presetById(accent.id).name;
+    return 'Свой';
+  }
+  function accentValueLabel(accent) {
+    if (accent.kind === 'preset') return presetById(accent.id).name;
+    return 'Свой · ' + accent.base.toUpperCase();
+  }
+  function fontById(id) {
+    for (var i = 0; i < FONTS.length; i++) if (FONTS[i].id === id) return FONTS[i];
+    return FONTS[0];
+  }
+  function themeById(id) {
+    for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i];
+    return THEMES[0];
+  }
+  function fontFamilyFor(id) {
+    if (id === 'play') return "'YLight Play', 'Segoe UI', sans-serif";
+    if (id === 'narrow') return "'YLight PT Narrow', 'Arial Narrow', sans-serif";
+    return "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+  }
+  function cloneState(s) {
+    return {
+      theme: s.theme,
+      accent: s.accent.kind === 'preset'
+        ? { kind: 'preset', id: s.accent.id }
+        : { kind: 'custom', base: s.accent.base },
+      font: s.font
+    };
+  }
+
+  /* ---------- apply state ---------- */
+  function applyState() {
+    var resolved = resolveTheme(state.theme);
+    var p = PALETTES[resolved];
+    var accent = accentFor(resolved, state.accent);
+    var onAccent = bestOn(accent);
+    var root = document.documentElement;
+    root.setAttribute('data-theme', resolved);
+
+    var vars = {
+      '--body-bg': p.bodyBg,
+      '--bg': p.bg,
+      '--card': p.card,
+      '--elevated': p.elevated,
+      '--tab': p.tab,
+      '--field': p.field,
+      '--text': p.text,
+      '--text-2': p.text2,
+      '--divider': p.divider,
+      '--divider-solid': p.dividerSolid,
+      '--track': p.track,
+      '--danger': p.danger,
+      '--danger-soft': rgba(p.danger, resolved === 'light' ? 0.10 : 0.16),
+      '--ok': p.ok,
+      '--ok-soft': rgba(p.ok, resolved === 'light' ? 0.13 : 0.18),
+      '--row-hover': p.rowHover,
+      '--scrim': p.scrim,
+      '--shadow': p.shadow,
+      '--accent': accent,
+      '--accent-soft': rgba(accent, p.softAlpha),
+      '--on-accent': onAccent,
+      '--ui-font': fontFamilyFor(state.font)
+    };
+    Object.keys(vars).forEach(function (k) { root.style.setProperty(k, vars[k]); });
+
+    // labels inside phone
+    document.getElementById('theme-value').textContent = themeById(state.theme).name;
+    document.getElementById('accent-value').textContent = accentValueLabel(state.accent);
+    document.getElementById('font-value').textContent = fontById(state.font).name;
+    document.getElementById('appearance-summary').textContent =
+      'Тема: ' + themeById(state.theme).name + ' · Акцент: ' + accentName(state.accent);
+    var chip = themeById(state.theme).name;
+    if (state.theme === 'system') chip += ' (' + (resolved === 'dark' ? 'тёмная' : 'светлая') + ')';
+    document.getElementById('state-chip').textContent =
+      chip + ' · ' + accentName(state.accent) + ' · ' + fontById(state.font).name;
+
+    renderPanels(resolved, p, accent, onAccent);
+    if (modalKind === 'accent') updateAccentDialogLive();
+  }
+
+  function renderPanels(resolved, p, accent, onAccent) {
+    // Tokens
+    var tokens = [
+      ['window_bg', p.bg],
+      ['card_bg', p.card],
+      ['surface_elevated', p.elevated],
+      ['tab_bg', p.tab],
+      ['field_bg', p.field],
+      ['text_primary', p.text],
+      ['text_secondary', p.text2],
+      ['divider', p.dividerSolid],
+      ['accent', accent],
+      ['on_accent', onAccent],
+      ['accent_soft', rgba(accent, p.softAlpha)],
+      ['danger', p.danger],
+      ['ok', p.ok]
+    ];
+    var grid = document.getElementById('token-grid');
+    grid.innerHTML = tokens.map(function (t) {
+      return '<div class="token"><span class="token-swatch" style="background:' + t[1] + '"></span>' +
+        '<div class="token-text"><div class="token-name">' + t[0] + '</div>' +
+        '<div class="token-value">' + t[1] + '</div></div></div>';
+    }).join('');
+
+    if (!grid.dataset.built) {
+      grid.dataset.built = '1';
+      // spacing
+      var scale = [4, 8, 12, 16, 24, 32];
+      document.getElementById('spacing-scale').innerHTML = scale.map(function (v) {
+        return '<div class="scale-item"><span class="scale-bar" style="width:' + v + 'px"></span>' + v + '</div>';
+      }).join('');
+      // radii
+      var radii = [
+        ['10', 'кнопка'], ['14', 'карточка'], ['20', 'шит'], ['999', 'pill']
+      ];
+      document.getElementById('radius-scale').innerHTML = radii.map(function (r) {
+        var rad = r[0] === '999' ? '17px' : r[0] + 'px';
+        return '<div class="radius-item"><span class="radius-box" style="border-radius:' + rad + '"></span>' +
+          r[0] + ' · ' + r[1] + '</div>';
+      }).join('');
+      // type scale
+      var types = [
+        ['title 20 / 700', 'Заголовок экрана', 'font-size:20px;font-weight:700;line-height:1.2;'],
+        ['section 15 / 700', 'Оформление', 'font-size:15px;font-weight:700;line-height:1.25;'],
+        ['row 13 / 600', 'Акцентный цвет', 'font-size:13px;font-weight:600;line-height:1.3;'],
+        ['value 11.5 / 400', 'Бирюза · #0E7C7B', 'font-size:11.5px;font-weight:400;line-height:1.3;color:var(--text-2);'],
+        ['caption 11 / 400', 'Тема: Системная · Акцент: Бирюза', 'font-size:11px;font-weight:400;line-height:1.35;color:var(--text-2);']
+      ];
+      document.getElementById('type-scale').innerHTML = types.map(function (t) {
+        return '<div class="type-row"><span class="type-name">' + t[0] + '</span>' +
+          '<span class="type-sample" style="' + t[2] + '">' + t[1] + '</span></div>';
+      }).join('');
+    }
+  }
+
+  /* ---------- phone modal ---------- */
+  function openDialog(kind) {
+    snapshot = cloneState(state);
+    modalKind = kind;
+    renderDialog();
+  }
+  function closeDialog(commit) {
+    var restore = !commit && snapshot;
+    if (restore) state = snapshot;
+    snapshot = null;
+    modalKind = null;
+    var host = document.getElementById('phone-modal');
+    host.hidden = true;
+    host.innerHTML = '';
+    if (restore) applyState();
+  }
+  function renderDialog() {
+    var host = document.getElementById('phone-modal');
+    host.hidden = false;
+    if (modalKind === 'theme') host.innerHTML = themeDialogHtml();
+    else if (modalKind === 'accent') host.innerHTML = accentDialogHtml();
+    else if (modalKind === 'font') host.innerHTML = fontDialogHtml();
+    bindDialog();
+    if (modalKind === 'accent') updateAccentDialogLive();
+  }
+
+  function themeDialogHtml() {
+    var rows = THEMES.map(function (t) {
+      var selected = state.theme === t.id;
+      return '<button type="button" class="option-row' + (selected ? ' selected' : '') + '" data-theme-pick="' + t.id + '">' +
+        '<span class="theme-swatch ' + t.swatch + '"></span>' +
+        '<span class="option-main"><span class="option-title">' + t.name + '</span>' +
+        '<span class="option-sub">' + t.sub + '</span></span>' +
+        '<span class="option-check">' + (selected ? '✓' : '') + '</span></button>';
+    }).join('');
+    return '<div class="modal-backdrop" data-cancel>' +
+      '<div class="modal" role="dialog" aria-modal="true" aria-label="Тема">' +
+      '<div class="modal-title">Тема</div>' + rows +
+      '<div class="modal-actions"><button type="button" class="btn-text" data-cancel>Отмена</button>' +
+      '<button type="button" class="btn-text accent" data-ok>Готово</button></div></div></div>';
+  }
+
+  function fontDialogHtml() {
+    var rows = FONTS.map(function (f) {
+      var selected = state.font === f.id;
+      return '<button type="button" class="option-row' + (selected ? ' selected' : '') + '" data-font-pick="' + f.id + '">' +
+        '<span class="font-sample ' + f.cls + '">' + f.sample + '</span>' +
+        '<span class="option-main"><span class="option-title">' + f.name + '</span>' +
+        '<span class="option-sub">' + f.sub + '</span></span>' +
+        '<span class="option-check">' + (selected ? '✓' : '') + '</span></button>';
+    }).join('');
+    return '<div class="modal-backdrop" data-cancel>' +
+      '<div class="modal" role="dialog" aria-modal="true" aria-label="Шрифт">' +
+      '<div class="modal-title">Шрифт</div>' + rows +
+      '<div class="modal-actions"><button type="button" class="btn-text" data-cancel>Отмена</button>' +
+      '<button type="button" class="btn-text accent" data-ok>Готово</button></div></div></div>';
+  }
+
+  function accentDialogHtml() {
+    var presets = PRESETS.map(function (p) {
+      var selected = state.accent.kind === 'preset' && state.accent.id === p.id;
+      return '<button type="button" class="preset-btn' + (selected ? ' selected' : '') + '" data-preset="' + p.id + '">' +
+        '<span class="preset-dot" style="background:' + p.light + '"></span>' + p.name + '</button>';
+    }).join('');
+    return '<div class="modal-backdrop" data-cancel>' +
+      '<div class="modal" role="dialog" aria-modal="true" aria-label="Акцентный цвет">' +
+      '<div class="modal-title">Акцентный цвет</div>' +
+      '<div class="accent-hero"><span class="accent-big" id="accent-big"></span>' +
+      '<div><div class="accent-name" id="accent-dialog-name"></div><div class="accent-hex" id="accent-dialog-hex"></div></div></div>' +
+      '<div class="preset-row">' + presets + '</div>' +
+      '<div class="custom-block">' +
+      '<div class="custom-title">Свой цвет</div>' +
+      '<div class="slider-row"><label for="sl-h">Оттенок</label><input id="sl-h" type="range" min="0" max="360" step="1"><span class="val" id="val-h"></span></div>' +
+      '<div class="slider-row"><label for="sl-s">Насыщенность</label><input id="sl-s" type="range" min="0" max="100" step="1"><span class="val" id="val-s"></span></div>' +
+      '<div class="slider-row"><label for="sl-v">Яркость</label><input id="sl-v" type="range" min="0" max="100" step="1"><span class="val" id="val-v"></span></div>' +
+      '<div class="hex-row"><span>#</span><input class="hex-input" id="accent-hex-input" maxlength="6" autocomplete="off" spellcheck="false" aria-label="HEX цвет"></div>' +
+      '</div>' +
+      '<div class="contrast-box" id="contrast-box"></div>' +
+      '<div class="modal-actions"><button type="button" class="btn-text left" data-reset>Сброс</button>' +
+      '<button type="button" class="btn-text" data-cancel>Отмена</button>' +
+      '<button type="button" class="btn-text accent" data-ok>Готово</button></div></div></div>';
+  }
+
+  function syncPickerFromAccent() {
+    var base = parseHex(baseColorOf(state.accent));
+    pickerHSV = rgbToHsv(base);
+  }
+
+  function updateAccentDialogLive() {
+    var h = document.getElementById('sl-h');
+    if (!h) return;
+    var hsv = pickerHSV;
+    h.value = Math.round(hsv.h);
+    document.getElementById('sl-s').value = Math.round(hsv.s * 100);
+    document.getElementById('sl-v').value = Math.round(hsv.v * 100);
+    document.getElementById('val-h').textContent = Math.round(hsv.h) + '°';
+    document.getElementById('val-s').textContent = Math.round(hsv.s * 100) + '%';
+    document.getElementById('val-v').textContent = Math.round(hsv.v * 100) + '%';
+
+    var resolved = resolveTheme(state.theme);
+    var lightHex = state.accent.kind === 'preset'
+      ? presetById(state.accent.id).light
+      : rgbToHex(darkenedAccent(parseHex(state.accent.base)));
+    var darkHex = state.accent.kind === 'preset'
+      ? presetById(state.accent.id).dark
+      : rgbToHex(lightenedForDark(parseHex(state.accent.base), PALETTES.dark.surfaceForContrast));
+    var activeHex = accentFor(resolved, state.accent);
+    var onAccent = bestOn(activeHex);
+
+    var big = document.getElementById('accent-big');
+    if (big) big.style.background = accentFor(resolved, state.accent);
+    var nameEl = document.getElementById('accent-dialog-name');
+    if (nameEl) nameEl.textContent = accentName(state.accent);
+    var hexEl = document.getElementById('accent-dialog-hex');
+    if (hexEl) hexEl.textContent = accentValueLabel(state.accent);
+
+    var hexInput = document.getElementById('accent-hex-input');
+    if (hexInput && document.activeElement !== hexInput) {
+      hexInput.value = baseColorOf(state.accent).replace('#', '').toUpperCase();
+    }
+
+    // preset selection highlight
+    var presetBtns = document.querySelectorAll('[data-preset]');
+    for (var i = 0; i < presetBtns.length; i++) {
+      var id = presetBtns[i].getAttribute('data-preset');
+      presetBtns[i].classList.toggle('selected', state.accent.kind === 'preset' && state.accent.id === id);
+    }
+
+    var box = document.getElementById('contrast-box');
+    if (box) {
+      var white = { r: 255, g: 255, b: 255 };
+      var onRgb = parseHex(onAccent);
+      var btnRatio = contrast(onRgb, parseHex(activeHex));
+      var lightRgb = parseHex(lightHex);
+      var whiteOnLight = contrast(white, lightRgb);
+      var darkRgb = parseHex(darkHex);
+      var darkBg = parseHex(resolved === 'amoled' ? '#000000' : (resolved === 'light' ? '#ffffff' : '#101010'));
+      var darkRatio = contrast(darkRgb, parseHex('#101010'));
+      var activeBg = parseHex(resolved === 'amoled' ? '#000000' : (resolved === 'light' ? '#ffffff' : '#101010'));
+      var activeRatio = contrast(parseHex(activeHex), activeBg);
+      box.innerHTML =
+        '<div class="contrast-line"><span class="contrast-dot" style="background:' + activeHex + '"></span>' +
+        'Текущий акцент на фоне: <b>' + activeRatio.toFixed(1) + ':1</b> ' +
+        '<span class="' + (activeRatio >= 4.5 ? 'pass' : 'fail') + '">' + (activeRatio >= 4.5 ? '✓' : 'мало') + '</span></div>' +
+        '<div class="contrast-line"><span class="contrast-dot" style="background:' + onAccent + '"></span>' +
+        'Текст на акценте (' + (onAccent === '#ffffff' ? 'белый' : 'тёмный') + '): <b>' + btnRatio.toFixed(1) + ':1</b> ' +
+        '<span class="' + (btnRatio >= 4.5 ? 'pass' : 'fail') + '">' + (btnRatio >= 4.5 ? '✓' : 'мало') + '</span></div>' +
+        '<div class="contrast-line"><span class="contrast-dot" style="background:' + lightHex + '"></span>' +
+        'Светлая тема: <b>' + lightHex + '</b> · белый текст ' + whiteOnLight.toFixed(1) + ':1</div>' +
+        '<div class="contrast-line"><span class="contrast-dot" style="background:' + darkHex + '"></span>' +
+        'Тёмная / AMOLED: <b>' + darkHex + '</b> · на фоне ' + darkRatio.toFixed(1) + ':1</div>';
+    }
+  }
+
+  function bindDialog() {
+    var host = document.getElementById('phone-modal');
+    host.onclick = function (e) {
+      var target = e.target;
+      if (target.closest('[data-ok]')) { closeDialog(true); return; }
+      if (target.closest('button[data-cancel]') || target.classList.contains('modal-backdrop')) {
+        closeDialog(false);
+        return;
+      }
+      if (target.closest('[data-reset]')) {
+        state.accent = { kind: 'preset', id: 'teal' };
+        syncPickerFromAccent();
+        applyState();
+        updateAccentDialogLive();
+        return;
+      }
+      var themePick = target.closest('[data-theme-pick]');
+      if (themePick) {
+        state.theme = themePick.getAttribute('data-theme-pick');
+        applyState();
+        renderDialog();
+        return;
+      }
+      var fontPick = target.closest('[data-font-pick]');
+      if (fontPick) {
+        state.font = fontPick.getAttribute('data-font-pick');
+        applyState();
+        renderDialog();
+        return;
+      }
+      var preset = target.closest('[data-preset]');
+      if (preset) {
+        state.accent = { kind: 'preset', id: preset.getAttribute('data-preset') };
+        syncPickerFromAccent();
+        applyState();
+        return;
+      }
+    };
+    if (modalKind === 'accent') {
+      var sliders = ['sl-h', 'sl-s', 'sl-v'];
+      sliders.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', function () {
+          var h = Number(document.getElementById('sl-h').value);
+          var s = Number(document.getElementById('sl-s').value) / 100;
+          var v = Number(document.getElementById('sl-v').value) / 100;
+          pickerHSV = { h: h, s: s, v: v };
+          state.accent = { kind: 'custom', base: rgbToHex(hsvToRgb(h, s, v)) };
+          applyState();
+          updateAccentDialogLive();
+        });
+      });
+      var hexInput = document.getElementById('accent-hex-input');
+      if (hexInput) {
+        hexInput.addEventListener('input', function () {
+          var clean = hexInput.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 6);
+          if (clean !== hexInput.value) hexInput.value = clean;
+          if (clean.length === 6) {
+            var rgb = parseHex(clean);
+            pickerHSV = rgbToHsv(rgb);
+            state.accent = { kind: 'custom', base: '#' + clean };
+            applyState();
+            updateAccentDialogLive();
+          }
+        });
+      }
+      syncPickerFromAccent();
+      updateAccentDialogLive();
+    }
+  }
+
+  /* ---------- boot ---------- */
+  document.addEventListener('click', function (e) {
+    if (modalKind) return;
+    var btn = e.target.closest('[data-open]');
+    if (!btn) return;
+    var kind = btn.getAttribute('data-open');
+    if (kind === 'accent') syncPickerFromAccent();
+    openDialog(kind);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modalKind) closeDialog(false);
+  });
+
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    var onChange = function () { if (state.theme === 'system') applyState(); };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  }
+
+  applyState();
+})();
+</script>
+</body>
+</html>
