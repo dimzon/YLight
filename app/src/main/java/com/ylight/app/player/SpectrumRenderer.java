@@ -2734,6 +2734,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     // with a small alpha, then the result is presented. Ping-pong
     // targets avoid feedback loops.
     private final int[] fbBindingScratch = new int[1];
+    private final int[] texFilterScratch = new int[1];
 
     void drawFeedback() {
         // Present into whatever is currently bound (the bloom scene
@@ -4305,6 +4306,23 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         GLES20.glUseProgram(progTex);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
+        // AVS ports keep NEAREST on their 320x200 FBO textures for
+        // pixel-exact internal passes; present with bilinear filtering
+        // so the final upscale to the screen does not show hard blocks.
+        GLES20.glGetTexParameteriv(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_MIN_FILTER, texFilterScratch, 0);
+        int oldMinFilter = texFilterScratch[0];
+        GLES20.glGetTexParameteriv(GLES20.GL_TEXTURE_2D,
+                GLES20.GL_TEXTURE_MAG_FILTER, texFilterScratch, 0);
+        int oldMagFilter = texFilterScratch[0];
+        if (oldMinFilter != GLES20.GL_LINEAR) {
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                    GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        }
+        if (oldMagFilter != GLES20.GL_LINEAR) {
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                    GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        }
         if (uTexLoc >= 0) {
             GLES20.glUniform1i(uTexLoc, 0);
         }
@@ -4314,6 +4332,14 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         bindTexQuad(texVbo);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
         unbindTexQuad();
+        if (oldMinFilter != GLES20.GL_LINEAR) {
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                    GLES20.GL_TEXTURE_MIN_FILTER, oldMinFilter);
+        }
+        if (oldMagFilter != GLES20.GL_LINEAR) {
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+                    GLES20.GL_TEXTURE_MAG_FILTER, oldMagFilter);
+        }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
         GLES20.glUseProgram(0);
     }
