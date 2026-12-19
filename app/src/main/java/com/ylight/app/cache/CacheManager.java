@@ -92,8 +92,7 @@ public final class CacheManager {
         CacheStore store = CacheProvider.get();
         int requested = NetworkQuality.tier(context);
         CacheEntry existing = store.findEntry(track.videoId);
-        if (existing != null && exists(existing.filePath)
-                && CachePolicy.sufficient(existing.quality, requested)) {
+        if (upToDate(existing, requested)) {
             return false;
         }
         for (CacheJob job : store.jobs()) {
@@ -125,8 +124,7 @@ public final class CacheManager {
         }
         int quality = NetworkQuality.tier(context);
         CacheEntry existing = CacheProvider.get().findEntry(track.videoId);
-        if (existing != null && exists(existing.filePath)
-                && CachePolicy.sufficient(existing.quality, quality)) {
+        if (upToDate(existing, quality)) {
             return false;
         }
         enqueue(track, quality, true);
@@ -146,8 +144,7 @@ public final class CacheManager {
                 continue;
             }
             CacheEntry existing = CacheProvider.get().findEntry(track.videoId);
-            if (existing != null && exists(existing.filePath)
-                    && CachePolicy.sufficient(existing.quality, quality)) {
+            if (upToDate(existing, quality)) {
                 continue;
             }
             enqueue(track, quality, false);
@@ -334,5 +331,17 @@ public final class CacheManager {
         }
         File file = new File(path);
         return file.exists() && file.length() > 0;
+    }
+
+    /**
+     * Existing cache file is usable for this quality and the current format
+     * setting. A container change (M4A <-> Opus) makes the old copy stale, so
+     * the explicit/manual cache action fetches the format the user asked for.
+     */
+    private static boolean upToDate(CacheEntry existing, int requestedQuality) {
+        return existing != null && exists(existing.filePath)
+                && CachePolicy.sufficient(existing.quality, requestedQuality)
+                && CachePolicy.matchesFormat(existing,
+                        UserSettingsStore.get().downloadFormat());
     }
 }

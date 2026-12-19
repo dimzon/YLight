@@ -65,6 +65,11 @@ public final class YtMusic {
                 == DOWNLOAD_MKA ? DOWNLOAD_MKA : DOWNLOAD_M4A;
     }
 
+    /** Audio MIME prefix for the configured download/cache container. */
+    static String preferredDownloadMimePrefix() {
+        return downloadFormat() == DOWNLOAD_MKA ? "audio/webm" : "audio/mp4";
+    }
+
     private static long qualityBitrateCap() {
         switch (audioQuality()) {
             case QUALITY_MEDIUM:
@@ -1086,24 +1091,27 @@ public final class YtMusic {
     /**
      * Cache downloads prefer a direct googlevideo URL: it has no SABR
      * playback-clock session, so caching can run while music is playing.
-     * SABR remains the fallback for tracks with no direct audio.
+     * The container follows the "Download format" setting (M4A vs MKA/Opus),
+     * like pinned downloads; SABR remains the fallback for tracks with no
+     * direct audio in the requested container.
      */
     public static StreamInfo resolveCacheDownload(String videoId, int quality)
             throws IOException {
         QUALITY_OVERRIDE.set(quality);
         try {
-            // First direct stream in playback order, like pinned downloads:
-            // picking the max-bitrate stream across clients landed on
-            // ANDROID_VR, whose googlevideo URLs 403 with our headers.
-            for (InnerTubeClients.Client client : InnerTubeClients.PLAYBACK_ORDER) {
+            String container = preferredDownloadMimePrefix();
+            // First direct stream in the cache order (ANDROID_VR skipped:
+            // its googlevideo URLs 403 with our headers).
+            for (InnerTubeClients.Client client : InnerTubeClients.CACHE_DIRECT_ORDER) {
                 try {
                     JSONObject response = playerResponse(videoId, client);
-                    StreamInfo direct = directAudio(response, videoId, client,
-                            false, true);
+                    StreamInfo direct = directAudioForContainer(response, videoId,
+                            client, container, true);
                     if (direct != null && direct.url != null
                             && !direct.url.isEmpty()) {
                         YLog.i(TAG, "cache download " + videoId + " via "
-                                + direct.viaClient + " (direct) itag " + direct.itag
+                                + direct.viaClient + " (direct, " + container
+                                + ") itag " + direct.itag
                                 + " bitrate " + direct.bitrate);
                         return direct;
                     }
@@ -1111,8 +1119,8 @@ public final class YtMusic {
                     // Try the next client; SABR is the final fallback.
                 }
             }
-            YLog.w(TAG, "cache download " + videoId
-                    + ": no direct audio, falling back to SABR");
+            YLog.w(TAG, "cache download " + videoId + ": no direct " + container
+                    + ", falling back to SABR");
             return resolveDownload(videoId, true);
         } finally {
             QUALITY_OVERRIDE.remove();
@@ -1264,10 +1272,24 @@ public final class YtMusic {
             throws JSONException {
         long cap = applyQuality ? qualityBitrateCap() : Long.MAX_VALUE;
         JSONObject best = pickAudioFormat(response, preferMp4, cap);
-        if (best == null && preferMp4) {
-            // No MP4 present: fall back to any direct audio (webm/opus stays raw).
-            best = pickAudioFormat(response, false, cap);
-        }
+        return toStreamInfo(videoId, client, best);
+    }
+
+    /** Direct audio restricted to one MIME prefix (the cache format setting). */
+    private static StreamInfo directAudioForContainer(JSONObject response,
+                                                      String videoId,
+                                                      InnerTubeClients.Client client,
+                                                      String mimePrefix,
+                                                      boolean applyQuality)
+            throws JSONException {
+        long cap = applyQuality ? qualityBitrateCap() : Long.MAX_VALUE;
+        return toStreamInfo(videoId, client,
+                pickAudioFormatForMimePrefix(response, mimePrefix, cap));
+    }
+
+    private static StreamInfo toStreamInfo(String videoId,
+                                           InnerTubeClients.Client client,
+                                           JSONObject best) throws JSONException {
         if (best == null) {
             return null;
         }
@@ -1285,11 +1307,30 @@ public final class YtMusic {
 
     /**
      * Picks the highest-bitrate direct audio format under {@code bitrateCap}.
-     * When nothing fits the cap, the best available format is returned so
+     * When nothing fits the cap, the best matching format is returned so
      * playback still works (e.g. only a 128 kbps MP4 exists for "low").
      */
     static JSONObject pickAudioFormat(JSONObject response, boolean preferMp4,
                                       long bitrateCap) throws JSONException {
+        JSONObject best = pickAudioFormatForMimePrefix(response,
+                preferMp4 ? "audio/mp4" : null, bitrateCap);
+        if (best == null && preferMp4) {
+            // No MP4 present: fall back to any direct audio (webm/opus stays raw).
+            best = pickAudioFormatForMimePrefix(response, null, bitrateCap);
+        }
+        return best;
+    }
+
+    /**
+     * Picks the highest-bitrate direct audio matching {@code mimePrefix}
+     * (e.g. "audio/webm", "audio/mp4"; null matches any audio) under
+     * {@code bitrateCap}. When nothing fits the cap, the best matching format
+     * is returned so playback still works.
+     */
+    static JSONObject pickAudioFormatForMimePrefix(JSONObject response,
+                                                   String mimePrefix,
+                                                   long bitrateCap)
+            throws JSONException {
         JSONObject streamingData = response.optJSONObject("streamingData");
         if (streamingData == null) {
             return null;
@@ -1311,7 +1352,7 @@ public final class YtMusic {
             if (format.optString("url", "").isEmpty()) {
                 continue; // ciphered or SABR item
             }
-            if (preferMp4 && !mime.startsWith("audio/mp4")) {
+            if (mimePrefix != null && !mime.startsWith(mimePrefix)) {
                 continue;
             }
             long bitrate = format.optLong("bitrate", 0);

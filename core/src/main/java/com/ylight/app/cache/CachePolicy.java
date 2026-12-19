@@ -1,5 +1,7 @@
 package com.ylight.app.cache;
 
+import com.ylight.app.core.UserSettings;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +20,20 @@ public final class CachePolicy {
      */
     public static boolean sufficient(int cachedQuality, int requestedQuality) {
         return cachedQuality <= requestedQuality;
+    }
+
+    /**
+     * True when the cached file is stored in the container the download format
+     * setting asks for (M4A/AAC vs MKA/Opus). Quality alone cannot tell an old
+     * M4A cache from the Opus copy the user switched the setting to.
+     */
+    public static boolean matchesFormat(CacheEntry entry, int downloadFormat) {
+        if (entry == null || entry.mimeType == null) {
+            return false;
+        }
+        String prefix = downloadFormat == UserSettings.DOWNLOAD_MKA
+                ? "audio/webm" : "audio/mp4";
+        return entry.mimeType.startsWith(prefix);
     }
 
     /**

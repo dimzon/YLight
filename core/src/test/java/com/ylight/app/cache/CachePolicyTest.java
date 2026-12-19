@@ -50,6 +50,24 @@ public final class CachePolicyTest {
                 new ArrayList<CacheEntry>(), 0, 10).isEmpty());
     }
 
+    @Test
+    public void formatCheckFollowsDownloadFormatSetting() {
+        int m4a = com.ylight.app.core.UserSettings.DOWNLOAD_M4A;
+        int mka = com.ylight.app.core.UserSettings.DOWNLOAD_MKA;
+        CacheEntry mp4 = new CacheEntry("a", "t", null, null, "/tmp/a.m4a",
+                "audio/mp4; codecs=\"mp4a.40.2\"", 140, 0, 1, 0, 0);
+        CacheEntry webm = new CacheEntry("b", "t", null, null, "/tmp/b.webm",
+                "audio/webm; codecs=\"opus\"", 251, 0, 1, 0, 0);
+        assertTrue("mp4 matches M4A setting", CachePolicy.matchesFormat(mp4, m4a));
+        assertFalse("mp4 is stale for MKA setting", CachePolicy.matchesFormat(mp4, mka));
+        assertTrue("webm matches MKA setting", CachePolicy.matchesFormat(webm, mka));
+        assertFalse("webm is stale for M4A setting", CachePolicy.matchesFormat(webm, m4a));
+        assertFalse(CachePolicy.matchesFormat(null, m4a));
+        CacheEntry unknown = new CacheEntry("c", "t", null, null, null, null,
+                0, 0, 0, 0, 0);
+        assertFalse(CachePolicy.matchesFormat(unknown, m4a));
+    }
+
     private static CacheEntry entry(String id, long size) {
         return new CacheEntry(id, id, null, null, "/tmp/" + id, "audio/mp4",
                 251, 0, size, 0, 0);

@@ -99,12 +99,21 @@ public final class InnerTubeClients {
     /** Fallback order for playback extraction (direct URL, then SABR). */
     public static final Client[] PLAYBACK_ORDER = { IOS_PRODUCER, IOS, ANDROID_VR, WEB_REMIX };
 
+    /**
+     * Direct-URL order for cache downloads: ANDROID_VR is left out because
+     * its googlevideo URLs answer 403 with our headers, while ANDROID serves
+     * both containers (including Opus/WebM) with direct URLs.
+     */
+    public static final Client[] CACHE_DIRECT_ORDER = { IOS_PRODUCER, IOS, ANDROID, WEB_REMIX };
+
     /** Identity for YouTube Music data APIs (search/browse/next). */
     public static final Client MUSIC = WEB_REMIX;
 
     /** Client by its diagnostic key, or null. */
     public static Client byKey(String key) {
-        for (Client client : PLAYBACK_ORDER) {
+        Client[] all = { IOS_PRODUCER, IOS, ANDROID, ANDROID_VR, WEB_REMIX,
+                WEB, WEB_PLAYER, TVHTML5, TVHTML5_SIMPLY };
+        for (Client client : all) {
             if (client.key.equals(key)) {
                 return client;
             }

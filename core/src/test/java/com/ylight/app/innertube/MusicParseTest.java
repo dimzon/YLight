@@ -13,6 +13,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -142,6 +143,49 @@ public class MusicParseTest {
                 YtMusic.pickAudioFormat(root, true, 70_000L).getInt("itag"));
         assertEquals("nothing fits cap: best available", 251,
                 YtMusic.pickAudioFormat(root, false, 10_000L).getInt("itag"));
+    }
+
+    @Test
+    public void picksCacheAudioFormatByDownloadSetting() throws Exception {
+        org.json.JSONArray formats = new org.json.JSONArray();
+        formats.put(format(140, "audio/mp4; codecs=\"mp4a.40.2\"", 129000));
+        formats.put(format(251, "audio/webm; codecs=\"opus\"", 160000));
+        formats.put(format(139, "audio/mp4; codecs=\"mp4a.40.2\"", 48000));
+        formats.put(format(250, "audio/webm; codecs=\"opus\"", 70000));
+        JSONObject streaming = new JSONObject();
+        streaming.put("adaptiveFormats", formats);
+        JSONObject root = new JSONObject();
+        root.put("streamingData", streaming);
+
+        MutableSettings settings = new MutableSettings();
+        com.ylight.app.core.UserSettingsStore.set(settings);
+        try {
+            settings.format = YtMusic.DOWNLOAD_M4A;
+            assertEquals("audio/mp4", YtMusic.preferredDownloadMimePrefix());
+            assertEquals("M4A setting picks MP4", 140,
+                    YtMusic.pickAudioFormatForMimePrefix(root,
+                            YtMusic.preferredDownloadMimePrefix(),
+                            Long.MAX_VALUE).getInt("itag"));
+
+            settings.format = YtMusic.DOWNLOAD_MKA;
+            assertEquals("audio/webm", YtMusic.preferredDownloadMimePrefix());
+            assertEquals("MKA setting picks Opus/WebM", 251,
+                    YtMusic.pickAudioFormatForMimePrefix(root,
+                            YtMusic.preferredDownloadMimePrefix(),
+                            Long.MAX_VALUE).getInt("itag"));
+
+            assertEquals("webm under low cap", 250,
+                    YtMusic.pickAudioFormatForMimePrefix(root, "audio/webm",
+                            70_000L).getInt("itag"));
+            assertEquals("mp4 under low cap", 139,
+                    YtMusic.pickAudioFormatForMimePrefix(root, "audio/mp4",
+                            70_000L).getInt("itag"));
+            assertNull("absent container",
+                    YtMusic.pickAudioFormatForMimePrefix(root, "audio/ogg",
+                            Long.MAX_VALUE));
+        } finally {
+            com.ylight.app.core.UserSettingsStore.set(null);
+        }
     }
 
     private static final class MutableSettings implements com.ylight.app.core.UserSettings {

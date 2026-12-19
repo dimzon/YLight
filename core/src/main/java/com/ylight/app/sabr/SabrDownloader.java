@@ -142,6 +142,7 @@ public final class SabrDownloader {
         boolean endOfTrack = false;
         // The reference numbers the first SABR request from zero.
         int requests = 0;
+        int requestNo = 0;
         final String potParam = bootstrap.poToken != null && bootstrap.poToken.length > 0
                 ? java.util.Base64.getUrlEncoder().withoutPadding()
                         .encodeToString(bootstrap.poToken)
@@ -185,7 +186,7 @@ public final class SabrDownloader {
                 YLog.d(TAG, "req init=" + initialized + " first=" + firstSequence
                         + " last=" + lastSequence + " end=" + endSegment
                         + " t=" + requestPlayerTimeMs + " buffered=" + lastEndMs);
-                String requestUrl = withRequestNumber(url, requests);
+                String requestUrl = withRequestNumber(url, requestNo);
                 if (potParam != null && requestUrl.indexOf("pot=") < 0) {
                     int rn = requestUrl.lastIndexOf("&rn=");
                     requestUrl = rn < 0
@@ -194,6 +195,7 @@ public final class SabrDownloader {
                             + requestUrl.substring(rn);
                 }
                 requests++;
+                requestNo++;
 
                 Request.Builder requestBuilder = new Request.Builder()
                         .url(requestUrl)
@@ -221,6 +223,7 @@ public final class SabrDownloader {
                 dumpProbeRequest(request);
 
                 int sequenceBefore = lastSequence;
+                boolean controlResponse = false;
                 Response response = client.newCall(request).execute();
                 YLog.d(TAG, "sabr response #" + requests + " <- " + response.code()
                         + " " + response.header("Content-Type") + " len="
@@ -375,9 +378,14 @@ public final class SabrDownloader {
                                     break;
                                 }
                                 case UmpReader.SABR_REDIRECT: {
+                                    controlResponse = true;
                                     String redirect = SabrCodec.decodeRedirect(umpPart.payload);
                                     if (redirect != null && !redirect.isEmpty()) {
                                         url = redirect;
+                                        // The new server session starts a fresh stream:
+                                        // re-ask uninitialized so its init segment arrives.
+                                        requestNo = 0;
+                                        initialized = false;
                                     }
                                     break;
                                 }
@@ -422,7 +430,9 @@ public final class SabrDownloader {
                         }
                     }
 
-                    initialized = true;
+                    if (!controlResponse) {
+                        initialized = true;
+                    }
                     if (lastSequence > sequenceBefore) {
                         requestsWithoutProgress = 0;
                         backoffMs = 0;
