@@ -40,7 +40,6 @@ public final class SqliteStore extends SQLiteOpenHelper
     private static final String ITEM_COLUMNS =
             "video_id,title,author,duration_text,thumbnail,added_at";
     private static final String[] TABLES = {"liked", "disliked", "history"};
-    private static final int HISTORY_LIMIT = 100;
     private static final int SEARCH_LIMIT = 20;
 
     private final Context context;
@@ -203,7 +202,8 @@ public final class SqliteStore extends SQLiteOpenHelper
             db.delete("history", "video_id=?", args(item.videoId));
             insert(db, "history", item);
             db.execSQL("DELETE FROM history WHERE seq NOT IN ("
-                    + "SELECT seq FROM history ORDER BY seq DESC LIMIT " + HISTORY_LIMIT + ")");
+                    + "SELECT seq FROM history ORDER BY seq DESC LIMIT "
+                    + LibraryRepository.HISTORY_LIMIT + ")");
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();

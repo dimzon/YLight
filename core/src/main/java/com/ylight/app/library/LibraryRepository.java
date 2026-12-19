@@ -5,11 +5,13 @@ import java.util.List;
 /**
  * Local library index: liked tracks, play history and playlists.
  *
- * Swappable by design: the default JsonLibraryStore persists JSON through the
- * Storage abstraction; a SQLite-backed implementation can replace it without
- * touching callers.
+ * The Android app implements this with SQLite; pure-JVM tests use an in-memory
+ * JSON-backed store in the test source set.
  */
 public interface LibraryRepository {
+
+    /** Unique tracks kept in the local play history, newest first. */
+    int HISTORY_LIMIT = 1000;
 
     /** One indexed track (metadata is enough to rebuild a queue offline). */
     final class Item {

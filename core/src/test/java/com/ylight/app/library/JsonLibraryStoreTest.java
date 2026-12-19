@@ -2,6 +2,8 @@ package com.ylight.app.library;
 
 import com.ylight.app.core.Storage;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 
 import java.util.HashMap;
@@ -70,10 +72,23 @@ public class JsonLibraryStoreTest {
         assertEquals(2, store.history().size());
         assertEquals("a", store.history().get(0).videoId);
 
-        for (int i = 0; i < 120; i++) {
-            store.addHistory(item("track" + i, "Track " + i));
+        JSONArray seeded = new JSONArray();
+        for (int i = 0; i < 1000; i++) {
+            seeded.put(new JSONObject()
+                    .put("videoId", "track" + i)
+                    .put("title", "Track " + i)
+                    .put("addedAtMs", i));
         }
-        assertEquals(100, store.history().size());
+        MapStorage seededStorage = new MapStorage();
+        seededStorage.map.put("library_v1",
+                new JSONObject().put("history", seeded).toString());
+        JsonLibraryStore capped = new JsonLibraryStore(seededStorage);
+        assertEquals(1000, capped.history().size());
+
+        capped.addHistory(item("new", "New"));
+        assertEquals(1000, capped.history().size());
+        assertEquals("new", capped.history().get(0).videoId);
+        assertEquals("track998", capped.history().get(999).videoId);
     }
 
     @Test

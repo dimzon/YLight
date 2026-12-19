@@ -11,14 +11,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Default LibraryRepository: one JSON document in Storage.
- * All mutations persist the whole document; the volume is small and this keeps
- * the implementation trivially JVM-testable.
+ * Test-only LibraryRepository: one JSON document in Storage. Used by JVM
+ * tests so LibraryModel/actions can run without Android or SQLite.
  */
 public final class JsonLibraryStore implements LibraryRepository {
 
     private static final String STORAGE_KEY = "library_v1";
-    private static final int HISTORY_LIMIT = 100;
 
     private final Storage storage;
     private final List<Item> liked = new ArrayList<Item>();
