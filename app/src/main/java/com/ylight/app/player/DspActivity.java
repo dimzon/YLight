@@ -26,6 +26,7 @@ import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.dsp.DspSettings;
 import com.ylight.app.ui.BackButton;
+import com.ylight.app.ui.MiniPlayerBar;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,6 +70,7 @@ public final class DspActivity extends Activity implements DspPageHost {
     private Switch processingSwitch;
     private TextView activeSummary;
     private TextView lufsView;
+    private MiniPlayerBar miniPlayer;
 
     private LinearLayout portraitSections;
     private Button resetPortrait;
@@ -118,6 +120,12 @@ public final class DspActivity extends Activity implements DspPageHost {
         AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_dsp);
         BackButton.bind(this);
+        miniPlayer = new MiniPlayerBar(this, findViewById(R.id.mini_player));
+        View miniDsp = findViewById(R.id.mini_dsp);
+        if (miniDsp != null) {
+            // Already on the DSP page: the shortcut is redundant here.
+            miniDsp.setVisibility(View.GONE);
+        }
 
         dsp = AppWiring.dsp();
         landscape = findViewById(R.id.dsp_land_nav) != null;
@@ -543,6 +551,22 @@ public final class DspActivity extends Activity implements DspPageHost {
                 });
             }
         });
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (miniPlayer != null) {
+            miniPlayer.start();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (miniPlayer != null) {
+            miniPlayer.stop();
+        }
+        super.onStop();
     }
 
     @Override

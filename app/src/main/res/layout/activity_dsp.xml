@@ -65,4 +65,6 @@
                 android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
+
+    <include layout="@layout/mini_player" />
 </LinearLayout>

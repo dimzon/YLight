@@ -22,6 +22,7 @@ import com.ylight.app.ui.BackButton;
 import com.ylight.app.dsp.AutoEq;
 import com.ylight.app.dsp.AutoEqPresets;
 import com.ylight.app.dsp.EqBand;
+import com.ylight.app.ui.MiniPlayerBar;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -47,6 +48,7 @@ public final class ParametricEqActivity extends Activity {
     private DspController dsp;
     private ArrayAdapter<String> adapter;
     private TextView summary;
+    private MiniPlayerBar miniPlayer;
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -61,6 +63,11 @@ public final class ParametricEqActivity extends Activity {
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_parametric_eq);
         BackButton.bind(this);
+        miniPlayer = new MiniPlayerBar(this, findViewById(R.id.mini_player));
+        View miniDsp = findViewById(R.id.mini_dsp);
+        if (miniDsp != null) {
+            miniDsp.setVisibility(View.GONE);
+        }
         dsp = com.ylight.app.AppWiring.dsp();
 
         summary = findViewById(R.id.param_summary);
@@ -323,6 +330,22 @@ public final class ParametricEqActivity extends Activity {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (miniPlayer != null) {
+            miniPlayer.start();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (miniPlayer != null) {
+            miniPlayer.stop();
+        }
+        super.onStop();
     }
 
     @Override
