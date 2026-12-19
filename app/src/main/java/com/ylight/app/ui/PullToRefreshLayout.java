@@ -68,6 +68,7 @@ public final class PullToRefreshLayout extends FrameLayout {
         indicator.setTextColor(context.getColor(R.color.text_secondary));
         indicator.setGravity(Gravity.CENTER);
         indicator.setPadding(0, dp(6), 0, dp(6));
+        indicator.setVisibility(INVISIBLE);
         addView(indicator, new LayoutParams(LayoutParams.MATCH_PARENT,
                 LayoutParams.WRAP_CONTENT, Gravity.TOP));
     }
@@ -83,6 +84,9 @@ public final class PullToRefreshLayout extends FrameLayout {
     /** Ends (or forces) the refresh state and settles the content back. */
     public void setRefreshing(boolean value) {
         if (refreshing == value) {
+            if (!value && !dragging && offset > 0f) {
+                animateOffsetTo(0);
+            }
             return;
         }
         refreshing = value;
@@ -202,6 +206,18 @@ public final class PullToRefreshLayout extends FrameLayout {
         }
         // The indicator sits right above the content edge: hidden at rest,
         // fully visible once the pull passes its own height.
+        indicator.setTranslationY(offset - indicator.getHeight());
+        int visibility = offset > 0f ? VISIBLE : INVISIBLE;
+        if (indicator.getVisibility() != visibility) {
+            indicator.setVisibility(visibility);
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // The indicator height is only known after layout; keep it aligned
+        // above the content even before the first pull.
         indicator.setTranslationY(offset - indicator.getHeight());
     }
 
