@@ -20,9 +20,9 @@ import com.ylight.app.Themes;
 import com.ylight.app.cache.CacheJob;
 import com.ylight.app.cache.CacheManager;
 import com.ylight.app.download.DownloadJob;
+import com.ylight.app.download.DownloadedFile;
 import com.ylight.app.download.DownloadsModel;
 import com.ylight.app.innertube.Track;
-import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.DownloadService;
 
 import java.util.ArrayList;
@@ -247,15 +247,14 @@ public final class DownloadsActivity extends Activity {
     }
 
     private void refreshNow() {
-        DownloadJob[] none = new DownloadJob[0];
-        List<DownloadJob> jobs = AppWiring.downloads() != null
-                ? AppWiring.downloads().downloadJobs()
-                : java.util.Arrays.asList(none);
+        if (AppWiring.downloaded() != null) {
+            AppWiring.downloaded().refresh();
+        }
+        List<DownloadJob> jobs = DownloadService.jobs();
         List<CacheJob> cacheJobs = CacheManager.jobs();
-        LibraryRepository repository = AppWiring.library();
-        List<LibraryRepository.Item> downloaded = repository != null
-                ? repository.downloaded()
-                : new ArrayList<LibraryRepository.Item>();
+        List<DownloadedFile> downloaded = AppWiring.downloaded() != null
+                ? AppWiring.downloaded().list()
+                : new ArrayList<DownloadedFile>();
         snapshot = DownloadsModel.build(jobs, cacheJobs, downloaded, filter);
         updateFilterTabs(snapshot);
         if (snapshot.countAll == 0) {
@@ -477,9 +476,10 @@ public final class DownloadsActivity extends Activity {
         if (entry.downloaded == null) {
             return null;
         }
-        LibraryRepository.Item item = entry.downloaded;
-        return new Track(item.videoId, item.title, item.author,
-                item.durationText, item.thumbnailUrl);
+        DownloadedFile file = entry.downloaded;
+        return new Track(file.videoId, file.title, file.author,
+                file.durationText(), AppWiring.downloaded().track(file).thumbnailUrl,
+                file.album);
     }
 
     private void playCompleted(DownloadsModel.Entry clicked) {

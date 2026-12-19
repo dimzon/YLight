@@ -13,12 +13,10 @@ import android.util.Log;
 
 import com.ylight.app.AppWiring;
 import com.ylight.app.download.DownloadJob;
-import com.ylight.app.download.DownloadStore;
+import com.ylight.app.download.DownloadQueue;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
-import com.ylight.app.library.LibraryProvider;
-import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.remux.RemuxMetadata;
 import com.ylight.app.remux.TaggedCopy;
 
@@ -30,11 +28,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Foreground queue for pinned downloads. Jobs live in the persistent
- * {@link DownloadStore}, so pause/resume/cancel survive process death and the
- * manager screen sees queue state across app restarts. Direct URLs resume
- * their .part file with Range; SABR re-fetches the track. Completed files are
- * indexed in {@link LibraryRepository#markDownloaded}.
+ * Foreground queue for pinned downloads. Active jobs live in memory only;
+ * completed files are the source of truth (tags in Music/Gramophone or the
+ * internal fallback) and are rescanned by DownloadedLibrary after completion.
+ * Direct URLs resume their .part file with Range; SABR re-fetches the track.
  */
 public final class DownloadService extends Service {
 
@@ -55,11 +52,13 @@ public final class DownloadService extends Service {
     private static final String EXTRA_TITLE = "title";
     private static final String EXTRA_AUTHOR = "author";
     private static final String EXTRA_ALBUM = "album";
+    private static final String EXTRA_DURATION = "duration";
     private static final String EXTRA_THUMB = "thumb";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Object lock = new Object();
-    private DownloadStore store;
+    private static final DownloadQueue QUEUE = new DownloadQueue();
+    private DownloadQueue store;
     private volatile boolean running;
     private volatile DownloadJob current;
     private volatile String pauseVideoId;
@@ -67,6 +66,7 @@ public final class DownloadService extends Service {
     private volatile long writtenBytes;
     private volatile long totalBytes;
     private volatile int latestStartId;
+    private volatile boolean destroyed;
     private long lastNotifyMs;
     private long lastStoreProgressMs;
 
@@ -87,6 +87,7 @@ public final class DownloadService extends Service {
                 .putExtra(EXTRA_TITLE, track.title)
                 .putExtra(EXTRA_AUTHOR, track.author)
                 .putExtra(EXTRA_ALBUM, track.album)
+                .putExtra(EXTRA_DURATION, track.durationText)
                 .putExtra(EXTRA_THUMB, track.thumbnailUrl);
         send(context, intent);
     }
@@ -136,13 +137,8 @@ public final class DownloadService extends Service {
         }
     }
 
-    /** Resumes queued jobs left by a killed process (called from app start). */
-    public static void resumePending(Context context) {
-        if (context == null) {
-            return;
-        }
-        send(context, new Intent(context, DownloadService.class)
-                .setAction(ACTION_PROCESS));
+    public static List<DownloadJob> jobs() {
+        return QUEUE.downloadJobs();
     }
 
     private static void send(Context context, Intent intent) {
@@ -159,20 +155,18 @@ public final class DownloadService extends Service {
     public void onCreate() {
         super.onCreate();
         AppWiring.init(this);
-        store = AppWiring.downloads();
-        if (store != null) {
-            // A killed process leaves RUNNING rows; put them back in the queue.
-            store.resetRunningDownloadJobs();
-        }
+        store = QUEUE;
         createChannel();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (store == null) {
-            store = AppWiring.downloads();
+            store = QUEUE;
         }
-        if (store == null) {
+        if (destroyed) {
+            // A late start after onDestroy must create a fresh service instance;
+            // Android will call onCreate again if needed.
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -192,6 +186,7 @@ public final class DownloadService extends Service {
             String title = intent.getStringExtra(EXTRA_TITLE);
             String author = intent.getStringExtra(EXTRA_AUTHOR);
             String album = intent.getStringExtra(EXTRA_ALBUM);
+            String duration = intent.getStringExtra(EXTRA_DURATION);
             String thumb = intent.getStringExtra(EXTRA_THUMB);
             synchronized (lock) {
                 DownloadJob existing = store.findDownloadJob(videoId);
@@ -203,7 +198,7 @@ public final class DownloadService extends Service {
                     title = existing.title;
                 } else {
                     store.enqueueDownloadJob(new DownloadJob(videoId, title, author,
-                            album, thumb, System.currentTimeMillis()));
+                            album, duration, thumb, System.currentTimeMillis()));
                 }
                 ensureWorkerLocked();
             }
@@ -240,8 +235,15 @@ public final class DownloadService extends Service {
 
     @Override
     public void onDestroy() {
-        cancelVideoId = current != null ? current.videoId : cancelVideoId;
+        destroyed = true;
         executor.shutdownNow();
+        // Keep unfinished jobs in the static queue if the process stays alive:
+        // their partial files are still valid for a later resume.
+        for (DownloadJob job : store.downloadJobs()) {
+            if (job.state == DownloadJob.STATE_RUNNING) {
+                store.setDownloadJobState(job.id, DownloadJob.STATE_PAUSED, null);
+            }
+        }
         super.onDestroy();
     }
 
@@ -606,13 +608,6 @@ public final class DownloadService extends Service {
                 Log.w(TAG, "internal copy kept after publish: " + target);
             }
         }
-        LibraryRepository repository = LibraryProvider.get();
-        if (repository != null) {
-            repository.markDownloaded(new LibraryRepository.Item(
-                    job.videoId, job.title, job.author, null,
-                    job.thumbnailUrl, finalPath, storageMime,
-                    System.currentTimeMillis()));
-        }
         // The pinned file supersedes any automatic-cache copy of this track.
         try {
             com.ylight.app.cache.CacheStore cacheStore =
@@ -628,7 +623,11 @@ public final class DownloadService extends Service {
             }
         } catch (Exception ignored) {
         }
-        store.updateDownloadJobProgress(job.id, target.length(), target.length());
+        if (AppWiring.downloaded() != null) {
+            AppWiring.downloaded().refresh();
+        }
+        long finalSize = new File(finalPath).length();
+        store.updateDownloadJobProgress(job.id, finalSize, finalSize);
     }
 
     private boolean isPauseOrCancelRequested(String videoId) {

@@ -24,7 +24,6 @@ public final class JsonLibraryStore implements LibraryRepository {
     private final List<Item> liked = new ArrayList<Item>();
     private final List<Item> disliked = new ArrayList<Item>();
     private final List<Item> history = new ArrayList<Item>();
-    private final List<Item> downloaded = new ArrayList<Item>();
     private final List<Playlist> playlists = new ArrayList<Playlist>();
     private QueueSnapshot queue;
 
@@ -74,12 +73,8 @@ public final class JsonLibraryStore implements LibraryRepository {
             if (dislikeIndex >= 0) {
                 disliked.remove(dislikeIndex);
             }
-            Item existing = findInAll(item.videoId);
             liked.add(new Item(item.videoId, item.title, item.author, item.durationText,
-                    item.thumbnailUrl,
-                    existing != null ? existing.filePath : item.filePath,
-                    existing != null ? existing.mimeType : item.mimeType,
-                    item.addedAtMs));
+                    item.thumbnailUrl, item.addedAtMs));
             nowLiked = true;
         }
         persist();
@@ -110,12 +105,8 @@ public final class JsonLibraryStore implements LibraryRepository {
             if (likeIndex >= 0) {
                 liked.remove(likeIndex);
             }
-            Item existing = findInAll(item.videoId);
             disliked.add(new Item(item.videoId, item.title, item.author, item.durationText,
-                    item.thumbnailUrl,
-                    existing != null ? existing.filePath : item.filePath,
-                    existing != null ? existing.mimeType : item.mimeType,
-                    item.addedAtMs));
+                    item.thumbnailUrl, item.addedAtMs));
             nowDisliked = true;
         }
         persist();
@@ -135,12 +126,8 @@ public final class JsonLibraryStore implements LibraryRepository {
         if (previous >= 0) {
             history.remove(previous);
         }
-        Item existing = findInAll(item.videoId);
         history.add(0, new Item(item.videoId, item.title, item.author, item.durationText,
-                item.thumbnailUrl,
-                existing != null ? existing.filePath : item.filePath,
-                existing != null ? existing.mimeType : item.mimeType,
-                item.addedAtMs));
+                item.thumbnailUrl, item.addedAtMs));
         while (history.size() > HISTORY_LIMIT) {
             history.remove(history.size() - 1);
         }
@@ -152,46 +139,6 @@ public final class JsonLibraryStore implements LibraryRepository {
         if (!history.isEmpty()) {
             history.clear();
             persist();
-        }
-    }
-
-    // -------------------------------------------------------------- downloads
-
-    @Override
-    public synchronized List<Item> downloaded() {
-        return new ArrayList<Item>(downloaded);
-    }
-
-    @Override
-    public synchronized void markDownloaded(Item item) {
-        updateFile(item);
-        int index = indexOf(downloaded, item.videoId);
-        if (index >= 0) {
-            downloaded.remove(index);
-        }
-        downloaded.add(0, item);
-        persist();
-    }
-
-    @Override
-    public synchronized void removeDownloaded(String videoId) {
-        int index = indexOf(downloaded, videoId);
-        if (index >= 0) {
-            downloaded.remove(index);
-        }
-        clearFile(liked, videoId);
-        clearFile(disliked, videoId);
-        clearFile(history, videoId);
-        for (Playlist playlist : playlists) {
-            clearFile(playlist.items, videoId);
-        }
-        persist();
-    }
-
-    private static void clearFile(List<Item> list, String videoId) {
-        int index = indexOf(list, videoId);
-        if (index >= 0) {
-            list.set(index, list.get(index).withFile(null, null));
         }
     }
 
@@ -306,9 +253,6 @@ public final class JsonLibraryStore implements LibraryRepository {
             item = find(history, videoId);
         }
         if (item == null) {
-            item = find(downloaded, videoId);
-        }
-        if (item == null) {
             for (Playlist playlist : playlists) {
                 item = find(playlist.items, videoId);
                 if (item != null) {
@@ -317,23 +261,6 @@ public final class JsonLibraryStore implements LibraryRepository {
             }
         }
         return item;
-    }
-
-    private void updateFile(Item item) {
-        replaceFile(liked, item);
-        replaceFile(disliked, item);
-        replaceFile(history, item);
-        for (Playlist playlist : playlists) {
-            replaceFile(playlist.items, item);
-        }
-    }
-
-    private static void replaceFile(List<Item> list, Item item) {
-        int index = indexOf(list, item.videoId);
-        if (index >= 0) {
-            Item old = list.get(index);
-            list.set(index, old.withFile(item.filePath, item.mimeType));
-        }
     }
 
     private static Item find(List<Item> list, String videoId) {
@@ -362,7 +289,6 @@ public final class JsonLibraryStore implements LibraryRepository {
             readItems(root.optJSONArray("liked"), liked);
             readItems(root.optJSONArray("disliked"), disliked);
             readItems(root.optJSONArray("history"), history);
-            readItems(root.optJSONArray("downloaded"), downloaded);
             JSONArray playlistArray = root.optJSONArray("playlists");
             if (playlistArray != null) {
                 for (int i = 0; i < playlistArray.length(); i++) {
@@ -397,8 +323,6 @@ public final class JsonLibraryStore implements LibraryRepository {
                     object.optString("author", null),
                     object.optString("durationText", null),
                     object.optString("thumbnailUrl", null),
-                    object.has("filePath") ? object.optString("filePath", null) : null,
-                    object.has("mimeType") ? object.optString("mimeType", null) : null,
                     object.optLong("addedAtMs", 0)));
         }
     }
@@ -409,7 +333,6 @@ public final class JsonLibraryStore implements LibraryRepository {
             root.put("liked", writeItems(liked));
             root.put("disliked", writeItems(disliked));
             root.put("history", writeItems(history));
-            root.put("downloaded", writeItems(downloaded));
             JSONArray playlistArray = new JSONArray();
             for (Playlist playlist : playlists) {
                 JSONObject object = new JSONObject();
@@ -434,8 +357,6 @@ public final class JsonLibraryStore implements LibraryRepository {
             putIfPresent(object, "author", item.author);
             putIfPresent(object, "durationText", item.durationText);
             putIfPresent(object, "thumbnailUrl", item.thumbnailUrl);
-            putIfPresent(object, "filePath", item.filePath);
-            putIfPresent(object, "mimeType", item.mimeType);
             object.put("addedAtMs", item.addedAtMs);
             array.put(object);
         }

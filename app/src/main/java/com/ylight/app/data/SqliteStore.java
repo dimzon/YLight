@@ -10,10 +10,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 import com.ylight.app.cache.CacheEntry;
 import com.ylight.app.cache.CacheJob;
 import com.ylight.app.cache.CacheStore;
-import com.ylight.app.download.DownloadJob;
-import com.ylight.app.download.DownloadStore;
 import com.ylight.app.library.LibraryRepository;
-import com.ylight.app.player.PublicDownloads;
 import com.ylight.app.search.SearchHistoryRepository;
 
 import org.json.JSONArray;
@@ -35,15 +32,14 @@ import java.util.UUID;
  * Legacy JSON documents are imported on first creation and then removed.
  */
 public final class SqliteStore extends SQLiteOpenHelper
-        implements LibraryRepository, SearchHistoryRepository, CacheStore,
-        DownloadStore {
+        implements LibraryRepository, SearchHistoryRepository, CacheStore {
 
     private static final String DB_NAME = "ylight.db";
     private static final int DB_VERSION = 4;
 
     private static final String ITEM_COLUMNS =
-            "video_id,title,author,duration_text,thumbnail,file_path,mime,added_at";
-    private static final String[] TABLES = {"liked", "disliked", "history", "downloads"};
+            "video_id,title,author,duration_text,thumbnail,added_at";
+    private static final String[] TABLES = {"liked", "disliked", "history"};
     private static final int HISTORY_LIMIT = 100;
     private static final int SEARCH_LIMIT = 20;
 
@@ -60,22 +56,17 @@ public final class SqliteStore extends SQLiteOpenHelper
         db.execSQL("CREATE TABLE liked("
                 + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,"
-                + "duration_text TEXT,thumbnail TEXT,file_path TEXT,mime TEXT,"
+                + "duration_text TEXT,thumbnail TEXT,"
                 + "added_at INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE disliked("
                 + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,"
-                + "duration_text TEXT,thumbnail TEXT,file_path TEXT,mime TEXT,"
+                + "duration_text TEXT,thumbnail TEXT,"
                 + "added_at INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE history("
                 + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,"
-                + "duration_text TEXT,thumbnail TEXT,file_path TEXT,mime TEXT,"
-                + "added_at INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE downloads("
-                + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
-                + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,"
-                + "duration_text TEXT,thumbnail TEXT,file_path TEXT,mime TEXT,"
+                + "duration_text TEXT,thumbnail TEXT,"
                 + "added_at INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE playlists("
                 + "id TEXT PRIMARY KEY,name TEXT NOT NULL)");
@@ -83,7 +74,7 @@ public final class SqliteStore extends SQLiteOpenHelper
                 + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "playlist_id TEXT NOT NULL,video_id TEXT NOT NULL,"
                 + "title TEXT,author TEXT,duration_text TEXT,thumbnail TEXT,"
-                + "file_path TEXT,mime TEXT,position INTEGER NOT NULL DEFAULT 0,"
+                + "position INTEGER NOT NULL DEFAULT 0,"
                 + "added_at INTEGER NOT NULL,"
                 + "UNIQUE(playlist_id, video_id))");
         db.execSQL("CREATE INDEX playlist_items_playlist ON playlist_items(playlist_id)");
@@ -94,14 +85,13 @@ public final class SqliteStore extends SQLiteOpenHelper
                 + "seq INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "position INTEGER NOT NULL,video_id TEXT NOT NULL,"
                 + "title TEXT,author TEXT,duration_text TEXT,thumbnail TEXT,"
-                + "file_path TEXT,mime TEXT,added_at INTEGER NOT NULL)");
+                + "added_at INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX queue_items_position ON queue_items(position)");
         db.execSQL("CREATE TABLE queue_state("
                 + "id INTEGER PRIMARY KEY CHECK(id=1),"
                 + "current_index INTEGER NOT NULL,position_ms INTEGER NOT NULL,"
                 + "was_playing INTEGER NOT NULL,updated_at INTEGER NOT NULL)");
         createCacheTables(db);
-        createDownloadTables(db);
         migrateLegacy(db);
     }
 
@@ -120,35 +110,21 @@ public final class SqliteStore extends SQLiteOpenHelper
                 + "error TEXT,created_at INTEGER NOT NULL)");
     }
 
-    private static void createDownloadTables(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE IF NOT EXISTS download_jobs("
-                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                + "video_id TEXT NOT NULL UNIQUE,title TEXT,author TEXT,album TEXT,"
-                + "thumbnail TEXT,state INTEGER NOT NULL DEFAULT 0,error TEXT,"
-                + "written_bytes INTEGER NOT NULL DEFAULT 0,"
-                + "total_bytes INTEGER NOT NULL DEFAULT -1,"
-                + "created_at INTEGER NOT NULL)");
-    }
-
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
             // Pre-release schema: recreate instead of migrating.
-            for (String table : new String[]{"liked", "disliked", "history", "downloads",
+            for (String table : new String[]{"liked", "disliked", "history",
                     "playlists", "playlist_items", "search_history",
-                    "queue_items", "queue_state", "cache", "cache_jobs",
-                    "download_jobs"}) {
+                    "queue_items", "queue_state", "cache", "cache_jobs"}) {
                 db.execSQL("DROP TABLE IF EXISTS " + table);
             }
             onCreate(db);
             return;
         }
         if (oldVersion < 3) {
-            // Keep the library and downloads; only add the cache tables.
+            // Keep the library; only add the cache tables.
             createCacheTables(db);
-        }
-        if (oldVersion < 4) {
-            createDownloadTables(db);
         }
     }
 
@@ -174,7 +150,7 @@ public final class SqliteStore extends SQLiteOpenHelper
                 db.delete("liked", "video_id=?", args(item.videoId));
             } else {
                 db.delete("disliked", "video_id=?", args(item.videoId));
-                insertWithFile(db, "liked", item);
+                insert(db, "liked", item);
             }
             db.setTransactionSuccessful();
             return !liked;
@@ -203,7 +179,7 @@ public final class SqliteStore extends SQLiteOpenHelper
                 db.delete("disliked", "video_id=?", args(item.videoId));
             } else {
                 db.delete("liked", "video_id=?", args(item.videoId));
-                insertWithFile(db, "disliked", item);
+                insert(db, "disliked", item);
             }
             db.setTransactionSuccessful();
             return !disliked;
@@ -225,7 +201,7 @@ public final class SqliteStore extends SQLiteOpenHelper
         db.beginTransaction();
         try {
             db.delete("history", "video_id=?", args(item.videoId));
-            insertWithFile(db, "history", item);
+            insert(db, "history", item);
             db.execSQL("DELETE FROM history WHERE seq NOT IN ("
                     + "SELECT seq FROM history ORDER BY seq DESC LIMIT " + HISTORY_LIMIT + ")");
             db.setTransactionSuccessful();
@@ -239,63 +215,9 @@ public final class SqliteStore extends SQLiteOpenHelper
         getWritableDatabase().delete("history", null, null);
     }
 
-    // ---------------------------------------------------------- downloads
-
-    @Override
-    public synchronized List<Item> downloaded() {
-        return list("downloads", "seq DESC");
-    }
-
-    @Override
-    public synchronized void markDownloaded(Item item) {
-        SQLiteDatabase db = getWritableDatabase();
-        db.beginTransaction();
-        try {
-            insert(db, "downloads", item, item.filePath, item.mimeType);
-            updateFileEverywhere(db, item.videoId, item.filePath, item.mimeType);
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-        }
-    }
-
-    @Override
-    public synchronized void removeDownloaded(String videoId) {
-        SQLiteDatabase db = getWritableDatabase();
-        Item existing = single(db, "downloads", videoId);
-        db.beginTransaction();
-        try {
-            db.delete("downloads", "video_id=?", args(videoId));
-            updateFileEverywhere(db, videoId, null, null);
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-        }
-        if (existing != null && existing.filePath != null) {
-            String ext = extensionOf(existing.filePath);
-            PublicDownloads.deleteByName(context,
-                    PublicDownloads.displayName(
-                            existing.author, existing.title, videoId, ext));
-        }
-    }
-
-    private static String extensionOf(String path) {
-        int dot = path.lastIndexOf('.');
-        int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-        if (dot > slash && dot >= 0 && dot < path.length() - 1) {
-            return path.substring(dot + 1);
-        }
-        return "m4a";
-    }
-
     @Override
     public synchronized Item findById(String videoId) {
         SQLiteDatabase db = getWritableDatabase();
-        // Downloads win: they carry the local file path, which history/likes do not.
-        Item downloaded = single(db, "downloads", videoId);
-        if (downloaded != null) {
-            return downloaded;
-        }
         for (String table : new String[]{"liked", "disliked", "history"}) {
             Item item = single(db, table, videoId);
             if (item != null) {
@@ -303,11 +225,6 @@ public final class SqliteStore extends SQLiteOpenHelper
             }
         }
         return single(db, "playlist_items", videoId);
-    }
-
-    @Override
-    public synchronized Set<String> downloadedIds(Collection<String> videoIds) {
-        return idsWithFiles("downloads", videoIds);
     }
 
     /** Ids from the set whose row exists and whose file is present and non-empty. */
@@ -394,10 +311,7 @@ public final class SqliteStore extends SQLiteOpenHelper
         if (!exists(db, "playlists", "id", playlistId)) {
             return false;
         }
-        FileRef ref = findFile(db, item.videoId);
-        ContentValues values = itemValues(item,
-                ref != null ? ref.path : item.filePath,
-                ref != null ? ref.mime : item.mimeType);
+        ContentValues values = itemValues(item);
         values.put("playlist_id", playlistId);
         values.put("position", nextPlaylistPosition(db, playlistId));
         long row = db.insertWithOnConflict("playlist_items", null, values,
@@ -465,7 +379,7 @@ public final class SqliteStore extends SQLiteOpenHelper
             long now = System.currentTimeMillis();
             for (int i = 0; i < items.size(); i++) {
                 LibraryRepository.Item item = items.get(i);
-                ContentValues values = itemValues(item, item.filePath, item.mimeType);
+                ContentValues values = itemValues(item);
                 values.put("position", i);
                 values.put("added_at", now);
                 db.insert("queue_items", null, values);
@@ -767,142 +681,6 @@ public final class SqliteStore extends SQLiteOpenHelper
                 cursor.getLong(8));
     }
 
-    // ------------------------------------------------------ download jobs
-
-    @Override
-    public synchronized void enqueueDownloadJob(DownloadJob job) {
-        ContentValues values = new ContentValues();
-        values.put("video_id", job.videoId);
-        values.put("title", job.title);
-        values.put("author", job.author);
-        values.put("album", job.album);
-        values.put("thumbnail", job.thumbnailUrl);
-        values.put("state", DownloadJob.STATE_QUEUED);
-        values.put("error", (String) null);
-        values.put("written_bytes", Math.max(0L, job.writtenBytes));
-        values.put("total_bytes", job.totalBytes);
-        values.put("created_at", job.createdAtMs > 0
-                ? job.createdAtMs : System.currentTimeMillis());
-        getWritableDatabase().insertWithOnConflict("download_jobs", null,
-                values, SQLiteDatabase.CONFLICT_REPLACE);
-    }
-
-    @Override
-    public synchronized List<DownloadJob> downloadJobs() {
-        List<DownloadJob> result = new ArrayList<DownloadJob>();
-        try (Cursor cursor = getWritableDatabase().rawQuery(
-                "SELECT id,video_id,title,author,album,thumbnail,state,error,"
-                        + "written_bytes,total_bytes,created_at FROM download_jobs"
-                        + " ORDER BY id ASC", null)) {
-            while (cursor.moveToNext()) {
-                result.add(readDownloadJob(cursor));
-            }
-        }
-        return result;
-    }
-
-    @Override
-    public synchronized DownloadJob findDownloadJob(String videoId) {
-        if (videoId == null) {
-            return null;
-        }
-        try (Cursor cursor = getWritableDatabase().rawQuery(
-                "SELECT id,video_id,title,author,album,thumbnail,state,error,"
-                        + "written_bytes,total_bytes,created_at FROM download_jobs"
-                        + " WHERE video_id=? LIMIT 1", args(videoId))) {
-            return cursor.moveToFirst() ? readDownloadJob(cursor) : null;
-        }
-    }
-
-    @Override
-    public synchronized DownloadJob findDownloadJobById(long id) {
-        try (Cursor cursor = getWritableDatabase().rawQuery(
-                "SELECT id,video_id,title,author,album,thumbnail,state,error,"
-                        + "written_bytes,total_bytes,created_at FROM download_jobs"
-                        + " WHERE id=? LIMIT 1", args(String.valueOf(id)))) {
-            return cursor.moveToFirst() ? readDownloadJob(cursor) : null;
-        }
-    }
-
-    @Override
-    public synchronized DownloadJob nextQueuedDownloadJob() {
-        try (Cursor cursor = getWritableDatabase().rawQuery(
-                "SELECT id,video_id,title,author,album,thumbnail,state,error,"
-                        + "written_bytes,total_bytes,created_at FROM download_jobs"
-                        + " WHERE state=? ORDER BY id ASC LIMIT 1",
-                args(String.valueOf(DownloadJob.STATE_QUEUED)))) {
-            return cursor.moveToFirst() ? readDownloadJob(cursor) : null;
-        }
-    }
-
-    @Override
-    public synchronized void setDownloadJobState(long id, int state, String error) {
-        ContentValues values = new ContentValues();
-        values.put("state", state);
-        values.put("error", error);
-        getWritableDatabase().update("download_jobs", values, "id=?",
-                args(String.valueOf(id)));
-    }
-
-    @Override
-    public synchronized void updateDownloadJobProgress(long id, long writtenBytes,
-                                                       long totalBytes) {
-        ContentValues values = new ContentValues();
-        values.put("written_bytes", Math.max(0L, writtenBytes));
-        values.put("total_bytes", totalBytes);
-        getWritableDatabase().update("download_jobs", values, "id=?",
-                args(String.valueOf(id)));
-    }
-
-    @Override
-    public synchronized void resetRunningDownloadJobs() {
-        ContentValues values = new ContentValues();
-        values.put("state", DownloadJob.STATE_QUEUED);
-        getWritableDatabase().update("download_jobs", values, "state=?",
-                args(String.valueOf(DownloadJob.STATE_RUNNING)));
-    }
-
-    @Override
-    public synchronized void pauseQueuedDownloadJobs() {
-        ContentValues values = new ContentValues();
-        values.put("state", DownloadJob.STATE_PAUSED);
-        getWritableDatabase().update("download_jobs", values, "state=?",
-                args(String.valueOf(DownloadJob.STATE_QUEUED)));
-    }
-
-    @Override
-    public synchronized void requeueDownloadJob(long id) {
-        ContentValues values = new ContentValues();
-        values.put("state", DownloadJob.STATE_QUEUED);
-        values.put("error", (String) null);
-        getWritableDatabase().update("download_jobs", values, "id=?",
-                args(String.valueOf(id)));
-    }
-
-    @Override
-    public synchronized void removeDownloadJob(long id) {
-        getWritableDatabase().delete("download_jobs", "id=?",
-                args(String.valueOf(id)));
-    }
-
-    @Override
-    public synchronized void clearDownloadJobs() {
-        getWritableDatabase().delete("download_jobs", null, null);
-    }
-
-    private static DownloadJob readDownloadJob(Cursor cursor) {
-        return new DownloadJob(
-                cursor.getLong(0),
-                cursor.getString(1),
-                cursor.isNull(2) ? null : cursor.getString(2),
-                cursor.isNull(3) ? null : cursor.getString(3),
-                cursor.isNull(4) ? null : cursor.getString(4),
-                cursor.isNull(5) ? null : cursor.getString(5),
-                cursor.getInt(6),
-                cursor.isNull(7) ? null : cursor.getString(7),
-                cursor.getLong(8), cursor.getLong(9), cursor.getLong(10));
-    }
-
     // ----------------------------------------------------------- helpers
 
     private List<Item> list(String table, String order) {
@@ -937,71 +715,24 @@ public final class SqliteStore extends SQLiteOpenHelper
                 cursor.isNull(2) ? null : cursor.getString(2),
                 cursor.isNull(3) ? null : cursor.getString(3),
                 cursor.isNull(4) ? null : cursor.getString(4),
-                cursor.isNull(5) ? null : cursor.getString(5),
-                cursor.isNull(6) ? null : cursor.getString(6),
-                cursor.getLong(7));
+                cursor.getLong(5));
     }
 
-    private static ContentValues itemValues(Item item, String filePath, String mime) {
+    private static ContentValues itemValues(Item item) {
         ContentValues values = new ContentValues();
         values.put("video_id", item.videoId);
         values.put("title", item.title);
         values.put("author", item.author);
         values.put("duration_text", item.durationText);
         values.put("thumbnail", item.thumbnailUrl);
-        values.put("file_path", filePath);
-        values.put("mime", mime);
         values.put("added_at", item.addedAtMs > 0
                 ? item.addedAtMs : System.currentTimeMillis());
         return values;
     }
 
-    private static void insert(SQLiteDatabase db, String table, Item item,
-                               String filePath, String mime) {
-        db.insertWithOnConflict(table, null, itemValues(item, filePath, mime),
+    private static void insert(SQLiteDatabase db, String table, Item item) {
+        db.insertWithOnConflict(table, null, itemValues(item),
                 SQLiteDatabase.CONFLICT_REPLACE);
-    }
-
-    /** Inserts using the file reference of an existing copy, when present. */
-    private void insertWithFile(SQLiteDatabase db, String table, Item item) {
-        FileRef ref = findFile(db, item.videoId);
-        insert(db, table, item, ref != null ? ref.path : item.filePath,
-                ref != null ? ref.mime : item.mimeType);
-    }
-
-    private static void updateFileEverywhere(SQLiteDatabase db, String videoId,
-                                             String filePath, String mime) {
-        ContentValues values = new ContentValues();
-        values.put("file_path", filePath);
-        values.put("mime", mime);
-        for (String table : new String[]{"liked", "disliked", "history",
-                "playlist_items"}) {
-            db.update(table, values, "video_id=?", args(videoId));
-        }
-    }
-
-    private static final class FileRef {
-        final String path;
-        final String mime;
-
-        FileRef(String path, String mime) {
-            this.path = path;
-            this.mime = mime;
-        }
-    }
-
-    private static FileRef findFile(SQLiteDatabase db, String videoId) {
-        for (String table : new String[]{"downloads", "liked", "disliked",
-                "history", "playlist_items"}) {
-            try (Cursor cursor = db.rawQuery("SELECT file_path,mime FROM " + table
-                    + " WHERE video_id=? AND file_path IS NOT NULL LIMIT 1",
-                    args(videoId))) {
-                if (cursor.moveToFirst()) {
-                    return new FileRef(cursor.getString(0), cursor.getString(1));
-                }
-            }
-        }
-        return null;
     }
 
     private static Item single(SQLiteDatabase db, String table, String videoId) {
@@ -1037,7 +768,6 @@ public final class SqliteStore extends SQLiteOpenHelper
                 importItems(db, "liked", root.optJSONArray("liked"), false);
                 importItems(db, "disliked", root.optJSONArray("disliked"), false);
                 importItems(db, "history", root.optJSONArray("history"), true);
-                importItems(db, "downloads", root.optJSONArray("downloaded"), true);
                 JSONArray playlists = root.optJSONArray("playlists");
                 if (playlists != null) {
                     for (int i = 0; i < playlists.length(); i++) {
@@ -1059,9 +789,7 @@ public final class SqliteStore extends SQLiteOpenHelper
                                     continue;
                                 }
                                 Item item = itemFromJson(object);
-                                ContentValues itemValues = itemValues(item,
-                                        stringOrNull(object, "filePath"),
-                                        stringOrNull(object, "mimeType"));
+                                ContentValues itemValues = itemValues(item);
                                 itemValues.put("playlist_id", id);
                                 db.insertWithOnConflict("playlist_items", null,
                                         itemValues, SQLiteDatabase.CONFLICT_REPLACE);
@@ -1114,9 +842,7 @@ public final class SqliteStore extends SQLiteOpenHelper
                 continue;
             }
             Item item = itemFromJson(object);
-            insert(db, table, item,
-                    stringOrNull(object, "filePath"),
-                    stringOrNull(object, "mimeType"));
+            insert(db, table, item);
         }
     }
 
@@ -1127,8 +853,6 @@ public final class SqliteStore extends SQLiteOpenHelper
                 stringOrNull(object, "author"),
                 stringOrNull(object, "durationText"),
                 stringOrNull(object, "thumbnailUrl"),
-                stringOrNull(object, "filePath"),
-                stringOrNull(object, "mimeType"),
                 object.optLong("addedAtMs", 0));
     }
 

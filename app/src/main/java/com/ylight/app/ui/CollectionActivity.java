@@ -123,8 +123,6 @@ public final class CollectionActivity extends Activity {
     private String serverPlaylistId;
     private String albumId;
     private String title;
-    private boolean downloadMode;
-    private long totalBytes = -1;
     private SelectionBar.Listener selectionBarListener;
     private static final int SEL_PLAY = 1;
     private static final int SEL_QUEUE = 2;
@@ -134,8 +132,7 @@ public final class CollectionActivity extends Activity {
     private static final int SEL_DISLIKE = 6;
     private static final int SEL_REMOVE_PLAYLIST = 7;
     private static final int SEL_REMOVE_SERVER = 8;
-    private static final int SEL_DELETE_DOWNLOAD = 9;
-    private static final int SEL_MORE = 10;
+    private static final int SEL_MORE = 9;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -273,14 +270,6 @@ public final class CollectionActivity extends Activity {
                     showPlaylistItemMenu(position);
                 } else if (serverPlaylistId != null) {
                     showServerItemMenu(position);
-                } else if (downloadMode) {
-                    TrackActions.show(CollectionActivity.this, tracks.get(position),
-                            null, tracks.get(position).videoId, new Runnable() {
-                                @Override
-                                public void run() {
-                                    loadDownloads();
-                                }
-                            });
                 } else {
                     TrackActions.show(CollectionActivity.this, tracks.get(position));
                 }
@@ -300,9 +289,6 @@ public final class CollectionActivity extends Activity {
                     getIntent().getStringExtra(EXTRA_CHANNEL_PARAMS));
         } else if (getIntent().getStringExtra(EXTRA_ACCOUNT_PARAMS) != null) {
             loadAccountTab(getIntent().getStringExtra(EXTRA_ACCOUNT_PARAMS));
-        } else {
-            downloadMode = true;
-            loadDownloads();
         }
         refreshAccountSavedState();
     }
@@ -375,9 +361,6 @@ public final class CollectionActivity extends Activity {
         } else if (serverPlaylistId != null) {
             actions.add(new SelectionBar.Action(SEL_REMOVE_SERVER,
                     getString(R.string.action_remove_from_playlist), true));
-        } else if (downloadMode) {
-            actions.add(new SelectionBar.Action(SEL_DELETE_DOWNLOAD,
-                    getString(R.string.action_delete_download), true));
         }
         if (count == 1) {
             actions.add(new SelectionBar.Action(SEL_MORE,
@@ -420,14 +403,6 @@ public final class CollectionActivity extends Activity {
             });
         } else if (actionId == SEL_REMOVE_SERVER) {
             removeSelectedFromServerPlaylist(selected);
-        } else if (actionId == SEL_DELETE_DOWNLOAD) {
-            TrackBatch.removeDownloads(this, selected, new Runnable() {
-                @Override
-                public void run() {
-                    adapter.clearSelection();
-                    loadDownloads();
-                }
-            });
         } else if (actionId == SEL_MORE) {
             final Track track = selected.get(0);
             int position = -1;
@@ -446,13 +421,6 @@ public final class CollectionActivity extends Activity {
                 showPlaylistItemMenu(position);
             } else if (serverPlaylistId != null) {
                 showServerItemMenu(position);
-            } else if (downloadMode) {
-                TrackActions.show(this, track, null, track.videoId, new Runnable() {
-                    @Override
-                    public void run() {
-                        loadDownloads();
-                    }
-                });
             } else {
                 TrackActions.show(this, track);
             }
@@ -518,9 +486,6 @@ public final class CollectionActivity extends Activity {
                     getIntent().getStringExtra(EXTRA_CHANNEL_PARAMS));
         } else if (getIntent().getStringExtra(EXTRA_ACCOUNT_PARAMS) != null) {
             loadAccountTab(getIntent().getStringExtra(EXTRA_ACCOUNT_PARAMS));
-        } else {
-            loadDownloads();
-            refresh.setRefreshing(false);
         }
     }
 
@@ -703,26 +668,6 @@ public final class CollectionActivity extends Activity {
                 });
             }
         });
-    }
-
-    private void loadDownloads() {
-        downloadMode = true;
-        LibraryRepository repository = AppWiring.library();
-        List<LibraryRepository.Item> items = repository != null
-                ? repository.downloaded() : new ArrayList<LibraryRepository.Item>();
-        title = getString(R.string.library_downloads);
-        titleView.setText(title);
-        tracks = toTracks(items);
-        totalBytes = 0;
-        for (Track track : tracks) {
-            LibraryRepository.Item item = repository != null
-                    ? repository.findById(track.videoId) : null;
-            if (item != null && item.filePath != null) {
-                File file = new File(item.filePath);
-                totalBytes += file.length();
-            }
-        }
-        render();
     }
 
     private void loadPlaylist() {
@@ -1082,7 +1027,7 @@ public final class CollectionActivity extends Activity {
                     : R.string.playlist_add_library);
             addButton.setEnabled(!togglingSaved);
         }
-        cacheAll.setVisibility(!downloadMode && !tracks.isEmpty()
+        cacheAll.setVisibility(!tracks.isEmpty()
                 ? View.VISIBLE : View.GONE);
         renameButton.setVisibility(serverPlaylistId != null
                 && !serverPlaylistId.startsWith("VLLL") ? View.VISIBLE : View.GONE);
@@ -1091,11 +1036,7 @@ public final class CollectionActivity extends Activity {
             subtitleView.setText(R.string.collection_empty);
             return;
         }
-        String subtitle = getString(R.string.collection_count, tracks.size());
-        if (totalBytes >= 0) {
-            subtitle += " · " + humanSize(totalBytes);
-        }
-        subtitleView.setText(subtitle);
+        subtitleView.setText(getString(R.string.collection_count, tracks.size()));
     }
 
     /** Album / YouTube playlist modes have a canonical Music link to share. */
@@ -1120,13 +1061,6 @@ public final class CollectionActivity extends Activity {
             android.widget.Toast.makeText(this,
                     R.string.share_failed, android.widget.Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private static String humanSize(long bytes) {
-        if (bytes < 1024L * 1024L) {
-            return String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0);
-        }
-        return String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
     }
 
     private static List<Track> toTracks(List<LibraryRepository.Item> items) {

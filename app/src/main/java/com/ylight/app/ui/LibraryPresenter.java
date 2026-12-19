@@ -209,7 +209,14 @@ public final class LibraryPresenter {
     private void publish() {
         int videos = feed != null ? feed.videos.size() : 0;
         int channels = feed != null ? feed.channels.size() : 0;
-        model = new LibraryModel(actions.repository(), feed, accountTabs,
+        if (com.ylight.app.AppWiring.downloaded() != null) {
+            com.ylight.app.AppWiring.downloaded().refresh();
+        }
+        java.util.List<LibraryRepository.Item> downloaded =
+                com.ylight.app.AppWiring.downloaded() != null
+                        ? com.ylight.app.AppWiring.downloaded().items()
+                        : new ArrayList<LibraryRepository.Item>();
+        model = new LibraryModel(actions.repository(), downloaded, feed, accountTabs,
                 serverPlaylists, musicMixes, view.labels(videos, channels));
         view.showModel(model);
         if (model.isEmpty()) {

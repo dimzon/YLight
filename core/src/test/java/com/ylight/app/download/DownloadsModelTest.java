@@ -1,7 +1,6 @@
 package com.ylight.app.download;
 
 import com.ylight.app.cache.CacheJob;
-import com.ylight.app.library.LibraryRepository;
 
 import org.junit.Test;
 
@@ -18,7 +17,7 @@ public class DownloadsModelTest {
 
     private static DownloadJob job(long id, String videoId, int state) {
         return new DownloadJob(id, videoId, "Title " + videoId, "Author",
-                "Album", null, state, state == DownloadJob.STATE_FAILED
+                "Album", "2:34", null, state, state == DownloadJob.STATE_FAILED
                 ? "boom" : null, state == DownloadJob.STATE_RUNNING ? 50 : 0,
                 state == DownloadJob.STATE_RUNNING ? 100 : -1, id);
     }
@@ -29,13 +28,13 @@ public class DownloadsModelTest {
                 id);
     }
 
-    private static LibraryRepository.Item downloaded(String id) {
-        return new LibraryRepository.Item(id, "Done " + id, "Artist", "3:00",
-                null, null, "audio/mp4", 10L);
+    private static DownloadedFile downloaded(String id) {
+        return new DownloadedFile("/downloads/" + id + ".mka", id, "Done " + id,
+                "Artist", "Album", 123000L, 2048L, 10L, "audio/x-matroska");
     }
 
     @Test
-    public void countsCombinePinnedCacheAndCompleted() {
+    public void countsCombinePinnedCacheAndCompletedFiles() {
         List<DownloadJob> jobs = Arrays.asList(
                 job(1, "aaaaaaaaaaa", DownloadJob.STATE_QUEUED),
                 job(2, "bbbbbbbbbbb", DownloadJob.STATE_RUNNING),
@@ -43,7 +42,7 @@ public class DownloadsModelTest {
         List<CacheJob> cache = Arrays.asList(
                 cache(4, "ddddddddddd", CacheJob.STATE_PAUSED),
                 cache(5, "eeeeeeeeeee", CacheJob.STATE_FAILED));
-        List<LibraryRepository.Item> done = Arrays.asList(
+        List<DownloadedFile> done = Arrays.asList(
                 downloaded("fffffffffff"), downloaded("ggggggggggg"));
 
         DownloadsModel.Snapshot all = DownloadsModel.build(jobs, cache, done,
@@ -71,13 +70,13 @@ public class DownloadsModelTest {
     }
 
     @Test
-    public void filtersReturnOnlyMatchingRows() {
+    public void filtersReturnOnlyMatchingRowsAndExposeFileMetadata() {
         List<DownloadJob> jobs = Arrays.asList(
                 job(1, "aaaaaaaaaaa", DownloadJob.STATE_PAUSED),
                 job(2, "bbbbbbbbbbb", DownloadJob.STATE_FAILED));
         List<CacheJob> cache = Collections.singletonList(
                 cache(3, "ccccccccccc", CacheJob.STATE_RUNNING));
-        List<LibraryRepository.Item> done = Collections.singletonList(
+        List<DownloadedFile> done = Collections.singletonList(
                 downloaded("ddddddddddd"));
 
         DownloadsModel.Snapshot active = DownloadsModel.build(jobs, cache, done,
@@ -85,6 +84,7 @@ public class DownloadsModelTest {
         assertEquals(2, active.entries.size());
         assertTrue(active.entries.get(0).isPaused());
         assertTrue(active.entries.get(1).isRunning());
+        assertEquals("2:34", active.entries.get(0).durationText());
         assertEquals(2, active.countActive);
 
         DownloadsModel.Snapshot failed = DownloadsModel.build(jobs, cache, done,
@@ -99,6 +99,8 @@ public class DownloadsModelTest {
         assertTrue(doneOnly.entries.get(0).isCompleted());
         assertEquals("ddddddddddd", doneOnly.entries.get(0).videoId());
         assertEquals("done:ddddddddddd", doneOnly.entries.get(0).selectionKey());
+        assertEquals("2:03", doneOnly.entries.get(0).durationText());
+        assertEquals(2048L, doneOnly.entries.get(0).sizeBytes);
     }
 
     @Test

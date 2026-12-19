@@ -1846,20 +1846,25 @@ public final class PlaybackService extends MediaSessionService {
                         || "content".equals(item.localConfiguration.uri.getScheme()))
                     && !evictedDownloads.contains(cur.videoId)) {
                 try {
-                    com.ylight.app.library.LibraryRepository repo =
-                            com.ylight.app.library.LibraryProvider.get();
-                    com.ylight.app.library.LibraryRepository.Item lib =
-                            repo != null ? repo.findById(cur.videoId) : null;
                     String itemPath = item.localConfiguration.uri.getPath();
                     String itemRef = "content".equals(
                             item.localConfiguration.uri.getScheme())
                             ? item.localConfiguration.uri.toString() : itemPath;
-                    if (lib != null && lib.filePath != null
-                            && lib.filePath.equals(itemRef)) {
+                    com.ylight.app.player.DownloadedLibrary downloadedLibrary =
+                            AppWiring.downloaded();
+                    com.ylight.app.download.DownloadedFile lib = downloadedLibrary != null
+                            ? downloadedLibrary.findByVideoId(cur.videoId) : null;
+                    boolean sameFile = lib != null && lib.filePath != null
+                            && (lib.filePath.equals(itemRef)
+                            || lib.filePath.equals(itemPath)
+                            || (itemPath != null && new java.io.File(itemPath)
+                            .getAbsoluteFile().equals(
+                                    new java.io.File(lib.filePath).getAbsoluteFile())));
+                    if (sameFile) {
                         evictedDownloads.add(cur.videoId);
                         Log.w(TAG, "evicting broken download, re-resolving: "
                                 + cur.videoId);
-                        repo.removeDownloaded(cur.videoId);
+                        downloadedLibrary.delete(cur.videoId);
                         try {
                             deleteLocalRef(item.localConfiguration.uri, itemPath);
                         } catch (Exception ignored) {
@@ -2605,7 +2610,7 @@ public final class PlaybackService extends MediaSessionService {
             }
         }
         repository.addHistory(new com.ylight.app.library.LibraryRepository.Item(
-                item.mediaId, title, author, durationText, thumb, null, null,
+                item.mediaId, title, author, durationText, thumb,
                 System.currentTimeMillis()));
     }
 
@@ -2634,7 +2639,7 @@ public final class PlaybackService extends MediaSessionService {
             }
             items.add(new com.ylight.app.library.LibraryRepository.Item(
                     track.videoId, track.title, track.author, track.durationText,
-                    track.thumbnailUrl, null, null, now));
+                    track.thumbnailUrl, now));
         }
         com.ylight.app.library.LibraryRepository repository =
                 com.ylight.app.library.LibraryProvider.get();

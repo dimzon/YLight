@@ -496,9 +496,13 @@ public final class HomeTab implements PlaybackService.Listener {
     // ---------------------------------------------------------- quick access / recent
 
     private void refreshQuickAccess() {
+        if (AppWiring.downloaded() != null) {
+            AppWiring.downloaded().refresh();
+        }
         LibraryRepository repository = AppWiring.library();
         int liked = repository != null ? repository.liked().size() : 0;
-        int downloads = repository != null ? repository.downloaded().size() : 0;
+        int downloads = AppWiring.downloaded() != null
+                ? AppWiring.downloaded().list().size() : 0;
         int playlists = repository != null ? repository.playlists().size() : 0;
         quickLikedMeta.setText(activity.getResources().getQuantityString(
                 R.plurals.home_track_count, liked, liked));

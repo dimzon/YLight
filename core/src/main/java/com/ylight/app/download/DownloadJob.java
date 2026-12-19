@@ -1,9 +1,8 @@
 package com.ylight.app.download;
 
 /**
- * One pinned download queued in the local library. The queue is persistent
- * (SQLite) so pausing or killing the process keeps the job and its partial
- * file resumable. Completed downloads move into the library's downloads table.
+ * One pinned download queued in the active in-memory queue. Completed
+ * downloads live in their files (tags are the source of truth).
  */
 public final class DownloadJob {
 
@@ -17,6 +16,7 @@ public final class DownloadJob {
     public final String title;
     public final String author;
     public final String album;
+    public final String durationText;
     public final String thumbnailUrl;
     public final int state;
     public final String error;
@@ -25,13 +25,15 @@ public final class DownloadJob {
     public final long createdAtMs;
 
     public DownloadJob(long id, String videoId, String title, String author,
-                       String album, String thumbnailUrl, int state, String error,
-                       long writtenBytes, long totalBytes, long createdAtMs) {
+                       String album, String durationText, String thumbnailUrl,
+                       int state, String error, long writtenBytes, long totalBytes,
+                       long createdAtMs) {
         this.id = id;
         this.videoId = videoId;
         this.title = title;
         this.author = author;
         this.album = album;
+        this.durationText = durationText;
         this.thumbnailUrl = thumbnailUrl;
         this.state = state;
         this.error = error;
@@ -41,8 +43,8 @@ public final class DownloadJob {
     }
 
     public DownloadJob(String videoId, String title, String author, String album,
-                       String thumbnailUrl, long createdAtMs) {
-        this(0L, videoId, title, author, album, thumbnailUrl,
+                       String durationText, String thumbnailUrl, long createdAtMs) {
+        this(0L, videoId, title, author, album, durationText, thumbnailUrl,
                 STATE_QUEUED, null, 0L, -1L, createdAtMs);
     }
 

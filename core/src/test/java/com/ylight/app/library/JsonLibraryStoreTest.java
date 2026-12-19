@@ -38,7 +38,7 @@ public class JsonLibraryStoreTest {
 
     private static LibraryRepository.Item item(String id, String title) {
         return new LibraryRepository.Item(id, title, "Author", "3:45",
-                "https://example/thumb.jpg", null, null, System.currentTimeMillis());
+                "https://example/thumb.jpg", System.currentTimeMillis());
     }
 
     @Test
@@ -105,37 +105,16 @@ public class JsonLibraryStoreTest {
     }
 
     @Test
-    public void removeDownloadClearsFileEverywhere() {
-        JsonLibraryStore store = new JsonLibraryStore(new MapStorage());
-        store.toggleLiked(item("v1", "One"));
-        store.addHistory(item("v1", "One"));
-        LibraryRepository.Playlist playlist = store.createPlaylist("Mix");
-        store.addToPlaylist(playlist.id, item("v1", "One"));
-        store.markDownloaded(item("v1", "One").withFile("/d/v1.m4a", "audio/mp4"));
-
-        store.removeDownloaded("v1");
-
-        assertTrue(store.downloaded().isEmpty());
-        assertNull(store.liked().get(0).filePath);
-        assertNull(store.history().get(0).filePath);
-        assertNull(store.playlists().get(0).items.get(0).filePath);
-        // Metadata survives in the other lists.
-        assertEquals("One", store.liked().get(0).title);
-    }
-
-    @Test
     public void clearHistoryKeepsOtherSections() {
         MapStorage storage = new MapStorage();
         JsonLibraryStore store = new JsonLibraryStore(storage);
         store.addHistory(item("h1", "History One"));
         store.toggleLiked(item("l1", "Liked One"));
-        store.markDownloaded(item("d1", "Downloaded One").withFile("/d/d1.m4a", "audio/mp4"));
 
         store.clearHistory();
 
         assertTrue(store.history().isEmpty());
         assertEquals(1, store.liked().size());
-        assertEquals(1, store.downloaded().size());
         assertTrue(new JsonLibraryStore(storage).history().isEmpty());
     }
 
@@ -154,28 +133,5 @@ public class JsonLibraryStoreTest {
 
         store.deletePlaylist(playlist.id);
         assertEquals(0, store.playlists().size());
-    }
-
-    @Test
-    public void downloadFilePropagatesToAllLists() {
-        MapStorage storage = new MapStorage();
-        JsonLibraryStore store = new JsonLibraryStore(storage);
-        store.toggleLiked(item("v1", "One"));
-        store.addHistory(item("v1", "One"));
-
-        store.markDownloaded(item("v1", "One").withFile("/data/dl/v1.m4a", "audio/mp4"));
-
-        LibraryRepository.Item found = store.findById("v1");
-        assertNotNull(found);
-        assertEquals("/data/dl/v1.m4a", found.filePath);
-        assertEquals(1, store.downloaded().size());
-        assertEquals("/data/dl/v1.m4a", store.liked().get(0).filePath);
-        assertEquals("/data/dl/v1.m4a", store.history().get(0).filePath);
-
-        // Persisted through Storage.
-        MapStorage storage2 = new MapStorage();
-        storage2.put("library_v1", storage.get("library_v1"));
-        JsonLibraryStore reloaded = new JsonLibraryStore(storage2);
-        assertNotNull(reloaded.findById("v1"));
     }
 }

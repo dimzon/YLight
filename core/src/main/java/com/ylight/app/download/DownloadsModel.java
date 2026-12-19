@@ -1,9 +1,7 @@
 package com.ylight.app.download;
 
 import com.ylight.app.cache.CacheJob;
-import com.ylight.app.library.LibraryRepository;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -35,23 +33,19 @@ public final class DownloadsModel {
         public final int headerCount;
         public final DownloadJob downloadJob;
         public final CacheJob cacheJob;
-        public final LibraryRepository.Item downloaded;
+        public final DownloadedFile downloaded;
         public final long sizeBytes;
 
         private Entry(Kind kind, int headerSection, int headerCount,
                       DownloadJob downloadJob, CacheJob cacheJob,
-                      LibraryRepository.Item downloaded) {
+                      DownloadedFile downloaded) {
             this.kind = kind;
             this.headerSection = headerSection;
             this.headerCount = headerCount;
             this.downloadJob = downloadJob;
             this.cacheJob = cacheJob;
             this.downloaded = downloaded;
-            long bytes = 0L;
-            if (downloaded != null && downloaded.filePath != null) {
-                bytes = new File(downloaded.filePath).length();
-            }
-            this.sizeBytes = bytes;
+            this.sizeBytes = downloaded != null ? downloaded.sizeBytes : 0L;
         }
 
         static Entry header(int section, int count) {
@@ -66,7 +60,7 @@ public final class DownloadsModel {
             return new Entry(Kind.CACHE_JOB, -1, 0, null, job, null);
         }
 
-        static Entry downloaded(LibraryRepository.Item item) {
+        static Entry downloaded(DownloadedFile item) {
             return new Entry(Kind.DOWNLOADED, -1, 0, null, null, item);
         }
 
@@ -118,6 +112,13 @@ public final class DownloadsModel {
             return downloaded != null ? downloaded.author : null;
         }
 
+        public String durationText() {
+            if (downloadJob != null) {
+                return downloadJob.durationText;
+            }
+            return downloaded != null ? downloaded.durationText() : null;
+        }
+
         public String thumbnailUrl() {
             if (downloadJob != null) {
                 return downloadJob.thumbnailUrl;
@@ -125,7 +126,7 @@ public final class DownloadsModel {
             if (cacheJob != null) {
                 return cacheJob.thumbnailUrl;
             }
-            return downloaded != null ? downloaded.thumbnailUrl : null;
+            return null;
         }
 
         public int state() {
@@ -220,7 +221,7 @@ public final class DownloadsModel {
 
     public static Snapshot build(List<DownloadJob> downloadJobs,
                                  List<CacheJob> cacheJobs,
-                                 List<LibraryRepository.Item> downloaded,
+                                 List<DownloadedFile> downloaded,
                                  int filter) {
         List<DownloadJob> jobs = downloadJobs != null
                 ? new ArrayList<DownloadJob>(downloadJobs)
@@ -228,9 +229,9 @@ public final class DownloadsModel {
         List<CacheJob> cached = cacheJobs != null
                 ? new ArrayList<CacheJob>(cacheJobs)
                 : Collections.<CacheJob>emptyList();
-        List<LibraryRepository.Item> done = downloaded != null
-                ? new ArrayList<LibraryRepository.Item>(downloaded)
-                : Collections.<LibraryRepository.Item>emptyList();
+        List<DownloadedFile> done = downloaded != null
+                ? new ArrayList<DownloadedFile>(downloaded)
+                : Collections.<DownloadedFile>emptyList();
         Collections.sort(jobs, new Comparator<DownloadJob>() {
             @Override
             public int compare(DownloadJob a, DownloadJob b) {
@@ -263,7 +264,7 @@ public final class DownloadsModel {
                 failed.add(Entry.cacheJob(job));
             }
         }
-        for (LibraryRepository.Item item : done) {
+        for (DownloadedFile item : done) {
             completed.add(Entry.downloaded(item));
         }
 

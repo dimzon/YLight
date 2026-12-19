@@ -241,6 +241,18 @@ public final class ImageLoader {
     }
 
     private static byte[] fetchBytes(String url) {
+        if (url.startsWith(com.ylight.app.player.DownloadedLibrary.COVER_PREFIX)) {
+            String path = com.ylight.app.player.DownloadedLibrary.pathFromCoverUrl(url);
+            if (path == null) {
+                return null;
+            }
+            try {
+                return com.ylight.app.download.LocalMediaTags.read(
+                        new File(path), true).cover;
+            } catch (Exception e) {
+                return null;
+            }
+        }
         Request request = new Request.Builder()
                 .url(url)
                 .build();

@@ -225,17 +225,9 @@ public final class CacheManager {
     }
 
     public static boolean isPinned(String videoId) {
-        LibraryRepository repository = LibraryProvider.get();
-        if (repository == null) {
-            return false;
-        }
-        LibraryRepository.Item item = repository.findById(videoId);
-        if (item == null || item.filePath == null) {
-            return false;
-        }
-        File downloads = new File(context.getFilesDir(), "downloads");
-        return new File(item.filePath).getAbsolutePath()
-                .startsWith(downloads.getAbsolutePath());
+        com.ylight.app.download.LocalDownloads downloads =
+                com.ylight.app.download.DownloadedProvider.get();
+        return downloads != null && downloads.findByVideoId(videoId) != null;
     }
 
     /** Entry whose cache file is present and non-empty, or null. */

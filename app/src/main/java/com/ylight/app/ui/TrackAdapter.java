@@ -241,9 +241,10 @@ public final class TrackAdapter extends BaseAdapter {
             }
         }
         try {
-            LibraryRepository repo = LibraryProvider.get();
-            if (repo != null) {
-                downloadedIds.addAll(repo.downloadedIds(ids));
+            com.ylight.app.download.LocalDownloads downloads =
+                    com.ylight.app.download.DownloadedProvider.get();
+            if (downloads != null) {
+                downloadedIds.addAll(downloads.videoIds(ids));
             }
         } catch (Exception ignored) {
         }

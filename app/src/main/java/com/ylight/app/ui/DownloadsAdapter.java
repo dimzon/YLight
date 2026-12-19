@@ -286,10 +286,16 @@ public final class DownloadsAdapter extends BaseAdapter {
         holder.title.setText(entry.title() != null ? entry.title() : entry.videoId());
         holder.title.setTextColor(selected ? accent : Themes.textPrimary(activity));
         String author = entry.author();
-        holder.subtitle.setText(author != null ? author
-                : (entry.videoId() != null ? entry.videoId() : ""));
-        String thumbUrl = TrackAdapter.thumbUrlFor(entry.videoId(), entry.thumbnailUrl(),
-                "mqdefault");
+        String sub = author != null ? author
+                : (entry.videoId() != null ? entry.videoId() : "");
+        String duration = entry.durationText();
+        if (duration != null && !duration.isEmpty()) {
+            sub = sub.isEmpty() ? duration : sub + " · " + duration;
+        }
+        holder.subtitle.setText(sub);
+        String thumbUrl = entry.downloaded != null
+                ? com.ylight.app.player.DownloadedLibrary.coverUrl(entry.downloaded)
+                : TrackAdapter.thumbUrlFor(entry.videoId(), entry.thumbnailUrl(), "mqdefault");
         ImageLoader.load(thumbUrl, holder.thumb);
         holder.badge.setVisibility(entry.isCompleted() ? View.VISIBLE : View.GONE);
         if (entry.isCompleted()) {

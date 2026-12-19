@@ -118,14 +118,17 @@ public final class LibraryModel {
     private final YtMusic.SubscriptionFeed feed;
     private final List<YtMusic.AccountTab> accountTabs;
 
-    public LibraryModel(LibraryRepository repository, YtMusic.SubscriptionFeed feed,
+    public LibraryModel(LibraryRepository repository, List<LibraryRepository.Item> downloaded,
+                        YtMusic.SubscriptionFeed feed,
                         List<YtMusic.AccountTab> accountTabs,
                         List<YtMusic.MixCard> serverPlaylists,
                         List<YtMusic.MusicMix> musicMixes, Labels labels) {
         this.feed = feed;
         this.accountTabs = accountTabs;
+        if (downloaded != null && !downloaded.isEmpty()) {
+            addGroup(labels.downloads, toTracks(downloaded));
+        }
         if (repository != null) {
-            addGroup(labels.downloads, toTracks(repository.downloaded()));
             addGroup(labels.liked, toTracks(repository.liked()));
             addGroup(labels.history, toTracks(repository.history()));
 

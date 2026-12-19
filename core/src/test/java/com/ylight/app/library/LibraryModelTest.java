@@ -44,7 +44,7 @@ public class LibraryModelTest {
 
     private static LibraryRepository.Item item(String id, String title) {
         return new LibraryRepository.Item(id, title, "Author", "3:45",
-                "https://example/" + id + ".jpg", null, null, 1_700_000_000_000L);
+                "https://example/" + id + ".jpg", 1_700_000_000_000L);
     }
 
     @Test
@@ -53,7 +53,7 @@ public class LibraryModelTest {
         store.addHistory(item("a", "A"));
         store.addHistory(item("b", "B"));
 
-        LibraryModel model = new LibraryModel(store, null, null, null, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, null, null, null, LABELS);
         List<LibraryModel.Row> rows = model.rows();
 
         // Newest first: history header, b, a, playlists header, new-playlist row.
@@ -87,7 +87,7 @@ public class LibraryModelTest {
         store.addToPlaylist(playlist.id, item("c", "C"));
         store.addToPlaylist(playlist.id, item("d", "D"));
 
-        LibraryModel model = new LibraryModel(store, null, null, null, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, null, null, null, LABELS);
         int playlistRow = -1;
         int newRow = -1;
         for (int i = 0; i < model.rows().size(); i++) {
@@ -125,7 +125,7 @@ public class LibraryModelTest {
         store.addToPlaylist(playlist.id, item("c", "C"));
         store.addToPlaylist(playlist.id, item("d", "D"));
 
-        LibraryModel model = new LibraryModel(store, null, null, null, null, LABELS);
+        LibraryModel model = new LibraryModel(store, null, null, null, null, null, LABELS);
         java.util.List<LibraryModel.Section> sections = model.sections();
 
         assertEquals(2, sections.size());
@@ -148,25 +148,23 @@ public class LibraryModelTest {
     }
 
     @Test
-    public void staleDownloadFileIsHidden() {
+    public void downloadedFilesComeFromSuppliedCatalog() {
         JsonLibraryStore store = new JsonLibraryStore(new MapStorage());
-        store.markDownloaded(item("missing", "Missing")
-                .withFile("/definitely/not/here.m4a", "audio/mp4"));
-        store.markDownloaded(item("plain", "Plain"));
-
-        LibraryModel model = new LibraryModel(store, null, null, null, null, LABELS);
-        boolean sawMissing = false;
-        boolean sawPlain = false;
+        java.util.List<LibraryRepository.Item> downloaded = java.util.Arrays.asList(
+                item("first", "First"), item("second", "Second"));
+        LibraryModel model = new LibraryModel(store, downloaded, null, null, null, null, LABELS);
+        boolean sawFirst = false;
+        boolean sawSecond = false;
         for (LibraryModel.Row row : model.rows()) {
-            if ("missing".equals(row.id)) {
-                sawMissing = true;
+            if ("first".equals(row.id)) {
+                sawFirst = true;
             }
-            if ("plain".equals(row.id)) {
-                sawPlain = true;
+            if ("second".equals(row.id)) {
+                sawSecond = true;
             }
         }
-        assertFalse(sawMissing);
-        assertTrue(sawPlain);
+        assertTrue(sawFirst);
+        assertTrue(sawSecond);
     }
 
     @Test
@@ -200,7 +198,7 @@ public class LibraryModelTest {
         tabs.add(new YtMusic.AccountTab("Playlists", null, false)); // separator
         tabs.add(new YtMusic.AccountTab("My playlist", "cASyBCJQTF", true));
 
-        LibraryModel model = new LibraryModel(null, null, tabs, null, null, LABELS);
+        LibraryModel model = new LibraryModel(null, null, null, tabs, null, null, LABELS);
         int header = -1;
         int historyRow = -1;
         int playlistRow = -1;

@@ -150,12 +150,12 @@ public final class TrackBatch {
         IO.execute(new Runnable() {
             @Override
             public void run() {
-                LibraryRepository repository = AppWiring.library();
-                if (repository != null) {
+                com.ylight.app.player.DownloadedLibrary downloads = AppWiring.downloaded();
+                if (downloads != null) {
                     Set<String> seen = new HashSet<String>();
                     for (Track track : clean) {
                         if (seen.add(track.videoId)) {
-                            new LibraryActions(repository).removeDownload(track.videoId);
+                            downloads.delete(track.videoId);
                         }
                     }
                 }

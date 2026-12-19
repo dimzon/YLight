@@ -103,7 +103,11 @@ public final class TrackActions {
                         }
                         if (canDeleteDownload) {
                             if (which == cursor) {
-                                actions.removeDownload(track.videoId);
+                                com.ylight.app.player.DownloadedLibrary downloads =
+                                        AppWiring.downloaded();
+                                if (downloads != null) {
+                                    downloads.delete(track.videoId);
+                                }
                                 Toast.makeText(activity, R.string.download_deleted,
                                         Toast.LENGTH_SHORT).show();
                                 if (onChanged != null) {
@@ -237,12 +241,12 @@ public final class TrackActions {
 
     /** Share submenu, everywhere the track menu opens: link or downloaded file. */
     private static void share(final Activity activity, final Track track) {
-        com.ylight.app.library.LibraryRepository repository = AppWiring.library();
-        com.ylight.app.library.LibraryRepository.Item item = repository != null
-                ? repository.findById(track.videoId) : null;
-        File file = item != null && item.filePath != null
-                ? new File(item.filePath) : null;
-        String mime = item != null ? item.mimeType : null;
+        com.ylight.app.player.DownloadedLibrary downloads = AppWiring.downloaded();
+        com.ylight.app.download.DownloadedFile downloaded = downloads != null
+                ? downloads.findByVideoId(track.videoId) : null;
+        File file = downloaded != null && downloaded.filePath != null
+                ? new File(downloaded.filePath) : null;
+        String mime = downloaded != null ? downloaded.mimeType : null;
         boolean fromCache = false;
         if (file == null || !file.exists() || file.length() == 0) {
             // A fully cached track is shared through a tagged copy: cache

@@ -1,9 +1,6 @@
 package com.ylight.app.library;
 
-import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Local library index: liked tracks, play history and playlists.
@@ -21,27 +18,16 @@ public interface LibraryRepository {
         public final String author;
         public final String durationText;
         public final String thumbnailUrl;
-        /** Local file path once the track is downloaded; null otherwise. */
-        public final String filePath;
-        /** Container mime of the local file ("audio/mp4", "audio/webm"). */
-        public final String mimeType;
         public final long addedAtMs;
 
         public Item(String videoId, String title, String author, String durationText,
-                    String thumbnailUrl, String filePath, String mimeType, long addedAtMs) {
+                    String thumbnailUrl, long addedAtMs) {
             this.videoId = videoId;
             this.title = title;
             this.author = author;
             this.durationText = durationText;
             this.thumbnailUrl = thumbnailUrl;
-            this.filePath = filePath;
-            this.mimeType = mimeType;
             this.addedAtMs = addedAtMs;
-        }
-
-        public Item withFile(String path, String mime) {
-            return new Item(videoId, title, author, durationText, thumbnailUrl,
-                    path, mime, addedAtMs);
         }
     }
 
@@ -96,38 +82,10 @@ public interface LibraryRepository {
     /** Records a play; newest first, deduplicated by videoId, capped. */
     void addHistory(Item item);
 
-    /** Drops the whole play history (liked/downloads are untouched). */
+    /** Drops the whole play history (liked playlists are untouched). */
     void clearHistory();
 
-    // --------------------------------------------------------------- downloads
-
-    List<Item> downloaded();
-
-    /** Marks a track as downloaded (updates file path when already indexed). */
-    void markDownloaded(Item item);
-
-    /** Drops the download entry and clears its file path in every list. */
-    void removeDownloaded(String videoId);
-
     Item findById(String videoId);
-
-    /**
-     * Ids from the given set that have a downloaded local file.
-     * Default impl probes one by one; stores override with a batch query.
-     */
-    default Set<String> downloadedIds(Collection<String> videoIds) {
-        Set<String> out = new HashSet<>();
-        if (videoIds != null) {
-            for (String id : videoIds) {
-                Item item = id != null ? findById(id) : null;
-                if (item != null && item.filePath != null
-                        && new java.io.File(item.filePath).length() > 0) {
-                    out.add(id);
-                }
-            }
-        }
-        return out;
-    }
 
     // --------------------------------------------------------------- playlists
 

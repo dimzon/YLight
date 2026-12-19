@@ -10,7 +10,6 @@ import com.ylight.app.cache.NetworkQuality;
 import com.ylight.app.core.Storage;
 import com.ylight.app.core.YLog;
 import com.ylight.app.data.SqliteStore;
-import com.ylight.app.download.DownloadStore;
 import com.ylight.app.innertube.LoginManager;
 import com.ylight.app.library.LibraryProvider;
 import com.ylight.app.library.LibraryRepository;
@@ -128,7 +127,7 @@ public final class AppWiring {
     private static volatile boolean initialized;
     private static SqliteStore store;
     private static LibraryRepository library;
-    private static DownloadStore downloadStore;
+    private static com.ylight.app.player.DownloadedLibrary downloadedLibrary;
     private static SharedPreferences settings;
     private static com.ylight.app.player.DspController dsp;
     private static com.ylight.app.player.VizSettings vizSettings;
@@ -179,7 +178,6 @@ public final class AppWiring {
         dsp = new com.ylight.app.player.DspController(appContext);
         store = new SqliteStore(appContext);
         library = store;
-        downloadStore = store;
         LibraryProvider.set(library);
         CacheProvider.set(store);
 
@@ -192,17 +190,8 @@ public final class AppWiring {
         searchHistory = store;
         com.ylight.app.core.UserSettingsStore.set(CORE_SETTINGS);
         CacheManager.init(appContext);
-        boolean queuedDownloads = false;
-        for (com.ylight.app.download.DownloadJob job : downloadStore.downloadJobs()) {
-            if (job.state == com.ylight.app.download.DownloadJob.STATE_QUEUED
-                    || job.state == com.ylight.app.download.DownloadJob.STATE_RUNNING) {
-                queuedDownloads = true;
-                break;
-            }
-        }
-        if (queuedDownloads) {
-            com.ylight.app.player.DownloadService.resumePending(appContext);
-        }
+        downloadedLibrary = new com.ylight.app.player.DownloadedLibrary(appContext);
+        downloadedLibrary.init();
         if (ENABLE_PO_TOKEN) {
             // The TV player's own n transform.
             if (USE_RHINO_N_RUNTIME) {
@@ -223,8 +212,8 @@ public final class AppWiring {
         return library;
     }
 
-    public static DownloadStore downloads() {
-        return downloadStore;
+    public static com.ylight.app.player.DownloadedLibrary downloaded() {
+        return downloadedLibrary;
     }
 
     /** Process-wide DSP settings controller. */
