@@ -1,7 +1,7 @@
 package com.ylight.app.pot;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Process-wide holder for the optional PoToken provider. The app installs a
@@ -23,7 +23,8 @@ public final class PoTokenStore {
     }
 
     private static volatile PoTokenProvider provider;
-    private static final Map<String, Entry> cache = new HashMap<String, Entry>();
+    private static final Map<String, Entry> cache =
+            new ConcurrentHashMap<String, Entry>();
 
     private PoTokenStore() {
     }

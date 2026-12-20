@@ -193,11 +193,17 @@ public final class ImageLoader {
         if (file == null || bytes == null) {
             return;
         }
-        File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
-        try (FileOutputStream out = new FileOutputStream(tmp)) {
-            out.write(bytes);
+        // Unique temp per write: loadBitmapSync (main/notification) can race
+        // with an IO worker loading the same URL; a shared .tmp path lets one
+        // writer rename/delete the other's file.
+        File tmp;
+        try {
+            tmp = File.createTempFile(file.getName() + ".", ".tmp",
+                    file.getParentFile());
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(bytes);
+            }
         } catch (Exception e) {
-            tmp.delete();
             return;
         }
         if (!tmp.renameTo(file)) {
@@ -223,16 +229,29 @@ public final class ImageLoader {
         if (total <= DISK_LIMIT_BYTES) {
             return;
         }
-        Arrays.sort(files, new Comparator<File>() {
+        // Snapshot mtimes before sorting: worker threads touch cached files
+        // (readDisk calls setLastModified) while this runs, and a comparator
+        // that reads live lastModified() can violate TimSort's contract and
+        // crash the process with "Comparison method violates its general contract".
+        final long[] mtimes = new long[files.length];
+        for (int i = 0; i < files.length; i++) {
+            mtimes[i] = files[i].lastModified();
+        }
+        Integer[] order = new Integer[files.length];
+        for (int i = 0; i < order.length; i++) {
+            order[i] = i;
+        }
+        Arrays.sort(order, new Comparator<Integer>() {
             @Override
-            public int compare(File a, File b) {
-                return Long.compare(a.lastModified(), b.lastModified());
+            public int compare(Integer a, Integer b) {
+                return Long.compare(mtimes[a], mtimes[b]);
             }
         });
-        for (File f : files) {
+        for (int idx : order) {
             if (total <= DISK_LIMIT_BYTES) {
                 break;
             }
+            File f = files[idx];
             long len = f.length();
             if (f.delete()) {
                 total -= len;
