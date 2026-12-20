@@ -36,22 +36,15 @@ public final class TrackActions {
     }
 
     public static void show(final Activity activity, final Track track) {
-        show(activity, track, null, null, null);
-    }
-
-    public static void show(final Activity activity, final Track track,
-                            final String removeFromPlaylistId, final Runnable onRemoved) {
-        show(activity, track, removeFromPlaylistId, null, onRemoved);
+        show(activity, track, null, null);
     }
 
     /**
      * @param removeFromPlaylistId when non-null, prepends "Remove from playlist"
-     * @param deleteDownloadId     when non-null, prepends "Delete download"
-     * @param onChanged            runs after either extra action
+     * @param onChanged            runs after that extra action
      */
     public static void show(final Activity activity, final Track track,
                             final String removeFromPlaylistId,
-                            final String deleteDownloadId,
                             final Runnable onChanged) {
         if (AppWiring.library() == null || track.videoId == null || track.videoId.isEmpty()) {
             return;
@@ -60,14 +53,10 @@ public final class TrackActions {
         final boolean liked = actions.isLiked(track.videoId);
         final boolean disliked = actions.isDisliked(track.videoId);
         final boolean canRemoveFromPlaylist = removeFromPlaylistId != null;
-        final boolean canDeleteDownload = deleteDownloadId != null;
-        final int base = (canRemoveFromPlaylist ? 1 : 0) + (canDeleteDownload ? 1 : 0);
+        final int base = canRemoveFromPlaylist ? 1 : 0;
         ArrayList<String> labels = new ArrayList<String>();
         if (canRemoveFromPlaylist) {
             labels.add(activity.getString(R.string.action_remove_from_playlist));
-        }
-        if (canDeleteDownload) {
-            labels.add(activity.getString(R.string.action_delete_download));
         }
         labels.add(activity.getString(liked
                 ? R.string.action_unlike : R.string.action_like));
@@ -93,22 +82,6 @@ public final class TrackActions {
                                 actions.repository().removeFromPlaylist(
                                         removeFromPlaylistId, track.videoId);
                                 Toast.makeText(activity, R.string.playlist_removed,
-                                        Toast.LENGTH_SHORT).show();
-                                if (onChanged != null) {
-                                    onChanged.run();
-                                }
-                                return;
-                            }
-                            cursor++;
-                        }
-                        if (canDeleteDownload) {
-                            if (which == cursor) {
-                                com.ylight.app.player.DownloadedLibrary downloads =
-                                        AppWiring.downloaded();
-                                if (downloads != null) {
-                                    downloads.delete(track.videoId);
-                                }
-                                Toast.makeText(activity, R.string.download_deleted,
                                         Toast.LENGTH_SHORT).show();
                                 if (onChanged != null) {
                                     onChanged.run();
@@ -396,6 +369,7 @@ public final class TrackActions {
             activity.startActivity(Intent.createChooser(send,
                     activity.getString(R.string.action_share)));
         } catch (RuntimeException e) {
+            android.util.Log.w("TrackActions", "share failed for " + file, e);
             Toast.makeText(activity, R.string.share_failed, Toast.LENGTH_SHORT).show();
         }
     }

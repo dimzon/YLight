@@ -50,7 +50,6 @@ public final class LibrarySectionActivity extends Activity
     private TrackAdapter adapter;
     private SelectionBar selectionBar;
     private SelectionBar.Listener selectionBarListener;
-    private boolean downloadsSection;
     private TextView titleView;
     private MiniPlayerBar miniPlayer;
     private PullToRefreshLayout refresh;
@@ -61,8 +60,7 @@ public final class LibrarySectionActivity extends Activity
     private static final int SEL_CACHE = 4;
     private static final int SEL_LIKE = 5;
     private static final int SEL_DISLIKE = 6;
-    private static final int SEL_DELETE_DOWNLOAD = 7;
-    private static final int SEL_MORE = 8;
+    private static final int SEL_MORE = 7;
     /** Flat model positions of the rows currently shown, in list order. */
     private List<Integer> positions = new ArrayList<Integer>();
 
@@ -224,10 +222,6 @@ public final class LibrarySectionActivity extends Activity
         actions.add(new SelectionBar.Action(SEL_DISLIKE,
                 getString(allDisliked ? R.string.action_remove_dislike
                         : R.string.action_dislike)));
-        if (downloadsSection) {
-            actions.add(new SelectionBar.Action(SEL_DELETE_DOWNLOAD,
-                    getString(R.string.action_delete_download), true));
-        }
         if (count == 1) {
             actions.add(new SelectionBar.Action(SEL_MORE,
                     getString(R.string.queue_more)));
@@ -259,27 +253,10 @@ public final class LibrarySectionActivity extends Activity
         } else if (actionId == SEL_DISLIKE) {
             TrackBatch.setLiked(this, selected, false);
             adapter.clearSelection();
-        } else if (actionId == SEL_DELETE_DOWNLOAD) {
-            TrackBatch.removeDownloads(this, selected, new Runnable() {
-                @Override
-                public void run() {
-                    adapter.clearSelection();
-                    presenter.refresh();
-                }
-            });
         } else if (actionId == SEL_MORE) {
             final Track track = selected.get(0);
             adapter.clearSelection();
-            if (downloadsSection) {
-                TrackActions.show(this, track, null, track.videoId, new Runnable() {
-                    @Override
-                    public void run() {
-                        presenter.refresh();
-                    }
-                });
-            } else {
-                TrackActions.show(this, track);
-            }
+            TrackActions.show(this, track);
         }
     }
 
@@ -309,7 +286,6 @@ public final class LibrarySectionActivity extends Activity
         LibraryModel.Section section = shelves.get(sectionIndex);
         String sectionName = sectionTitle(section);
         titleView.setText(sectionName);
-        downloadsSection = getString(R.string.library_downloads).equals(sectionName);
         positions = new ArrayList<Integer>(section.positions);
         List<LibraryModel.Row> rows = new ArrayList<LibraryModel.Row>();
         for (int position : positions) {

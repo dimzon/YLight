@@ -80,7 +80,6 @@
     <string name="download_no_access_settings">Відкрити налаштування</string>
     <string name="download_no_access_error">Немає доступу до Music/Gramophone</string>
     <string name="download_publish_error">Не вдалося зберегти в Music/Gramophone</string>
-    <string name="download_deleted">Завантаження видалено</string>
     <string name="action_delete_download">Видалити завантаження</string>
     <string name="action_like">Вподобати</string>
     <string name="action_unlike">Прибрати вподобання</string>

@@ -257,7 +257,6 @@
     <string name="download_no_access_settings">Open settings</string>
     <string name="download_no_access_error">No access to Music/Gramophone</string>
     <string name="download_publish_error">Could not save to Music/Gramophone</string>
-    <string name="download_deleted">Download deleted</string>
     <string name="action_delete_download">Delete download</string>
     <string name="action_like">Like</string>
     <string name="action_unlike">Unlike</string>

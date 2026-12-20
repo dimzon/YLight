@@ -140,44 +140,6 @@ public final class TrackBatch {
         }
     }
 
-    public static void removeDownloads(final Activity activity,
-                                       final List<Track> tracks,
-                                       final Runnable onDone) {
-        final List<Track> clean = TrackQueue.sanitize(tracks);
-        if (clean.isEmpty()) {
-            if (onDone != null) {
-                onDone.run();
-            }
-            return;
-        }
-        IO.execute(new Runnable() {
-            @Override
-            public void run() {
-                com.ylight.app.player.DownloadedLibrary downloads = AppWiring.downloaded();
-                if (downloads != null) {
-                    Set<String> seen = new HashSet<String>();
-                    for (Track track : clean) {
-                        if (seen.add(track.videoId)) {
-                            downloads.delete(track.videoId);
-                        }
-                    }
-                }
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        Toast.makeText(activity,
-                                activity.getString(R.string.selection_deleted,
-                                        clean.size()), Toast.LENGTH_SHORT).show();
-                        if (onDone != null) {
-                            onDone.run();
-                        }
-                    }
-                });
-            }
-        });
-    }
-
-    /** Deletes downloaded files by their exact path (duplicates share ids). */
     public static void removeDownloadFiles(final Activity activity,
                                            final List<String> paths,
                                            final Runnable onDone) {

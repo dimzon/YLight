@@ -80,7 +80,6 @@
     <string name="download_no_access_settings">Адкрыць налады</string>
     <string name="download_no_access_error">Няма доступу да Music/Gramophone</string>
     <string name="download_publish_error">Не ўдалося захаваць у Music/Gramophone</string>
-    <string name="download_deleted">Спампоўка выдалена</string>
     <string name="action_delete_download">Выдаліць спампоўку</string>
     <string name="action_like">Падабаецца</string>
     <string name="action_unlike">Прыбраць лайк</string>
