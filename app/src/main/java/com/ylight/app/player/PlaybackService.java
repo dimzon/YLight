@@ -1816,7 +1816,9 @@ public final class PlaybackService extends MediaSessionService {
 
     public static boolean isLoadingItem() {
         PlaybackService svc = instance;
-        return svc != null && svc.loadingItem;
+        // A restored track is prepared while paused: the UI shows Play, not
+        // Pause, until playback is actually requested.
+        return svc != null && svc.loadingItem && svc.playWhenReady;
     }
 
     public static void togglePlayPause() {

@@ -573,6 +573,7 @@ public final class SabrSession implements AutoCloseable {
         boolean mediaArrived = false;
         boolean hasAudioMedia = false;
         boolean controlResponse = false;
+        boolean redirected = false;
         final TreeMap<Integer, PendingSegment> pending = new TreeMap<Integer, PendingSegment>();
 
         ump.reset();
@@ -652,6 +653,10 @@ public final class SabrSession implements AutoCloseable {
                             if (redirect != null && !redirect.isEmpty()) {
                                 url = redirect;
                                 requestNumber = 0;
+                                // The new server session starts a fresh stream:
+                                // re-ask uninitialized so its init segment arrives.
+                                initialized = false;
+                                redirected = true;
                                 YLog.i(TAG, "SABR redirect to a new stream URL");
                             }
                             break;
@@ -737,7 +742,9 @@ public final class SabrSession implements AutoCloseable {
                     && (endSequence < 0 || lastSequence < endSequence)) {
                 pendingResponsesWithoutMedia++;
             }
-            initialized = true;
+            if (!redirected) {
+                initialized = true;
+            }
             if (lastSequence > sequenceBefore) {
                 YLog.i(TAG, "requested@" + requestMs + "ms -> seq " + lastSequence
                         + " (" + (mediaArrived ? "media" : "no media") + ")");

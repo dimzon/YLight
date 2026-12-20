@@ -20,6 +20,7 @@ import okio.Buffer;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
@@ -178,6 +179,27 @@ public class SabrSessionRecoveryTest {
     }
 
     @Test
+    public void redirectReasksUninitializedSoTheNewSessionSendsItsInitSegment()
+            throws Exception {
+        Fixture fixture = new Fixture();
+        ProtoWriter redirect = new ProtoWriter();
+        redirect.string(1, "https://redirect.example/sabr");
+        byte[] init = {1, 2, 3, 4};
+        fixture.add(part(UmpReader.SABR_REDIRECT, redirect.toByteArray()));
+        fixture.add(concat(OK, initSegment(init), audio(1, init.length, FIRST)));
+
+        try (SabrSession session = fixture.open(true, token -> {
+            throw new AssertionError("A redirect is not a recovery refresh");
+        })) {
+            assertRead(session, 0, init);
+            assertRead(session, init.length, FIRST);
+        }
+        assertEquals(2, fixture.requests.size());
+        assertFalse("request after redirect must be uninitialized",
+                hasField(requestBody(fixture.requests.get(1)), 2));
+    }
+
+    @Test
     public void readsPastTheReadaheadLimitWithoutAPlaybackClock() throws Exception {
         Fixture fixture = new Fixture();
         ProtoWriter shortWindow = new ProtoWriter();
@@ -271,6 +293,19 @@ public class SabrSessionRecoveryTest {
         return part(UmpReader.NEXT_REQUEST_POLICY, writer.toByteArray());
     }
 
+    private static byte[] initSegment(byte[] data) {
+        ProtoWriter header = new ProtoWriter();
+        header.int32(1, 10);
+        header.string(2, VIDEO);
+        header.int32(3, 251);
+        header.int64(4, 111);
+        header.int64(6, 0);
+        header.bool(8, true);
+        byte[] id = {10};
+        return concat(part(UmpReader.MEDIA_HEADER, header.toByteArray()),
+                part(UmpReader.MEDIA, concat(id, data)), part(UmpReader.MEDIA_END, id));
+    }
+
     private static byte[] audio(int sequence, long start, byte[] data) {
         ProtoWriter header = new ProtoWriter();
         header.int32(1, sequence);
@@ -303,6 +338,18 @@ public class SabrSessionRecoveryTest {
         Buffer buffer = new Buffer();
         request.body().writeTo(buffer);
         return buffer.readByteArray();
+    }
+
+    private static boolean hasField(byte[] body, int field) {
+        ProtoReader reader = new ProtoReader(body);
+        while (reader.hasRemaining()) {
+            long tag = reader.readTag();
+            if (ProtoReader.fieldOf(tag) == field) {
+                return true;
+            }
+            reader.skip(tag);
+        }
+        return false;
     }
 
     private static byte[] message(byte[] body, int field) {
