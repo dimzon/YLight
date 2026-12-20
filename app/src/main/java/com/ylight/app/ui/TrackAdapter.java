@@ -21,6 +21,7 @@ import com.ylight.app.Themes;
 import com.ylight.app.format.TrackFormat;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.TrackQueue;
+import com.ylight.app.cache.CacheManager;
 import com.ylight.app.cache.CacheProvider;
 import com.ylight.app.cache.CacheStore;
 import com.ylight.app.library.LibraryProvider;
@@ -193,8 +194,19 @@ public final class TrackAdapter extends BaseAdapter {
         this.dragTouch = listener;
     }
 
+    private final Runnable cacheListener = new Runnable() {
+        @Override
+        public void run() {
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                return;
+            }
+            refreshBadges();
+        }
+    };
+
     public TrackAdapter(Activity activity) {
         this.activity = activity;
+        CacheManager.addListener(cacheListener);
     }
 
     public void setTracks(List<Track> tracks) {

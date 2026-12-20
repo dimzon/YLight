@@ -1346,6 +1346,7 @@ public final class PlaybackService extends MediaSessionService {
                 evictedDownloads.add(track.videoId);
                 Log.w(TAG, "evicting broken cache file, re-resolving: " + track.videoId);
                 cacheStore.removeEntry(track.videoId);
+                com.ylight.app.cache.CacheManager.notifyChanged();
                 deleteLocalFile(path);
                 return true;
             }

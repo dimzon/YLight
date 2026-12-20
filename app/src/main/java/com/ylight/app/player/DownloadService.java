@@ -672,6 +672,7 @@ public final class DownloadService extends Service {
         if (AppWiring.downloaded() != null) {
             AppWiring.downloaded().refresh();
         }
+        com.ylight.app.cache.CacheManager.notifyChanged();
         long finalSize = new File(finalPath).length();
         store.updateDownloadJobProgress(job.id, finalSize, finalSize);
     }

@@ -11,8 +11,10 @@ import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.CacheService;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Automatic audio cache: a volume-limited LRU store filled as tracks are
@@ -26,8 +28,39 @@ public final class CacheManager {
 
     private static Context context;
     private static File dir;
+    private static final List<WeakReference<Runnable>> listeners =
+            new CopyOnWriteArrayList<WeakReference<Runnable>>();
+    private static final android.os.Handler MAIN =
+            new android.os.Handler(android.os.Looper.getMainLooper());
 
     private CacheManager() {
+    }
+
+    /** Registers a UI callback run on the main thread after cache changes. */
+    public static void addListener(Runnable listener) {
+        if (listener != null) {
+            listeners.add(new WeakReference<Runnable>(listener));
+        }
+    }
+
+    /** Tells visible lists to re-read cached/downloaded badges. */
+    public static void notifyChanged() {
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                for (WeakReference<Runnable> ref : listeners) {
+                    Runnable listener = ref.get();
+                    if (listener == null) {
+                        listeners.remove(ref);
+                        continue;
+                    }
+                    try {
+                        listener.run();
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+            }
+        });
     }
 
     public static void init(Context appContext) {
@@ -285,6 +318,7 @@ public final class CacheManager {
         }
         store.putEntry(entry);
         evictIfNeeded();
+        notifyChanged();
     }
 
     /** Enforces the hard volume limit, oldest/least used first. */
@@ -311,6 +345,9 @@ public final class CacheManager {
         }
         Log.i(TAG, "cache evicted " + evicted.size() + " tracks, now "
                 + store.entryBytes() + " bytes");
+        if (!evicted.isEmpty()) {
+            notifyChanged();
+        }
     }
 
     public static long usageBytes() {
@@ -336,6 +373,7 @@ public final class CacheManager {
                 }
             }
         }
+        notifyChanged();
     }
 
     private static void clearEntries(CacheStore store) {
@@ -354,6 +392,7 @@ public final class CacheManager {
         if (entry != null) {
             deleteQuiet(entry.filePath != null ? new File(entry.filePath) : null);
             store.removeEntry(videoId);
+            notifyChanged();
         }
     }
 
