@@ -103,6 +103,8 @@
     <string name="viz_mode_containment">Containment</string>
     <string name="viz_mode_cubic_flower">Cubic Flower</string>
     <string name="viz_mode_anchor_palette">%1$s · Опорные цвета</string>
+    <string name="viz_mode_shadow_galaxy">Shadow Galaxy</string>
+    <string name="viz_mode_vortex_galaxy">Vortex Galaxy</string>
     <string name="viz_reseed">Пересев</string>
     <string name="viz_palette_random">Палитра: случайная</string>
     <string name="viz_bloom_on">Блум: ВКЛ</string>

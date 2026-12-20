@@ -429,6 +429,20 @@ public enum VizMode {
         public boolean isSeedMode() {
             return true;
         }
+    },
+    SHADOW_GALAXY(79, R.string.viz_mode_shadow_galaxy,
+            SpectrumRenderer::drawShadowGalaxy) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
+    },
+    VORTEX_GALAXY(80, R.string.viz_mode_vortex_galaxy,
+            SpectrumRenderer::drawVortexGalaxy) {
+        @Override
+        public boolean supportsPalette() {
+            return false;
+        }
     };
 
     public final int id;

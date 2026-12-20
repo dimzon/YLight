@@ -137,6 +137,8 @@
 <string name="viz_mode_molecules">Molecules</string>
 <string name="viz_mode_upward">Upward Current</string>
 <string name="viz_mode_jellocube">Jello Cube</string>
+<string name="viz_mode_shadow_galaxy">Shadow Galaxy</string>
+<string name="viz_mode_vortex_galaxy">Vortex Galaxy</string>
     <string name="viz_mode_anchor_palette">%1$s · Anchors</string>
     <string name="viz_reseed">Reseed</string>
     <string name="viz_palette_random">Palette: random</string>

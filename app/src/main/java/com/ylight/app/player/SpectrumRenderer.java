@@ -924,6 +924,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private MoleculesViz molecules = new MoleculesViz();
     private UpwardCurrentViz upwardCurrent = new UpwardCurrentViz();
     private JelloCubeViz jelloCube = new JelloCubeViz();
+    private NebulaViz shadowGalaxy = new NebulaViz();
+    private NebulaViz vortexGalaxy = new NebulaViz();
     private final JuliaLocs locPlasma = new JuliaLocs();
     private final JuliaLocs locTunnel = new JuliaLocs();
     private float plasmaTimeSec;
@@ -1228,6 +1230,8 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         molecules = new MoleculesViz();
         upwardCurrent = new UpwardCurrentViz();
         jelloCube = new JelloCubeViz();
+        shadowGalaxy = new NebulaViz();
+        vortexGalaxy = new NebulaViz();
         mandelKnot = new MandelKnotViz();
         plasmaCube = new PlasmaCubeViz();
         avsGl = null;
@@ -1529,6 +1533,11 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                 linkProgram(DeadWorldViz.TEX_VERTEX, DeadWorldViz.DM_FRAGMENT),
                 linkProgram(DeadWorldViz.TEX_VERTEX, DeadWorldViz.BRIGHTNESS_FRAGMENT));
         mandelKnot.init();
+        int nebulaProgram = linkProgram(NebulaViz.VERTEX, NebulaViz.FRAGMENT);
+        shadowGalaxy.init(nebulaProgram, "viz/shadow_galaxy.webp",
+                "viz/star.webp", false);
+        vortexGalaxy.init(nebulaProgram, "viz/vortex_galaxy.webp",
+                "viz/star.webp", true);
         progBright = linkProgram(VERT_TEX, FRAG_BRIGHT);
         if (progBright != 0) {
             aPosBr = GLES20.glGetAttribLocation(progBright, "aPos");
@@ -5357,6 +5366,37 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
         if (texture != 0) {
             presentShaderTarget(savedFbo, texture);
         }
+    }
+
+    void drawShadowGalaxy() {
+        drawNebulaViz(shadowGalaxy);
+    }
+
+    void drawVortexGalaxy() {
+        drawNebulaViz(vortexGalaxy);
+    }
+
+    private void drawNebulaViz(NebulaViz viz) {
+        if (!viz.isReady()) {
+            return;
+        }
+        float bass = 0f;
+        float mid = 0f;
+        float high = 0f;
+        for (int i = 0; i < BARS; i++) {
+            if (i < 6) {
+                bass += smooth[i];
+            } else if (i < 38) {
+                mid += smooth[i];
+            } else {
+                high += smooth[i];
+            }
+        }
+        bass /= 6f;
+        mid /= 24f;
+        high /= Math.max(1, BARS - 38);
+        viz.draw(Math.max(1, viewW), Math.max(1, viewH),
+                bass, mid, high, beatPulse);
     }
 
     void drawJelloCube() {
