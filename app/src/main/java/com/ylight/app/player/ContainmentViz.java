@@ -223,7 +223,9 @@ final class ContainmentViz {
         scanA = (scanA + dt * 1.2f) % 1f;
         scanB = (scanB + dt * 1.26f) % 1f;
         aspect = (float) w / h;
-        zoom = Math.min(1f, aspect * 0.85f);
+        // Keep the projected scene at the same physical pixel scale in
+        // portrait and landscape: one world unit spans half the longer side.
+        zoom = Math.max(1f, 1f / aspect);
         setCamera();
         if (!ensureTargets(w, h)) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, destination);
