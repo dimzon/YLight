@@ -155,8 +155,8 @@ public final class DspActivity extends Activity implements DspPageHost {
         crossfadeSection = new CrossfadeSection(this, R.layout.dsp_section_crossfade, landscape, sectionParent);
         extraSection = new ExtraSection(this, R.layout.dsp_section_extra, landscape, sectionParent);
         sections = new DspSection[]{
-                eqSection, spatialSection, volumeSection, dynamicsSection,
-                crossfadeSection, extraSection
+                crossfadeSection, eqSection, spatialSection, volumeSection,
+                dynamicsSection, extraSection
         };
         for (DspSection section : sections) {
             section.init();
@@ -301,17 +301,17 @@ public final class DspActivity extends Activity implements DspPageHost {
         }
         switch (index) {
             case 0:
-                return dsp.eqMode() != DspController.EQ_OFF;
+                return s.crossfadeMs > 0;
             case 1:
+                return dsp.eqMode() != DspController.EQ_OFF;
+            case 2:
                 return s.crossfeedEnabled || s.binauralEnabled
                         || Math.abs(s.stereoWidth - 1f) > 0.001f
                         || Math.abs(s.balance) > 0.001f;
-            case 2:
-                return Math.abs(s.preampDb) > 0.001f || s.replayGainEnabled;
             case 3:
-                return s.compressorEnabled || s.limiterEnabled;
+                return Math.abs(s.preampDb) > 0.001f || s.replayGainEnabled;
             case 4:
-                return s.crossfadeMs > 0;
+                return s.compressorEnabled || s.limiterEnabled;
             case 5:
                 return s.convolverEnabled;
             default:
@@ -321,6 +321,9 @@ public final class DspActivity extends Activity implements DspPageHost {
 
     private List<String> activeModuleNames(DspSettings s) {
         List<String> names = new ArrayList<>();
+        if (s.crossfadeMs > 0) {
+            names.add(getString(R.string.dsp_crossfade));
+        }
         if (dsp.eqMode() != DspController.EQ_OFF) {
             names.add(getString(dsp.eqMode() == DspController.EQ_PARAMETRIC
                     ? R.string.dsp_parametric : R.string.dsp_eq));
@@ -344,9 +347,6 @@ public final class DspActivity extends Activity implements DspPageHost {
         }
         if (s.limiterEnabled) {
             names.add(getString(R.string.dsp_limiter));
-        }
-        if (s.crossfadeMs > 0) {
-            names.add(getString(R.string.dsp_crossfade));
         }
         if (s.convolverEnabled) {
             names.add(getString(R.string.dsp_convolver));
