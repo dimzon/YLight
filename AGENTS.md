@@ -112,6 +112,9 @@ VPN-сервиса.
 - Сборка только через `build-debug.bat` / `build-release.bat`
   (`JAVA_HOME=C:\Work\tools\jdk17\jdk-17.0.20.1+1`,
   `ANDROID_SDK_ROOT=C:\Work\tools\androidsdk`), не запускать gradle вручную.
+- Debug и release подписаны **одним ключом** (`signingConfigs.release`
+  в `app/build.gradle`): release APK ставится поверх debug через
+  `adb install -r` без удаления приложения и без потери данных.
 - Стенд: бокс `192.168.1.21:5555`.
 - **Никогда** `pm clear` и никаких операций с данными пользователя без
   явного разрешения и бэкапа. Перед правкой prefs — бэкап файла.
