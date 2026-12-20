@@ -3,4 +3,6 @@
     <files-path name="downloads" path="downloads/" />
     <cache-path name="share" path="share/" />
     <cache-path name="updates" path="update/" />
+    <!-- Published downloads; readable while all-files access is granted. -->
+    <external-path name="music" path="Music/Gramophone/" />
 </paths>
