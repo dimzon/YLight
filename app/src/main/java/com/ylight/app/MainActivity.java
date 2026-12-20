@@ -49,6 +49,7 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
     private com.ylight.app.ui.HomeTab homeTab;
     private com.ylight.app.ui.LibraryTab libraryTab;
     private MiniPlayerBar miniPlayer;
+    private PlaybackService.Connection playbackConnection;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -59,6 +60,7 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        playbackConnection = new PlaybackService.Connection(this);
         Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_main);
@@ -157,7 +159,6 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
         if (pendingVideoId == null) {
             openSharedPlaylist(extractPlaylistId(intent));
         }
-        startService(new Intent(this, PlaybackService.class));
         playPending();
     }
 
@@ -229,10 +230,10 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
     @Override
     protected void onStart() {
         super.onStart();
-        // Bring the playback service up so playNow() has an instance to talk to.
-        // startService() is fine from a foreground activity and avoids the
-        // 5-second startForeground deadline while playback has not begun yet.
-        startService(new Intent(this, PlaybackService.class));
+        // Binding creates the service without startService(), which Android
+        // rejects if this activity resumes from the background before the
+        // process is marked visible.
+        playbackConnection.bind();
         miniPlayer.start();
         playPending();
     }
@@ -240,7 +241,18 @@ public class MainActivity extends Activity implements com.ylight.app.ui.HomeTab.
     @Override
     protected void onStop() {
         miniPlayer.stop();
+        playbackConnection.unbind();
         super.onStop();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // Once this window is actually focused the app is foreground and
+            // the bound service can be promoted to a started service.
+            startService(new Intent(this, PlaybackService.class));
+        }
     }
 
     @Override

@@ -5,14 +5,17 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.ServiceConnection;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -59,6 +62,45 @@ public final class PlaybackService extends MediaSessionService {
     public static final String TAG = "PlaybackService";
     private static final String CHANNEL_ID = "ylight_playback";
     private static final int NOTIFICATION_ID = 1001;
+
+    /**
+     * Keeps the service alive while an activity is started without using
+     * startService(), which Android rejects when an activity resumes from the
+     * background before the process is marked visible.
+     */
+    public static final class Connection implements ServiceConnection {
+        private final Context context;
+        private boolean bound;
+
+        public Connection(Context context) {
+            this.context = context;
+        }
+
+        public void bind() {
+            if (bound) {
+                return;
+            }
+            bound = context.bindService(
+                    new Intent(context, PlaybackService.class), this,
+                    Context.BIND_AUTO_CREATE);
+        }
+
+        public void unbind() {
+            if (!bound) {
+                return;
+            }
+            bound = false;
+            context.unbindService(this);
+        }
+
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder service) {
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+        }
+    }
 
     private static volatile PlaybackService instance;
     private static volatile boolean playingCache;
@@ -579,6 +621,12 @@ public final class PlaybackService extends MediaSessionService {
         } catch (RuntimeException e) {
             Log.w(TAG, "startForeground failed: " + e);
         }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        ensureForeground();
+        return super.onStartCommand(intent, flags, startId);
     }
 
     @Nullable

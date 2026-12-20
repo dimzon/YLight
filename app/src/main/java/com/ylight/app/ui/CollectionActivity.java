@@ -115,6 +115,7 @@ public final class CollectionActivity extends Activity {
     private boolean togglingSaved;
     private TrackAdapter adapter;
     private MiniPlayerBar miniPlayer;
+    private PlaybackService.Connection playbackConnection;
     private SelectionBar selectionBar;
     private PullToRefreshLayout refresh;
     private boolean loading;
@@ -137,10 +138,10 @@ public final class CollectionActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        playbackConnection = new PlaybackService.Connection(this);
         Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
         setContentView(R.layout.activity_collection);
-        startService(new Intent(this, PlaybackService.class));
         BackButton.bind(this);
         miniPlayer = new MiniPlayerBar(this, findViewById(R.id.mini_player));
         new TabBar(this, findViewById(R.id.tab_bar), new TabBar.Listener() {
@@ -311,6 +312,7 @@ public final class CollectionActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        playbackConnection.bind();
         if (miniPlayer != null) {
             miniPlayer.start();
         }
@@ -321,7 +323,16 @@ public final class CollectionActivity extends Activity {
         if (miniPlayer != null) {
             miniPlayer.stop();
         }
+        playbackConnection.unbind();
         super.onStop();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            startService(new Intent(this, PlaybackService.class));
+        }
     }
 
     @Override

@@ -74,6 +74,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private SpectrumRenderer vizRenderer;
     private final SpectrumSource vizSource = new SpectrumSource();
     private boolean vizOverlayOn;
+    private PlaybackService.Connection playbackConnection;
     private ListenableFuture<MediaController> controllerFuture;
     private boolean showInfo;
     private int dragFromPosition = -1;
@@ -112,6 +113,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        playbackConnection = new PlaybackService.Connection(this);
         com.ylight.app.AppWiring.init(this);
         Themes.apply(this);
         com.ylight.app.AppWiring.applyOrientation(this);
@@ -405,9 +407,11 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     @Override
     protected void onStart() {
         super.onStart();
-        // Revive the service if it stopped at a queue end; its
-        // onCreate restores the persisted queue this screen reads.
-        startService(new android.content.Intent(this, PlaybackService.class));
+        // Revive the service via binding if it stopped at a queue end; its
+        // onCreate restores the persisted queue this screen reads. Binding is
+        // allowed while resuming from background; startService() is promoted
+        // later, once this window is focused.
+        playbackConnection.bind();
         // A live controller keeps the session/service from stopping
         // itself when playback reaches the end of the timeline.
         SessionToken token = new SessionToken(this,
@@ -435,7 +439,16 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             MediaController.releaseFuture(controllerFuture);
             controllerFuture = null;
         }
+        playbackConnection.unbind();
         super.onStop();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            startService(new android.content.Intent(this, PlaybackService.class));
+        }
     }
 
     @Override
