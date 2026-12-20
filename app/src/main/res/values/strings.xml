@@ -239,6 +239,17 @@
     <string name="orientation_full_sensor">Full sensor</string>
     <string name="orientation_user">User (system lock)</string>
     <string name="orientation_locked">Locked</string>
+    <string name="orientation_auto_hint">The system picks portrait or landscape from device settings and sensors</string>
+    <string name="orientation_portrait_hint">Always upright, never rotates</string>
+    <string name="orientation_landscape_hint">Always sideways, never rotates</string>
+    <string name="orientation_reverse_portrait_hint">Always upside down in portrait</string>
+    <string name="orientation_reverse_landscape_hint">Always sideways in the opposite direction</string>
+    <string name="orientation_sensor_hint">Rotates with the sensor between portrait and landscape</string>
+    <string name="orientation_sensor_portrait_hint">Rotates with the sensor, portrait only</string>
+    <string name="orientation_sensor_landscape_hint">Rotates with the sensor, landscape only</string>
+    <string name="orientation_full_sensor_hint">Rotates with the sensor in all four directions, including reverse</string>
+    <string name="orientation_user_hint">System orientation, respecting the user\'s auto-rotate setting</string>
+    <string name="orientation_locked_hint">Locks the screen to its current orientation</string>
     <string name="settings_cache_clear">Clear cache</string>
     <string name="settings_cache_clear_confirm">Delete all automatically cached tracks? Downloads stay on the device.</string>
     <string name="settings_cache_cleared">Cache cleared</string>

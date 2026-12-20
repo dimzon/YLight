@@ -32,7 +32,7 @@ public final class PlaylistActions {
         names[playlists.size()] = activity.getString(R.string.playlist_new);
 
         TokenDialogs.options(activity, activity.getString(R.string.action_add_to_playlist),
-                names, -1, true, new TokenDialogs.OnPick() {
+                names, -1, false, new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
                         if (which == playlists.size()) {

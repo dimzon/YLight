@@ -40,24 +40,25 @@ public final class TrackActions {
     }
 
     /**
-     * @param removeFromPlaylistId when non-null, prepends "Remove from playlist"
-     * @param onChanged            runs after that extra action
+     * Downloads manager variant: the same track menu plus "Delete download"
+     * at the end; {@code onDeleted} runs on the UI thread after the file is
+     * removed.
      */
-    public static void show(final Activity activity, final Track track,
-                            final String removeFromPlaylistId,
-                            final Runnable onChanged) {
+    public static void showDownloaded(final Activity activity, final Track track,
+                                      final String downloadPath, final Runnable onDeleted) {
+        show(activity, track, downloadPath, onDeleted);
+    }
+
+    private static void show(final Activity activity, final Track track,
+                             final String downloadPath,
+                             final Runnable onDeleted) {
         if (AppWiring.library() == null || track.videoId == null || track.videoId.isEmpty()) {
             return;
         }
         final LibraryActions actions = new LibraryActions(AppWiring.library());
         final boolean liked = actions.isLiked(track.videoId);
         final boolean disliked = actions.isDisliked(track.videoId);
-        final boolean canRemoveFromPlaylist = removeFromPlaylistId != null;
-        final int base = canRemoveFromPlaylist ? 1 : 0;
         ArrayList<String> labels = new ArrayList<String>();
-        if (canRemoveFromPlaylist) {
-            labels.add(activity.getString(R.string.action_remove_from_playlist));
-        }
         labels.add(activity.getString(liked
                 ? R.string.action_unlike : R.string.action_like));
         labels.add(activity.getString(disliked
@@ -69,6 +70,9 @@ public final class TrackActions {
         labels.add(activity.getString(R.string.action_radio));
         labels.add(activity.getString(R.string.action_lyrics));
         labels.add(activity.getString(R.string.action_share));
+        if (downloadPath != null) {
+            labels.add(activity.getString(R.string.action_delete_download));
+        }
         final String[] items = labels.toArray(new String[0]);
 
         TokenDialogs.options(activity,
@@ -76,39 +80,24 @@ public final class TrackActions {
                 items, -1, false, new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
-                        int cursor = 0;
-                        if (canRemoveFromPlaylist) {
-                            if (which == cursor) {
-                                actions.repository().removeFromPlaylist(
-                                        removeFromPlaylistId, track.videoId);
-                                Toast.makeText(activity, R.string.playlist_removed,
-                                        Toast.LENGTH_SHORT).show();
-                                if (onChanged != null) {
-                                    onChanged.run();
-                                }
-                                return;
-                            }
-                            cursor++;
-                        }
-                        int action = which - base;
-                        if (action == 0) {
+                        if (which == 0) {
                             boolean nowLiked = actions.toggleLike(track);
                             Toast.makeText(activity,
                                     nowLiked ? R.string.action_like : R.string.action_unlike,
                                     Toast.LENGTH_SHORT).show();
                             runFeedback(actions.feedbackSync(track.videoId, nowLiked, false));
-                        } else if (action == 1) {
+                        } else if (which == 1) {
                             boolean nowDisliked = actions.toggleDislike(track);
                             Toast.makeText(activity,
                                     nowDisliked ? R.string.action_dislike
                                             : R.string.action_remove_dislike,
                                     Toast.LENGTH_SHORT).show();
                             runFeedback(actions.feedbackSync(track.videoId, false, nowDisliked));
-                        } else if (action == 2) {
+                        } else if (which == 2) {
                             PlaylistActions.addToPlaylist(activity, actions, track);
-                        } else if (action == 3) {
+                        } else if (which == 3) {
                             addToYtPlaylist(activity, track);
-                        } else if (action == 4) {
+                        } else if (which == 4) {
                             DownloadAccess.ensure(activity, new Runnable() {
                                 @Override
                                 public void run() {
@@ -118,7 +107,7 @@ public final class TrackActions {
                                             Toast.LENGTH_SHORT).show();
                                 }
                             });
-                        } else if (action == 5) {
+                        } else if (which == 5) {
                             boolean queued = CacheManager.enqueueManual(track);
                             Toast.makeText(activity, queued
                                             ? R.string.cache_added
@@ -126,12 +115,16 @@ public final class TrackActions {
                                             ? R.string.cache_up_to_date
                                             : R.string.settings_cache_off),
                                     Toast.LENGTH_SHORT).show();
-                        } else if (action == 6) {
+                        } else if (which == 6) {
                             com.ylight.app.player.PlaybackService.requestRadio(activity, track);
-                        } else if (action == 7) {
+                        } else if (which == 7) {
                             activity.startActivity(LyricsActivity.intent(activity, track));
-                        } else {
+                        } else if (which == 8) {
                             share(activity, track);
+                        } else if (which == 9 && downloadPath != null) {
+                            TrackBatch.removeDownloadFiles(activity,
+                                    java.util.Collections.singletonList(downloadPath),
+                                    onDeleted);
                         }
                     }
                 });
@@ -178,7 +171,7 @@ public final class TrackActions {
                         }
                         TokenDialogs.options(activity,
                                 activity.getString(R.string.action_add_to_yt_playlist),
-                                names, -1, true, new TokenDialogs.OnPick() {
+                                names, -1, false, new TokenDialogs.OnPick() {
                                     @Override
                                     public void onPick(int which) {
                                         final YtMusic.MixCard card = choices.get(which);
@@ -242,19 +235,19 @@ public final class TrackActions {
         final String sharedMime = mime;
         final boolean cachedFile = fromCache;
         final boolean hasFile = shared != null && shared.exists() && shared.length() > 0;
-        String extension = "FILE";
+        // The file entry is only offered when a local file really exists.
+        ArrayList<String> shareItems = new ArrayList<String>();
+        shareItems.add(activity.getString(R.string.share_link));
         if (hasFile) {
             String name = shared.getName();
             int dot = name.lastIndexOf('.');
-            extension = dot >= 0 ? name.substring(dot + 1).toUpperCase() : "FILE";
+            String extension = dot >= 0
+                    ? name.substring(dot + 1).toUpperCase() : "FILE";
+            shareItems.add(activity.getString(R.string.share_file, extension));
         }
-        String[] items = {
-                activity.getString(R.string.share_link),
-                hasFile ? activity.getString(R.string.share_file, extension)
-                        : activity.getString(R.string.share_file_plain)
-        };
         TokenDialogs.options(activity, activity.getString(R.string.action_share),
-                items, -1, true, new TokenDialogs.OnPick() {
+                shareItems.toArray(new String[0]), -1, false,
+                new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
                         if (which == 0) {

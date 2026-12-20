@@ -158,6 +158,12 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         queueList = findViewById(R.id.player_queue);
         queueAdapter = new TrackAdapter(this);
         queueAdapter.setDragHandleEnabled(true);
+        queueAdapter.setOnTrackLongClick(new TrackAdapter.OnTrackLongClick() {
+            @Override
+            public void onLongClick(Track track, int position) {
+                showQueueTrackMenu(track, position);
+            }
+        });
         queueAdapter.setOnDragHandleTouch(new TrackAdapter.OnDragHandleTouch() {
             @Override
             public boolean onDragTouch(View handle, MotionEvent event, int position) {
@@ -236,70 +242,11 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         queueList.setOnItemLongClickListener(new android.widget.AdapterView.OnItemLongClickListener() {
             @Override
             public boolean onItemLongClick(android.widget.AdapterView<?> parent, View v,
-                                           final int position, long id) {
+                                           int position, long id) {
                 if (position < 0 || position >= queueAdapter.tracks.size()) {
                     return true;
                 }
-                final Track track = queueAdapter.tracks.get(position);
-                final java.util.ArrayList<String> labels = new java.util.ArrayList<String>();
-                final java.util.ArrayList<Integer> actions = new java.util.ArrayList<Integer>();
-                labels.add(getString(R.string.queue_play));
-                actions.add(0);
-                labels.add(getString(R.string.queue_play_next));
-                actions.add(1);
-                if (position > 0) {
-                    labels.add(getString(R.string.queue_move_up));
-                    actions.add(2);
-                }
-                if (position < queueAdapter.tracks.size() - 1) {
-                    labels.add(getString(R.string.queue_move_down));
-                    actions.add(3);
-                }
-                labels.add(getString(R.string.queue_remove));
-                actions.add(4);
-                labels.add(getString(R.string.queue_more));
-                actions.add(5);
-                final TokenDialogs.DialogHandle dialog = TokenDialogs.options(
-                        PlayerActivity.this,
-                        track.title != null ? track.title : track.videoId,
-                        labels.toArray(new String[0]), -1, false,
-                        new TokenDialogs.OnPick() {
-                            @Override
-                            public void onPick(int which) {
-                                int action = actions.get(which);
-                                if (action == 5) {
-                                    TrackActions.show(PlayerActivity.this, track);
-                                } else {
-                                    // Re-resolve by identity: background queue
-                                    // mutations while this dialog was open may
-                                    // have shifted every index.
-                                    int live = PlaybackService.indexOfVideoId(track.videoId);
-                                    if (live >= 0) {
-                                        if (action == 0) {
-                                            PlaybackService.playAtQueueIndex(live);
-                                        } else if (action == 1) {
-                                            PlaybackService.playNext(live);
-                                        } else if (action == 2 && live > 0) {
-                                            PlaybackService.moveQueueItem(live, live - 1);
-                                        } else if (action == 3) {
-                                            PlaybackService.moveQueueItem(live, live + 1);
-                                        } else if (action == 4) {
-                                            PlaybackService.removeFromQueue(live);
-                                        }
-                                    }
-                                }
-                                refresh();
-                            }
-                        });
-                openDialog = dialog;
-                dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-                    @Override
-                    public void onDismiss(DialogInterface d) {
-                        if (openDialog == dialog) {
-                            openDialog = null;
-                        }
-                    }
-                });
+                showQueueTrackMenu(queueAdapter.tracks.get(position), position);
                 return true;
             }
         });
@@ -327,10 +274,18 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             public void onClick(View v) {
                 final float[] speeds = {0.75f, 1f, 1.25f, 1.5f, 2f};
                 String[] labels = {"0.75x", "1.0x", "1.25x", "1.5x", "2.0x"};
+                int speedIndex = -1;
+                float currentSpeed = PlaybackService.playbackSpeed();
+                for (int i = 0; i < speeds.length; i++) {
+                    if (Math.abs(speeds[i] - currentSpeed) < 0.001f) {
+                        speedIndex = i;
+                        break;
+                    }
+                }
                 final TokenDialogs.DialogHandle dialog = TokenDialogs.options(
                         PlayerActivity.this,
                         getString(R.string.player_speed_title),
-                        labels, -1, false, new TokenDialogs.OnPick() {
+                        labels, speedIndex, false, new TokenDialogs.OnPick() {
                             @Override
                             public void onPick(int which) {
                                 PlaybackService.setPlaybackSpeed(speeds[which]);
@@ -359,9 +314,16 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                         getString(R.string.player_sleep_minutes, 45),
                         getString(R.string.player_sleep_minutes, 60)
                 };
+                int sleepIndex = -1;
+                for (int i = 0; i < minutes.length; i++) {
+                    if (minutes[i] == sleepMinutes) {
+                        sleepIndex = i;
+                        break;
+                    }
+                }
                 final TokenDialogs.DialogHandle dialog = TokenDialogs.options(
                         PlayerActivity.this,
-                        getString(R.string.player_sleep), labels, -1, false,
+                        getString(R.string.player_sleep), labels, sleepIndex, false,
                         new TokenDialogs.OnPick() {
                             @Override
                             public void onPick(int which) {
@@ -602,6 +564,115 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 : lastDisliked ? R.string.player_like_disliked
                 : R.string.player_like_none));
         tint(likeButton, lastLiked ? accent : icon);
+    }
+
+    /**
+     * Finds the live queue index of the long-pressed row: the same Track
+     * instance closest to the original position, then the original position
+     * if it still holds the same videoId, then the nearest videoId match.
+     */
+    private static int liveQueueIndex(final Track track, final int hint) {
+        if (track == null || track.videoId == null) {
+            return -1;
+        }
+        List<Track> live = PlaybackService.queueSnapshot();
+        int identity = -1;
+        int identityDistance = Integer.MAX_VALUE;
+        for (int i = 0; i < live.size(); i++) {
+            if (live.get(i) == track) {
+                int distance = Math.abs(i - hint);
+                if (distance < identityDistance) {
+                    identityDistance = distance;
+                    identity = i;
+                }
+            }
+        }
+        if (identity >= 0) {
+            return identity;
+        }
+        if (hint >= 0 && hint < live.size()
+                && track.videoId.equals(live.get(hint).videoId)) {
+            return hint;
+        }
+        int nearest = -1;
+        int nearestDistance = Integer.MAX_VALUE;
+        for (int i = 0; i < live.size(); i++) {
+            Track candidate = live.get(i);
+            if (track.videoId.equals(candidate.videoId)) {
+                int distance = Math.abs(i - hint);
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nearest = i;
+                }
+            }
+        }
+        return nearest;
+    }
+
+    private void showQueueTrackMenu(final Track track, final int position) {
+        if (track == null) {
+            return;
+        }
+        final java.util.ArrayList<String> labels = new java.util.ArrayList<String>();
+        final java.util.ArrayList<Integer> actions = new java.util.ArrayList<Integer>();
+        labels.add(getString(R.string.queue_play));
+        actions.add(0);
+        labels.add(getString(R.string.queue_play_next));
+        actions.add(1);
+        if (position > 0) {
+            labels.add(getString(R.string.queue_move_up));
+            actions.add(2);
+        }
+        if (position < queueAdapter.tracks.size() - 1) {
+            labels.add(getString(R.string.queue_move_down));
+            actions.add(3);
+        }
+        labels.add(getString(R.string.queue_remove));
+        actions.add(4);
+        labels.add(getString(R.string.queue_more));
+        actions.add(5);
+        final TokenDialogs.DialogHandle dialog = TokenDialogs.options(
+                PlayerActivity.this,
+                track.title != null ? track.title : track.videoId,
+                labels.toArray(new String[0]), -1, false,
+                new TokenDialogs.OnPick() {
+                    @Override
+                    public void onPick(int which) {
+                        int action = actions.get(which);
+                        if (action == 5) {
+                            TrackActions.show(PlayerActivity.this, track);
+                        } else {
+                            // Re-resolve the exact row: background queue
+                            // mutations while this dialog was open may have
+                            // shifted indices, and the queue allows duplicate
+                            // tracks (videoId alone picks the wrong copy).
+                            int live = liveQueueIndex(track, position);
+                            if (live >= 0) {
+                                if (action == 0) {
+                                    PlaybackService.playAtQueueIndex(live);
+                                } else if (action == 1) {
+                                    PlaybackService.playNext(live);
+                                } else if (action == 2 && live > 0) {
+                                    PlaybackService.moveQueueItem(live, live - 1);
+                                } else if (action == 3) {
+                                    PlaybackService.moveQueueItem(live, live + 1);
+                                } else if (action == 4) {
+                                    PlaybackService.removeFromQueue(live);
+                                }
+                            }
+                        }
+                        refresh();
+                    }
+                });
+        openDialog = dialog;
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                if (openDialog == dialog) {
+                    openDialog = null;
+                }
+            }
+        });
     }
 
     private void refresh() {

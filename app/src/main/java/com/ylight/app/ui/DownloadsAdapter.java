@@ -41,6 +41,10 @@ public final class DownloadsAdapter extends BaseAdapter {
         void onEntryClick(DownloadsModel.Entry entry);
     }
 
+    public interface OnEntryLongClick {
+        void onEntryLongClick(DownloadsModel.Entry entry);
+    }
+
     private static final class Holder {
         CheckBox select;
         ImageView thumb;
@@ -58,6 +62,7 @@ public final class DownloadsAdapter extends BaseAdapter {
     private boolean selectionMode;
     private OnSelectionListener selectionListener;
     private OnEntryClick entryClick;
+    private OnEntryLongClick entryLongClick;
     private Drawable selectedForeground;
     private int selectedForegroundAccent;
     private ColorStateList checkboxTint;
@@ -73,6 +78,10 @@ public final class DownloadsAdapter extends BaseAdapter {
 
     public void setOnEntryClick(OnEntryClick listener) {
         this.entryClick = listener;
+    }
+
+    public void setOnEntryLongClick(OnEntryLongClick listener) {
+        this.entryLongClick = listener;
     }
 
     public void setEntries(List<DownloadsModel.Entry> newEntries) {
@@ -261,20 +270,32 @@ public final class DownloadsAdapter extends BaseAdapter {
             holder = (Holder) row.getTag();
         }
         int accent = Themes.accentColor(activity);
+        final DownloadsModel.Entry clickEntry = entry;
         boolean selectable = entry.selectionKey() != null;
         boolean selected = selectionMode && selectable && isSelected(entry);
-        holder.select.setVisibility(selectionMode && selectable
-                ? View.VISIBLE : View.GONE);
-        if (selectionMode && selectable) {
+        boolean showSelect = selectable && (selectionMode || selectionListener != null);
+        holder.select.setVisibility(showSelect ? View.VISIBLE : View.GONE);
+        if (showSelect) {
             holder.select.setChecked(selected);
             holder.select.setButtonTintList(checkboxTint(accent));
             holder.select.setContentDescription(activity.getString(
                     selected ? R.string.selection_deselect_track
                             : R.string.selection_select_track,
                     entry.title() != null ? entry.title() : entry.videoId()));
+            holder.select.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (selectionMode) {
+                        toggleSelection(clickEntry);
+                    } else {
+                        startSelection(clickEntry);
+                    }
+                }
+            });
         } else {
             holder.select.setChecked(false);
             holder.select.setContentDescription(null);
+            holder.select.setOnClickListener(null);
         }
         if (selected) {
             if (row.getForeground() != selectedDrawable(accent)) {
@@ -304,7 +325,6 @@ public final class DownloadsAdapter extends BaseAdapter {
             holder.badge.clearColorFilter();
         }
         bindStatus(entry, holder, accent);
-        final DownloadsModel.Entry clickEntry = entry;
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -318,6 +338,10 @@ public final class DownloadsAdapter extends BaseAdapter {
         row.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
+                if (entryLongClick != null) {
+                    entryLongClick.onEntryLongClick(clickEntry);
+                    return true;
+                }
                 if (clickEntry.selectionKey() == null) {
                     return false;
                 }

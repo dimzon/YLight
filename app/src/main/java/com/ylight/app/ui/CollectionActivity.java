@@ -215,6 +215,21 @@ public final class CollectionActivity extends Activity {
                 updateSelectionBar();
             }
         });
+        adapter.setOnTrackLongClick(new TrackAdapter.OnTrackLongClick() {
+            @Override
+            public void onLongClick(Track track, int position) {
+                if (position < 0 || position >= tracks.size()) {
+                    return;
+                }
+                if (playlistId != null) {
+                    showPlaylistItemMenu(position);
+                } else if (serverPlaylistId != null) {
+                    showServerItemMenu(position);
+                } else {
+                    TrackActions.show(CollectionActivity.this, track);
+                }
+            }
+        });
         selectionBarListener = new SelectionBar.Listener() {
             @Override
             public void onSelectionClose() {
@@ -358,7 +373,8 @@ public final class CollectionActivity extends Activity {
         if (playlistId != null) {
             actions.add(new SelectionBar.Action(SEL_REMOVE_PLAYLIST,
                     getString(R.string.action_remove_from_playlist), true));
-        } else if (serverPlaylistId != null) {
+        } else if (serverPlaylistId != null
+                && !serverPlaylistId.startsWith("VLLL")) {
             actions.add(new SelectionBar.Action(SEL_REMOVE_SERVER,
                     getString(R.string.action_remove_from_playlist), true));
         }
@@ -517,7 +533,7 @@ public final class CollectionActivity extends Activity {
         actions.add(6);
         TokenDialogs.options(this,
                 track.title != null ? track.title : track.videoId,
-                labels.toArray(new String[0]), -1, true,
+                labels.toArray(new String[0]), -1, false,
                 new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
@@ -559,27 +575,37 @@ public final class CollectionActivity extends Activity {
             return;
         }
         final Track track = tracks.get(position);
-        final String[] labels = {
-                getString(R.string.queue_play),
-                getString(R.string.queue_play_next),
-                getString(R.string.action_enqueue),
-                getString(R.string.action_remove_from_playlist),
-                getString(R.string.queue_more)
-        };
+        final boolean canRemove = !serverPlaylistId.startsWith("VLLL");
+        final java.util.ArrayList<String> labels = new java.util.ArrayList<String>();
+        final java.util.ArrayList<Integer> actions = new java.util.ArrayList<Integer>();
+        labels.add(getString(R.string.queue_play));
+        actions.add(0);
+        labels.add(getString(R.string.queue_play_next));
+        actions.add(1);
+        labels.add(getString(R.string.action_enqueue));
+        actions.add(2);
+        if (canRemove) {
+            labels.add(getString(R.string.action_remove_from_playlist));
+            actions.add(3);
+        }
+        labels.add(getString(R.string.queue_more));
+        actions.add(4);
         TokenDialogs.options(this,
                 track.title != null ? track.title : track.videoId,
-                labels, -1, true, new TokenDialogs.OnPick() {
+                labels.toArray(new String[0]), -1, false,
+                new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
-                        if (which == 0) {
+                        int action = actions.get(which);
+                        if (action == 0) {
                             PlaybackService.playNow(new ArrayList<Track>(tracks), position);
-                        } else if (which == 1) {
+                        } else if (action == 1) {
                             PlaybackService.playNext(track);
-                        } else if (which == 2) {
+                        } else if (action == 2) {
                             PlaybackService.enqueue(track);
                             android.widget.Toast.makeText(CollectionActivity.this,
                                     R.string.queue_added, android.widget.Toast.LENGTH_SHORT).show();
-                        } else if (which == 3) {
+                        } else if (action == 3) {
                             removeFromServerPlaylist(track);
                         } else {
                             TrackActions.show(CollectionActivity.this, track);
@@ -642,6 +668,9 @@ public final class CollectionActivity extends Activity {
     }
 
     private void removeFromServerPlaylist(final Track track) {
+        if (serverPlaylistId == null || serverPlaylistId.startsWith("VLLL")) {
+            return;
+        }
         subtitleView.setText(R.string.collection_loading);
         io.execute(new Runnable() {
             @Override

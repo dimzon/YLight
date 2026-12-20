@@ -946,6 +946,23 @@ public final class SettingsTab implements LoginController.Listener,
         };
     }
 
+    /** Plain-language explanation of each Android screen-orientation mode. */
+    private String[] orientationHints() {
+        return new String[]{
+                activity.getString(R.string.orientation_auto_hint),
+                activity.getString(R.string.orientation_portrait_hint),
+                activity.getString(R.string.orientation_landscape_hint),
+                activity.getString(R.string.orientation_reverse_portrait_hint),
+                activity.getString(R.string.orientation_reverse_landscape_hint),
+                activity.getString(R.string.orientation_sensor_hint),
+                activity.getString(R.string.orientation_sensor_portrait_hint),
+                activity.getString(R.string.orientation_sensor_landscape_hint),
+                activity.getString(R.string.orientation_full_sensor_hint),
+                activity.getString(R.string.orientation_user_hint),
+                activity.getString(R.string.orientation_locked_hint),
+        };
+    }
+
     private void updateOrientationLabel() {
         orientationRow.value.setText(orientationLabels()[AppWiring.orientationMode()]);
     }
@@ -1187,7 +1204,8 @@ public final class SettingsTab implements LoginController.Listener,
 
     private void showOrientationDialog() {
         TokenDialogs.options(activity, activity.getString(R.string.settings_orientation_title),
-                orientationLabels(), AppWiring.orientationMode(), false, new TokenDialogs.OnPick() {
+                orientationLabels(), orientationHints(), AppWiring.orientationMode(), false,
+                new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
                         AppWiring.setOrientationMode(which);
@@ -1276,7 +1294,7 @@ public final class SettingsTab implements LoginController.Listener,
             }
         }
         TokenDialogs.options(activity, activity.getString(R.string.settings_network_mode),
-                labels, current, true, new TokenDialogs.OnPick() {
+                labels, current, false, new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
                         int mode = modes[which];

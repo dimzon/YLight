@@ -309,8 +309,15 @@ final class EqSection extends DspSection {
         for (int i = 0; i < labels.length; i++) {
             labels[i] = activity.getString(PRESET_NAMES[i]);
         }
+        int current = -1;
+        for (int i = 0; i < PRESET_KEYS.length; i++) {
+            if (PRESET_KEYS[i].equals(presetKey)) {
+                current = i;
+                break;
+            }
+        }
         TokenDialogs.options(activity, activity.getString(R.string.dsp_preset),
-                labels, -1, false, new TokenDialogs.OnPick() {
+                labels, current, false, new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
                         applyPreset(which);

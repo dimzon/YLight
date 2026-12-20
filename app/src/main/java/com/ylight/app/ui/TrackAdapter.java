@@ -376,23 +376,37 @@ public final class TrackAdapter extends BaseAdapter {
         row.setTranslationY(0);
         row.setTranslationZ(0);
         Track track = tracks.get(position);
+        final Track clickable = track;
         // Library section headers ride through this adapter with an empty id.
         boolean header = track.videoId == null || track.videoId.isEmpty();
         boolean selectable = isSelectable(track);
         boolean selected = selectionMode && selectable
                 && selectedIds.contains(track.videoId);
-        holder.select.setVisibility(selectionMode && selectable
-                ? View.VISIBLE : View.GONE);
-        if (selectionMode && selectable) {
+        // Long-press opens the track menu everywhere; selection is an
+        // explicit checkbox affordance when the list has a SelectionBar.
+        boolean showSelect = selectable && (selectionMode || selectionListener != null);
+        holder.select.setVisibility(showSelect ? View.VISIBLE : View.GONE);
+        if (showSelect) {
             holder.select.setChecked(selected);
             holder.select.setButtonTintList(selectionTint(Themes.accentColor(activity)));
             holder.select.setContentDescription(activity.getString(
                     selected ? R.string.selection_deselect_track
                             : R.string.selection_select_track,
                     track.title != null ? track.title : track.videoId));
+            holder.select.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (selectionMode) {
+                        toggleSelection(clickable);
+                    } else {
+                        startSelection(clickable);
+                    }
+                }
+            });
         } else {
             holder.select.setChecked(false);
             holder.select.setContentDescription(null);
+            holder.select.setOnClickListener(null);
         }
         holder.title.setTextSize(header ? 14 : 16);
         if (header) {
@@ -497,7 +511,6 @@ public final class TrackAdapter extends BaseAdapter {
         } else {
             ImageLoader.load(null, holder.thumb);
         }
-        final Track clickable = track;
         final int itemPosition = position;
         final boolean canSelect = selectable;
         // A row with a long-click listener is long-clickable and swallows the
@@ -520,19 +533,17 @@ public final class TrackAdapter extends BaseAdapter {
         row.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View v) {
-                if (selectionMode) {
-                    if (canSelect) {
-                        toggleSelection(clickable);
-                    }
-                    return canSelect;
-                }
-                if (canSelect) {
-                    startSelection(clickable);
-                    return true;
-                }
                 if (longClick != null && clickable.videoId != null
                         && !clickable.videoId.isEmpty()) {
                     longClick.onLongClick(clickable, itemPosition);
+                    return true;
+                }
+                if (canSelect) {
+                    if (selectionMode) {
+                        toggleSelection(clickable);
+                    } else {
+                        startSelection(clickable);
+                    }
                     return true;
                 }
                 return false;

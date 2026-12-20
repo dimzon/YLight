@@ -235,6 +235,17 @@
     <string name="orientation_full_sensor">Повністю за датчиком</string>
     <string name="orientation_user">Як у системі</string>
     <string name="orientation_locked">Закріплена</string>
+    <string name="orientation_auto_hint">Система сама вибирає портрет або альбомну за налаштуваннями пристрою та датчиками</string>
+    <string name="orientation_portrait_hint">Завжди вертикально, без повороту</string>
+    <string name="orientation_landscape_hint">Завжди горизонтально, без повороту</string>
+    <string name="orientation_reverse_portrait_hint">Завжди вертикально догори дриґом</string>
+    <string name="orientation_reverse_landscape_hint">Завжди горизонтально у зворотний бік</string>
+    <string name="orientation_sensor_hint">Повертається за датчиком між портретною та альбомною</string>
+    <string name="orientation_sensor_portrait_hint">За датчиком, але лише вертикально</string>
+    <string name="orientation_sensor_landscape_hint">За датчиком, але лише горизонтально</string>
+    <string name="orientation_full_sensor_hint">Повертається за датчиком у всі чотири боки, включно зі зворотними</string>
+    <string name="orientation_user_hint">Системна орієнтація з урахуванням автоповороту користувача</string>
+    <string name="orientation_locked_hint">Фіксує поточну орієнтацію екрана</string>
     <string name="settings_cache_clear">Очистити кеш</string>
     <string name="settings_cache_clear_confirm">Вилучити всю автоматично закешовану музику? Завантаження залишаться на пристрої.</string>
     <string name="settings_cache_cleared">Кеш очищено</string>

@@ -153,6 +153,16 @@ public final class TokenDialogs {
      */
     public static DialogHandle options(Activity activity, CharSequence title, String[] items,
                                        int selectedIndex, boolean showCancel, final OnPick onPick) {
+        return options(activity, title, items, null, selectedIndex, showCancel, onPick);
+    }
+
+    /**
+     * Option list with an optional second line under each item, explaining
+     * what the choice does (for modes whose names alone are not obvious).
+     */
+    public static DialogHandle options(Activity activity, CharSequence title, String[] items,
+                                       String[] hints, int selectedIndex, boolean showCancel,
+                                       final OnPick onPick) {
         View content = LayoutInflater.from(activity)
                 .inflate(R.layout.dialog_message, null, false);
         final Dialog dialog = createDialog(activity, content);
@@ -174,6 +184,12 @@ public final class TokenDialogs {
             View row = inflater.inflate(R.layout.item_choice_row, list, false);
             TextView label = row.findViewById(R.id.token_choice_title);
             label.setText(items[i]);
+            TextView hint = row.findViewById(R.id.token_choice_hint);
+            if (hints != null && i < hints.length
+                    && hints[i] != null && hints[i].length() > 0) {
+                hint.setText(hints[i]);
+                hint.setVisibility(View.VISIBLE);
+            }
             TextView check = row.findViewById(R.id.token_choice_check);
             if (i == selectedIndex) {
                 label.setTextColor(accent);

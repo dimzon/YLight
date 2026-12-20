@@ -120,6 +120,12 @@ public final class DownloadsActivity extends Activity {
                 playCompleted(entry);
             }
         });
+        adapter.setOnEntryLongClick(new DownloadsAdapter.OnEntryLongClick() {
+            @Override
+            public void onEntryLongClick(DownloadsModel.Entry entry) {
+                showEntryMenu(entry);
+            }
+        });
         selectionBarListener = new SelectionBar.Listener() {
             @Override
             public void onSelectionClose() {
@@ -447,12 +453,93 @@ public final class DownloadsActivity extends Activity {
                 }
             });
         } else if (actionId == SEL_MORE) {
-            List<Track> tracks = completedTracks(selected);
             adapter.clearSelection();
-            if (!tracks.isEmpty()) {
-                TrackActions.show(this, tracks.get(0));
+            if (!selected.isEmpty()) {
+                DownloadsModel.Entry entry = selected.get(0);
+                Track track = toTrack(entry);
+                if (track != null) {
+                    String path = entry.downloaded != null
+                            ? entry.downloaded.filePath : null;
+                    TrackActions.showDownloaded(this, track, path, new Runnable() {
+                        @Override
+                        public void run() {
+                            refreshNow();
+                        }
+                    });
+                }
             }
         }
+    }
+
+    /** Long-press context menu: track actions for completed files, job actions otherwise. */
+    private void showEntryMenu(final DownloadsModel.Entry entry) {
+        if (entry == null || entry.isHeader()) {
+            return;
+        }
+        final String title = entry.title() != null ? entry.title() : entry.videoId();
+        if (entry.isCompleted()) {
+            Track track = toTrack(entry);
+            if (track != null) {
+                String path = entry.downloaded != null
+                        ? entry.downloaded.filePath : null;
+                TrackActions.showDownloaded(this, track, path, new Runnable() {
+                    @Override
+                    public void run() {
+                        adapter.clearSelection();
+                        refreshNow();
+                    }
+                });
+            }
+            return;
+        }
+        if (!entry.isJob()) {
+            return;
+        }
+        final List<String> labels = new ArrayList<String>();
+        final List<Integer> actions = new ArrayList<Integer>();
+        int state = entry.state();
+        if (state == DownloadJob.STATE_QUEUED || state == DownloadJob.STATE_RUNNING) {
+            labels.add(getString(R.string.cache_pause));
+            actions.add(SEL_PAUSE);
+        } else if (state == DownloadJob.STATE_PAUSED) {
+            labels.add(getString(R.string.cache_resume));
+            actions.add(SEL_RESUME);
+        } else if (state == DownloadJob.STATE_FAILED) {
+            labels.add(getString(R.string.downloads_action_retry));
+            actions.add(SEL_RETRY);
+        }
+        labels.add(getString(R.string.downloads_action_cancel));
+        actions.add(SEL_CANCEL);
+        TokenDialogs.options(this, title, labels.toArray(new String[0]), -1, false,
+                new TokenDialogs.OnPick() {
+                    @Override
+                    public void onPick(int which) {
+                        int action = actions.get(which);
+                        if (action == SEL_PAUSE) {
+                            if (entry.downloadJob != null) {
+                                DownloadService.pause(DownloadsActivity.this,
+                                        entry.downloadJob.videoId);
+                            } else if (entry.cacheJob != null) {
+                                CacheManager.pauseJob(entry.cacheJob);
+                            }
+                        } else if (action == SEL_RESUME || action == SEL_RETRY) {
+                            if (entry.downloadJob != null) {
+                                DownloadService.resume(DownloadsActivity.this,
+                                        entry.downloadJob.videoId);
+                            } else if (entry.cacheJob != null) {
+                                CacheManager.resumeJob(entry.cacheJob);
+                            }
+                        } else if (action == SEL_CANCEL) {
+                            if (entry.downloadJob != null) {
+                                DownloadService.cancel(DownloadsActivity.this,
+                                        entry.downloadJob.videoId);
+                            } else if (entry.cacheJob != null) {
+                                CacheManager.cancelJob(entry.cacheJob);
+                            }
+                        }
+                        refreshSoon();
+                    }
+                });
     }
 
     private void refreshSoon() {

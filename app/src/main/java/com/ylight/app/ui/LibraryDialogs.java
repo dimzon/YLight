@@ -33,7 +33,7 @@ final class LibraryDialogs {
                 activity.getString(R.string.playlist_rename),
                 activity.getString(R.string.playlist_delete)
         };
-        TokenDialogs.options(activity, title, items, -1, true, new TokenDialogs.OnPick() {
+        TokenDialogs.options(activity, title, items, -1, false, new TokenDialogs.OnPick() {
             @Override
             public void onPick(int which) {
                 if (which == 0) {

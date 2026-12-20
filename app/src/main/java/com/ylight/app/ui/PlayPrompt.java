@@ -47,7 +47,7 @@ public final class PlayPrompt {
         };
         TokenDialogs.options(activity,
                 selected.title != null ? selected.title : selected.videoId,
-                items, -1, true, new TokenDialogs.OnPick() {
+                items, -1, false, new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
                         if (which == 0) {
@@ -87,7 +87,7 @@ public final class PlayPrompt {
                 activity.getString(R.string.queue_play_next),
                 activity.getString(R.string.action_enqueue)
         };
-        TokenDialogs.options(activity, dialogTitle, items, -1, true, new TokenDialogs.OnPick() {
+        TokenDialogs.options(activity, dialogTitle, items, -1, false, new TokenDialogs.OnPick() {
                     @Override
                     public void onPick(int which) {
                         if (which == 0) {

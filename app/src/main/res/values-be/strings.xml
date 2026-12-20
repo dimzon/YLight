@@ -235,6 +235,17 @@
     <string name="orientation_full_sensor">Поўнасцю па датчыку</string>
     <string name="orientation_user">Як у сістэме</string>
     <string name="orientation_locked">Замацаваная</string>
+    <string name="orientation_auto_hint">Сістэма сама выбірае партрэт або альбомную па наладах прылады і датчыках</string>
+    <string name="orientation_portrait_hint">Заўсёды вертыкальна, без павароту</string>
+    <string name="orientation_landscape_hint">Заўсёды гарызантальна, без павароту</string>
+    <string name="orientation_reverse_portrait_hint">Заўсёды вертыкальна дагары нагамі</string>
+    <string name="orientation_reverse_landscape_hint">Заўсёды гарызантальна ў адваротны бок</string>
+    <string name="orientation_sensor_hint">Паварочваецца за датчыкам паміж партрэтнай і альбомнай</string>
+    <string name="orientation_sensor_portrait_hint">Па датчыку, але толькі вертыкальна</string>
+    <string name="orientation_sensor_landscape_hint">Па датчыку, але толькі гарызантальна</string>
+    <string name="orientation_full_sensor_hint">Паварочваецца за датчыкам ва ўсе чатыры бакі, уключаючы адваротныя</string>
+    <string name="orientation_user_hint">Сістэмная арыентацыя з улікам аўтапавароту карыстальніка</string>
+    <string name="orientation_locked_hint">Фіксуе бягучую арыентацыю экрана</string>
     <string name="settings_cache_clear">Ачысціць кэш</string>
     <string name="settings_cache_clear_confirm">Выдаліць усю аўтаматычна закэшаванную музыку? Загрузкі застануцца на прыладзе.</string>
     <string name="settings_cache_cleared">Кэш ачышчаны</string>
