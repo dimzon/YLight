@@ -1082,7 +1082,7 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     private boolean isAllFilesAccessGranted() {
-        return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+        return DownloadAccess.granted(activity);
     }
 
     private void updateFileAccessLabel() {

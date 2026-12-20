@@ -17,10 +17,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * App-side view of downloaded files. The files in Music/Gramophone (and the
- * internal files/downloads fallback used on API &lt; 29) are the source of
- * truth; {@link LocalDownloads} scans them and caches parsed tags in memory
- * (invalidated by path + mtime + size). There is no persistent metadata table.
+ * App-side view of downloaded files. The files in Music/Gramophone are the
+ * single source of truth; {@link LocalDownloads} scans them and caches parsed
+ * tags in memory (invalidated by path + mtime + size). There is no persistent
+ * metadata table.
  */
 public final class DownloadedLibrary {
 
@@ -34,16 +34,15 @@ public final class DownloadedLibrary {
         context = appContext.getApplicationContext();
         publicDir = new File(Environment.getExternalStorageDirectory(),
                 PublicDownloads.RELATIVE_PATH);
-        File internalDir = new File(context.getFilesDir(), "downloads");
-        scanner = new LocalDownloads(publicDir, internalDir);
+        scanner = new LocalDownloads(publicDir);
     }
 
     public void init() {
         DownloadedProvider.set(scanner);
-        refresh();
+        scanner.refresh();
     }
 
-    /** Rescans the directories; unchanged files are not re-read. */
+    /** Rescans the public folder; unchanged files are not re-read. */
     public void refresh() {
         scanner.refresh();
     }

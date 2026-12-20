@@ -45,24 +45,26 @@ public final class TrackBatch {
                 R.string.selection_enqueued, clean.size()), Toast.LENGTH_SHORT).show();
     }
 
-    public static void download(Activity activity, List<Track> tracks) {
+    public static void download(final Activity activity, List<Track> tracks) {
         final List<Track> clean = TrackQueue.sanitize(tracks);
         if (clean.isEmpty()) {
             return;
         }
-        if (!DownloadAccess.ensure(activity)) {
-            return;
-        }
-        Set<String> seen = new HashSet<String>();
-        int started = 0;
-        for (Track track : clean) {
-            if (seen.add(track.videoId)) {
-                DownloadService.enqueue(activity, track);
-                started++;
+        DownloadAccess.ensure(activity, new Runnable() {
+            @Override
+            public void run() {
+                Set<String> seen = new HashSet<String>();
+                int started = 0;
+                for (Track track : clean) {
+                    if (seen.add(track.videoId)) {
+                        DownloadService.enqueue(activity, track);
+                        started++;
+                    }
+                }
+                Toast.makeText(activity, activity.getString(
+                        R.string.selection_downloading, started), Toast.LENGTH_SHORT).show();
             }
-        }
-        Toast.makeText(activity, activity.getString(
-                R.string.selection_downloading, started), Toast.LENGTH_SHORT).show();
+        });
     }
 
     public static void cache(Activity activity, List<Track> tracks) {

@@ -17,8 +17,7 @@ import java.util.List;
 /**
  * Automatic audio cache: a volume-limited LRU store filled as tracks are
  * played, plus the persistent download queue that feeds it. Pinned downloads
- * are kept outside it (in Music/Gramophone, or files/downloads on API < 29)
- * and are never evicted from here.
+ * are kept outside it (in Music/Gramophone) and are never evicted from here.
  */
 public final class CacheManager {
 

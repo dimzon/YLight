@@ -29,8 +29,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Foreground queue for pinned downloads. Active jobs live in memory only;
- * completed files are the source of truth (tags in Music/Gramophone or the
- * internal fallback) and are rescanned by DownloadedLibrary after completion.
+ * completed files are written only to public Music/Gramophone (tags are the
+ * source of truth) and are rescanned by DownloadedLibrary after completion.
  * Direct URLs resume their .part file with Range; SABR re-fetches the track.
  */
 public final class DownloadService extends Service {
@@ -209,7 +209,7 @@ public final class DownloadService extends Service {
             String album = intent.getStringExtra(EXTRA_ALBUM);
             String duration = intent.getStringExtra(EXTRA_DURATION);
             String thumb = intent.getStringExtra(EXTRA_THUMB);
-            if (!PublicDownloads.canUsePublicFolder()) {
+            if (!PublicDownloads.canUsePublicFolder(this)) {
                 stopForeground(true);
                 notifyFailed(title != null ? title
                                 : getString(com.ylight.app.R.string.download_no_access_title),
@@ -496,7 +496,7 @@ public final class DownloadService extends Service {
 
     private void download(DownloadJob job) throws IOException {
         AppWiring.init(this);
-        if (!PublicDownloads.canUsePublicFolder()) {
+        if (!PublicDownloads.canUsePublicFolder(this)) {
             throw new IOException(getString(
                     com.ylight.app.R.string.download_no_access_error));
         }
@@ -617,47 +617,42 @@ public final class DownloadService extends Service {
             }
         }
 
-        // Pinned downloads belong in the public Music/Gramophone folder.
-        // On Android 10+ a missing all-files grant is a failure, never a
-        // hidden internal copy; API < 29 keeps the internal fallback.
+        // Pinned downloads belong only in the public Music/Gramophone folder.
+        // Never leave a hidden internal copy as the final download.
         String finalPath;
-        if (Build.VERSION.SDK_INT >= 29) {
-            if (!PublicDownloads.canUsePublicFolder()) {
-                if (!target.delete()) {
-                    Log.w(TAG, "internal copy kept without public access: " + target);
-                }
-                throw new IOException(getString(
-                        com.ylight.app.R.string.download_no_access_error));
-            }
-            try {
-                PublicDownloads.deleteByName(this, PublicDownloads.displayName(
-                        job.author, job.title, job.videoId,
-                        otherExtension(extension)));
-            } catch (Exception ignored) {
-            }
-            boolean published = false;
-            try {
-                published = PublicDownloads.publish(this, target,
-                        PublicDownloads.displayName(job.author, job.title,
-                                job.videoId, extension),
-                        PublicDownloads.mimeForExtension(extension)) != null;
-            } catch (Exception e) {
-                Log.w(TAG, "public publish failed for " + job.videoId + ": " + e);
-            }
-            if (!published) {
-                if (!target.delete()) {
-                    Log.w(TAG, "internal copy kept after failed publish: " + target);
-                }
-                throw new IOException(getString(
-                        com.ylight.app.R.string.download_publish_error));
-            }
-            finalPath = PublicDownloads.publicPath(PublicDownloads.displayName(
-                    job.author, job.title, job.videoId, extension));
+        if (!PublicDownloads.canUsePublicFolder(this)) {
             if (!target.delete()) {
-                Log.w(TAG, "internal copy kept after publish: " + target);
+                Log.w(TAG, "internal copy kept without public access: " + target);
             }
-        } else {
-            finalPath = target.getPath();
+            throw new IOException(getString(
+                    com.ylight.app.R.string.download_no_access_error));
+        }
+        try {
+            PublicDownloads.deleteByName(this, PublicDownloads.displayName(
+                    job.author, job.title, job.videoId,
+                    otherExtension(extension)));
+        } catch (Exception ignored) {
+        }
+        boolean published = false;
+        try {
+            published = PublicDownloads.publish(this, target,
+                    PublicDownloads.displayName(job.author, job.title,
+                            job.videoId, extension),
+                    PublicDownloads.mimeForExtension(extension)) != null;
+        } catch (Exception e) {
+            Log.w(TAG, "public publish failed for " + job.videoId + ": " + e);
+        }
+        if (!published) {
+            if (!target.delete()) {
+                Log.w(TAG, "internal copy kept after failed publish: " + target);
+            }
+            throw new IOException(getString(
+                    com.ylight.app.R.string.download_publish_error));
+        }
+        finalPath = PublicDownloads.publicPath(PublicDownloads.displayName(
+                job.author, job.title, job.videoId, extension));
+        if (!target.delete()) {
+            Log.w(TAG, "internal copy kept after publish: " + target);
         }
         // The pinned file supersedes any automatic-cache copy of this track.
         try {

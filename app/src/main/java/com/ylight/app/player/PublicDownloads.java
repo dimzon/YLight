@@ -1,9 +1,12 @@
 package com.ylight.app.player;
 
+import android.Manifest;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -12,17 +15,18 @@ import android.util.Log;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Publishes pinned downloads to the public Music/Gramophone folder via
- * MediaStore so the files are visible to file managers and other players.
- * Single-copy model: this public file IS the download and is discovered by
- * the downloaded-files scan, so removing the file externally simply makes
- * the track not-downloaded again. On API &lt; 29 publishing is skipped and
- * the internal files/downloads copy is kept.
+ * Publishes pinned downloads to the public Music/Gramophone folder so the
+ * files are visible to file managers and other players. Single-copy model:
+ * this public file IS the download and is discovered by the downloaded-files
+ * scan, so removing the file externally simply makes the track not-downloaded
+ * again. On Android 10+ publishing goes through MediaStore; on API 26-28 it
+ * writes directly to the public folder with storage permission.
  * The automatic cache is never published: it is a volume-limited LRU store.
  */
 public final class PublicDownloads {
@@ -92,11 +96,24 @@ public final class PublicDownloads {
 
     /**
      * Direct access to the public Music/Gramophone folder needs all-files
-     * access on Android 11+. Without it downloads are refused with a prompt
-     * to grant access instead of being kept in a hidden internal copy.
+     * access on Android 11+ and storage permission on Android 8-9. Without it
+     * downloads are refused with a prompt, never kept in a hidden internal
+     * copy.
      */
-    public static boolean canUsePublicFolder() {
-        return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+    public static boolean canUsePublicFolder(Context context) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            return Environment.isExternalStorageManager();
+        }
+        if (Build.VERSION.SDK_INT == 29) {
+            return true;
+        }
+        return context != null && context.checkSelfPermission(
+                Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private static File publicDir() {
+        return new File(Environment.getExternalStorageDirectory(), RELATIVE_PATH);
     }
 
     /** Absolute public path for a published display name. */
@@ -108,9 +125,12 @@ public final class PublicDownloads {
     /** Copies {@code source} into Music/Gramophone. Returns the media Uri. */
     public static Uri publish(Context context, File source,
                               String displayName, String mime) {
-        if (Build.VERSION.SDK_INT < 29 || !canUsePublicFolder()
-                || context == null || source == null) {
+        if (context == null || source == null || displayName == null
+                || !canUsePublicFolder(context)) {
             return null;
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            return publishLegacy(context, source, displayName, mime);
         }
         ContentResolver resolver = context.getContentResolver();
         // Replace semantics: a re-download must not spawn "(1)" duplicates.
@@ -156,6 +176,55 @@ public final class PublicDownloads {
         }
     }
 
+    /** Android 8-9: direct copy to the public folder with storage permission. */
+    private static Uri publishLegacy(Context context, File source,
+                                     String displayName, String mime) {
+        File dir = publicDir();
+        if (!dir.exists() && !dir.mkdirs()) {
+            Log.w(TAG, "cannot create " + dir);
+            return null;
+        }
+        File dest = new File(dir, displayName);
+        File tmp = new File(dir, displayName + ".tmp");
+        if (tmp.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+        }
+        try (InputStream in = new FileInputStream(source);
+             OutputStream out = new FileOutputStream(tmp)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "publish failed for " + displayName + ": " + e);
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return null;
+        }
+        if (dest.exists() && !dest.delete()) {
+            Log.w(TAG, "cannot replace " + dest);
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return null;
+        }
+        if (!tmp.renameTo(dest)) {
+            Log.w(TAG, "cannot finalize " + dest);
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return null;
+        }
+        try {
+            MediaScannerConnection.scanFile(context,
+                    new String[]{dest.getAbsolutePath()},
+                    new String[]{mime != null ? mime : "audio/mp4"}, null);
+        } catch (Exception ignored) {
+        }
+        Log.i(TAG, "published " + displayName + " -> " + dest);
+        return Uri.fromFile(dest);
+    }
+
     /** MediaStore uri for a published file by its absolute public path. */
     public static Uri uriForPath(Context context, String absolutePath) {
         if (Build.VERSION.SDK_INT < 29 || context == null || absolutePath == null) {
@@ -190,7 +259,14 @@ public final class PublicDownloads {
 
     /** Deletes public copies with this exact display name (own items only). */
     public static void deleteByName(Context context, String displayName) {
-        if (Build.VERSION.SDK_INT < 29 || context == null || displayName == null) {
+        if (context == null || displayName == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            File file = new File(publicDir(), displayName);
+            if (file.exists() && !file.delete()) {
+                Log.w(TAG, "public delete failed for " + displayName);
+            }
             return;
         }
         try {
