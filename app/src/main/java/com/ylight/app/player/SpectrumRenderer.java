@@ -680,7 +680,7 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
                     + "}\n";
 
     private static final String TAG = "SpectrumRenderer";
-    private static final int BARS = SpectrumAudioProcessor.BARS;
+    private static final int BARS = com.ylight.app.dsp.SpectrumAnalyzer.BARS;
     private static final int STRIDE = 8; // pos2 + col4 + uv2
     private static final int HIST_W = 512;
     private static final int HIST_H = 64;
@@ -705,10 +705,10 @@ public final class SpectrumRenderer implements GLSurfaceView.Renderer {
     private static final float TINY_PEAK_TIMER_RATE = 8f;
     private static final float TINY_SCOPE_FRACTION = 0.33f;
     // TinyVis reference formulas consume linear FFT bytes, while our
-    // levels carry SpectrumAudioProcessor's display curve (ratio^EXP).
+    // levels carry SpectrumAnalyzer's display curve (ratio^EXP).
     // Inverting it here avoids double gamma = hard saturation at the top.
     private static final float LEVEL_RESTORE_EXP =
-            1f / SpectrumAudioProcessor.LEVEL_CURVE_EXP;
+            1f / com.ylight.app.dsp.SpectrumAnalyzer.LEVEL_CURVE_EXP;
     private static final int LEVEL_STEPS = 256;
     private static final float LEVEL_STEP_MAX = 255.99f;
     private static final int[][] TINY_PRINT_STOPS = {

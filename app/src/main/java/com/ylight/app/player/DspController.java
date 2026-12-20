@@ -41,13 +41,12 @@ public final class DspController {
     private static final String KEY_BINAURAL_HRIR = "binaural_hrir";
     private static final String KEY_HRIR_PATH = "hrir_path";
     private static final String KEY_HEAD_TRACKING = "head_tracking";
-    private static final String KEY_DITHER = "dither";
     private static final String KEY_CONVOLVER = "convolver";
     private static final String KEY_CONVOLVER_PATH = "convolver_path";
-    private static final String KEY_RESAMPLER = "resampler";
     private static final String KEY_REPLAY_GAIN = "replay_gain";
     private static final String KEY_RG_DB = "replay_gain_db";
     private static final String KEY_RG_PEAK = "replay_gain_peak";
+    private static final String KEY_CROSSFADE_MS = "crossfade_ms";
     private static final String KEY_EQ_MODE = "eq_mode";
     private static final String KEY_PARAM_COUNT = "parametric_count";
     private static final String KEY_PARAM_TYPE = "parametric_type_";
@@ -290,13 +289,12 @@ public final class DspController {
         editor.putBoolean(KEY_BINAURAL_HRIR, settings.binauralHrirEnabled);
         editor.putString(KEY_HRIR_PATH, settings.hrirPath);
         editor.putBoolean(KEY_HEAD_TRACKING, settings.headTrackingEnabled);
-        editor.putBoolean(KEY_DITHER, settings.ditherEnabled);
         editor.putBoolean(KEY_CONVOLVER, settings.convolverEnabled);
         editor.putString(KEY_CONVOLVER_PATH, settings.convolverPath);
-        editor.putBoolean(KEY_RESAMPLER, settings.resamplerEnabled);
         editor.putBoolean(KEY_REPLAY_GAIN, settings.replayGainEnabled);
         editor.putFloat(KEY_RG_DB, settings.replayGainDb);
         editor.putFloat(KEY_RG_PEAK, settings.replayGainPeak);
+        editor.putInt(KEY_CROSSFADE_MS, settings.crossfadeMs);
         EqBand[] parametric = cachedParametric;
         editor.putInt(KEY_EQ_MODE, cachedEqMode);
         editor.putInt(KEY_PARAM_COUNT, parametric.length);
@@ -361,13 +359,12 @@ public final class DspController {
                     .binauralHrirEnabled(prefs.getBoolean(KEY_BINAURAL_HRIR, false))
                     .hrirPath(prefs.getString(KEY_HRIR_PATH, null))
                     .headTrackingEnabled(prefs.getBoolean(KEY_HEAD_TRACKING, false))
-                    .ditherEnabled(prefs.getBoolean(KEY_DITHER, false))
                     .convolverEnabled(prefs.getBoolean(KEY_CONVOLVER, false))
                     .convolverPath(prefs.getString(KEY_CONVOLVER_PATH, null))
-                    .resamplerEnabled(prefs.getBoolean(KEY_RESAMPLER, false))
                     .replayGainEnabled(prefs.getBoolean(KEY_REPLAY_GAIN, false))
                     .replayGainDb(prefs.getFloat(KEY_RG_DB, 0f))
                     .replayGainPeak(prefs.getFloat(KEY_RG_PEAK, 1f))
+                    .crossfadeMs(prefs.getInt(KEY_CROSSFADE_MS, 0))
                     .build();
             cachedGains = gains;
             cachedParametric = parametric;

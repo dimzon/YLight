@@ -44,11 +44,13 @@ public final class DspSettings {
 
     public final boolean convolverEnabled;
     public final String convolverPath;
-    public final boolean resamplerEnabled;
 
     public final boolean replayGainEnabled;
     public final float replayGainDb;
     public final float replayGainPeak;
+
+    /** Crossfade between tracks, in milliseconds; 0 = off (gapless). */
+    public final int crossfadeMs;
 
     public static final DspSettings DIRECT = new Builder().direct(true).build();
 
@@ -81,10 +83,10 @@ public final class DspSettings {
         this.ditherEnabled = b.ditherEnabled;
         this.convolverEnabled = b.convolverEnabled;
         this.convolverPath = b.convolverPath;
-        this.resamplerEnabled = b.resamplerEnabled;
         this.replayGainEnabled = b.replayGainEnabled;
         this.replayGainDb = b.replayGainDb;
         this.replayGainPeak = b.replayGainPeak;
+        this.crossfadeMs = b.crossfadeMs;
     }
 
     /** True when the chain must not touch the samples at all. */
@@ -95,7 +97,8 @@ public final class DspSettings {
         if (preampDb != 0f || limiterEnabled || crossfeedEnabled
                 || stereoWidth != 1f || balance != 0f || compressorEnabled
                 || binauralEnabled || ditherEnabled || convolverEnabled
-                || (replayGainEnabled && replayGainDb != 0f)) {
+                || (replayGainEnabled && replayGainDb != 0f)
+                || crossfadeMs > 0) {
             return false;
         }
         for (EqBand band : eqBands) {
@@ -173,10 +176,10 @@ public final class DspSettings {
                 .ditherEnabled(ditherEnabled)
                 .convolverEnabled(convolverEnabled)
                 .convolverPath(convolverPath)
-                .resamplerEnabled(resamplerEnabled)
                 .replayGainEnabled(replayGainEnabled)
                 .replayGainDb(replayGainDb)
-                .replayGainPeak(replayGainPeak);
+                .replayGainPeak(replayGainPeak)
+                .crossfadeMs(crossfadeMs);
     }
 
     public static final class Builder {
@@ -213,11 +216,11 @@ public final class DspSettings {
         private boolean ditherEnabled;
         private boolean convolverEnabled;
         private String convolverPath;
-        private boolean resamplerEnabled;
 
         private boolean replayGainEnabled;
         private float replayGainDb;
         private float replayGainPeak = 1f;
+        private int crossfadeMs;
 
         public Builder direct(boolean value) {
             this.direct = value;
@@ -359,11 +362,6 @@ public final class DspSettings {
             return this;
         }
 
-        public Builder resamplerEnabled(boolean value) {
-            this.resamplerEnabled = value;
-            return this;
-        }
-
         public Builder replayGainEnabled(boolean value) {
             this.replayGainEnabled = value;
             return this;
@@ -376,6 +374,11 @@ public final class DspSettings {
 
         public Builder replayGainPeak(float value) {
             this.replayGainPeak = value;
+            return this;
+        }
+
+        public Builder crossfadeMs(int value) {
+            this.crossfadeMs = Math.max(0, value);
             return this;
         }
 

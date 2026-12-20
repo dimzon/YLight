@@ -151,6 +151,7 @@
     <string name="viz_close_picker">Close visualizer picker</string>
     <string name="player_drag_handle">Drag to reorder</string>
     <string name="player_info_bitrate">Bitrate: %1$s</string>
+    <string name="player_info_sample_rate">Sample rate: %1$s</string>
     <string name="player_info_codec">Codec: %1$s</string>
     <string name="player_info_itag">Itag: %1$d</string>
     <string name="player_info_source">Source: %1$s</string>
@@ -448,6 +449,11 @@
     <string name="dsp_summary_spatial_off">Spatial off</string>
     <string name="dsp_summary_crossfeed">Crossfeed %1$d%%</string>
     <string name="dsp_summary_binaural">Binaural %1$d%%</string>
+    <string name="dsp_crossfade">Crossfade</string>
+    <string name="dsp_crossfade_hint">Equal-power mix of the ending track with the start of the next track</string>
+    <string name="dsp_crossfade_note">Streams are resampled to 48 kHz when needed. Manual skip and repeat-one do not crossfade.</string>
+    <string name="crossfade_off">Off</string>
+    <string name="crossfade_seconds">%1$d s</string>
     <string name="dsp_dynamics">Dynamics &amp; protection</string>
     <string name="dsp_compressor">Compressor</string>
     <string name="dsp_compressor_hint">Smooths loud passages</string>
@@ -468,11 +474,6 @@
     <string name="dsp_convolver_not_loaded">Impulse response not loaded — the convolver is inactive.</string>
     <string name="dsp_convolver_current">IR: %1$s</string>
     <string name="dsp_convolver_failed">IR: %1$s (not loaded — the convolver is inactive)</string>
-    <string name="dsp_resampler">Resampler 48 kHz</string>
-    <string name="dsp_resampler_hint">High-quality conversion to 48 kHz</string>
-    <string name="dsp_resampler_restart">Takes effect after playback restarts.</string>
-    <string name="dsp_dither">Dither</string>
-    <string name="dsp_dither_hint">TPDF noise for 16-bit output only</string>
     <string name="dsp_summary_extra_none">All off</string>
     <string name="dsp_reset">Reset all DSP settings…</string>
     <string name="dsp_reset_confirm_title">Reset all DSP settings?</string>

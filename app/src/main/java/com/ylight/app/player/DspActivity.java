@@ -64,6 +64,7 @@ public final class DspActivity extends Activity implements DspPageHost {
     private SpatialSection spatialSection;
     private VolumeSection volumeSection;
     private DynamicsSection dynamicsSection;
+    private CrossfadeSection crossfadeSection;
     private ExtraSection extraSection;
     private DspSection[] sections;
 
@@ -151,9 +152,11 @@ public final class DspActivity extends Activity implements DspPageHost {
         spatialSection = new SpatialSection(this, R.layout.dsp_section_spatial, landscape, sectionParent);
         volumeSection = new VolumeSection(this, R.layout.dsp_section_volume, landscape, sectionParent);
         dynamicsSection = new DynamicsSection(this, R.layout.dsp_section_dynamics, landscape, sectionParent);
+        crossfadeSection = new CrossfadeSection(this, R.layout.dsp_section_crossfade, landscape, sectionParent);
         extraSection = new ExtraSection(this, R.layout.dsp_section_extra, landscape, sectionParent);
         sections = new DspSection[]{
-                eqSection, spatialSection, volumeSection, dynamicsSection, extraSection
+                eqSection, spatialSection, volumeSection, dynamicsSection,
+                crossfadeSection, extraSection
         };
         for (DspSection section : sections) {
             section.init();
@@ -308,7 +311,9 @@ public final class DspActivity extends Activity implements DspPageHost {
             case 3:
                 return s.compressorEnabled || s.limiterEnabled;
             case 4:
-                return s.convolverEnabled || s.resamplerEnabled || s.ditherEnabled;
+                return s.crossfadeMs > 0;
+            case 5:
+                return s.convolverEnabled;
             default:
                 return false;
         }
@@ -340,14 +345,11 @@ public final class DspActivity extends Activity implements DspPageHost {
         if (s.limiterEnabled) {
             names.add(getString(R.string.dsp_limiter));
         }
+        if (s.crossfadeMs > 0) {
+            names.add(getString(R.string.dsp_crossfade));
+        }
         if (s.convolverEnabled) {
             names.add(getString(R.string.dsp_convolver));
-        }
-        if (s.resamplerEnabled) {
-            names.add(getString(R.string.dsp_resampler));
-        }
-        if (s.ditherEnabled) {
-            names.add(getString(R.string.dsp_dither));
         }
         return names;
     }
@@ -421,6 +423,7 @@ public final class DspActivity extends Activity implements DspPageHost {
         spatialSection.writeTo(builder, current);
         volumeSection.writeTo(builder, current);
         dynamicsSection.writeTo(builder, current);
+        crossfadeSection.writeTo(builder, current);
         extraSection.writeTo(builder, current);
         DspSettings settings = builder.build();
         dsp.publish(settings, gains);

@@ -116,6 +116,7 @@
     <string name="viz_close_picker">Закрыть выбор визуализатора</string>
     <string name="player_drag_handle">Перетащить для сортировки</string>
     <string name="player_info_bitrate">Битрейт: %1$s</string>
+    <string name="player_info_sample_rate">Частота: %1$s</string>
     <string name="player_info_codec">Кодек: %1$s</string>
     <string name="player_info_itag">Itag: %1$d</string>
     <string name="player_info_source">Источник: %1$s</string>
@@ -415,6 +416,11 @@
     <string name="dsp_summary_spatial_off">Пространство выкл</string>
     <string name="dsp_summary_crossfeed">Кроссфид %1$d%%</string>
     <string name="dsp_summary_binaural">Бинауральный %1$d%%</string>
+    <string name="dsp_crossfade">Кроссфейд</string>
+    <string name="dsp_crossfade_hint">Плавное смешивание окончания трека с началом следующего</string>
+    <string name="dsp_crossfade_note">Потоки при необходимости ресемплятся в 48 кГц. Ручной переход и повтор одного трека без кроссфейда.</string>
+    <string name="crossfade_off">Выкл</string>
+    <string name="crossfade_seconds">%1$d с</string>
     <string name="dsp_dynamics">Динамика и защита</string>
     <string name="dsp_compressor">Компрессор</string>
     <string name="dsp_compressor_hint">Сглаживает громкие места</string>
@@ -435,11 +441,6 @@
     <string name="dsp_convolver_not_loaded">Импульсная характеристика не загружена — конвольвер не работает.</string>
     <string name="dsp_convolver_current">ИХ: %1$s</string>
     <string name="dsp_convolver_failed">ИХ: %1$s (не загружена — конвольвер не работает)</string>
-    <string name="dsp_resampler">Ресемплер 48 кГц</string>
-    <string name="dsp_resampler_hint">Качественное приведение к 48 кГц</string>
-    <string name="dsp_resampler_restart">Применится после перезапуска воспроизведения.</string>
-    <string name="dsp_dither">Дизеринг</string>
-    <string name="dsp_dither_hint">TPDF-шум только для 16-битного вывода</string>
     <string name="dsp_summary_extra_none">Всё выключено</string>
     <string name="dsp_reset">Сбросить все настройки DSP…</string>
     <string name="dsp_reset_confirm_title">Сбросить все настройки DSP?</string>

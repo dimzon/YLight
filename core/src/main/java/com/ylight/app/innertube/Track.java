@@ -35,6 +35,11 @@ public final class Track {
         return new Track(videoId, title, author, durationText, thumbnailUrl, value);
     }
 
+    /** Same track with a duration label attached (Track is immutable). */
+    public Track withDuration(String value) {
+        return new Track(videoId, title, author, value, thumbnailUrl, album);
+    }
+
     @Override
     public String toString() {
         return title + " — " + author;

@@ -14,14 +14,21 @@ public interface CacheStore {
 
     CacheEntry findEntry(String videoId);
 
-    /** Ids from the given set that have a usable cache file on disk. */
+    /**
+     * Ids from the given set whose cache file is on disk and will actually be
+     * used for playback under the current quality and download format.
+     */
     default Set<String> cachedIds(Collection<String> videoIds) {
         Set<String> out = new HashSet<>();
+        int requested = com.ylight.app.core.UserSettingsStore.get().audioQuality();
+        int downloadFormat = com.ylight.app.core.UserSettingsStore.get()
+                .downloadFormat();
         if (videoIds != null) {
             for (String id : videoIds) {
                 CacheEntry e = id != null ? findEntry(id) : null;
                 if (e != null && e.filePath != null
-                        && new java.io.File(e.filePath).length() > 0) {
+                        && new java.io.File(e.filePath).length() > 0
+                        && CachePolicy.usable(e, requested, downloadFormat)) {
                     out.add(id);
                 }
             }

@@ -9,7 +9,9 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import com.ylight.app.cache.CacheEntry;
 import com.ylight.app.cache.CacheJob;
+import com.ylight.app.cache.CachePolicy;
 import com.ylight.app.cache.CacheStore;
+import com.ylight.app.core.UserSettingsStore;
 import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.search.SearchHistoryRepository;
 
@@ -225,44 +227,6 @@ public final class SqliteStore extends SQLiteOpenHelper
             }
         }
         return single(db, "playlist_items", videoId);
-    }
-
-    /** Ids from the set whose row exists and whose file is present and non-empty. */
-    private Set<String> idsWithFiles(String table, Collection<String> videoIds) {
-        Set<String> out = new HashSet<>();
-        if (videoIds == null || videoIds.isEmpty()) {
-            return out;
-        }
-        List<String> ids = new ArrayList<>();
-        for (String id : new LinkedHashSet<>(videoIds)) {
-            if (id != null) {
-                ids.add(id);
-            }
-        }
-        final int chunkSize = 400;
-        for (int start = 0; start < ids.size(); start += chunkSize) {
-            List<String> chunk = ids.subList(start,
-                    Math.min(ids.size(), start + chunkSize));
-            StringBuilder placeholders = new StringBuilder();
-            for (int i = 0; i < chunk.size(); i++) {
-                if (i > 0) {
-                    placeholders.append(',');
-                }
-                placeholders.append('?');
-            }
-            try (Cursor cursor = getWritableDatabase().rawQuery(
-                    "SELECT video_id,file_path FROM " + table
-                            + " WHERE video_id IN (" + placeholders + ")",
-                    chunk.toArray(new String[0]))) {
-                while (cursor.moveToNext()) {
-                    String path = cursor.getString(1);
-                    if (path != null && new java.io.File(path).length() > 0) {
-                        out.add(cursor.getString(0));
-                    }
-                }
-            }
-        }
-        return out;
     }
 
     // ---------------------------------------------------------- playlists
@@ -512,7 +476,46 @@ public final class SqliteStore extends SQLiteOpenHelper
 
     @Override
     public synchronized Set<String> cachedIds(Collection<String> videoIds) {
-        return idsWithFiles("cache", videoIds);
+        Set<String> out = new HashSet<>();
+        if (videoIds == null || videoIds.isEmpty()) {
+            return out;
+        }
+        int requested = UserSettingsStore.get().audioQuality();
+        int downloadFormat = UserSettingsStore.get().downloadFormat();
+        List<String> ids = new ArrayList<>();
+        for (String id : new LinkedHashSet<>(videoIds)) {
+            if (id != null) {
+                ids.add(id);
+            }
+        }
+        final int chunkSize = 400;
+        for (int start = 0; start < ids.size(); start += chunkSize) {
+            List<String> chunk = ids.subList(start,
+                    Math.min(ids.size(), start + chunkSize));
+            StringBuilder placeholders = new StringBuilder();
+            for (int i = 0; i < chunk.size(); i++) {
+                if (i > 0) {
+                    placeholders.append(',');
+                }
+                placeholders.append('?');
+            }
+            try (Cursor cursor = getWritableDatabase().rawQuery(
+                    "SELECT video_id,file_path,mime,quality FROM cache"
+                            + " WHERE video_id IN (" + placeholders + ")",
+                    chunk.toArray(new String[0]))) {
+                while (cursor.moveToNext()) {
+                    String path = cursor.getString(1);
+                    String mime = cursor.getString(2);
+                    int quality = cursor.getInt(3);
+                    if (path != null && new java.io.File(path).length() > 0
+                            && CachePolicy.usable(quality, mime,
+                            requested, downloadFormat)) {
+                        out.add(cursor.getString(0));
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     @Override

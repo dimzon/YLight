@@ -33,12 +33,15 @@ public final class StreamResolver {
         }
 
         // Automatic cache: enough when its quality is at least the requested
-        // one (0 = high, 1 = medium, 2 = low). A lower-quality copy is not
-        // used for online playback; it is replaced after this play.
+        // one (0 = high, 1 = medium, 2 = low) and its container matches the
+        // download format setting (M4A/AAC vs Opus/WebM). A lower-quality or
+        // other-container copy is not used for online playback; it is
+        // replaced after this play.
         int requested = UserSettingsStore.get().audioQuality();
+        int downloadFormat = UserSettingsStore.get().downloadFormat();
         CacheStore cache = CacheProvider.get();
         CacheEntry cached = cache != null ? cache.findEntry(videoId) : null;
-        if (isUsable(cached) && CachePolicy.sufficient(cached.quality, requested)) {
+        if (isUsable(cached) && CachePolicy.usable(cached, requested, downloadFormat)) {
             cache.touchEntry(videoId, System.currentTimeMillis());
             YLog.i("StreamResolver", "cache hit " + videoId + " q" + cached.quality);
             return local(videoId, cached);
@@ -57,6 +60,22 @@ public final class StreamResolver {
             }
             throw e;
         }
+    }
+
+    /**
+     * Usable cached copy of any container, used as a fallback when network
+     * playback fails even though the cache has an older format copy.
+     */
+    public static StreamInfo resolveCachedOnly(String videoId) {
+        CacheStore cache = CacheProvider.get();
+        CacheEntry cached = cache != null ? cache.findEntry(videoId) : null;
+        if (!isUsable(cached)) {
+            return null;
+        }
+        cache.touchEntry(videoId, System.currentTimeMillis());
+        YLog.w("StreamResolver", "fallback cache " + videoId + " q" + cached.quality
+                + " " + cached.mimeType);
+        return local(videoId, cached);
     }
 
     private static boolean isUsable(CacheEntry entry) {

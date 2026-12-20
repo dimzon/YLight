@@ -37,6 +37,16 @@ public final class CacheManager {
         if (!dir.exists() && !dir.mkdirs()) {
             Log.w(TAG, "cannot create cache dir " + dir);
         }
+        // A killed process may leave a write-through recording temp behind.
+        File[] temps = dir.listFiles();
+        if (temps != null) {
+            for (File file : temps) {
+                String name = file.getName();
+                if (name.contains(".record.") && name.endsWith(".tmp")) {
+                    deleteQuiet(file);
+                }
+            }
+        }
         CacheStore store = CacheProvider.get();
         if (store == null) {
             return;

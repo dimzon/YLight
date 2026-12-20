@@ -41,6 +41,7 @@
     <string name="viz_mode_vu">VU-індыкатары</string>
     <string name="player_drag_handle">Перацягнуць для сартавання</string>
     <string name="player_info_bitrate">Бітрэйт: %1$s</string>
+    <string name="player_info_sample_rate">Частата: %1$s</string>
     <string name="player_info_codec">Кодэкс: %1$s</string>
     <string name="player_info_itag">Itag: %1$d</string>
     <string name="player_info_source">Крыніца: %1$s</string>

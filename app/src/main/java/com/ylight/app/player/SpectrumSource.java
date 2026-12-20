@@ -6,14 +6,14 @@ import android.util.Log;
 
 /**
  * Spectrum level provider shared by the fullscreen visualizer and
- * the artwork overlay: primarily the PCM tap in the playback sink
- * (SpectrumAudioProcessor), falling back to the HAL Visualizer on
- * the ExoPlayer audio session where that works.
+ * the artwork overlay: primarily the post-DSP PCM analyzer in the
+ * playback engine, falling back to the HAL Visualizer on the engine's
+ * AudioTrack session where that works.
  */
 public final class SpectrumSource {
 
     private static final String TAG = "SpectrumSource";
-    private static final int BARS = SpectrumAudioProcessor.BARS;
+    private static final int BARS = com.ylight.app.dsp.SpectrumAnalyzer.BARS;
 
     private final Object vizLock = new Object();
     private Visualizer visualizer;

@@ -28,12 +28,36 @@ public final class CachePolicy {
      * M4A cache from the Opus copy the user switched the setting to.
      */
     public static boolean matchesFormat(CacheEntry entry, int downloadFormat) {
-        if (entry == null || entry.mimeType == null) {
+        return entry != null && matchesFormatMime(entry.mimeType, downloadFormat);
+    }
+
+    /** True when a MIME type belongs to the configured download container. */
+    public static boolean matchesFormatMime(String mimeType, int downloadFormat) {
+        if (mimeType == null) {
             return false;
         }
         String prefix = downloadFormat == UserSettings.DOWNLOAD_MKA
                 ? "audio/webm" : "audio/mp4";
-        return entry.mimeType.startsWith(prefix);
+        return mimeType.startsWith(prefix);
+    }
+
+    /**
+     * True when online playback will use this cached copy as is: quality is at
+     * least requested and the container matches the download format setting.
+     * Badges and the resolver must agree on this, or a track can be shown as
+     * cached while the player still goes to the network.
+     */
+    public static boolean usable(CacheEntry entry, int requestedQuality,
+                                 int downloadFormat) {
+        return entry != null && usable(entry.quality, entry.mimeType,
+                requestedQuality, downloadFormat);
+    }
+
+    /** Same rule as {@link #usable(CacheEntry, int, int)} for raw columns. */
+    public static boolean usable(int quality, String mimeType,
+                                 int requestedQuality, int downloadFormat) {
+        return sufficient(quality, requestedQuality)
+                && matchesFormatMime(mimeType, downloadFormat);
     }
 
     /**

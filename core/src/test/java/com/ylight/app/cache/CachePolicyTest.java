@@ -66,6 +66,20 @@ public final class CachePolicyTest {
         CacheEntry unknown = new CacheEntry("c", "t", null, null, null, null,
                 0, 0, 0, 0, 0);
         assertFalse(CachePolicy.matchesFormat(unknown, m4a));
+        assertTrue(CachePolicy.matchesFormatMime("audio/mp4", m4a));
+        assertFalse(CachePolicy.matchesFormatMime("audio/webm", m4a));
+        assertTrue(CachePolicy.matchesFormatMime("audio/webm; codecs=\"opus\"", mka));
+        assertFalse(CachePolicy.matchesFormatMime(null, mka));
+        assertTrue("matching format and quality is usable",
+                CachePolicy.usable(mp4, 0, m4a));
+        assertFalse("stale container is not usable",
+                CachePolicy.usable(mp4, 0, mka));
+        CacheEntry mediumWebm = new CacheEntry("d", "t", null, null,
+                "/tmp/d.webm", "audio/webm; codecs=\"opus\"", 251, 1, 1, 0, 0);
+        assertFalse("lower quality is not usable for high",
+                CachePolicy.usable(mediumWebm, 0, mka));
+        assertTrue("lower quality is usable for medium",
+                CachePolicy.usable(mediumWebm, 1, mka));
     }
 
     private static CacheEntry entry(String id, long size) {

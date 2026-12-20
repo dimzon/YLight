@@ -793,11 +793,14 @@ public final class YtMusic {
      */
     public static StreamInfo resolveAudio(String videoId, String reloadToken)
             throws IOException {
+        // Playback and write-through cache follow the "Download format"
+        // setting: M4A/AAC for DOWNLOAD_M4A, Opus/WebM for DOWNLOAD_MKA.
+        boolean wantMka = downloadFormat() == DOWNLOAD_MKA;
         if (com.ylight.app.pot.PoTokenStore.isEnabled()) {
             // Playback uses the same attested TV session as downloads; the
             // legacy ladder below stays as a fallback.
             try {
-                return resolveTvAudio(videoId, false, false, reloadToken);
+                return resolveTvAudio(videoId, wantMka, !wantMka, reloadToken, true);
             } catch (IOException e) {
                 YLog.w(TAG, "TV playback path failed for " + videoId + ": " + e);
             }
@@ -807,14 +810,14 @@ public final class YtMusic {
             try {
                 JSONObject response = playerResponse(videoId, client);
 
-                StreamInfo direct = directAudio(response, videoId, client);
+                StreamInfo direct = directAudioPreferred(response, videoId, client, wantMka);
                 if (direct != null) {
                     YLog.i(TAG, "Resolved " + videoId + " via " + client.key
                             + " (direct) itag " + direct.itag);
                     return direct;
                 }
 
-                StreamInfo sabr = sabrAudio(response, videoId, client);
+                StreamInfo sabr = sabrAudioForFormat(response, videoId, client, wantMka);
                 if (sabr != null) {
                     YLog.i(TAG, "Resolved " + videoId + " via " + client.key
                             + " (sabr) itag " + sabr.itag + " -> " + sabr.localPath);
@@ -830,13 +833,54 @@ public final class YtMusic {
         throw last != null ? last : new IOException("No playable stream for " + videoId);
     }
 
+    /**
+     * Direct audio in the container selected by the download format setting;
+     * falls back to the best available stream when that container is absent.
+     */
+    private static StreamInfo directAudioPreferred(JSONObject response, String videoId,
+                                                    InnerTubeClients.Client client,
+                                                    boolean wantMka) throws JSONException {
+        StreamInfo preferred = directAudioForContainer(response, videoId, client,
+                preferredDownloadMimePrefix(), true);
+        if (preferred != null) {
+            return preferred;
+        }
+        return directAudio(response, videoId, client, !wantMka);
+    }
+
+    /**
+     * SABR audio in the container selected by the download format setting;
+     * falls back to the generic pick when the preferred container is absent.
+     */
+    private static StreamInfo sabrAudioForFormat(JSONObject response, String videoId,
+                                                 InnerTubeClients.Client client,
+                                                 boolean wantMka)
+            throws IOException, JSONException {
+        String visitor = visitorDataOf(response);
+        byte[] streamingPot = visitor != null
+                ? com.ylight.app.pot.PoTokenStore.tokenFor(visitor) : null;
+        StreamInfo preferred = sabrAudio(response, videoId, client,
+                wantMka, !wantMka, streamingPot, null, true);
+        if (preferred != null) {
+            return preferred;
+        }
+        return sabrAudio(response, videoId, client, false, false,
+                streamingPot, null, true);
+    }
+
     private static StreamInfo resolveTvAudio(String videoId, boolean webmOnly, boolean mp4Only)
             throws IOException {
-        return resolveTvAudio(videoId, webmOnly, mp4Only, null);
+        return resolveTvAudio(videoId, webmOnly, mp4Only, null, false);
     }
 
     private static StreamInfo resolveTvAudio(String videoId, boolean webmOnly, boolean mp4Only,
                                              String reloadToken)
+            throws IOException {
+        return resolveTvAudio(videoId, webmOnly, mp4Only, reloadToken, false);
+    }
+
+    private static StreamInfo resolveTvAudio(String videoId, boolean webmOnly, boolean mp4Only,
+                                             String reloadToken, boolean applyQuality)
             throws IOException {
         byte[] tvPot = com.ylight.app.pot.PoTokenStore.tvSessionToken();
         if (tvPot == null || com.ylight.app.pot.PoTokenStore.tvVisitorData() == null
@@ -853,7 +897,7 @@ public final class YtMusic {
             player.fetchWebJs();
             webPlayerStep(videoId);
             StreamInfo sabr = sabrAudio(response, videoId, InnerTubeClients.TVHTML5,
-                    webmOnly, mp4Only, tvPot, player);
+                    webmOnly, mp4Only, tvPot, player, applyQuality);
             if (sabr == null) {
                 throw new IOException("TV player did not provide a SABR audio stream");
             }
@@ -1406,6 +1450,16 @@ public final class YtMusic {
                                         boolean webmOnly, boolean mp4Only,
                                         byte[] streamingPot, TvPlayerExtras.Build player)
             throws IOException, JSONException {
+        return sabrAudio(response, videoId, client, webmOnly, mp4Only,
+                streamingPot, player, false);
+    }
+
+    private static StreamInfo sabrAudio(JSONObject response, String videoId,
+                                        InnerTubeClients.Client client,
+                                        boolean webmOnly, boolean mp4Only,
+                                        byte[] streamingPot, TvPlayerExtras.Build player,
+                                        boolean applyQuality)
+            throws IOException, JSONException {
         JSONObject streamingData = response.optJSONObject("streamingData");
         if (streamingData == null) {
             YLog.w(TAG, client.key + ": no streamingData for SABR");
@@ -1450,9 +1504,13 @@ public final class YtMusic {
         if (formats == null) {
             return null;
         }
-        JSONObject audio = webmOnly ? pickSabrWebm(formats) : pickSabrAudio(formats);
-        if (mp4Only) {
-            audio = pickSabrMp4(formats);
+        JSONObject audio;
+        if (webmOnly) {
+            audio = pickSabrForMimePrefix(formats, "audio/webm", applyQuality);
+        } else if (mp4Only) {
+            audio = pickSabrForMimePrefix(formats, "audio/mp4", applyQuality);
+        } else {
+            audio = pickSabrAudio(formats);
         }
         JSONObject video = pickDiscardVideo(formats);
         if (audio == null || video == null) {
@@ -1779,14 +1837,45 @@ public final class YtMusic {
     }
 
     static JSONObject pickSabrAudio(JSONArray formats) throws JSONException {
-        long cap = qualityBitrateCap();
+        return pickSabrForMimePrefix(formats, null, true);
+    }
+
+    /** Best mp4 (AAC) SABR format for M4A downloads. */
+    static JSONObject pickSabrMp4(JSONArray formats) {
+        return pickSabrForMimePrefix(formats, "audio/mp4", false);
+    }
+
+    /** Best Opus/WebM SABR format (MKA downloads ignore the quality cap). */
+    static JSONObject pickSabrWebm(JSONArray formats) {
+        return pickSabrForMimePrefix(formats, "audio/webm", false);
+    }
+
+    /**
+     * Best SABR audio under the quality cap. A {@code mimePrefix} restricts
+     * the container (playback prefers the download-format setting); null
+     * matches any audio. Downloads pass {@code applyQuality=false} and always
+     * take the best available stream, playback honours the quality cap.
+     */
+    static JSONObject pickSabrForMimePrefix(JSONArray formats, String mimePrefix,
+                                            boolean applyQuality) {
+        if (formats == null) {
+            return null;
+        }
+        long cap = applyQuality ? qualityBitrateCap() : Long.MAX_VALUE;
         JSONObject bestWithinCap = null;
         long bestWithinBitrate = -1;
         JSONObject bestAny = null;
         long bestAnyBitrate = -1;
         for (int i = 0; i < formats.length(); i++) {
-            JSONObject format = formats.getJSONObject(i);
-            if (!format.optString("mimeType", "").startsWith("audio")) {
+            JSONObject format = formats.optJSONObject(i);
+            if (format == null) {
+                continue;
+            }
+            String mime = format.optString("mimeType", "");
+            if (!mime.startsWith("audio")) {
+                continue;
+            }
+            if (mimePrefix != null && !mime.startsWith(mimePrefix)) {
                 continue;
             }
             if (!hasSabrIdentity(format)) {
@@ -1803,62 +1892,6 @@ public final class YtMusic {
             }
         }
         return bestWithinCap != null ? bestWithinCap : bestAny;
-    }
-
-    /** Best mp4 (AAC) SABR format for M4A downloads. */
-    static JSONObject pickSabrMp4(JSONArray formats) {
-        JSONObject best = null;
-        long bestBitrate = -1;
-        if (formats == null) {
-            return null;
-        }
-        for (int i = 0; i < formats.length(); i++) {
-            JSONObject format = formats.optJSONObject(i);
-            if (format == null) {
-                continue;
-            }
-            String mime = format.optString("mimeType", "");
-            if (!mime.startsWith("audio/mp4")) {
-                continue;
-            }
-            if (!hasSabrIdentity(format)) {
-                continue;
-            }
-            long bitrate = format.optLong("bitrate", 0);
-            if (bitrate > bestBitrate) {
-                bestBitrate = bitrate;
-                best = format;
-            }
-        }
-        return best;
-    }
-
-    /** Best Opus/WebM SABR format (MKA downloads ignore the quality cap). */
-    static JSONObject pickSabrWebm(JSONArray formats) {
-        JSONObject best = null;
-        long bestBitrate = -1;
-        if (formats == null) {
-            return null;
-        }
-        for (int i = 0; i < formats.length(); i++) {
-            JSONObject format = formats.optJSONObject(i);
-            if (format == null) {
-                continue;
-            }
-            String mime = format.optString("mimeType", "");
-            if (!mime.startsWith("audio/webm")) {
-                continue;
-            }
-            if (!hasSabrIdentity(format)) {
-                continue;
-            }
-            long bitrate = format.optLong("bitrate", 0);
-            if (bitrate > bestBitrate) {
-                bestBitrate = bitrate;
-                best = format;
-            }
-        }
-        return best;
     }
 
     /**

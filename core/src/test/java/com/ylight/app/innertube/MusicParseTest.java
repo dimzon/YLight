@@ -255,6 +255,51 @@ public class MusicParseTest {
     }
 
     @Test
+    public void picksSabrContainerByFormatSettingAndQualityCap() throws Exception {
+        org.json.JSONArray formats = new org.json.JSONArray();
+        formats.put(sabrFormat(251, "audio/webm; codecs=\"opus\"", 160000));
+        formats.put(sabrFormat(250, "audio/webm; codecs=\"opus\"", 70000));
+        formats.put(sabrFormat(140, "audio/mp4; codecs=\"mp4a.40.2\"", 129000));
+        formats.put(sabrFormat(139, "audio/mp4; codecs=\"mp4a.40.2\"", 48000));
+
+        MutableSettings settings = new MutableSettings();
+        com.ylight.app.core.UserSettingsStore.set(settings);
+        try {
+            settings.quality = YtMusic.QUALITY_HIGH;
+            assertEquals("M4A setting picks AAC", 140,
+                    YtMusic.pickSabrMp4(formats).getInt("itag"));
+            assertEquals("MKA setting picks Opus", 251,
+                    YtMusic.pickSabrWebm(formats).getInt("itag"));
+
+            // Playback prefers the configured container and honours the
+            // quality setting; downloads keep taking the best container stream.
+            settings.quality = YtMusic.QUALITY_MEDIUM;
+            assertEquals("medium cap AAC playback", 140,
+                    YtMusic.pickSabrForMimePrefix(formats, "audio/mp4", true)
+                            .getInt("itag"));
+            assertEquals("medium cap Opus playback", 250,
+                    YtMusic.pickSabrForMimePrefix(formats, "audio/webm", true)
+                            .getInt("itag"));
+            assertEquals("MKA download ignores cap", 251,
+                    YtMusic.pickSabrWebm(formats).getInt("itag"));
+
+            settings.quality = YtMusic.QUALITY_LOW;
+            assertEquals("low cap AAC playback", 139,
+                    YtMusic.pickSabrForMimePrefix(formats, "audio/mp4", true)
+                            .getInt("itag"));
+            assertEquals("low cap Opus playback", 250,
+                    YtMusic.pickSabrForMimePrefix(formats, "audio/webm", true)
+                            .getInt("itag"));
+
+            assertNull("absent container",
+                    YtMusic.pickSabrMp4(new org.json.JSONArray()
+                            .put(sabrFormat(251, "audio/webm; codecs=\"opus\"", 160000))));
+        } finally {
+            com.ylight.app.core.UserSettingsStore.set(null);
+        }
+    }
+
+    @Test
     public void keepsThePlayerMediaUrlAndOpaqueConfigUnchanged() throws Exception {
         String url = "https://media.example/videoplayback?x=%2F&n=opaque&sig=dummy%3D";
         byte[] config = {0x0a, 0x01, 0x7f, 0x22, 0x02, 0x11, 0x12};

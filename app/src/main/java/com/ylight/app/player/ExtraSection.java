@@ -10,7 +10,7 @@ import android.widget.TextView;
 import com.ylight.app.R;
 import com.ylight.app.dsp.DspSettings;
 
-/** Advanced / output-stage options: convolver, resampler, dither. */
+/** Advanced / output-stage options: convolver. */
 final class ExtraSection extends DspSection {
 
     private Switch convolverSwitch;
@@ -18,9 +18,6 @@ final class ExtraSection extends DspSection {
     private Button convolverLoad;
     private Button convolverClear;
     private TextView convolverStatus;
-    private Switch resamplerSwitch;
-    private TextView resamplerNote;
-    private Switch ditherSwitch;
 
     private String convolverPath;
 
@@ -35,9 +32,6 @@ final class ExtraSection extends DspSection {
         convolverLoad = root.findViewById(R.id.dsp_convolver_load);
         convolverClear = root.findViewById(R.id.dsp_convolver_clear);
         convolverStatus = root.findViewById(R.id.dsp_convolver_status);
-        resamplerSwitch = root.findViewById(R.id.dsp_resampler);
-        resamplerNote = root.findViewById(R.id.dsp_resampler_note);
-        ditherSwitch = root.findViewById(R.id.dsp_dither);
     }
 
     @Override
@@ -55,13 +49,10 @@ final class ExtraSection extends DspSection {
                         }
                         updateVisibility();
                         updateConvolverStatus();
-                        updateResamplerNote();
                         host.publishNow();
                     }
                 };
         convolverSwitch.setOnCheckedChangeListener(switchListener);
-        resamplerSwitch.setOnCheckedChangeListener(switchListener);
-        ditherSwitch.setOnCheckedChangeListener(switchListener);
 
         convolverLoad.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -84,22 +75,17 @@ final class ExtraSection extends DspSection {
     void load(DspSettings settings) {
         binding = true;
         convolverSwitch.setChecked(settings.convolverEnabled);
-        resamplerSwitch.setChecked(settings.resamplerEnabled);
-        ditherSwitch.setChecked(settings.ditherEnabled);
         convolverPath = settings.convolverPath;
         binding = false;
         updateVisibility();
         updateConvolverStatus();
-        updateResamplerNote();
         refreshSummary();
     }
 
     @Override
     void writeTo(DspSettings.Builder builder, DspSettings current) {
-        builder.ditherEnabled(ditherSwitch.isChecked())
-                .convolverEnabled(convolverSwitch.isChecked())
-                .convolverPath(convolverPath)
-                .resamplerEnabled(resamplerSwitch.isChecked());
+        builder.convolverEnabled(convolverSwitch.isChecked())
+                .convolverPath(convolverPath);
     }
 
     @Override
@@ -108,33 +94,14 @@ final class ExtraSection extends DspSection {
         if (convolverSwitch.isChecked()) {
             sb.append(activity.getString(R.string.dsp_convolver));
         }
-        if (resamplerSwitch.isChecked()) {
-            appendPart(sb, activity.getString(R.string.dsp_resampler));
-        }
-        if (ditherSwitch.isChecked()) {
-            appendPart(sb, activity.getString(R.string.dsp_dither));
-        }
         return sb.length() == 0
                 ? activity.getString(R.string.dsp_summary_extra_none)
                 : sb.toString();
     }
 
-    private static void appendPart(StringBuilder sb, String part) {
-        if (sb.length() > 0) {
-            sb.append(" · ");
-        }
-        sb.append(part);
-    }
-
     private void updateVisibility() {
         convolverBody.setVisibility(convolverSwitch.isChecked()
                 ? View.VISIBLE : View.GONE);
-    }
-
-    private void updateResamplerNote() {
-        resamplerNote.setText(R.string.dsp_resampler_restart);
-        DspUi.applyNote(resamplerNote, resamplerSwitch.isChecked()
-                ? DspUi.NOTE_INFO : DspUi.NOTE_PLAIN);
     }
 
     void onIrPicked(String uri) {

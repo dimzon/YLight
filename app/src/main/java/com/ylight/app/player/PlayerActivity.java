@@ -741,12 +741,15 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         String bitrateText = bitrate > 0
                 ? String.valueOf(Math.round(bitrate / 1000f)) + " kbps" : "\u2014";
         int itag = extras.getInt("ylight_itag", 0);
+        int sampleRate = extras.getInt("ylight_sample_rate", 0);
+        String sampleRateText = sampleRate > 0 ? sampleRate + " Hz" : "\u2014";
         String codec = codecOf(extras.getString("ylight_codec", null));
         if ("\u2014".equals(codec)) {
             codec = codecOf(extras.getString("ylight_mime", ""));
         }
         StringBuilder text = new StringBuilder();
         text.append(getString(R.string.player_info_bitrate, bitrateText));
+        text.append('\n').append(getString(R.string.player_info_sample_rate, sampleRateText));
         text.append('\n').append(getString(R.string.player_info_codec, codec));
         if (itag > 0) {
             text.append('\n').append(getString(R.string.player_info_itag, itag));
