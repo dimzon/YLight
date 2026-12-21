@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.TreeMap;
 
+import okhttp3.Call;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -129,7 +130,8 @@ public final class SabrSession implements AutoCloseable {
     private int endSequence = -1;
     private long lastEndMs;
     private boolean endOfTrack;
-    private boolean closed;
+    private volatile boolean closed;
+    private volatile Call activeCall;
     private int stalledRequests;
     private final UmpReader ump = new UmpReader();
     private Thread prefetcher;
@@ -164,15 +166,19 @@ public final class SabrSession implements AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
+    public void close() {
+        // Do not wait for an in-flight read(): it may hold this monitor while
+        // waiting on the playback clock (which takes the engine lock), and the
+        // engine closes old sources while holding that lock.
         closed = true;
-        notifyAll();
-        if (prefetcher != null) {
-            prefetcher.interrupt();
-            prefetcher = null;
+        Call call = activeCall;
+        if (call != null) {
+            call.cancel();
         }
-        chunks.clear();
-        segments.clear();
+        Thread prefetcherThread = prefetcher;
+        if (prefetcherThread != null) {
+            prefetcherThread.interrupt();
+        }
     }
 
     synchronized long bufferedStart() {
@@ -183,7 +189,7 @@ public final class SabrSession implements AutoCloseable {
         return chunks.isEmpty() ? 0 : chunks.get(chunks.size() - 1).end();
     }
 
-    synchronized boolean isClosed() {
+    boolean isClosed() {
         return closed;
     }
 
@@ -226,6 +232,9 @@ public final class SabrSession implements AutoCloseable {
             // e.g. a missing chunk), waiting never ends - after a few seconds
             // of pacing, fetch anyway so progress/stall handling can act.
             long playback = playbackMs();
+            if (closed) {
+                return -1;
+            }
             long bufferedAhead = lastEndMs - playback;
             if (clock != null && lastSequence >= 0 && bufferedAhead >= targetReadaheadMs
                     && pacingSleeps < 20) {
@@ -577,7 +586,17 @@ public final class SabrSession implements AutoCloseable {
         final TreeMap<Integer, PendingSegment> pending = new TreeMap<Integer, PendingSegment>();
 
         ump.reset();
-        try (Response response = client.newCall(requestBuilder.build()).execute()) {
+        if (closed) {
+            throw new IOException("SABR session closed");
+        }
+        Call call = client.newCall(requestBuilder.build());
+        activeCall = call;
+        if (closed) {
+            call.cancel();
+            activeCall = null;
+            throw new IOException("SABR session closed");
+        }
+        try (Response response = call.execute()) {
             if (!response.isSuccessful()) {
                 throw new IOException("SABR HTTP " + response.code());
             }
@@ -589,7 +608,7 @@ public final class SabrSession implements AutoCloseable {
             byte[] chunk = new byte[16 * 1024];
             int read;
             boolean stop = false;
-            while (!stop && (read = in.read(chunk)) != -1) {
+            while (!stop && !closed && (read = in.read(chunk)) != -1) {
                 for (UmpReader.Part part : ump.feed(chunk, 0, read)) {
                     if (part.type != UmpReader.MEDIA_HEADER
                             && part.type != UmpReader.MEDIA
@@ -730,6 +749,9 @@ public final class SabrSession implements AutoCloseable {
                     }
                 }
             }
+            if (closed) {
+                throw new IOException("SABR session closed");
+            }
             if (!stop && (ump.hasPartialPart() || !pending.isEmpty())) {
                 if (hasAudioMedia) {
                     pendingResponsesWithoutMedia = 0;
@@ -752,6 +774,10 @@ public final class SabrSession implements AutoCloseable {
                 YLog.d(TAG, "requested@" + requestMs + "ms -> no new segments");
             }
             return mediaArrived || lastSequence > sequenceBefore;
+        } finally {
+            if (activeCall == call) {
+                activeCall = null;
+            }
         }
     }
 

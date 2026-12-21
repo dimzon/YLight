@@ -8,6 +8,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import okhttp3.MediaType;
@@ -229,6 +231,64 @@ public class SabrSessionRecoveryTest {
                     () -> assertRead(session, 2, NEXT)));
         }
         assertEquals(5, fixture.requests.size());
+    }
+
+    @Test
+    public void closeDoesNotBlockOnReaderWaitingForEngineLock() throws Exception {
+        final Object engineLock = new Object();
+        final CountDownLatch inClock = new CountDownLatch(1);
+        final CountDownLatch engineLockHeld = new CountDownLatch(1);
+        Fixture fixture = new Fixture();
+        fixture.add(concat(OK, audio(1, 0, FIRST)));
+        final SabrSession session = fixture.open(new SabrSession.PlaybackClock() {
+            @Override
+            public long positionMs() {
+                inClock.countDown();
+                try {
+                    assertTrue(engineLockHeld.await(2, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return 0L;
+                }
+                synchronized (engineLock) {
+                    return 0L;
+                }
+            }
+        }, true, token -> {
+            throw new AssertionError("A healthy stream must not refresh");
+        });
+        final int[] readResult = {Integer.MIN_VALUE};
+        Thread reader = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    byte[] result = new byte[FIRST.length];
+                    readResult[0] = session.read(0, result, 0, result.length);
+                } catch (IOException e) {
+                    readResult[0] = Integer.MIN_VALUE;
+                }
+            }
+        }, "sabr-reader");
+        reader.setDaemon(true);
+        reader.start();
+        assertTrue(inClock.await(2, TimeUnit.SECONDS));
+        Thread closer = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                synchronized (engineLock) {
+                    engineLockHeld.countDown();
+                    session.close();
+                }
+            }
+        }, "sabr-closer");
+        closer.setDaemon(true);
+        closer.start();
+        closer.join(2000);
+        assertFalse("close() must not block on an in-flight read", closer.isAlive());
+        reader.join(2000);
+        assertFalse("reader must finish after close", reader.isAlive());
+        assertEquals(-1, readResult[0]);
+        session.close();
     }
 
     private static Fixture pendingAtFrontier() {
