@@ -15,6 +15,7 @@ import com.ylight.app.AppWiring;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.cache.CacheManager;
+import com.ylight.app.cache.CacheProgress;
 import com.ylight.app.innertube.AccountActions;
 import com.ylight.app.innertube.LoginManager;
 import com.ylight.app.innertube.Track;
@@ -101,9 +102,17 @@ public final class CollectionActivity extends Activity {
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable cacheTick = new Runnable() {
+        @Override
+        public void run() {
+            refreshCacheStatus();
+            main.postDelayed(this, 500);
+        }
+    };
 
     private TextView titleView;
     private TextView subtitleView;
+    private TextView cacheStatus;
     private android.widget.Button cacheAll;
     private android.widget.Button renameButton;
     private android.widget.ImageView shareButton;
@@ -153,6 +162,14 @@ public final class CollectionActivity extends Activity {
         titleView = findViewById(R.id.collection_title);
         subtitleView = findViewById(R.id.collection_subtitle);
         cacheAll = findViewById(R.id.collection_cache);
+        cacheStatus = findViewById(R.id.collection_cache_status);
+        cacheStatus.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(DownloadsActivity.intent(CollectionActivity.this,
+                        getIntent().getIntExtra(EXTRA_NAV_TAB, -1)));
+            }
+        });
         renameButton = findViewById(R.id.collection_rename);
         playButton = findViewById(R.id.collection_play);
         shuffleButton = findViewById(R.id.collection_shuffle);
@@ -204,6 +221,7 @@ public final class CollectionActivity extends Activity {
                                 ? getString(R.string.cache_all_added, added)
                                 : getString(R.string.cache_up_to_date),
                         android.widget.Toast.LENGTH_SHORT).show();
+                refreshCacheStatus();
             }
         });
         ListView list = findViewById(R.id.collection_list);
@@ -316,6 +334,46 @@ public final class CollectionActivity extends Activity {
         if (miniPlayer != null) {
             miniPlayer.start();
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        main.removeCallbacks(cacheTick);
+        main.post(cacheTick);
+    }
+
+    @Override
+    protected void onPause() {
+        main.removeCallbacks(cacheTick);
+        super.onPause();
+    }
+
+    private void refreshCacheStatus() {
+        if (cacheStatus == null) {
+            return;
+        }
+        CacheProgress progress = CacheManager.progress();
+        if (progress == null || !progress.active || progress.total <= 0) {
+            cacheStatus.setVisibility(View.GONE);
+            return;
+        }
+        String track = progress.title != null && !progress.title.isEmpty()
+                ? progress.title
+                : (progress.videoId != null ? progress.videoId : "");
+        if (progress.paused) {
+            cacheStatus.setText(getString(R.string.cache_status_paused,
+                    progress.current, progress.total));
+        } else if (progress.percent() >= 0) {
+            cacheStatus.setText(getString(R.string.cache_status_progress,
+                    progress.current, progress.total, track,
+                    progress.percent()));
+        } else {
+            cacheStatus.setText(getString(
+                    R.string.cache_status_progress_indeterminate,
+                    progress.current, progress.total, track));
+        }
+        cacheStatus.setVisibility(View.VISIBLE);
     }
 
     @Override

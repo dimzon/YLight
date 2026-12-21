@@ -153,7 +153,7 @@ public final class DownloadsModel {
                 return downloadJob.writtenBytes;
             }
             if (cacheJob != null) {
-                return 0L;
+                return cacheJob.writtenBytes;
             }
             return sizeBytes;
         }
@@ -161,6 +161,9 @@ public final class DownloadsModel {
         public long totalBytes() {
             if (downloadJob != null) {
                 return downloadJob.totalBytes;
+            }
+            if (cacheJob != null) {
+                return cacheJob.totalBytes;
             }
             return -1L;
         }

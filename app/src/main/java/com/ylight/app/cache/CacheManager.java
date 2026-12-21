@@ -32,6 +32,7 @@ public final class CacheManager {
             new CopyOnWriteArrayList<WeakReference<Runnable>>();
     private static final android.os.Handler MAIN =
             new android.os.Handler(android.os.Looper.getMainLooper());
+    private static volatile CacheProgress progress = CacheProgress.idle();
 
     private CacheManager() {
     }
@@ -221,10 +222,39 @@ public final class CacheManager {
         }
     }
 
+    /** Live progress of the cache worker (also drives in-app indicators). */
+    public static CacheProgress progress() {
+        return progress;
+    }
+
+    /** Called by CacheService when the current job/queue state changes. */
+    public static void updateProgress(CacheProgress next) {
+        progress = next != null ? next : CacheProgress.idle();
+    }
+
+    public static void clearProgress() {
+        progress = CacheProgress.idle();
+    }
+
     /** Current automatic-cache queue jobs (queued/running/paused/failed). */
     public static List<CacheJob> jobs() {
         CacheStore store = CacheProvider.get();
-        return store != null ? store.jobs() : new ArrayList<CacheJob>();
+        if (store == null) {
+            return new ArrayList<CacheJob>();
+        }
+        List<CacheJob> jobs = new ArrayList<CacheJob>(store.jobs());
+        CacheProgress p = progress;
+        if (p != null && p.active && !p.paused && p.videoId != null) {
+            for (int i = 0; i < jobs.size(); i++) {
+                CacheJob job = jobs.get(i);
+                if (job.state == CacheJob.STATE_RUNNING
+                        && p.videoId.equals(job.videoId)) {
+                    jobs.set(i, job.withProgress(p.writtenBytes, p.totalBytes));
+                    break;
+                }
+            }
+        }
+        return jobs;
     }
 
     public static void pauseJob(CacheJob job) {

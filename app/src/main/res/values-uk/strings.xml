@@ -191,6 +191,9 @@
     <string name="cache_added">Додано в кеш</string>
     <string name="cache_all_added">У чергу кешу додано треків: %1$d</string>
     <string name="cache_up_to_date">Усе вже в кеші</string>
+    <string name="cache_status_progress">Кешується %1$d з %2$d: %3$s · %4$d%%</string>
+    <string name="cache_status_progress_indeterminate">Кешується %1$d з %2$d: %3$s</string>
+    <string name="cache_status_paused">Кешування на паузі: %1$d з %2$d</string>
     <string name="action_cache">Кешувати офлайн</string>
     <string name="collection_cache_all">Кешувати все</string>
     <string name="settings_quality_wifi">Якість у Wi-Fi</string>

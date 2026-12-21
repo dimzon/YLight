@@ -93,6 +93,15 @@
             android:text="@string/collection_cache_all"
             android:visibility="gone" />
 
+        <TextView
+            android:id="@+id/collection_cache_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/yl_space_4"
+            android:textColor="?attr/ylTextSecondary"
+            android:textSize="12.5sp"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/collection_rename"
             android:layout_width="wrap_content"

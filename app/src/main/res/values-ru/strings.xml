@@ -162,6 +162,9 @@
     <string name="cache_added">Добавлено в кэш</string>
     <string name="cache_all_added">В очередь кэша добавлено треков: %1$d</string>
     <string name="cache_up_to_date">Всё уже в кэше</string>
+    <string name="cache_status_progress">Кэшируется %1$d из %2$d: %3$s · %4$d%%</string>
+    <string name="cache_status_progress_indeterminate">Кэшируется %1$d из %2$d: %3$s</string>
+    <string name="cache_status_paused">Кэширование на паузе: %1$d из %2$d</string>
     <string name="action_cache">Кэшировать офлайн</string>
     <string name="collection_cache_all">Кэшировать всё</string>
     <string name="settings_quality_wifi">Качество по Wi-Fi</string>

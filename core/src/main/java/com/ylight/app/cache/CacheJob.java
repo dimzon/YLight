@@ -18,10 +18,20 @@ public final class CacheJob {
     public final int state;
     public final String error;
     public final long createdAtMs;
+    /** Live byte progress; 0/-1 unless the job is currently downloading. */
+    public final long writtenBytes;
+    public final long totalBytes;
 
     public CacheJob(long id, String videoId, String title, String author,
                     String thumbnailUrl, int quality, int state, String error,
                     long createdAtMs) {
+        this(id, videoId, title, author, thumbnailUrl, quality, state, error,
+                createdAtMs, 0L, -1L);
+    }
+
+    public CacheJob(long id, String videoId, String title, String author,
+                    String thumbnailUrl, int quality, int state, String error,
+                    long createdAtMs, long writtenBytes, long totalBytes) {
         this.id = id;
         this.videoId = videoId;
         this.title = title;
@@ -31,6 +41,13 @@ public final class CacheJob {
         this.state = state;
         this.error = error;
         this.createdAtMs = createdAtMs;
+        this.writtenBytes = Math.max(0L, writtenBytes);
+        this.totalBytes = totalBytes;
+    }
+
+    public CacheJob withProgress(long written, long total) {
+        return new CacheJob(id, videoId, title, author, thumbnailUrl, quality,
+                state, error, createdAtMs, written, total);
     }
 
     public CacheJob(long id, String videoId, String title, String author,

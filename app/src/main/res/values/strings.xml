@@ -197,6 +197,9 @@
     <string name="cache_added">Added to cache</string>
     <string name="cache_all_added">%1$d tracks queued for caching</string>
     <string name="cache_up_to_date">Everything is already cached</string>
+    <string name="cache_status_progress">Caching %1$d of %2$d: %3$s · %4$d%%</string>
+    <string name="cache_status_progress_indeterminate">Caching %1$d of %2$d: %3$s</string>
+    <string name="cache_status_paused">Caching paused: %1$d of %2$d</string>
     <string name="action_cache">Cache for offline</string>
     <string name="collection_cache_all">Cache all</string>
     <string name="settings_quality_wifi">Quality on Wi-Fi</string>

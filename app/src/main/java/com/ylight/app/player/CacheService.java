@@ -18,6 +18,7 @@ import com.ylight.app.R;
 import com.ylight.app.cache.CacheEntry;
 import com.ylight.app.cache.CacheJob;
 import com.ylight.app.cache.CacheManager;
+import com.ylight.app.cache.CacheProgress;
 import com.ylight.app.cache.CacheProvider;
 import com.ylight.app.cache.CacheStore;
 import com.ylight.app.core.UserSettingsStore;
@@ -37,7 +38,8 @@ import java.util.concurrent.Executors;
 public final class CacheService extends Service {
 
     private static final String TAG = "CacheService";
-    private static final String CHANNEL_ID = "ylight_cache";
+    private static final String CHANNEL_ID = "ylight_cache_v2";
+    private static final String LEGACY_CHANNEL_ID = "ylight_cache";
     private static final int NOTIFICATION_ID = 8;
 
     public static final String ACTION_PROCESS = "com.ylight.app.CACHE_PROCESS";
@@ -58,6 +60,9 @@ public final class CacheService extends Service {
     private volatile String cancelVideoId;
     private volatile long written;
     private volatile long total;
+    private volatile int batchDone;
+    private volatile int batchCurrent;
+    private volatile int batchTotal;
     private long lastNotifyMs;
 
     @Override
@@ -78,9 +83,11 @@ public final class CacheService extends Service {
         if (ACTION_PAUSE.equals(action)) {
             paused = true;
             store.pauseQueuedJobs();
-            if (current != null) {
-                store.setJobState(current.id, CacheJob.STATE_PAUSED, null);
+            CacheJob cur = current;
+            if (cur != null) {
+                store.setJobState(cur.id, CacheJob.STATE_PAUSED, null);
             }
+            publishPaused(cur);
             ensureForeground(pausedNotification());
             return START_NOT_STICKY;
         }
@@ -132,6 +139,10 @@ public final class CacheService extends Service {
             if (current != null) {
                 CacheManager.deleteQuiet(partFor(current));
             }
+            batchDone = 0;
+            batchCurrent = 0;
+            batchTotal = 0;
+            CacheManager.clearProgress();
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
@@ -170,23 +181,31 @@ public final class CacheService extends Service {
                         written = 0;
                         total = -1;
                         store.setJobState(job.id, CacheJob.STATE_RUNNING, null);
+                        batchCurrent = batchDone + 1;
+                        batchTotal = batchDone + countPendingJobs();
                         notifyProgress(true);
                         try {
                             download(job);
                             store.removeJob(job.id);
+                            batchDone++;
                         } catch (IOException e) {
                             boolean cancelJob = job.videoId.equals(cancelVideoId);
                             boolean pauseJob = job.videoId.equals(pauseVideoId);
                             if (cancelled || cancelJob) {
                                 CacheManager.deleteQuiet(partFor(job));
                                 store.removeJob(job.id);
+                                batchDone++;
                             } else if (paused || pauseJob) {
                                 // Keep the partial file: direct downloads resume it.
                                 store.setJobState(job.id, CacheJob.STATE_PAUSED, null);
+                                if (paused) {
+                                    publishPaused(job);
+                                }
                             } else {
                                 Log.w(TAG, "cache failed " + job.videoId + ": " + e);
                                 store.setJobState(job.id, CacheJob.STATE_FAILED,
                                         e.getMessage());
+                                batchDone++;
                             }
                         } finally {
                             current = null;
@@ -201,6 +220,10 @@ public final class CacheService extends Service {
                 } finally {
                     running = false;
                     if (!paused && store.nextJob() == null) {
+                        batchDone = 0;
+                        batchCurrent = 0;
+                        batchTotal = 0;
+                        CacheManager.clearProgress();
                         stopForeground(true);
                         stopSelf();
                     } else if (!paused) {
@@ -335,12 +358,48 @@ public final class CacheService extends Service {
         }
     }
 
+    private int countPendingJobs() {
+        int count = 0;
+        for (CacheJob job : store.jobs()) {
+            if (job.state == CacheJob.STATE_QUEUED
+                    || job.state == CacheJob.STATE_RUNNING
+                    || job.state == CacheJob.STATE_PAUSED) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private void publishCurrent() {
+        CacheJob job = current;
+        if (job == null) {
+            return;
+        }
+        CacheManager.updateProgress(new CacheProgress(true, false,
+                batchCurrent, batchTotal, job.videoId, job.title, written, total));
+    }
+
+    private void publishPaused(CacheJob job) {
+        CacheJob active = job != null ? job : current;
+        int pending = countPendingJobs();
+        int jobsTotal = Math.max(batchTotal, batchDone + pending);
+        int currentIndex = jobsTotal > 0
+                ? Math.min(jobsTotal, batchDone + 1) : 0;
+        CacheManager.updateProgress(new CacheProgress(jobsTotal > 0, true,
+                currentIndex, jobsTotal,
+                active != null ? active.videoId : null,
+                active != null ? active.title : null,
+                active != null ? written : 0L,
+                active != null ? total : -1L));
+    }
+
     private void notifyProgress(boolean force) {
         long now = System.currentTimeMillis();
         if (!force && now - lastNotifyMs < 700) {
             return;
         }
         lastNotifyMs = now;
+        publishCurrent();
         try {
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
                     .notify(NOTIFICATION_ID, progressNotification());
@@ -356,6 +415,8 @@ public final class CacheService extends Service {
         Notification.Builder builder = baseNotification()
                 .setContentTitle(getString(R.string.cache_notification_title))
                 .setContentText(title)
+                .setCategory(Notification.CATEGORY_PROGRESS)
+                .setOnlyAlertOnce(true)
                 .setOngoing(true);
         if (total > 0) {
             int percent = (int) Math.min(100, written * 100 / total);
@@ -378,6 +439,7 @@ public final class CacheService extends Service {
     private Notification pausedNotification() {
         return baseNotification()
                 .setContentTitle(getString(R.string.cache_paused))
+                .setOnlyAlertOnce(true)
                 .setOngoing(true)
                 .addAction(new Notification.Action.Builder(
                         actionIcon(R.drawable.ic_notif_play),
@@ -413,17 +475,20 @@ public final class CacheService extends Service {
     private void createChannel() {
         NotificationManager manager =
                 (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= 26
-                && manager.getNotificationChannel(CHANNEL_ID) == null) {
-            manager.createNotificationChannel(new NotificationChannel(
-                    CHANNEL_ID, getString(R.string.cache_channel),
-                    NotificationManager.IMPORTANCE_LOW));
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_ID);
+            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+                manager.createNotificationChannel(new NotificationChannel(
+                        CHANNEL_ID, getString(R.string.cache_channel),
+                        NotificationManager.IMPORTANCE_DEFAULT));
+            }
         }
     }
 
     @Override
     public void onDestroy() {
         cancelled = true;
+        CacheManager.clearProgress();
         executor.shutdownNow();
         super.onDestroy();
     }

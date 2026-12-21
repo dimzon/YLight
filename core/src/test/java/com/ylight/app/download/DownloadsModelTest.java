@@ -105,6 +105,31 @@ public class DownloadsModelTest {
     }
 
     @Test
+    public void exposesCacheJobLiveProgress() {
+        CacheJob running = cache(9, "hhhhhhhhhhh", CacheJob.STATE_RUNNING)
+                .withProgress(25L, 100L);
+        DownloadsModel.Snapshot active = DownloadsModel.build(
+                Collections.<DownloadJob>emptyList(),
+                Collections.singletonList(running),
+                Collections.<DownloadedFile>emptyList(),
+                DownloadsModel.FILTER_ACTIVE);
+        assertEquals(1, active.entries.size());
+        DownloadsModel.Entry entry = active.entries.get(0);
+        assertEquals(25L, entry.writtenBytes());
+        assertEquals(100L, entry.totalBytes());
+        assertTrue(entry.isRunning());
+
+        CacheJob queued = cache(10, "iiiiiiiiiii", CacheJob.STATE_QUEUED);
+        DownloadsModel.Snapshot queuedSnap = DownloadsModel.build(
+                Collections.<DownloadJob>emptyList(),
+                Collections.singletonList(queued),
+                Collections.<DownloadedFile>emptyList(),
+                DownloadsModel.FILTER_ACTIVE);
+        assertEquals(0L, queuedSnap.entries.get(0).writtenBytes());
+        assertEquals(-1L, queuedSnap.entries.get(0).totalBytes());
+    }
+
+    @Test
     public void stableSelectionKeysDistinguishJobKinds() {
         DownloadsModel.Snapshot s = DownloadsModel.build(
                 Collections.singletonList(job(7, "aaaaaaaaaaa", DownloadJob.STATE_QUEUED)),
