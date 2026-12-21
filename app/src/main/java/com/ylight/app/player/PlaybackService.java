@@ -625,7 +625,8 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        ensureForeground();
+        // Do not post the placeholder here: it shares NOTIFICATION_ID with
+        // Media3's media notification and would replace the media player card.
         return super.onStartCommand(intent, flags, startId);
     }
 
