@@ -76,6 +76,7 @@ final class MtDoomViz {
 
     private int lineBlendMode;
     private int frameIndex;
+    private float viewAspectComp = 1f;
     private float bass, mid, treb, bassAtt, midAtt, trebAtt;
 
     // control SuperScope state (was EEL F1)
@@ -171,6 +172,11 @@ final class MtDoomViz {
         midAtt += (mid - midAtt) * (mid > midAtt ? 0.2f : 0.02f);
         trebAtt += (treb - trebAtt) * (treb > trebAtt ? 0.2f : 0.02f);
         frameIndex++;
+        // The 320x200 internal frame is stretched to the view size on present;
+        // compensate X so the projected shapes keep their proportions in
+        // portrait and landscape (desktop 320x200 stays 1:1).
+        viewAspectComp = (Math.max(1, h) * (float) SRC_W)
+                / (Math.max(1, w) * (float) SRC_H);
         agl.clear(rootFbo[0], 0x000000);
         lineBlendMode = 0;
 
@@ -186,7 +192,7 @@ final class MtDoomViz {
         float cz = (float) Math.cos(regs[12]);
         float sz = (float) Math.sin(regs[12]);
         float size = regs[30];
-        float xasp = regs[31];
+        float xasp = regs[31] * viewAspectComp;
         float yasp = regs[32];
         float reg20 = regs[20];
         float reg21 = regs[21];
