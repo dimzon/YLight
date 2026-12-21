@@ -897,6 +897,22 @@ public final class PlaybackService extends MediaSessionService {
         svc.main.post(new Runnable() {
             @Override
             public void run() {
+                final PlaybackEngine eng = svc.engine;
+                final Track active = eng != null ? eng.activeTrack() : null;
+                if (active != null && track.videoId.equals(active.videoId)
+                        && svc.playWhenReady && !eng.isEnded()) {
+                    Track queued = svc.currentTrack();
+                    final Track seed = queued != null
+                            && track.videoId.equals(queued.videoId) ? queued : track;
+                    final int generation = svc.queueGeneration.incrementAndGet();
+                    svc.executor.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            svc.loadRadioKeepingCurrent(seed, generation);
+                        }
+                    });
+                    return;
+                }
                 final int generation = svc.claimPlayback(
                         Collections.singletonList(track), 0);
                 svc.executor.execute(new Runnable() {
@@ -937,6 +953,72 @@ public final class PlaybackService extends MediaSessionService {
                 });
             }
         });
+    }
+
+    /** Executor thread: fetches radio without touching the active playback. */
+    private void loadRadioKeepingCurrent(final Track seed, final int generation) {
+        final List<Track> radio;
+        try {
+            radio = com.ylight.app.innertube.YtMusic.radio(seed.videoId);
+        } catch (Exception e) {
+            Log.w(TAG, "radio fetch failed for " + seed.videoId + ": " + e);
+            return;
+        }
+        final List<Track> nextQueue = new ArrayList<Track>();
+        nextQueue.add(seed);
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        seen.add(seed.videoId);
+        for (Track t : radio) {
+            if (!TrackQueue.isPlayable(t) || !seen.add(t.videoId)) {
+                continue;
+            }
+            nextQueue.add(t);
+        }
+        if (nextQueue.size() <= 1) {
+            Log.w(TAG, "radio returned no new tracks for " + seed.videoId);
+            return;
+        }
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                applyRadioQueueKeepingCurrent(nextQueue, seed.videoId, generation);
+            }
+        });
+    }
+
+    /** Main thread: replaces the queue around the still-playing current track. */
+    private void applyRadioQueueKeepingCurrent(List<Track> tracks, String currentVideoId,
+                                               int generation) {
+        if (generation != queueGeneration.get()) {
+            return;
+        }
+        PlaybackEngine eng = engine;
+        Track active = eng != null ? eng.activeTrack() : null;
+        if (active == null || active.videoId == null
+                || !active.videoId.equals(currentVideoId)) {
+            return;
+        }
+        List<Track> clean = TrackQueue.sanitize(tracks);
+        if (clean.isEmpty() || !currentVideoId.equals(clean.get(0).videoId)) {
+            return;
+        }
+        if (eng.isEnded()) {
+            queueGeneration.incrementAndGet();
+            startQueueOnMain(clean, 0, false, -1);
+            return;
+        }
+        queueGeneration.incrementAndGet();
+        synchronized (queue) {
+            queue.clear();
+            queue.addAll(clean);
+            queueIndex = 0;
+            queueVersion++;
+        }
+        radioContinuing = false;
+        refreshNext();
+        notifyChanged();
+        syncSession();
+        savePlaybackState(true);
     }
 
     public static void requestMusicMix(final Context context, final Track track,
