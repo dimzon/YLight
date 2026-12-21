@@ -18,7 +18,9 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * High-level YouTube Music operations: search, playback URL resolution,
@@ -27,6 +29,9 @@ import java.util.List;
 public final class YtMusic {
 
     private static final String TAG = "YtMusic";
+
+    /** Safety cap for complete-list continuation loops (cycle guard handles repeats). */
+    private static final int MAX_CONTINUATION_PAGES = 200;
 
     public static final int QUALITY_HIGH = com.ylight.app.core.UserSettings.QUALITY_HIGH;
     public static final int QUALITY_MEDIUM = com.ylight.app.core.UserSettings.QUALITY_MEDIUM;
@@ -2341,7 +2346,18 @@ public final class YtMusic {
                 JSONObject response = InnerTube.get()
                         .call(InnerTubeClients.MUSIC, "browse", body);
                 collectPlaylistCards(response, cards, seen, 0);
-                YLog.i(TAG, "library " + browseId + " -> " + cards.size() + " cards");
+                Set<String> usedTokens = new HashSet<String>();
+                String token = musicListNextToken(response);
+                int pages = 1;
+                while (token != null && usedTokens.add(token)
+                        && pages < MAX_CONTINUATION_PAGES) {
+                    JSONObject next = musicBrowseContinuation(token);
+                    collectPlaylistCards(next, cards, seen, 0);
+                    token = musicContinuationNextToken(next);
+                    pages++;
+                }
+                YLog.i(TAG, "library " + browseId + " -> " + cards.size()
+                        + " cards (" + pages + " pages)");
                 if (cards.isEmpty()) {
                     YLog.i(TAG, "library " + browseId + " notice: "
                             + musicNotice(response));
@@ -2394,7 +2410,17 @@ public final class YtMusic {
             JSONObject response = browse(InnerTubeClients.TVHTML5,
                     "FEplaylist_aggregation", null);
             collectTvPlaylistCards(response, cards, seen, 0);
-            YLog.i(TAG, "tv playlists -> " + cards.size());
+            Set<String> usedTokens = new HashSet<String>();
+            String token = tvNextToken(response);
+            int pages = 1;
+            while (token != null && usedTokens.add(token)
+                    && pages < MAX_CONTINUATION_PAGES) {
+                JSONObject next = browseContinuation(InnerTubeClients.TVHTML5, token);
+                collectTvPlaylistCards(next, cards, seen, 0);
+                token = tvNextToken(next);
+                pages++;
+            }
+            YLog.i(TAG, "tv playlists -> " + cards.size() + " (" + pages + " pages)");
             return cards;
         } catch (JSONException e) {
             throw new IOException("TV playlists parse failed", e);
@@ -2520,19 +2546,528 @@ public final class YtMusic {
         return music != null ? largestThumb(music.optJSONObject("thumbnail")) : null;
     }
 
-    /** Videos of one TV playlist page (browse "VL" + playlistId). */
+    // ---------------------------------------------------- continuation helpers
+
+    /**
+     * Token of a continuation item in the modern layouts
+     * (continuationItemRenderer.continuationEndpoint.continuationCommand.token
+     * or the "More" button command form).
+     */
+    static String tokenFromContinuationItem(JSONObject item) {
+        if (item == null) {
+            return null;
+        }
+        JSONObject renderer = item.optJSONObject("continuationItemRenderer");
+        if (renderer == null) {
+            return null;
+        }
+        String token = tokenFromContinuationEndpoint(
+                renderer.optJSONObject("continuationEndpoint"));
+        if (token != null) {
+            return token;
+        }
+        JSONObject button = renderer.optJSONObject("button");
+        JSONObject buttonRenderer = button != null
+                ? button.optJSONObject("buttonRenderer") : null;
+        return buttonRenderer != null
+                ? tokenFromContinuationEndpoint(buttonRenderer.optJSONObject("command"))
+                : null;
+    }
+
+    private static String tokenFromContinuationEndpoint(JSONObject endpoint) {
+        if (endpoint == null) {
+            return null;
+        }
+        JSONObject command = endpoint.optJSONObject("continuationCommand");
+        if (command == null) {
+            return null;
+        }
+        String token = command.optString("token", null);
+        return token != null && !token.isEmpty() ? token : null;
+    }
+
+    /** Legacy nextContinuationData / modern continuationCommand entries. */
+    static String tokenFromContinuationArray(JSONArray continuations) {
+        if (continuations == null) {
+            return null;
+        }
+        for (int i = 0; i < continuations.length(); i++) {
+            JSONObject entry = continuations.optJSONObject(i);
+            if (entry == null) {
+                continue;
+            }
+            JSONObject next = entry.optJSONObject("nextContinuationData");
+            if (next != null) {
+                String token = next.optString("continuation", null);
+                if (token != null && !token.isEmpty()) {
+                    return token;
+                }
+            }
+            String token = tokenFromContinuationEndpoint(entry);
+            if (token != null) {
+                return token;
+            }
+        }
+        return null;
+    }
+
+    /** Trailing continuationItemRenderer inside a list of items. */
+    static String tokenFromItems(JSONArray items) {
+        if (items == null) {
+            return null;
+        }
+        for (int i = items.length() - 1; i >= 0; i--) {
+            String token = tokenFromContinuationItem(items.optJSONObject(i));
+            if (token != null) {
+                return token;
+            }
+        }
+        return null;
+    }
+
+    private static String listToken(JSONObject container, JSONArray items) {
+        if (container == null) {
+            return null;
+        }
+        String token = tokenFromContinuationArray(
+                container.optJSONArray("continuations"));
+        if (token != null) {
+            return token;
+        }
+        return tokenFromItems(items);
+    }
+
+    static JSONObject findObjectByKey(Object node, String key, int depth) {
+        if (node == null || depth > 16) {
+            return null;
+        }
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject found = object.optJSONObject(key);
+            if (found != null) {
+                return found;
+            }
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                Object child = object.opt(keys.next());
+                if (child instanceof JSONObject || child instanceof JSONArray) {
+                    found = findObjectByKey(child, key, depth + 1);
+                    if (found != null) {
+                        return found;
+                    }
+                }
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject found = findObjectByKey(array.opt(i), key, depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** continuationItems of a web/modern append/reload response action. */
+    static JSONArray actionContinuationItems(JSONObject response) {
+        JSONObject action = findObjectByKey(response,
+                "appendContinuationItemsAction", 0);
+        if (action == null) {
+            JSONObject reload = findObjectByKey(response,
+                    "reloadContinuationItemsCommand", 0);
+            if (reload != null && !"RELOAD_CONTINUATION_SLOT_HEADER".equals(
+                    reload.optString("slot", ""))) {
+                action = reload;
+            }
+        }
+        return action != null ? action.optJSONArray("continuationItems") : null;
+    }
+
+    /** tvSurfaceContentRenderer.content of the direct surface or selected tab. */
+    private static JSONObject tvSurfaceContent(JSONObject response) {
+        JSONObject container = surfaceContainer(response);
+        JSONObject tvSurface = container != null
+                ? container.optJSONObject("tvSurfaceContentRenderer") : null;
+        return tvSurface != null ? tvSurface.optJSONObject("content") : null;
+    }
+
+    /** Next-page token owned by the page's grid/list container (not shelf rows). */
+    private static String tvContentToken(JSONObject content) {
+        if (content == null) {
+            return null;
+        }
+        JSONObject playlistList = content.optJSONObject("playlistVideoListRenderer");
+        if (playlistList != null) {
+            String token = listToken(playlistList,
+                    playlistList.optJSONArray("contents"));
+            if (token != null) {
+                return token;
+            }
+        }
+        JSONObject twoColumn = content.optJSONObject("twoColumnRenderer");
+        if (twoColumn != null) {
+            JSONObject right = twoColumn.optJSONObject("rightColumn");
+            JSONObject nested = right != null
+                    ? right.optJSONObject("playlistVideoListRenderer") : null;
+            if (nested == null) {
+                nested = findObjectByKey(twoColumn, "playlistVideoListRenderer", 0);
+            }
+            if (nested != null) {
+                String token = listToken(nested, nested.optJSONArray("contents"));
+                if (token != null) {
+                    return token;
+                }
+            }
+        }
+        JSONObject grid = content.optJSONObject("gridRenderer");
+        if (grid != null) {
+            String token = listToken(grid, grid.optJSONArray("items"));
+            if (token != null) {
+                return token;
+            }
+        }
+        JSONObject sectionList = content.optJSONObject("sectionListRenderer");
+        if (sectionList != null) {
+            String token = tokenFromContinuationArray(
+                    sectionList.optJSONArray("continuations"));
+            if (token != null) {
+                return token;
+            }
+            // Modern section list: trailing continuationItemRenderer in contents.
+            token = tokenFromItems(sectionList.optJSONArray("contents"));
+            if (token != null) {
+                return token;
+            }
+        }
+        return null;
+    }
+
+    /** Next-page token of a TV browse continuation response. */
+    static String tvContinuationToken(JSONObject response) {
+        JSONObject continuation = response.optJSONObject("continuationContents");
+        if (continuation != null) {
+            String[] keys = {"playlistVideoListContinuation", "gridContinuation",
+                    "sectionListContinuation", "horizontalListContinuation",
+                    "itemSectionContinuation"};
+            for (String key : keys) {
+                JSONObject node = continuation.optJSONObject(key);
+                if (node == null) {
+                    continue;
+                }
+                JSONArray items = node.optJSONArray("contents");
+                if (items == null) {
+                    items = node.optJSONArray("items");
+                }
+                String token = listToken(node, items);
+                if (token != null) {
+                    return token;
+                }
+            }
+            JSONObject tvSurface = continuation.optJSONObject(
+                    "tvSurfaceContentContinuation");
+            if (tvSurface != null) {
+                JSONObject content = tvSurface.optJSONObject("content");
+                if (content != null) {
+                    // content may be a grid/section holder or the renderer itself.
+                    String token = tvContentToken(content);
+                    if (token != null) {
+                        return token;
+                    }
+                    JSONObject grid = content.optJSONObject("gridRenderer");
+                    if (grid != null) {
+                        token = listToken(grid, grid.optJSONArray("items"));
+                        if (token != null) {
+                            return token;
+                        }
+                    }
+                    JSONObject sectionList = content.optJSONObject("sectionListRenderer");
+                    if (sectionList != null) {
+                        token = listToken(sectionList,
+                                sectionList.optJSONArray("contents"));
+                        if (token != null) {
+                            return token;
+                        }
+                    }
+                }
+            }
+        }
+        JSONArray actionItems = actionContinuationItems(response);
+        if (actionItems != null) {
+            String token = tokenFromItems(actionItems);
+            if (token != null) {
+                return token;
+            }
+        }
+        return null;
+    }
+
+    /** Next-page token for any TV list response (initial or continuation). */
+    static String tvNextToken(JSONObject response) {
+        if (response == null) {
+            return null;
+        }
+        String token = tvContentToken(tvSurfaceContent(response));
+        if (token != null) {
+            return token;
+        }
+        return tvContinuationToken(response);
+    }
+
+    private static GridTab bindGridItems(JSONArray items) throws JSONException {
+        JSONObject grid = new JSONObject();
+        grid.put("items", items == null ? new JSONArray() : items);
+        JSONObject wrapper = new JSONObject();
+        JSONObject surfaceContent = new JSONObject();
+        surfaceContent.put("content", new JSONObject().put("gridRenderer", grid));
+        JSONObject container = new JSONObject();
+        container.put("tvSurfaceContentRenderer", surfaceContent);
+        wrapper.put("content", container);
+        return PathBinder.bind(wrapper, GridTab.class);
+    }
+
+    /** Grid-continuation items of a TV account tab (legacy or modern). */
+    static void collectAccountTabContinuation(JSONObject response,
+            List<Track> tracks, Set<String> seen) throws JSONException {
+        JSONArray items = actionContinuationItems(response);
+        if (items == null) {
+            JSONObject continuation = response.optJSONObject("continuationContents");
+            if (continuation != null) {
+                JSONObject grid = continuation.optJSONObject("gridContinuation");
+                if (grid != null) {
+                    items = grid.optJSONArray("items");
+                }
+                if (items == null) {
+                    JSONObject tvSurface = continuation.optJSONObject(
+                            "tvSurfaceContentContinuation");
+                    JSONObject content = tvSurface != null
+                            ? tvSurface.optJSONObject("content") : null;
+                    JSONObject renderer = content != null
+                            ? content.optJSONObject("gridRenderer") : null;
+                    if (renderer != null) {
+                        items = renderer.optJSONArray("items");
+                    }
+                }
+            }
+        }
+        if (items == null) {
+            return;
+        }
+        GridTab tab = bindGridItems(items);
+        if (tab != null) {
+            collectItems(tab.getItemWrappers(), tracks, seen);
+        }
+    }
+
+    /** Section-continuation shelves of a TV channel/feed response. */
+    static void collectSectionContinuation(JSONObject response,
+            List<Track> tracks, Set<String> seen) throws JSONException {
+        JSONArray contents = null;
+        JSONObject continuation = response.optJSONObject("continuationContents");
+        if (continuation != null) {
+            JSONObject sectionList = continuation.optJSONObject(
+                    "sectionListContinuation");
+            if (sectionList != null) {
+                contents = sectionList.optJSONArray("contents");
+            }
+        }
+        if (contents == null) {
+            contents = actionContinuationItems(response);
+        }
+        if (contents == null) {
+            return;
+        }
+        JSONObject sectionList = new JSONObject();
+        sectionList.put("contents", contents);
+        JSONObject wrapper = new JSONObject();
+        JSONObject surfaceContent = new JSONObject();
+        surfaceContent.put("content", new JSONObject()
+                .put("sectionListRenderer", sectionList));
+        JSONObject container = new JSONObject();
+        container.put("tvSurfaceContentRenderer", surfaceContent);
+        wrapper.put("content", container);
+        SectionTab tab = PathBinder.bind(wrapper, SectionTab.class);
+        if (tab == null || tab.getSections() == null) {
+            return;
+        }
+        SubscriptionFeed feed = new SubscriptionFeed();
+        for (Section section : tab.getSections()) {
+            parseSection(section, feed, seen);
+        }
+        tracks.addAll(feed.videos);
+    }
+
+    /** Next page of a YouTube Music browse response (WEB_REMIX client). */
+    private static JSONObject musicBrowseContinuation(String token)
+            throws IOException, JSONException {
+        JSONObject body = new JSONObject();
+        body.put("continuation", token);
+        return InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
+    }
+
+    /** Track shelf of a music playlist/mix or album page. */
+    private static JSONObject findMusicTrackShelf(JSONObject response) {
+        JSONObject shelf = findMusicPlaylistShelf(response, 0);
+        if (shelf != null) {
+            return shelf;
+        }
+        JSONObject contents = response.optJSONObject("contents");
+        JSONObject twoColumn = contents != null
+                ? contents.optJSONObject("twoColumnBrowseResultsRenderer") : null;
+        JSONObject secondary = twoColumn != null
+                ? twoColumn.optJSONObject("secondaryContents") : null;
+        JSONObject sectionList = secondary != null
+                ? secondary.optJSONObject("sectionListRenderer") : null;
+        JSONArray sections = sectionList != null
+                ? sectionList.optJSONArray("contents") : null;
+        if (sections != null) {
+            for (int i = 0; i < sections.length(); i++) {
+                JSONObject section = sections.optJSONObject(i);
+                JSONObject albumShelf = section != null
+                        ? section.optJSONObject("musicShelfRenderer") : null;
+                if (albumShelf != null) {
+                    return albumShelf;
+                }
+            }
+        }
+        return findObjectByKey(response, "musicShelfRenderer", 0);
+    }
+
+    /** Own continuation token of a music track shelf (not related lists). */
+    static String musicShelfNextToken(JSONObject response) {
+        if (response == null) {
+            return null;
+        }
+        JSONObject shelf = findMusicTrackShelf(response);
+        if (shelf == null) {
+            return null;
+        }
+        return listToken(shelf, shelf.optJSONArray("contents"));
+    }
+
+    /** Own continuation token of a music library list (shelf/grid). */
+    private static String musicListNextToken(JSONObject response) {
+        JSONObject shelf = findObjectByKey(response, "musicShelfRenderer", 0);
+        if (shelf == null) {
+            shelf = findObjectByKey(response, "musicPlaylistShelfRenderer", 0);
+        }
+        if (shelf != null) {
+            String token = listToken(shelf, shelf.optJSONArray("contents"));
+            if (token != null) {
+                return token;
+            }
+        }
+        JSONObject grid = findObjectByKey(response, "gridRenderer", 0);
+        if (grid != null) {
+            return listToken(grid, grid.optJSONArray("items"));
+        }
+        return null;
+    }
+
+    /** Next-page token of a YouTube Music browse continuation response. */
+    static String musicContinuationNextToken(JSONObject response) {
+        if (response == null) {
+            return null;
+        }
+        JSONArray actionItems = actionContinuationItems(response);
+        if (actionItems != null) {
+            String token = tokenFromItems(actionItems);
+            if (token != null) {
+                return token;
+            }
+        }
+        JSONObject continuation = response.optJSONObject("continuationContents");
+        if (continuation != null) {
+            String[] keys = {"musicPlaylistShelfContinuation",
+                    "musicShelfContinuation", "sectionListContinuation",
+                    "gridContinuation"};
+            for (String key : keys) {
+                JSONObject node = continuation.optJSONObject(key);
+                if (node == null) {
+                    continue;
+                }
+                JSONArray items = node.optJSONArray("contents");
+                if (items == null) {
+                    items = node.optJSONArray("items");
+                }
+                String token = listToken(node, items);
+                if (token != null) {
+                    return token;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Collects musicResponsiveListItemRenderer entries from a continuation page. */
+    private static void collectResponsiveTracksDeep(JSONObject node,
+                                                    List<Track> tracks,
+                                                    Set<String> seen, int depth) {
+        if (node == null || depth > 14) {
+            return;
+        }
+        JSONObject renderer = node.optJSONObject("musicResponsiveListItemRenderer");
+        if (renderer != null) {
+            Track track = parseResponsiveListItem(renderer);
+            if (track != null && seen.add(track.videoId)) {
+                tracks.add(track);
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                collectResponsiveTracksDeep((JSONObject) child, tracks, seen, depth + 1);
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject item = array.optJSONObject(i);
+                    if (item != null) {
+                        collectResponsiveTracksDeep(item, tracks, seen, depth + 1);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Appends tracks of a music playlist/album continuation response. */
+    static void collectMusicContinuation(JSONObject response, List<Track> tracks,
+                                         Set<String> seen) {
+        collectResponsiveTracksDeep(response, tracks, seen, 0);
+    }
+
+    /** Videos of one TV playlist (browse "VL" + playlistId), all pages. */
     public static List<Track> tvPlaylistVideos(String playlistId) throws IOException {
         try {
             JSONObject response = browse(InnerTubeClients.TVHTML5,
                     "VL" + playlistId, null);
             List<Track> tracks = new ArrayList<Track>();
-            java.util.Set<String> seen = new java.util.HashSet<String>();
+            Set<String> seen = new HashSet<String>();
             collectPlaylistVideos(response, tracks, seen, 0);
             if (tracks.isEmpty()) {
                 // Some layouts answer with the account-tab grid instead.
                 tracks = parseAccountTab(response);
+                for (Track track : tracks) {
+                    if (track.videoId != null) {
+                        seen.add(track.videoId);
+                    }
+                }
             }
-            YLog.i(TAG, "tv playlist " + playlistId + " -> " + tracks.size() + " tracks");
+            Set<String> usedTokens = new HashSet<String>();
+            String token = tvNextToken(response);
+            int pages = 1;
+            while (token != null && usedTokens.add(token)
+                    && pages < MAX_CONTINUATION_PAGES) {
+                JSONObject next = browseContinuation(InnerTubeClients.TVHTML5, token);
+                if (next == null) {
+                    break;
+                }
+                collectPlaylistVideos(next, tracks, seen, 0);
+                token = tvNextToken(next);
+                pages++;
+            }
+            YLog.i(TAG, "tv playlist " + playlistId + " -> " + tracks.size()
+                    + " tracks (" + pages + " pages)");
             return tracks;
         } catch (JSONException e) {
             throw new IOException("TV playlist parse failed", e);
@@ -2594,8 +3129,8 @@ public final class YtMusic {
         return null;
     }
 
-    private static void collectPlaylistVideos(JSONObject node, List<Track> tracks,
-                                              java.util.Set<String> seen, int depth) {
+    static void collectPlaylistVideos(JSONObject node, List<Track> tracks,
+                                      java.util.Set<String> seen, int depth) {
         if (node == null || depth > 16) {
             return;
         }
@@ -2720,8 +3255,19 @@ public final class YtMusic {
             JSONObject response = browse(InnerTubeClients.TVHTML5,
                     "FEtopics_music", null);
             List<MusicMix> mixes = new ArrayList<MusicMix>();
-            collectMusicMixes(response, mixes, 0);
-            YLog.i(TAG, "music mixes -> " + mixes.size());
+            Set<String> seen = new HashSet<String>();
+            collectMusicMixes(response, mixes, seen, 0);
+            Set<String> usedTokens = new HashSet<String>();
+            String token = tvNextToken(response);
+            int pages = 1;
+            while (token != null && usedTokens.add(token)
+                    && pages < MAX_CONTINUATION_PAGES) {
+                JSONObject next = browseContinuation(InnerTubeClients.TVHTML5, token);
+                collectMusicMixes(next, mixes, seen, 0);
+                token = tvNextToken(next);
+                pages++;
+            }
+            YLog.i(TAG, "music mixes -> " + mixes.size() + " (" + pages + " pages)");
             return mixes;
         } catch (JSONException e) {
             throw new IOException("music mixes parse failed", e);
@@ -2729,7 +3275,7 @@ public final class YtMusic {
     }
 
     private static void collectMusicMixes(JSONObject node, List<MusicMix> mixes,
-                                          int depth) {
+                                          Set<String> seen, int depth) {
         if (node == null || depth > 16) {
             return;
         }
@@ -2742,7 +3288,8 @@ public final class YtMusic {
             String playlistId = watch != null
                     ? watch.optString("playlistId", null) : null;
             if (videoId != null && !videoId.isEmpty() && playlistId != null
-                    && playlistId.startsWith("RD")) {
+                    && playlistId.startsWith("RD")
+                    && seen.add(videoId + "|" + playlistId)) {
                 JSONObject metadata = tile.optJSONObject("metadata");
                 JSONObject md = metadata != null
                         ? metadata.optJSONObject("tileMetadataRenderer") : null;
@@ -2776,11 +3323,11 @@ public final class YtMusic {
         while (keys.hasNext()) {
             Object child = node.opt(keys.next());
             if (child instanceof JSONObject) {
-                collectMusicMixes((JSONObject) child, mixes, depth + 1);
+                collectMusicMixes((JSONObject) child, mixes, seen, depth + 1);
             } else if (child instanceof JSONArray) {
                 JSONArray array = (JSONArray) child;
                 for (int i = 0; i < array.length(); i++) {
-                    collectMusicMixes(array.optJSONObject(i), mixes, depth + 1);
+                    collectMusicMixes(array.optJSONObject(i), mixes, seen, depth + 1);
                 }
             }
         }
@@ -2821,7 +3368,7 @@ public final class YtMusic {
         }
     }
 
-    /** Fetches one mix/playlist page and returns its songs. */
+    /** Fetches a mix/playlist or album page and returns all of its songs. */
     public static List<Track> musicPlaylist(String browseId, String params)
             throws IOException {
         try {
@@ -2831,7 +3378,28 @@ public final class YtMusic {
                 body.put("params", params);
             }
             JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
-            return parseMusicPlaylist(response);
+            List<Track> tracks = parseMusicPlaylist(response);
+            Set<String> seen = new HashSet<String>();
+            for (Track track : tracks) {
+                if (track.videoId != null) {
+                    seen.add(track.videoId);
+                }
+            }
+            Set<String> usedTokens = new HashSet<String>();
+            String token = musicShelfNextToken(response);
+            int pages = 1;
+            while (token != null && usedTokens.add(token)
+                    && pages < MAX_CONTINUATION_PAGES) {
+                JSONObject next = musicBrowseContinuation(token);
+                collectMusicContinuation(next, tracks, seen);
+                token = musicContinuationNextToken(next);
+                pages++;
+            }
+            if (pages > 1) {
+                YLog.i(TAG, "music playlist -> " + tracks.size() + " tracks ("
+                        + pages + " pages)");
+            }
+            return tracks;
         } catch (JSONException e) {
             throw new IOException("Music playlist parse failed", e);
         }
@@ -3217,8 +3785,29 @@ public final class YtMusic {
             JSONObject response = browse(InnerTubeClients.TVHTML5,
                     channelId != null && !channelId.isEmpty()
                             ? channelId : "FEsubscriptions", params);
-            List<Track> videos = parseChannelFeed(response);
+            List<Track> videos = new ArrayList<Track>(parseChannelFeed(response));
             if (!videos.isEmpty()) {
+                Set<String> seen = new HashSet<String>();
+                for (Track track : videos) {
+                    if (track.videoId != null) {
+                        seen.add(track.videoId);
+                    }
+                }
+                Set<String> usedTokens = new HashSet<String>();
+                String token = tvNextToken(response);
+                int pages = 1;
+                while (token != null && usedTokens.add(token)
+                        && pages < MAX_CONTINUATION_PAGES) {
+                    JSONObject next = browseContinuation(
+                            InnerTubeClients.TVHTML5, token);
+                    collectSectionContinuation(next, videos, seen);
+                    token = tvNextToken(next);
+                    pages++;
+                }
+                if (pages > 1) {
+                    YLog.i(TAG, "channel feed -> " + videos.size()
+                            + " videos (" + pages + " pages)");
+                }
                 return videos;
             }
         } catch (JSONException e) {
@@ -3467,11 +4056,33 @@ public final class YtMusic {
         return library;
     }
 
-    /** Videos of one account tab (browse FEmy_youtube + the tab params). */
+    /** Videos of one account tab (browse FEmy_youtube + the tab params), all pages. */
     public static List<Track> accountTabVideos(String params) throws IOException {
         try {
-            return parseAccountTab(
-                    browse(InnerTubeClients.TVHTML5, "FEmy_youtube", params));
+            JSONObject response = browse(InnerTubeClients.TVHTML5,
+                    "FEmy_youtube", params);
+            List<Track> tracks = parseAccountTab(response);
+            Set<String> seen = new HashSet<String>();
+            for (Track track : tracks) {
+                if (track.videoId != null) {
+                    seen.add(track.videoId);
+                }
+            }
+            Set<String> usedTokens = new HashSet<String>();
+            String token = tvNextToken(response);
+            int pages = 1;
+            while (token != null && usedTokens.add(token)
+                    && pages < MAX_CONTINUATION_PAGES) {
+                JSONObject next = browseContinuation(InnerTubeClients.TVHTML5, token);
+                collectAccountTabContinuation(next, tracks, seen);
+                token = tvNextToken(next);
+                pages++;
+            }
+            if (pages > 1) {
+                YLog.i(TAG, "account tab -> " + tracks.size() + " videos ("
+                        + pages + " pages)");
+            }
+            return tracks;
         } catch (JSONException e) {
             throw new IOException("Account tab parse failed", e);
         }
@@ -3531,6 +4142,21 @@ public final class YtMusic {
         if (params != null && !params.isEmpty()) {
             body.put("params", params);
         }
+        addTvBrowseExtras(body);
+        return InnerTube.get().call(client, "browse", body);
+    }
+
+    /** Next TV browse page for a continuation token (same TV body extras). */
+    private static JSONObject browseContinuation(InnerTubeClients.Client client,
+                                                 String token)
+            throws IOException, JSONException {
+        JSONObject body = new JSONObject();
+        body.put("continuation", token);
+        addTvBrowseExtras(body);
+        return InnerTube.get().call(client, "browse", body);
+    }
+
+    private static void addTvBrowseExtras(JSONObject body) throws JSONException {
         body.put("racyCheckOk", true);
         body.put("contentCheckOk", true);
         JSONObject tvAppInfo = new JSONObject();
@@ -3539,7 +4165,6 @@ public final class YtMusic {
         body.put("tvAppInfo", tvAppInfo);
         body.put("webpSupport", false);
         body.put("animatedWebpSupport", true);
-        return InnerTube.get().call(client, "browse", body);
     }
 
     /** Walks the response tree looking for the playlist panel (watch-next layout varies). */
