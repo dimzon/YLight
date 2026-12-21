@@ -276,6 +276,9 @@ public final class TokenDialogs {
 
     /** Shared presentation: transparent window, dim, capped width. */
     static void presentShell(Activity activity, Dialog dialog) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {

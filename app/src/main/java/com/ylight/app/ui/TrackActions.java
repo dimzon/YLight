@@ -148,6 +148,9 @@ public final class TrackActions {
                 activity.runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        if (activity.isFinishing() || activity.isDestroyed()) {
+                            return;
+                        }
                         List<YtMusic.MixCard> selectable = new ArrayList<YtMusic.MixCard>();
                         if (playlists != null) {
                             for (YtMusic.MixCard card : playlists) {
@@ -193,6 +196,10 @@ public final class TrackActions {
                                                 activity.runOnUiThread(new Runnable() {
                                                     @Override
                                                     public void run() {
+                                                        if (activity.isFinishing()
+                                                                || activity.isDestroyed()) {
+                                                            return;
+                                                        }
                                                         Toast.makeText(activity, success
                                                                 ? activity.getString(
                                                                 R.string.playlist_added, title)

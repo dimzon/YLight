@@ -2352,7 +2352,11 @@ public final class YtMusic {
                 while (token != null && usedTokens.add(token)
                         && pages < MAX_CONTINUATION_PAGES) {
                     JSONObject next = musicBrowseContinuation(token);
+                    int before = cards.size();
                     collectPlaylistCards(next, cards, seen, 0);
+                    if (cards.size() == before) {
+                        break; // repeated/empty page: no more items to load
+                    }
                     token = musicContinuationNextToken(next);
                     pages++;
                 }
@@ -2416,7 +2420,11 @@ public final class YtMusic {
             while (token != null && usedTokens.add(token)
                     && pages < MAX_CONTINUATION_PAGES) {
                 JSONObject next = browseContinuation(InnerTubeClients.TVHTML5, token);
+                int before = cards.size();
                 collectTvPlaylistCards(next, cards, seen, 0);
+                if (cards.size() == before) {
+                    break; // repeated/empty page: no more items to load
+                }
                 token = tvNextToken(next);
                 pages++;
             }
@@ -3062,7 +3070,11 @@ public final class YtMusic {
                 if (next == null) {
                     break;
                 }
+                int before = tracks.size();
                 collectPlaylistVideos(next, tracks, seen, 0);
+                if (tracks.size() == before) {
+                    break; // repeated/empty page: no more items to load
+                }
                 token = tvNextToken(next);
                 pages++;
             }
@@ -3263,7 +3275,11 @@ public final class YtMusic {
             while (token != null && usedTokens.add(token)
                     && pages < MAX_CONTINUATION_PAGES) {
                 JSONObject next = browseContinuation(InnerTubeClients.TVHTML5, token);
+                int before = mixes.size();
                 collectMusicMixes(next, mixes, seen, 0);
+                if (mixes.size() == before) {
+                    break; // repeated/empty page: no more items to load
+                }
                 token = tvNextToken(next);
                 pages++;
             }
@@ -3391,7 +3407,11 @@ public final class YtMusic {
             while (token != null && usedTokens.add(token)
                     && pages < MAX_CONTINUATION_PAGES) {
                 JSONObject next = musicBrowseContinuation(token);
+                int before = tracks.size();
                 collectMusicContinuation(next, tracks, seen);
+                if (tracks.size() == before) {
+                    break; // repeated/empty page: no more items to load
+                }
                 token = musicContinuationNextToken(next);
                 pages++;
             }
@@ -3800,7 +3820,11 @@ public final class YtMusic {
                         && pages < MAX_CONTINUATION_PAGES) {
                     JSONObject next = browseContinuation(
                             InnerTubeClients.TVHTML5, token);
+                    int before = videos.size();
                     collectSectionContinuation(next, videos, seen);
+                    if (videos.size() == before) {
+                        break; // repeated/empty page: no more items to load
+                    }
                     token = tvNextToken(next);
                     pages++;
                 }
@@ -4074,7 +4098,11 @@ public final class YtMusic {
             while (token != null && usedTokens.add(token)
                     && pages < MAX_CONTINUATION_PAGES) {
                 JSONObject next = browseContinuation(InnerTubeClients.TVHTML5, token);
+                int before = tracks.size();
                 collectAccountTabContinuation(next, tracks, seen);
+                if (tracks.size() == before) {
+                    break; // repeated/empty page: no more items to load
+                }
                 token = tvNextToken(next);
                 pages++;
             }
