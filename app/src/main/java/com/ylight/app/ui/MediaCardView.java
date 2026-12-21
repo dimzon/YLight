@@ -3,6 +3,7 @@ package com.ylight.app.ui;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -120,6 +121,10 @@ final class MediaCardView extends LinearLayout {
         String glyph = placeholderText != null && !placeholderText.isEmpty()
                 ? placeholderText : glyphFor(t);
         placeholder.setText(glyph);
+        boolean symbol = glyph.length() == 1
+                && !Character.isLetterOrDigit(glyph.charAt(0));
+        placeholder.setTypeface(symbol ? Typeface.DEFAULT_BOLD
+                : Fonts.bold(getContext()));
         if (thumbUrl != null && !thumbUrl.isEmpty()) {
             image.setVisibility(VISIBLE);
             image.setImageDrawable(null);

@@ -17,7 +17,7 @@ import com.ylight.app.Themes;
 
 /**
  * Shared shelf/section header: accent tick + bold title + optional meta
- * count + optional accent CTA ("Все →", "Play all"), plus the bordered
+ * count + optional accent CTA ("Все ›", "Play all"), plus the bordered
  * "Show more (N)" / "Show less" toggle pill used by collapsible feeds.
  * Mirrors the header component in docs/appearance-mockup.html.
  */
@@ -142,7 +142,7 @@ public final class SectionHeader {
             return;
         }
         button.setTextColor(Themes.textSecondary(context));
-        button.setText((expanded ? lessLabel : moreLabel) + (expanded ? "  ▴" : "  ▾"));
+        button.setText((expanded ? lessLabel : moreLabel) + (expanded ? "  −" : "  +"));
     }
 
     private static int dp(Context context, float value) {

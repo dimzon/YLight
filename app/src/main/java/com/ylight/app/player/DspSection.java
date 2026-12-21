@@ -1,6 +1,7 @@
 package com.ylight.app.player;
 
 import android.app.Activity;
+import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -49,6 +50,7 @@ abstract class DspSection {
         root = inflater.inflate(layoutRes, parent, false);
         header = root.findViewById(R.id.dsp_section_header);
         chevron = root.findViewById(R.id.dsp_section_chevron);
+        chevron.setTypeface(Typeface.DEFAULT_BOLD);
         titleView = root.findViewById(R.id.dsp_section_title);
         summaryView = root.findViewById(R.id.dsp_section_summary);
         body = root.findViewById(R.id.dsp_section_body);

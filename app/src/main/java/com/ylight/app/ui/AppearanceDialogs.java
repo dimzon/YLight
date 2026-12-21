@@ -133,6 +133,7 @@ final class AppearanceDialogs {
             TextView check = row.findViewById(R.id.picker_option_check);
             TextView title = row.findViewById(R.id.picker_option_title);
             check.setVisibility(active ? View.VISIBLE : View.GONE);
+            check.setTypeface(Typeface.DEFAULT_BOLD);
             check.setText("✓");
             check.setTextColor(accent);
             title.setTextColor(active ? accent : Themes.textPrimary(activity));
@@ -254,6 +255,8 @@ final class AppearanceDialogs {
         final View hexDot = content.findViewById(R.id.accent_hex_dot);
         final TextView surfaceLine = content.findViewById(R.id.accent_contrast_surface);
         final TextView onAccentLine = content.findViewById(R.id.accent_contrast_on_accent);
+        surfaceLine.setTypeface(Typeface.DEFAULT);
+        onAccentLine.setTypeface(Typeface.DEFAULT);
         final TextView lightLine = content.findViewById(R.id.accent_contrast_light);
         final TextView darkLine = content.findViewById(R.id.accent_contrast_dark);
         final View reset = content.findViewById(R.id.accent_reset);

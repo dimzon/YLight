@@ -288,7 +288,7 @@
     <string name="library_liked">Liked</string>
     <string name="library_downloads">Downloads</string>
     <string name="library_history">Recently played</string>
-    <string name="library_new_playlist">＋ New playlist</string>
+    <string name="library_new_playlist">+ New playlist</string>
     <string name="library_account">YouTube account</string>
     <string name="library_server_playlists">YouTube playlists</string>
     <string name="library_music">Music</string>

@@ -5,6 +5,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
@@ -191,6 +192,7 @@ public final class TokenDialogs {
                 hint.setVisibility(View.VISIBLE);
             }
             TextView check = row.findViewById(R.id.token_choice_check);
+            check.setTypeface(Typeface.DEFAULT_BOLD);
             if (i == selectedIndex) {
                 label.setTextColor(accent);
                 check.setVisibility(View.VISIBLE);

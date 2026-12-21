@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -248,6 +249,7 @@ public final class SettingsTab implements LoginController.Listener,
         section.root = root;
         section.header = root.findViewById(R.id.settings_section_header);
         section.chevron = root.findViewById(R.id.settings_section_chevron);
+        section.chevron.setTypeface(Typeface.DEFAULT_BOLD);
         section.title = root.findViewById(R.id.settings_section_title);
         section.summary = root.findViewById(R.id.settings_section_summary);
         section.body = root.findViewById(R.id.settings_section_body);
@@ -1876,6 +1878,8 @@ public final class SettingsTab implements LoginController.Listener,
         }
         avatar.setBackground(shape);
         avatar.setText(text);
+        avatar.setTypeface("✓".equals(text) ? Typeface.DEFAULT_BOLD
+                : com.ylight.app.Fonts.bold(activity));
     }
 
     private void stylePill(TextView view, int color, boolean filled) {

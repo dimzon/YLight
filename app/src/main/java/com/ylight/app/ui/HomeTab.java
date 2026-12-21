@@ -371,7 +371,7 @@ public final class HomeTab implements PlaybackService.Listener {
         content.addView(recentSection);
 
         recentHeader = makeSectionHeader(R.string.library_history,
-                activity.getString(R.string.library_all) + " →",
+                activity.getString(R.string.library_all) + " ›",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

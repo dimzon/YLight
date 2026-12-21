@@ -223,7 +223,7 @@ public final class LibraryTab implements LibraryPresenter.View {
             } : null;
             sections.addView(SectionHeader.build(activity, title,
                     hasContent ? String.valueOf(total) : null,
-                    hasContent ? activity.getString(R.string.library_all) + " →" : null,
+                    hasContent ? activity.getString(R.string.library_all) + " ›" : null,
                     openAll));
 
             HorizontalScrollView scroll = new HorizontalScrollView(activity);
