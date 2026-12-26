@@ -108,12 +108,23 @@
         android:ellipsize="end"
         android:gravity="center" />
 
-    <SeekBar
-        android:id="@+id/player_seek"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:max="1" />
+        android:orientation="vertical">
+
+        <com.ylight.app.player.HeatmapView
+            android:id="@+id/player_heatmap"
+            android:layout_width="match_parent"
+            android:layout_height="16dp" />
+
+        <SeekBar
+            android:id="@+id/player_seek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="1" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

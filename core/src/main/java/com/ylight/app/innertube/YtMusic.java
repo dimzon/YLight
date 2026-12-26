@@ -2336,6 +2336,27 @@ public final class YtMusic {
     }
 
     /**
+     * YouTube's "Most replayed" graph for a video, from youtube.com's WEB
+     * next (YouTube Music's next never carries it). Null when the upload has
+     * no graph. Guest call, so looking it up leaves no account trace.
+     */
+    public static com.ylight.app.player.Heatmap heatmap(String videoId)
+            throws IOException {
+        if (videoId == null || videoId.isEmpty()) {
+            return null;
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("videoId", videoId);
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.WEB, "next", body);
+            return com.ylight.app.player.Heatmap.parse(response);
+        } catch (JSONException e) {
+            throw new IOException("Heatmap parse failed", e);
+        }
+    }
+
+    /**
      * The browseId of a video's Lyrics tab ("MPLY...") from a watch-next
      * response, by id (never by the translated tab title).
      */

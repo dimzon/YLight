@@ -86,6 +86,10 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private TokenDialogs.DialogHandle openDialog;
     private volatile int vizArtGeneration;
     private SeekBar seekBar;
+    private HeatmapView heatmapView;
+    private String heatmapVideoId;
+    private Heatmap loadedHeatmap;
+    private int heatmapGeneration;
     private ListView queueList;
     private TrackAdapter queueAdapter;
     private int sleepMinutes;
@@ -101,6 +105,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private boolean lastDisliked;
 
     private static final ExecutorService LIKE_IO =
+            Executors.newSingleThreadExecutor();
+    private static final ExecutorService HEATMAP_IO =
             Executors.newSingleThreadExecutor();
 
     private final Runnable tick = new Runnable() {
@@ -158,6 +164,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             }
         });
         seekBar = findViewById(R.id.player_seek);
+        heatmapView = findViewById(R.id.player_heatmap);
         abView = findViewById(R.id.player_ab);
         abView.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -750,7 +757,9 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         seekBar.setProgressTintList(ColorStateList.valueOf(accent));
         seekBar.setThumbTintList(ColorStateList.valueOf(accent));
 
+        heatmapView.setAccent(accent);
         Track track = PlaybackService.currentTrack();
+        updateHeatmap(track);
         if (track != null) {
             com.ylight.app.format.TrackFormat.Lines lines =
                     com.ylight.app.ui.TrackFormats.lines(this,
@@ -869,6 +878,60 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
                 queueList.setSelection(index);
             }
         }
+    }
+
+    /** Fetches the "Most replayed" graph once per playing video and shows it when it fits. */
+    private void updateHeatmap(Track track) {
+        if (track == null || track.videoId == null) {
+            heatmapVideoId = null;
+            loadedHeatmap = null;
+            heatmapView.setHeatmap(null);
+            return;
+        }
+        if (!track.videoId.equals(heatmapVideoId)) {
+            heatmapVideoId = track.videoId;
+            loadedHeatmap = null;
+            heatmapView.setHeatmap(null);
+            final String id = track.videoId;
+            final int generation = ++heatmapGeneration;
+            HEATMAP_IO.execute(new Runnable() {
+                @Override
+                public void run() {
+                    Heatmap fetched = null;
+                    try {
+                        fetched = com.ylight.app.innertube.YtMusic.heatmap(id);
+                    } catch (Exception ignored) {
+                        // The graph is optional: no network or no graph means no strip.
+                    }
+                    final Heatmap result = fetched;
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (generation != heatmapGeneration
+                                    || !id.equals(heatmapVideoId)) {
+                                return;
+                            }
+                            loadedHeatmap = result;
+                            applyHeatmap();
+                        }
+                    });
+                }
+            });
+        }
+        applyHeatmap();
+    }
+
+    private void applyHeatmap() {
+        if (loadedHeatmap == null) {
+            heatmapView.setHeatmap(null);
+            return;
+        }
+        long duration = PlaybackService.durationMs();
+        if (duration <= 0L) {
+            return;
+        }
+        float secs = duration / 1000f;
+        heatmapView.setHeatmap(loadedHeatmap.fits(secs) ? loadedHeatmap : null);
     }
 
     private String sourceInfoText() {
