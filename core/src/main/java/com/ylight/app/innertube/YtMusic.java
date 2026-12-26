@@ -4077,6 +4077,40 @@ public final class YtMusic {
                 "ACTION_SET_PLAYLIST_NAME");
     }
 
+    /** Sets a TV playlist's description (ACTION_SET_PLAYLIST_DESCRIPTION). */
+    public static void setTvPlaylistDescription(String playlistId, String description)
+            throws IOException {
+        editTvPlaylist(playlistId, "playlistDescription",
+                description != null ? description : "",
+                "ACTION_SET_PLAYLIST_DESCRIPTION");
+    }
+
+    /**
+     * Moves a playlist entry to just before another entry, or to the end.
+     * {@code setVideoId} is the entry's own id in the playlist,
+     * {@code beforeSetVideoId} the entry it goes before (null = to the end).
+     */
+    public static void moveInTvPlaylist(String playlistId, String setVideoId,
+                                        String beforeSetVideoId) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("playlistId", playlistId);
+            JSONObject action = new JSONObject();
+            action.put("action", "ACTION_MOVE_VIDEO_BEFORE");
+            action.put("setVideoId", setVideoId);
+            if (beforeSetVideoId != null && !beforeSetVideoId.isEmpty()) {
+                action.put("movedSetVideoIdSuccessor", beforeSetVideoId);
+            }
+            JSONArray actions = new JSONArray();
+            actions.put(action);
+            body.put("actions", actions);
+            InnerTube.get().call(InnerTubeClients.TVHTML5, "browse/edit_playlist", body);
+            YLog.i(TAG, "ACTION_MOVE_VIDEO_BEFORE " + setVideoId + " -> " + playlistId);
+        } catch (JSONException e) {
+            throw new IOException("playlist move failed", e);
+        }
+    }
+
     private static void editTvPlaylist(String playlistId, String field, String videoId,
                                        String action) throws IOException {
         try {
