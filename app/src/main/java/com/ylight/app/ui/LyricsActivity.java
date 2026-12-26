@@ -12,6 +12,7 @@ import android.widget.BaseAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import com.ylight.app.AppWiring;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
@@ -163,7 +164,26 @@ public final class LyricsActivity extends Activity {
                     TitleSplit split = TitleSplit.from(title, author);
                     boolean fetched = false;
                     try {
-                        doc = new LyricsClient().fetch(split.track, split.artist);
+                        if (AppWiring.lyricsYtmFirst()) {
+                            // YouTube Music first: the Lyrics tab is this
+                            // videoId's own text, so it is always the right
+                            // song (LRCLIB matches by title and can return
+                            // another song's words). LRCLIB is the fallback;
+                            // its synced document beats its plain one.
+                            String ytm = fetchYtMusicLyrics();
+                            doc = ytm != null ? plainDocument(ytm)
+                                    : new LyricsClient().fetch(split.track, split.artist);
+                        } else {
+                            // LRCLIB first: the synced (timed) document wins
+                            // for the line highlight; YTM is the plain fallback.
+                            doc = new LyricsClient().fetch(split.track, split.artist);
+                            if (doc == null || !doc.isSynced()) {
+                                String ytm = fetchYtMusicLyrics();
+                                if (ytm != null) {
+                                    doc = plainDocument(ytm);
+                                }
+                            }
+                        }
                         fetched = true;
                     } catch (Exception e) {
                         doc = null;
@@ -186,12 +206,32 @@ public final class LyricsActivity extends Activity {
         });
     }
 
+    /** YouTube Music's own Lyrics tab text, or null when it has none/fails. */
+    private String fetchYtMusicLyrics() {
+        try {
+            return com.ylight.app.innertube.YtMusic.ytMusicLyrics(videoId);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** A plain-text document: one line per row, no timings. */
+    private static LyricsClient.Document plainDocument(String text) {
+        java.util.List<String> lines = new java.util.ArrayList<String>();
+        for (String line : text.split("\\r?\\n")) {
+            lines.add(line);
+        }
+        return LyricsClient.Document.plain("YouTube Music", lines);
+    }
+
     private void show(LyricsClient.Document doc) {
         if (doc == null || doc.isEmpty()) {
             showStatus(R.string.lyrics_none);
             return;
         }
         statusView.setVisibility(View.GONE);
+        sourceView.setText(doc.source != null
+                ? getString(R.string.lyrics_source, doc.source) : "");
         sourceView.setVisibility(View.VISIBLE);
         list.setVisibility(View.VISIBLE);
         if (doc.isSynced()) {

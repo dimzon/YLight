@@ -159,11 +159,13 @@
     <string name="queue_added">Дададзена ў чаргу</string>
     <string name="settings_confirm_play_title">Пытаць падчас прайгравання</string>
     <string name="settings_confirm_play_summary">Пры дакрананні да трэка спытае: гуляць зараз, наступным ці дадаць у чаргу — замест замены чаргі.</string>
+    <string name="settings_lyrics_ytm_title">Спачатку тэкст з YouTube Music</string>
+    <string name="settings_lyrics_ytm_summary">Уласны тэкст YouTube Music — заўсёды словы менавіта гэтай песні. Калі выкл. — прыярытэт у сінхранізаванага тэксту LRCLIB (з падсветкай радкоў), а YouTube Music — запасны варыянт.</string>
     <string name="action_share">Падзяліцца</string>
     <string name="action_lyrics">Тэкст песні</string>
     <string name="lyrics_loading">Загрузка тэксту…</string>
     <string name="lyrics_none">Тэкст не знойдзены</string>
-    <string name="lyrics_source">Тэкст: LRCLIB</string>
+    <string name="lyrics_source">Тэкст: %1$s</string>
     <string name="share_link">Спасылка</string>
     <string name="share_file">Файл (%1$s)</string>
     <string name="share_file_plain">Файл</string>

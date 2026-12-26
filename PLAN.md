@@ -73,6 +73,13 @@ Classic Views, minSdk 26, device-code логин, fake-SNI DPI-bypass, офла�
 - **Лирика (f0edb34 + 5f4634b)**: «Текст песни» в меню трека; LRCLIB `/api/get` →
   `/api/search` (synced приоритет, plain fallback), кэш `.lrc` по videoId,
   автоскролл/подсветка по `currentPositionMs()`, тап по строке — seek.
+- **Лирика YouTube Music (2026-12-26)**: `YtMusic.ytMusicLyrics(videoId)` —
+  `next {videoId}` → вкладка `MPLY…` → `browse` → `musicDescriptionShelfRenderer`
+  (plain-текст именно этого видео, signed-out). Настройка «Сначала текст из YouTube
+  Music» (по умолчанию вкл.; `lyrics_ytm_first`): YTM первым, LRCLIB — запасной
+  (synced приоритет); при выкл. — наоборот (LRCLIB synced → YTM plain). В кэше
+  `files/lyrics` различаются `[ytm]` и `[plain]`/`[synced]`, подпись источника
+  показывает «YouTube Music» / «LRCLIB» (`lyrics_source` с `%1$s`).
 
 ### Оболочка и выпуск
 - Deeplink'и + share (youtube.com / music.youtube.com / youtu.be).
@@ -261,8 +268,8 @@ TV-токен не годится. Rename/add/remove работают.
 
 ### Прочее
 - `lint { abortOnError false }` в `app/build.gradle` — ужесточить перед релизом.
-- Лирика: fallback lyrics.ovh не реализован (сейчас LRCLIB synced → LRCLIB plain);
-  внутренний lyrics-эндпоинт YTM не проверялся.
+- Лирика: fallback lyrics.ovh не реализован. Внутренний lyrics-эндпоинт YTM
+  проверен и внедрён (см. «Лирика YouTube Music» выше).
 - Lyrics кэш: сейчас один `.lrc` на трек в `files/lyrics`; размер ~5–20 КБ, чистится
   вручную/вместе с данными (отдельного лимита нет).
 

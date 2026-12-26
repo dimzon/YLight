@@ -17,7 +17,10 @@ public final class LyricsCache {
 
     private static final String SYNCED_PREFIX = "[synced]\n";
     private static final String PLAIN_PREFIX = "[plain]\n";
+    private static final String YTM_PREFIX = "[ytm]\n";
     private static final String MISS_PREFIX = "[miss]\n";
+    private static final String SOURCE_LRCLIB = "LRCLIB";
+    private static final String SOURCE_YTM = "YouTube Music";
 
     private final File dir;
 
@@ -34,12 +37,12 @@ public final class LyricsCache {
             String text = new String(Files.readAllBytes(file.toPath()),
                     StandardCharsets.UTF_8);
             if (text.startsWith(MISS_PREFIX)) {
-                return new LyricsClient.Document(null, null);
+                return new LyricsClient.Document(null, null, null);
             }
             if (text.startsWith(SYNCED_PREFIX)) {
                 List<Lyrics> lines = Lyrics.parse(
                         text.substring(SYNCED_PREFIX.length()));
-                return new LyricsClient.Document(lines, null);
+                return new LyricsClient.Document(lines, null, SOURCE_LRCLIB);
             }
             if (text.startsWith(PLAIN_PREFIX)) {
                 List<String> lines = new ArrayList<String>();
@@ -47,7 +50,20 @@ public final class LyricsCache {
                         .split("\\r?\\n", -1)) {
                     lines.add(line);
                 }
-                return new LyricsClient.Document(null, lines);
+                return new LyricsClient.Document(null, lines, SOURCE_LRCLIB);
+            }
+            if (text.startsWith(YTM_PREFIX)) {
+                List<String> lines = new ArrayList<String>();
+                String[] parts = text.substring(YTM_PREFIX.length())
+                        .split("\\r?\\n", -1);
+                for (int i = 0; i < parts.length; i++) {
+                    // save() terminates every line with '\n': drop the empty tail.
+                    if (i == parts.length - 1 && parts[i].isEmpty()) {
+                        continue;
+                    }
+                    lines.add(parts[i]);
+                }
+                return new LyricsClient.Document(null, lines, SOURCE_YTM);
             }
         } catch (IOException e) {
             return null;
@@ -72,7 +88,7 @@ public final class LyricsCache {
                             .append(line.text).append('\n');
                 }
             } else if (doc != null && doc.plain != null && !doc.plain.isEmpty()) {
-                out.append(PLAIN_PREFIX);
+                out.append(SOURCE_YTM.equals(doc.source) ? YTM_PREFIX : PLAIN_PREFIX);
                 for (String line : doc.plain) {
                     out.append(line).append('\n');
                 }

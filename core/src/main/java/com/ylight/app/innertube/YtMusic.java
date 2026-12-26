@@ -2194,6 +2194,19 @@ public final class YtMusic {
      * response, by id (never by the translated tab title).
      */
     static String relatedBrowseId(JSONObject next) {
+        return tabBrowseId(next, "MPTR");
+    }
+
+    /**
+     * The browseId of a video's Lyrics tab ("MPLY...") from a watch-next
+     * response, by id (never by the translated tab title).
+     */
+    static String lyricsBrowseId(JSONObject next) {
+        return tabBrowseId(next, "MPLY");
+    }
+
+    /** The browseId of the watch-next tab whose id starts with {@code prefix}. */
+    private static String tabBrowseId(JSONObject next, String prefix) {
         JSONObject contents = next.optJSONObject("contents");
         JSONObject single = contents != null
                 ? contents.optJSONObject("singleColumnMusicWatchNextResultsRenderer") : null;
@@ -2213,11 +2226,63 @@ public final class YtMusic {
             JSONObject browse = endpoint != null
                     ? endpoint.optJSONObject("browseEndpoint") : null;
             String browseId = browse != null ? browse.optString("browseId", null) : null;
-            if (browseId != null && browseId.startsWith("MPTR")) {
+            if (browseId != null && browseId.startsWith(prefix)) {
                 return browseId;
             }
         }
         return null;
+    }
+
+    /**
+     * The plain lyrics YouTube Music shows on a video's Lyrics tab, as one
+     * text. Signed out, so reading them leaves no trace on the account. Two
+     * calls: watch-next names the MPLY tab, browse loads it. Null when the
+     * video has no Lyrics tab or the tab holds no text.
+     */
+    public static String ytMusicLyrics(String videoId) throws IOException {
+        if (videoId == null || videoId.isEmpty()) {
+            return null;
+        }
+        try {
+            JSONObject nextBody = new JSONObject();
+            nextBody.put("videoId", videoId);
+            JSONObject next = InnerTube.get().call(InnerTubeClients.MUSIC, "next", nextBody);
+            String browseId = lyricsBrowseId(next);
+            if (browseId == null) {
+                return null;
+            }
+            JSONObject browseBody = new JSONObject();
+            browseBody.put("browseId", browseId);
+            JSONObject page = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", browseBody);
+            return parseLyricsText(page);
+        } catch (JSONException e) {
+            throw new IOException("Lyrics parse failed", e);
+        }
+    }
+
+    /**
+     * Pure lyrics parser: the text runs of the musicDescriptionShelfRenderer,
+     * concatenated. Null/empty when there is no such shelf or no text.
+     */
+    static String parseLyricsText(JSONObject page) {
+        JSONObject shelf = findObjectByKey(page, "musicDescriptionShelfRenderer", 0);
+        if (shelf == null) {
+            return null;
+        }
+        JSONObject description = shelf.optJSONObject("description");
+        JSONArray runs = description != null ? description.optJSONArray("runs") : null;
+        if (runs == null) {
+            return null;
+        }
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < runs.length(); i++) {
+            JSONObject run = runs.optJSONObject(i);
+            if (run != null) {
+                text.append(run.optString("text", ""));
+            }
+        }
+        String result = text.toString();
+        return result.trim().isEmpty() ? null : result;
     }
 
     /**

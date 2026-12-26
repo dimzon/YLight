@@ -35,11 +35,13 @@
     <string name="queue_added">Добавлено в очередь</string>
     <string name="settings_confirm_play_title">Спрашивать при активном воспроизведении</string>
     <string name="settings_confirm_play_summary">При тапе по треку спросит: играть сейчас, следующим или добавить в очередь — вместо замены очереди.</string>
+    <string name="settings_lyrics_ytm_title">Сначала текст из YouTube Music</string>
+    <string name="settings_lyrics_ytm_summary">Собственный текст YouTube Music — всегда слова именно этой песни. Когда выкл. — приоритет у синхронизированного текста LRCLIB (с подсветкой строк), а YouTube Music — запасной вариант.</string>
     <string name="action_share">Поделиться</string>
     <string name="action_lyrics">Текст песни</string>
     <string name="lyrics_loading">Загрузка текста…</string>
     <string name="lyrics_none">Текст не найден</string>
-    <string name="lyrics_source">Текст: LRCLIB</string>
+    <string name="lyrics_source">Текст: %1$s</string>
     <string name="share_link">Ссылка</string>
     <string name="share_file">Файл (%1$s)</string>
     <string name="share_file_plain">Файл</string>

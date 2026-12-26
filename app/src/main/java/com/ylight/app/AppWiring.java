@@ -44,6 +44,7 @@ public final class AppWiring {
     private static final String KEY_RADIO_SEED = "radio_seed_enabled";
     private static final String KEY_PLAYER_INFO = "player_info_overlay";
     private static final String KEY_CONFIRM_PLAY = "confirm_play";
+    private static final String KEY_LYRICS_YTM_FIRST = "lyrics_ytm_first";
 
     private static final long DEFAULT_CACHE_LIMIT = 4L * 1024 * 1024 * 1024;
 
@@ -554,6 +555,22 @@ public final class AppWiring {
     public static void setConfirmPlayEnabled(boolean value) {
         if (settings != null) {
             settings.edit().putBoolean(KEY_CONFIRM_PLAY, value).apply();
+        }
+    }
+
+    /**
+     * Lyrics source order: when on (the default), YouTube Music's own Lyrics
+     * tab is tried first - it is always this videoId's own text, while LRCLIB
+     * matches by title and can return another song. When off, LRCLIB's synced
+     * (timed) document wins for the line highlight, YTM is the fallback.
+     */
+    public static boolean lyricsYtmFirst() {
+        return settings == null || settings.getBoolean(KEY_LYRICS_YTM_FIRST, true);
+    }
+
+    public static void setLyricsYtmFirst(boolean value) {
+        if (settings != null) {
+            settings.edit().putBoolean(KEY_LYRICS_YTM_FIRST, value).apply();
         }
     }
 

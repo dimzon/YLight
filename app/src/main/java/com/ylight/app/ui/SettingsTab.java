@@ -94,6 +94,7 @@ public final class SettingsTab implements LoginController.Listener,
 
     // ---------------------------------------------------------- other sections
     private SwitchRow confirmPlayRow;
+    private SwitchRow lyricsYtmRow;
     private ValueRow audioFocusRow;
     private ValueRow orientationRow;
 
@@ -503,6 +504,18 @@ public final class SettingsTab implements LoginController.Listener,
                 });
         addRow(sec, confirmPlayRow.root);
 
+        lyricsYtmRow = newSwitchRow(sec.body,
+                R.string.settings_lyrics_ytm_title, R.string.settings_lyrics_ytm_summary,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
+                        if (!bindingSwitch) {
+                            AppWiring.setLyricsYtmFirst(checked);
+                        }
+                    }
+                });
+        addRow(sec, lyricsYtmRow.root);
+
         audioFocusRow = newValueRow(sec.body,
                 R.string.settings_audio_focus_title, R.string.settings_audio_focus_summary,
                 new View.OnClickListener() {
@@ -796,6 +809,7 @@ public final class SettingsTab implements LoginController.Listener,
     private void refreshDynamicState() {
         bindingSwitch = true;
         confirmPlayRow.toggle.setChecked(AppWiring.confirmPlayEnabled());
+        lyricsYtmRow.toggle.setChecked(AppWiring.lyricsYtmFirst());
         historyRow.toggle.setChecked(AppWiring.isYoutubeHistoryEnabled());
         cacheAutoRow.toggle.setChecked(AppWiring.autoCacheEnabled());
         cacheMobileRow.toggle.setChecked(AppWiring.cacheOnMobile());

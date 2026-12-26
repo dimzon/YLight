@@ -101,4 +101,27 @@ public class LyricsParseTest {
         assertTrue(miss != null && miss.isEmpty());
         assertTrue(cache.load("never-seen") == null);
     }
+
+    @Test
+    public void cacheKeepsYtmPlainSourceSeparate() throws Exception {
+        File dir = Files.createTempDirectory("lyrics-cache-ytm").toFile();
+        LyricsCache cache = new LyricsCache(dir);
+        java.util.List<String> lines = new java.util.ArrayList<String>();
+        lines.add("We're no strangers to love");
+        lines.add("You know the rules and so do I");
+        LyricsClient.Document ytm = LyricsClient.Document.plain("YouTube Music", lines);
+        cache.save("dQw4w9WgXcQ", ytm);
+
+        LyricsClient.Document loaded = cache.load("dQw4w9WgXcQ");
+        assertTrue(loaded != null && !loaded.isSynced());
+        assertEquals("YouTube Music", loaded.source);
+        assertEquals(2, loaded.plain.size());
+        assertEquals("We're no strangers to love", loaded.plain.get(0));
+
+        // An LRCLIB plain document stays plain/LRCLIB, not YTM.
+        LyricsClient.Document lrc = LyricsClient.Document.plain("LRCLIB", lines);
+        cache.save("lrcplain1", lrc);
+        LyricsClient.Document lrcLoaded = cache.load("lrcplain1");
+        assertEquals("LRCLIB", lrcLoaded.source);
+    }
 }

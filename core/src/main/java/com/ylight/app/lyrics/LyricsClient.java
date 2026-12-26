@@ -26,12 +26,24 @@ public final class LyricsClient {
 
     /** A lyrics document: synced lines when present, else plain text lines. */
     public static final class Document {
+        /** Human-readable source name ("LRCLIB", "YouTube Music"), null for a miss. */
+        public final String source;
         public final List<Lyrics> synced;
         public final List<String> plain;
 
         Document(List<Lyrics> synced, List<String> plain) {
+            this(synced, plain, null);
+        }
+
+        Document(List<Lyrics> synced, List<String> plain, String source) {
             this.synced = synced;
             this.plain = plain;
+            this.source = source;
+        }
+
+        /** A plain-text document from another lyrics source (e.g. YouTube Music). */
+        public static Document plain(String source, List<String> lines) {
+            return new Document(null, lines, source);
         }
 
         public boolean isSynced() {
@@ -94,7 +106,7 @@ public final class LyricsClient {
             }
             return plainFallback;
         } catch (JSONException e) {
-            return new Document(null, null);
+            return new Document(null, null, null);
         }
     }
 
@@ -110,7 +122,7 @@ public final class LyricsClient {
                 plain.add(line);
             }
         }
-        return new Document(synced, plain);
+        return new Document(synced, plain, "LRCLIB");
     }
 
     private static Response execute(HttpUrl url) throws IOException {
