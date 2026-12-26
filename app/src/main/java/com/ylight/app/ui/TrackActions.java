@@ -68,6 +68,7 @@ public final class TrackActions {
         labels.add(activity.getString(R.string.action_download));
         labels.add(activity.getString(R.string.action_cache));
         labels.add(activity.getString(R.string.action_radio));
+        labels.add(activity.getString(R.string.action_related));
         labels.add(activity.getString(R.string.action_lyrics));
         labels.add(activity.getString(R.string.action_share));
         if (downloadPath != null) {
@@ -118,10 +119,12 @@ public final class TrackActions {
                         } else if (which == 6) {
                             com.ylight.app.player.PlaybackService.requestRadio(activity, track);
                         } else if (which == 7) {
-                            activity.startActivity(LyricsActivity.intent(activity, track));
+                            activity.startActivity(RelatedActivity.intent(activity, track));
                         } else if (which == 8) {
+                            activity.startActivity(LyricsActivity.intent(activity, track));
+                        } else if (which == 9) {
                             share(activity, track);
-                        } else if (which == 9 && downloadPath != null) {
+                        } else if (which == 10 && downloadPath != null) {
                             TrackBatch.removeDownloadFiles(activity,
                                     java.util.Collections.singletonList(downloadPath),
                                     onDeleted);

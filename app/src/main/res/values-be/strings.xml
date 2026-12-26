@@ -260,6 +260,7 @@
     <string name="playback_channel">Прайграванне</string>
     <string name="playback_notification_title">Граммофонъ</string>
     <string name="action_radio">Радыё паводле трэка</string>
+    <string name="action_related">Падобныя</string>
     <string name="library_server_playlists">Плэйлісты YouTube</string>
     <string name="library_music">Музыка</string>
     <string name="library_all">Усе</string>

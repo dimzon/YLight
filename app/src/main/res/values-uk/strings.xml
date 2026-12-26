@@ -260,6 +260,7 @@
     <string name="playback_channel">Відтворення</string>
     <string name="playback_notification_title">Граммофонъ</string>
     <string name="action_radio">Радіо за треком</string>
+    <string name="action_related">Схожі</string>
     <string name="library_server_playlists">Плейлисти YouTube</string>
     <string name="library_music">Музика</string>
     <string name="library_all">Всі</string>

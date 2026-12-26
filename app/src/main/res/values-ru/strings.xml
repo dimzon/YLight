@@ -251,6 +251,7 @@
     <string name="player_like_disliked">Не нравится</string>
     <string name="action_add_to_playlist">В плейлист</string>
     <string name="action_radio">Радио по треку</string>
+    <string name="action_related">Похожие</string>
     <string name="action_download">Скачать</string>
     <string name="action_play_next">Слушать</string>
     <string name="library_liked">Понравилось</string>

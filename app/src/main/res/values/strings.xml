@@ -286,6 +286,7 @@
     <string name="player_like_disliked">Disliked</string>
     <string name="action_add_to_playlist">Add to playlist</string>
     <string name="action_radio">Track radio</string>
+    <string name="action_related">Related</string>
     <string name="action_download">Download</string>
     <string name="action_play_next">Play now</string>
     <string name="library_liked">Liked</string>

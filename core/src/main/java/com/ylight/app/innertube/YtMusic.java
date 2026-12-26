@@ -2137,6 +2137,243 @@ public final class YtMusic {
         return tracks;
     }
 
+    // ---------------------------------------------------------------- related
+
+    /**
+     * One Related shelf: a title plus either song rows (tracks) or collection
+     * cards (playlists/albums/artists), as YTM lays them out. A shelf holds
+     * one kind, never both: tracks come from musicResponsiveListItemRenderer
+     * rows, cards from musicTwoRowItemRenderer items.
+     */
+    public static final class RelatedShelf {
+        public final String title;
+        public final List<Track> tracks = new ArrayList<Track>();
+        public final List<MixCard> cards = new ArrayList<MixCard>();
+
+        RelatedShelf(String title) {
+            this.title = title;
+        }
+
+        public boolean isEmpty() {
+            return tracks.isEmpty() && cards.isEmpty();
+        }
+    }
+
+    /**
+     * Related songs, playlists and artists for a video, from its Related tab
+     * (browseId "MPTR..."). Two calls: watch-next (next) names the tab's
+     * browseId, browse loads the shelves. Guest WEB_REMIX; a video without a
+     * Related tab (or with the surface unavailable) returns an empty list.
+     */
+    public static List<RelatedShelf> related(String videoId) throws IOException {
+        if (videoId == null || videoId.isEmpty()) {
+            return new ArrayList<RelatedShelf>();
+        }
+        try {
+            JSONObject nextBody = new JSONObject();
+            nextBody.put("videoId", videoId);
+            JSONObject next = InnerTube.get().call(InnerTubeClients.MUSIC, "next", nextBody);
+            String browseId = relatedBrowseId(next);
+            if (browseId == null) {
+                YLog.i(TAG, "related for " + videoId + ": no MPTR tab");
+                return new ArrayList<RelatedShelf>();
+            }
+            JSONObject browseBody = new JSONObject();
+            browseBody.put("browseId", browseId);
+            JSONObject page = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", browseBody);
+            List<RelatedShelf> shelves = parseRelated(page);
+            YLog.i(TAG, "related for " + videoId + " -> " + shelves.size() + " shelves");
+            return shelves;
+        } catch (JSONException e) {
+            throw new IOException("Related parse failed", e);
+        }
+    }
+
+    /**
+     * The browseId of a video's Related tab ("MPTR...") from a watch-next
+     * response, by id (never by the translated tab title).
+     */
+    static String relatedBrowseId(JSONObject next) {
+        JSONObject contents = next.optJSONObject("contents");
+        JSONObject single = contents != null
+                ? contents.optJSONObject("singleColumnMusicWatchNextResultsRenderer") : null;
+        JSONObject tabbed = single != null
+                ? single.optJSONObject("tabbedRenderer") : null;
+        JSONObject watchNext = tabbed != null
+                ? tabbed.optJSONObject("watchNextTabbedResultsRenderer") : null;
+        JSONArray tabs = watchNext != null ? watchNext.optJSONArray("tabs") : null;
+        if (tabs == null) {
+            return null;
+        }
+        for (int i = 0; i < tabs.length(); i++) {
+            JSONObject tab = tabs.optJSONObject(i);
+            JSONObject renderer = tab != null ? tab.optJSONObject("tabRenderer") : null;
+            JSONObject endpoint = renderer != null
+                    ? renderer.optJSONObject("endpoint") : null;
+            JSONObject browse = endpoint != null
+                    ? endpoint.optJSONObject("browseEndpoint") : null;
+            String browseId = browse != null ? browse.optString("browseId", null) : null;
+            if (browseId != null && browseId.startsWith("MPTR")) {
+                return browseId;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Pure Related parser: contents -> sectionListRenderer -> contents[*] ->
+     * musicCarouselShelfRenderer. The Related browse page puts its sections
+     * directly under contents (no single/twoColumn tabs wrapper). Each
+     * carousel's rows are either tracks or cards; empty carousels are dropped.
+     */
+    static List<RelatedShelf> parseRelated(JSONObject page) {
+        List<RelatedShelf> shelves = new ArrayList<RelatedShelf>();
+        JSONArray sections = null;
+        try {
+            JSONObject contents = page.getJSONObject("contents");
+            JSONObject sectionList = contents.optJSONObject("sectionListRenderer");
+            if (sectionList == null) {
+                // Some layouts wrap the sections in the usual single-column
+                // tabs; fall through to that shape when it is the one sent.
+                sectionList = contents
+                        .getJSONObject("singleColumnBrowseResultsRenderer")
+                        .getJSONArray("tabs")
+                        .getJSONObject(0)
+                        .getJSONObject("tabRenderer")
+                        .getJSONObject("content")
+                        .getJSONObject("sectionListRenderer");
+            }
+            sections = sectionList.getJSONArray("contents");
+        } catch (JSONException e) {
+            YLog.w(TAG, "related: no sections: " + e);
+            return shelves;
+        }
+        for (int s = 0; s < sections.length(); s++) {
+            JSONObject section = sections.optJSONObject(s);
+            if (section == null) {
+                continue;
+            }
+            // A plain track shelf (an artist's Top songs) carries rows directly,
+            // a carousel carries them or cards under a header.
+            JSONObject trackShelf = section.optJSONObject("musicShelfRenderer");
+            JSONObject carousel = section.optJSONObject("musicCarouselShelfRenderer");
+            String title = null;
+            JSONArray items = null;
+            if (trackShelf != null) {
+                title = textOf(trackShelf.optJSONObject("title"));
+                items = trackShelf.optJSONArray("contents");
+            } else if (carousel != null) {
+                JSONObject header = carousel.optJSONObject("header");
+                JSONObject shelfHeader = header != null
+                        ? header.optJSONObject("musicCarouselShelfBasicHeaderRenderer") : null;
+                if (shelfHeader != null) {
+                    title = textOf(shelfHeader.optJSONObject("title"));
+                }
+                items = carousel.optJSONArray("contents");
+            }
+            if (items == null) {
+                continue;
+            }
+            RelatedShelf shelf = new RelatedShelf(title != null ? title : "");
+            if (items != null) {
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject wrapper = items.optJSONObject(i);
+                    if (wrapper == null) {
+                        continue;
+                    }
+                    JSONObject row = wrapper.optJSONObject("musicResponsiveListItemRenderer");
+                    if (row != null) {
+                        Track track = parseResponsiveListItem(row);
+                        if (track != null) {
+                            shelf.tracks.add(track);
+                        }
+                        continue;
+                    }
+                    JSONObject twoRow = wrapper.optJSONObject("musicTwoRowItemRenderer");
+                    if (twoRow != null) {
+                        MixCard card = parseMixCard(twoRow);
+                        if (card != null) {
+                            shelf.cards.add(card);
+                        }
+                    }
+                }
+            }
+            if (!shelf.isEmpty()) {
+                shelves.add(shelf);
+            }
+        }
+        return shelves;
+    }
+
+    // ---------------------------------------------------------------- artist
+
+    /**
+     * An artist page: header (name, subscriber/listener line, radio seed) plus
+     * content shelves — the Top songs track shelf and the Albums / Singles /
+     * Videos / Featured-on carousels. Track shelves play, card shelves open the
+     * album/playlist/artist. Shelf layout is shared with Related: one kind
+     * per shelf.
+     */
+    public static final class ArtistPage {
+        public String title;
+        /** Subscribers or monthly listeners line, as YTM states it. */
+        public String subtitle;
+        /** Radio seed playlist id ("RDEM..." / "RDAMVM..."), when offered. */
+        public String radioPlaylistId;
+        public String description;
+        public final List<RelatedShelf> shelves = new ArrayList<RelatedShelf>();
+    }
+
+    /**
+     * Fetches an artist page by its browse id (UC... or MPLA...): one browse
+     * call, header from musicImmersiveHeaderRenderer (or the visual header on
+     * some layouts) and shelves from the section list. Guest WEB_REMIX.
+     */
+    public static ArtistPage artist(String browseId) throws IOException {
+        if (browseId == null || browseId.isEmpty()) {
+            throw new IOException("artist: empty browse id");
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("browseId", browseId);
+            JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
+            ArtistPage page = parseArtist(response);
+            YLog.i(TAG, "artist " + browseId + " -> " + page.shelves.size() + " shelves");
+            return page;
+        } catch (JSONException e) {
+            throw new IOException("Artist parse failed", e);
+        }
+    }
+
+    /**
+     * Pure artist parser: header plus shelves. The header is the immersive or
+     * visual header renderer; the shelves reuse the Related carousel parser,
+     * which already handles both track rows and collection cards.
+     */
+    static ArtistPage parseArtist(JSONObject page) {
+        ArtistPage artist = new ArtistPage();
+        JSONObject header = findObjectByKey(page, "musicImmersiveHeaderRenderer", 0);
+        if (header == null) {
+            header = findObjectByKey(page, "musicVisualHeaderRenderer", 0);
+        }
+        if (header != null) {
+            artist.title = textOf(header.optJSONObject("title"));
+            String listeners = textOf(header.optJSONObject("monthlyListenerCount"));
+            if (listeners == null || listeners.isEmpty()) {
+                listeners = textOf(header.optJSONObject("secondSubtitle"));
+            }
+            artist.subtitle = listeners;
+            JSONObject radio = header.optJSONObject("startRadioButton");
+            JSONObject button = radio != null ? radio.optJSONObject("buttonRenderer") : null;
+            JSONObject nav = button != null ? button.optJSONObject("navigationEndpoint") : null;
+            JSONObject watch = nav != null ? nav.optJSONObject("watchEndpoint") : null;
+            artist.radioPlaylistId = watch != null ? watch.optString("playlistId", null) : null;
+            artist.description = textOf(header.optJSONObject("description"));
+        }
+        artist.shelves.addAll(parseRelated(page));
+        return artist;
+    }
+
     // ------------------------------------------------------------ music home
 
     /** One Home carousel: title plus mix/playlist cards (or songs). */

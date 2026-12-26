@@ -111,6 +111,18 @@
             android:label="@string/library_downloads" />
 
         <activity
+            android:name=".ui.RelatedActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:label="@string/action_related" />
+
+        <activity
+            android:name=".ui.ArtistActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:label="@string/app_name" />
+
+        <activity
             android:name=".ui.DownloadPermissionActivity"
             android:exported="false"
             android:excludeFromRecents="true"
