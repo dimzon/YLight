@@ -675,4 +675,5 @@
     <string name="explore_top_songs">Топ-треки</string>
     <string name="explore_charts">Чарты</string>
     <string name="explore_new_releases">Новинки</string>
+    <string name="search_did_you_mean">Возможно, вы имели в виду: %1$s</string>
 </resources>

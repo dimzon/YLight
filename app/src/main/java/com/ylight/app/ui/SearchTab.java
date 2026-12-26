@@ -135,6 +135,14 @@ public final class SearchTab {
                     }
                     return;
                 }
+                if (row.videoId != null && row.videoId.startsWith("spelling:")) {
+                    // Tap the corrected query: search for it.
+                    String corrected = row.videoId.substring("spelling:".length());
+                    queryField.setText(corrected);
+                    queryField.setSelection(corrected.length());
+                    search(corrected);
+                    return;
+                }
                 if (row.videoId != null && row.videoId.startsWith("channel:")) {
                     activity.startActivity(CollectionActivity.channelIntent(activity,
                             row.videoId.substring("channel:".length()), null, row.title,
@@ -343,6 +351,18 @@ public final class SearchTab {
             return;
         }
         List<Track> rows = new ArrayList<Track>();
+        if (filterMode == FILTER_ALL) {
+            // The corrected query (did-you-mean) as a tappable hint row.
+            if (result.spelling != null && !result.spelling.isEmpty()) {
+                rows.add(new Track("spelling:" + result.spelling,
+                        activity.getString(R.string.search_did_you_mean,
+                                result.spelling), null, null, null));
+            }
+            // The top result card first, then the grouped cards and tracks.
+            if (result.topResult != null) {
+                rows.add(cardRow(result.topResult));
+            }
+        }
         if (filterMode == FILTER_ALL || filterMode == FILTER_CHANNELS) {
             addCards(rows, result.channels, "channel:");
         }
@@ -356,6 +376,15 @@ public final class SearchTab {
             rows.addAll(result.tracks);
         }
         adapter.setTracks(rows);
+    }
+
+    /** A top result as a card row, prefixed by its browse target. */
+    private Track cardRow(YtMusic.MixCard card) {
+        String id = card.browseId != null ? card.browseId : "";
+        String prefix = id.startsWith("UC") || id.startsWith("MPLA") ? "channel:"
+                : id.startsWith("MPRE") ? "album:" : "server:";
+        return new Track(prefix + id, card.title, card.subtitle,
+                card.duration, card.thumbnailUrl);
     }
 
     private static void addCards(List<Track> rows, List<YtMusic.MixCard> cards,

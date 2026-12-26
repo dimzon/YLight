@@ -97,6 +97,10 @@ public final class YtMusic {
         public final List<MixCard> channels;
         public final List<MixCard> albums;
         public final List<MixCard> playlists;
+        /** The top result card (musicCardShelfRenderer), when the search has one. */
+        public final MixCard topResult;
+        /** A corrected query YouTube Music suggests (did-you-mean / showing-for). */
+        public final String spelling;
         /** True when the results came from the native YTM (WEB_REMIX) surface. */
         public final boolean fromMusic;
 
@@ -108,10 +112,18 @@ public final class YtMusic {
         SearchResult(List<Track> tracks, List<MixCard> channels,
                      List<MixCard> albums, List<MixCard> playlists,
                      boolean fromMusic) {
+            this(tracks, channels, albums, playlists, null, null, fromMusic);
+        }
+
+        SearchResult(List<Track> tracks, List<MixCard> channels,
+                     List<MixCard> albums, List<MixCard> playlists,
+                     MixCard topResult, String spelling, boolean fromMusic) {
             this.tracks = tracks;
             this.channels = channels;
             this.albums = albums;
             this.playlists = playlists;
+            this.topResult = topResult;
+            this.spelling = spelling;
             this.fromMusic = fromMusic;
         }
     }
@@ -201,11 +213,15 @@ public final class YtMusic {
                         playlists.add(card);
                     }
                 }
+                MixCard topResult = parseTopResult(response);
+                String spelling = parseSpelling(response);
                 YLog.i(TAG, "search '" + query + "' -> " + tracks.size()
                         + " tracks, " + channels.size() + " channels, "
                         + albums.size() + " albums, "
-                        + playlists.size() + " playlists");
-                return new SearchResult(tracks, channels, albums, playlists);
+                        + playlists.size() + " playlists"
+                        + (topResult != null ? ", top=" + topResult.title : ""));
+                return new SearchResult(tracks, channels, albums, playlists,
+                        topResult, spelling, true);
             }
             // YTM is unavailable in some countries (messageRenderer instead
             // of results). Regular YouTube search still works there.
@@ -219,6 +235,37 @@ public final class YtMusic {
         } catch (JSONException e) {
             throw new IOException("Search parse failed", e);
         }
+    }
+
+    /**
+     * The top result card (musicCardShelfRenderer) of an unfiltered search:
+     * its title names where it goes (a song plays, anything else opens).
+     */
+    static MixCard parseTopResult(JSONObject response) {
+        JSONObject shelf = findObjectByKey(response, "musicCardShelfRenderer", 0);
+        return shelf != null ? parseCardShelf(shelf) : null;
+    }
+
+    /**
+     * A corrected query YouTube Music suggests, from showingResultsForRenderer
+     * or didYouMeanRenderer (whichever the search carried).
+     */
+    static String parseSpelling(JSONObject response) {
+        JSONObject showing = findObjectByKey(response, "showingResultsForRenderer", 0);
+        if (showing != null) {
+            String corrected = textOf(showing.optJSONObject("correctedQuery"));
+            if (corrected != null && !corrected.isEmpty()) {
+                return corrected;
+            }
+        }
+        JSONObject didYouMean = findObjectByKey(response, "didYouMeanRenderer", 0);
+        if (didYouMean != null) {
+            String corrected = textOf(didYouMean.optJSONObject("correctedQuery"));
+            if (corrected != null && !corrected.isEmpty()) {
+                return corrected;
+            }
+        }
+        return null;
     }
 
     private static void collectSearchCards(JSONObject node, List<MixCard> cards,
