@@ -656,4 +656,7 @@
     <string name="dsp_reverb_room_small">Комната</string>
     <string name="dsp_reverb_room_hall">Зал</string>
     <string name="dsp_reverb_room_big">Большой зал</string>
+    <string name="dsp_vinyl">Виниловая пластинка</string>
+    <string name="dsp_vinyl_hint">Шум поверхности, треск, полоса пластинки и лёгкая детонация</string>
+    <string name="dsp_vinyl_amount">Количество</string>
 </resources>

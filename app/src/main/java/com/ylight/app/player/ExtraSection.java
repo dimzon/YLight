@@ -30,6 +30,11 @@ final class ExtraSection extends DspSection {
     private Button reverbRoom;
     private int reverbRoomIndex = Reverb.ROOM;
 
+    private Switch vinylSwitch;
+    private View vinylBody;
+    private SeekBar vinylAmount;
+    private TextView vinylAmountValue;
+
     private String convolverPath;
 
     ExtraSection(DspActivity activity, int layoutRes, boolean detailMode, ViewGroup parent) {
@@ -48,11 +53,16 @@ final class ExtraSection extends DspSection {
         reverbAmount = root.findViewById(R.id.dsp_reverb_amount);
         reverbAmountValue = root.findViewById(R.id.dsp_reverb_amount_value);
         reverbRoom = root.findViewById(R.id.dsp_reverb_room);
+        vinylSwitch = root.findViewById(R.id.dsp_vinyl);
+        vinylBody = root.findViewById(R.id.dsp_vinyl_body);
+        vinylAmount = root.findViewById(R.id.dsp_vinyl_amount);
+        vinylAmountValue = root.findViewById(R.id.dsp_vinyl_amount_value);
     }
 
     @Override
     void configureRanges() {
         reverbAmount.setMax(Reverb.AMOUNT_MAX);
+        vinylAmount.setMax(com.ylight.app.dsp.Vinyl.AMOUNT_MAX);
     }
 
     @Override
@@ -106,6 +116,34 @@ final class ExtraSection extends DspSection {
                 host.publishNow();
             }
         });
+        vinylSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton button, boolean checked) {
+                if (binding) {
+                    return;
+                }
+                updateVisibility();
+                host.publishNow();
+            }
+        });
+        vinylAmount.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                updateVinylLabels();
+                if (fromUser && !binding) {
+                    host.publishThrottled();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                host.publishNow();
+            }
+        });
 
         convolverLoad.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -132,9 +170,12 @@ final class ExtraSection extends DspSection {
         reverbSwitch.setChecked(settings.reverbEnabled);
         reverbAmount.setProgress(Reverb.clampAmount(settings.reverbAmount));
         reverbRoomIndex = Reverb.clampRoom(settings.reverbRoom);
+        vinylSwitch.setChecked(settings.vinylEnabled);
+        vinylAmount.setProgress(com.ylight.app.dsp.Vinyl.clampAmount(settings.vinylAmount));
         binding = false;
         updateVisibility();
         updateReverbLabels();
+        updateVinylLabels();
         updateConvolverStatus();
         refreshSummary();
     }
@@ -145,7 +186,9 @@ final class ExtraSection extends DspSection {
                 .convolverPath(convolverPath)
                 .reverbEnabled(reverbSwitch.isChecked())
                 .reverbAmount(reverbAmount.getProgress())
-                .reverbRoom(reverbRoomIndex);
+                .reverbRoom(reverbRoomIndex)
+                .vinylEnabled(vinylSwitch.isChecked())
+                .vinylAmount(vinylAmount.getProgress());
     }
 
     @Override
@@ -163,6 +206,15 @@ final class ExtraSection extends DspSection {
                     .append(String.format(Locale.US, "%d%%",
                             reverbAmount.getProgress()));
         }
+        if (vinylSwitch.isChecked()) {
+            if (sb.length() > 0) {
+                sb.append(" · ");
+            }
+            sb.append(activity.getString(R.string.dsp_vinyl))
+                    .append(' ')
+                    .append(String.format(Locale.US, "%d%%",
+                            vinylAmount.getProgress()));
+        }
         return sb.length() == 0
                 ? activity.getString(R.string.dsp_summary_extra_none)
                 : sb.toString();
@@ -173,6 +225,13 @@ final class ExtraSection extends DspSection {
                 ? View.VISIBLE : View.GONE);
         reverbBody.setVisibility(reverbSwitch.isChecked()
                 ? View.VISIBLE : View.GONE);
+        vinylBody.setVisibility(vinylSwitch.isChecked()
+                ? View.VISIBLE : View.GONE);
+    }
+
+    private void updateVinylLabels() {
+        vinylAmountValue.setText(String.format(Locale.US, "%d%%",
+                vinylAmount.getProgress()));
     }
 
     private void updateReverbLabels() {

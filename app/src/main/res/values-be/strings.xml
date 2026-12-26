@@ -365,4 +365,7 @@
     <string name="dsp_reverb_room_small">Пакой</string>
     <string name="dsp_reverb_room_hall">Зала</string>
     <string name="dsp_reverb_room_big">Вялікая зала</string>
+    <string name="dsp_vinyl">Вінілявая пласцінка</string>
+    <string name="dsp_vinyl_hint">Шум паверхні, трэск, паласа пласцінкі і лёгкая дэтанацыя</string>
+    <string name="dsp_vinyl_amount">Колькасць</string>
 </resources>

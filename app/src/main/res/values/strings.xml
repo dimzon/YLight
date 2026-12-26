@@ -685,4 +685,7 @@
     <string name="dsp_reverb_room_small">Room</string>
     <string name="dsp_reverb_room_hall">Hall</string>
     <string name="dsp_reverb_room_big">Big hall</string>
+    <string name="dsp_vinyl">Vinyl record</string>
+    <string name="dsp_vinyl_hint">Surface noise, crackle, the band of a record and a little wow/flutter</string>
+    <string name="dsp_vinyl_amount">Amount</string>
 </resources>

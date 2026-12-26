@@ -50,6 +50,10 @@ public final class DspSettings {
     public final int reverbAmount;
     public final int reverbRoom;
 
+    /** Vinyl record effect: on/off and the amount 0..100. */
+    public final boolean vinylEnabled;
+    public final int vinylAmount;
+
     public final boolean replayGainEnabled;
     public final float replayGainDb;
     public final float replayGainPeak;
@@ -97,6 +101,8 @@ public final class DspSettings {
         this.reverbEnabled = b.reverbEnabled;
         this.reverbAmount = b.reverbAmount;
         this.reverbRoom = b.reverbRoom;
+        this.vinylEnabled = b.vinylEnabled;
+        this.vinylAmount = b.vinylAmount;
         this.replayGainEnabled = b.replayGainEnabled;
         this.replayGainDb = b.replayGainDb;
         this.replayGainPeak = b.replayGainPeak;
@@ -115,6 +121,7 @@ public final class DspSettings {
                 || (replayGainEnabled && replayGainDb != 0f)
                 || normalizationDb != 0f
                 || (reverbEnabled && reverbAmount > 0)
+                || (vinylEnabled && vinylAmount > 0)
                 || crossfadeMs > 0) {
             return false;
         }
@@ -196,6 +203,8 @@ public final class DspSettings {
                 .reverbEnabled(reverbEnabled)
                 .reverbAmount(reverbAmount)
                 .reverbRoom(reverbRoom)
+                .vinylEnabled(vinylEnabled)
+                .vinylAmount(vinylAmount)
                 .replayGainEnabled(replayGainEnabled)
                 .replayGainDb(replayGainDb)
                 .replayGainPeak(replayGainPeak)
@@ -240,6 +249,8 @@ public final class DspSettings {
         private boolean reverbEnabled;
         private int reverbAmount = 30;
         private int reverbRoom = Reverb.ROOM;
+        private boolean vinylEnabled;
+        private int vinylAmount = 50;
 
         private boolean replayGainEnabled;
         private float replayGainDb;
@@ -399,6 +410,16 @@ public final class DspSettings {
 
         public Builder reverbRoom(int value) {
             this.reverbRoom = Reverb.clampRoom(value);
+            return this;
+        }
+
+        public Builder vinylEnabled(boolean value) {
+            this.vinylEnabled = value;
+            return this;
+        }
+
+        public Builder vinylAmount(int value) {
+            this.vinylAmount = Vinyl.clampAmount(value);
             return this;
         }
 

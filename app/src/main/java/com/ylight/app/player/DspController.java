@@ -46,6 +46,8 @@ public final class DspController {
     private static final String KEY_REVERB = "reverb";
     private static final String KEY_REVERB_AMOUNT = "reverb_amount";
     private static final String KEY_REVERB_ROOM = "reverb_room";
+    private static final String KEY_VINYL = "vinyl";
+    private static final String KEY_VINYL_AMOUNT = "vinyl_amount";
     private static final String KEY_REPLAY_GAIN = "replay_gain";
     private static final String KEY_RG_DB = "replay_gain_db";
     private static final String KEY_RG_PEAK = "replay_gain_peak";
@@ -318,6 +320,8 @@ public final class DspController {
         editor.putBoolean(KEY_REVERB, settings.reverbEnabled);
         editor.putInt(KEY_REVERB_AMOUNT, settings.reverbAmount);
         editor.putInt(KEY_REVERB_ROOM, settings.reverbRoom);
+        editor.putBoolean(KEY_VINYL, settings.vinylEnabled);
+        editor.putInt(KEY_VINYL_AMOUNT, settings.vinylAmount);
         editor.putBoolean(KEY_REPLAY_GAIN, settings.replayGainEnabled);
         editor.putFloat(KEY_RG_DB, settings.replayGainDb);
         editor.putFloat(KEY_RG_PEAK, settings.replayGainPeak);
@@ -391,6 +395,8 @@ public final class DspController {
                     .reverbEnabled(prefs.getBoolean(KEY_REVERB, false))
                     .reverbAmount(prefs.getInt(KEY_REVERB_AMOUNT, 30))
                     .reverbRoom(prefs.getInt(KEY_REVERB_ROOM, 0))
+                    .vinylEnabled(prefs.getBoolean(KEY_VINYL, false))
+                    .vinylAmount(prefs.getInt(KEY_VINYL_AMOUNT, 50))
                     .replayGainEnabled(prefs.getBoolean(KEY_REPLAY_GAIN, false))
                     .replayGainDb(prefs.getFloat(KEY_RG_DB, 0f))
                     .replayGainPeak(prefs.getFloat(KEY_RG_PEAK, 1f))

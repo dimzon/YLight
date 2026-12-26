@@ -27,6 +27,7 @@ public final class DspChain {
     private final Compressor compressor = new Compressor();
     private final BinauralRenderer binaural = new BinauralRenderer();
     private final Reverb reverb = new Reverb();
+    private final Vinyl vinyl = new Vinyl();
     private final Dither dither = new Dither(0xC0FFEE);
 
     private PartitionedConvolver[] convolvers;
@@ -46,6 +47,7 @@ public final class DspChain {
     private boolean compressorActive;
     private boolean binauralActive;
     private boolean reverbActive;
+    private boolean vinylActive;
     private boolean ditherActive;
     private boolean gainActive;
     private float currentGain = 1f;
@@ -66,6 +68,7 @@ public final class DspChain {
         compressor.configure(sampleRateHz, channelCount);
         binaural.configure(sampleRateHz, channelCount);
         reverb.configure(sampleRateHz);
+        vinyl.configure(sampleRateHz);
         if (convolvers != null && convolvers.length != channelCount) {
             // The prepared bank belongs to the old channel layout; the
             // adapter re-commits one for the new format.
@@ -197,6 +200,8 @@ public final class DspChain {
             binauralActive = false;
             reverbActive = false;
             reverb.reset();
+            vinylActive = false;
+            vinyl.reset();
             ditherActive = false;
             convolverActive = false;
             gainActive = false;
@@ -262,6 +267,8 @@ public final class DspChain {
         }
         reverbActive = s.reverbEnabled && s.reverbAmount > 0;
         reverb.set(s.reverbEnabled, s.reverbAmount, s.reverbRoom);
+        vinylActive = s.vinylEnabled && s.vinylAmount > 0;
+        vinyl.set(s.vinylEnabled, s.vinylAmount);
 
         convolverActive = s.convolverEnabled && convolvers != null;
         ditherActive = s.ditherEnabled;
@@ -303,6 +310,9 @@ public final class DspChain {
         }
         if (reverbActive || reverb.isEngaged()) {
             reverb.process(buf, offset, frames, channels);
+        }
+        if (vinylActive) {
+            vinyl.process(buf, offset, frames, channels);
         }
         if (crossfeedActive) {
             crossfeed.process(buf, offset, frames);
@@ -380,6 +390,7 @@ public final class DspChain {
         compressor.reset();
         binaural.reset();
         reverb.reset();
+        vinyl.reset();
         if (convolvers != null) {
             for (PartitionedConvolver convolver : convolvers) {
                 convolver.reset();

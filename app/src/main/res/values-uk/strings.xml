@@ -365,4 +365,7 @@
     <string name="dsp_reverb_room_small">Кімната</string>
     <string name="dsp_reverb_room_hall">Зала</string>
     <string name="dsp_reverb_room_big">Велика зала</string>
+    <string name="dsp_vinyl">Вінілова платівка</string>
+    <string name="dsp_vinyl_hint">Шум поверхні, тріск, смуга платівки і легка детонація</string>
+    <string name="dsp_vinyl_amount">Кількість</string>
 </resources>
