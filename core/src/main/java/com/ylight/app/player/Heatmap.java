@@ -105,11 +105,8 @@ public final class Heatmap {
         JSONObject batch = framework != null
                 ? framework.optJSONObject("entityBatchUpdate") : null;
         JSONArray mutations = batch != null ? batch.optJSONArray("mutations") : null;
-        if (mutations == null) {
-            return null;
-        }
         JSONObject markersList = null;
-        for (int i = 0; i < mutations.length(); i++) {
+        for (int i = 0; mutations != null && i < mutations.length(); i++) {
             JSONObject mutation = mutations.optJSONObject(i);
             JSONObject payload = mutation != null
                     ? mutation.optJSONObject("payload") : null;
@@ -123,11 +120,16 @@ public final class Heatmap {
                 break;
             }
         }
+        Heatmap modern = parseModern(markersList);
+        return modern != null ? modern : parseLegacy(response);
+    }
+
+    private static Heatmap parseModern(JSONObject markersList) {
         if (markersList == null) {
             return null;
         }
         JSONArray markers = markersList.optJSONArray("markers");
-        if (markers == null) {
+        if (markers == null || markers.length() == 0) {
             return null;
         }
         float[] raw = new float[markers.length()];
@@ -135,9 +137,6 @@ public final class Heatmap {
             JSONObject marker = markers.optJSONObject(i);
             float value = marker != null ? num(marker.opt("intensityScoreNormalized")) : Float.NaN;
             raw[i] = Float.isNaN(value) ? 0f : value;
-        }
-        if (markers.length() == 0) {
-            return null;
         }
         JSONObject last = markers.optJSONObject(markers.length() - 1);
         if (last == null) {
@@ -148,8 +147,66 @@ public final class Heatmap {
         if (Float.isNaN(start) || Float.isNaN(duration)) {
             return null;
         }
-        float endMs = start + duration;
-        return shape(raw, endMs / 1000f);
+        return shape(raw, (start + duration) / 1000f);
+    }
+
+    /**
+     * Older watch-page shape: playerOverlays...multiMarkersPlayerBarRenderer
+     * .markersMap[].value.heatmap.heatmapRenderer.heatMarkers[]
+     * (timeRangeStartMillis/markerDurationMillis/heatMarkerIntensityScoreNormalized).
+     */
+    private static Heatmap parseLegacy(JSONObject response) {
+        JSONObject overlays = response.optJSONObject("playerOverlays");
+        JSONObject overlay = overlays != null
+                ? overlays.optJSONObject("playerOverlayRenderer") : null;
+        JSONObject bar = overlay != null
+                ? overlay.optJSONObject("decoratedPlayerBarRenderer") : null;
+        JSONObject inner = bar != null
+                ? bar.optJSONObject("decoratedPlayerBarRenderer") : null;
+        JSONObject playerBar = inner != null ? inner.optJSONObject("playerBar") : null;
+        JSONObject multi = playerBar != null
+                ? playerBar.optJSONObject("multiMarkersPlayerBarRenderer") : null;
+        JSONArray map = multi != null ? multi.optJSONArray("markersMap") : null;
+        if (map == null) {
+            return null;
+        }
+        for (int m = 0; m < map.length(); m++) {
+            JSONObject entry = map.optJSONObject(m);
+            JSONObject value = entry != null ? entry.optJSONObject("value") : null;
+            JSONObject heatmap = value != null ? value.optJSONObject("heatmap") : null;
+            JSONObject renderer = heatmap != null
+                    ? heatmap.optJSONObject("heatmapRenderer") : null;
+            JSONArray heatMarkers = renderer != null
+                    ? renderer.optJSONArray("heatMarkers") : null;
+            if (heatMarkers == null || heatMarkers.length() == 0) {
+                continue;
+            }
+            float[] raw = new float[heatMarkers.length()];
+            for (int i = 0; i < raw.length; i++) {
+                JSONObject wrapper = heatMarkers.optJSONObject(i);
+                JSONObject marker = wrapper != null
+                        ? wrapper.optJSONObject("heatMarkerRenderer") : null;
+                float v = marker != null
+                        ? num(marker.opt("heatMarkerIntensityScoreNormalized")) : Float.NaN;
+                raw[i] = Float.isNaN(v) ? 0f : v;
+            }
+            JSONObject lastWrapper = heatMarkers.optJSONObject(heatMarkers.length() - 1);
+            JSONObject last = lastWrapper != null
+                    ? lastWrapper.optJSONObject("heatMarkerRenderer") : null;
+            if (last == null) {
+                continue;
+            }
+            float start = num(last.opt("timeRangeStartMillis"));
+            float duration = num(last.opt("markerDurationMillis"));
+            if (Float.isNaN(start) || Float.isNaN(duration)) {
+                continue;
+            }
+            Heatmap heatmapResult = shape(raw, (start + duration) / 1000f);
+            if (heatmapResult != null) {
+                return heatmapResult;
+            }
+        }
+        return null;
     }
 
     private static float num(Object value) {

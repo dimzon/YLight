@@ -72,6 +72,32 @@ public class HeatmapTest {
     }
 
     @Test
+    public void parsesLegacyPlayerOverlayHeatmap() throws Exception {
+        StringBuilder markers = new StringBuilder();
+        for (int i = 0; i < 10; i++) {
+            if (i > 0) {
+                markers.append(',');
+            }
+            markers.append("{\"heatMarkerRenderer\":{\"timeRangeStartMillis\":")
+                    .append(i * 1000)
+                    .append(",\"markerDurationMillis\":1000,"
+                            + "\"heatMarkerIntensityScoreNormalized\":").append(i == 5 ? 1.0 : 0.2)
+                    .append("}}");
+        }
+        JSONObject response = new JSONObject(
+                "{\"playerOverlays\":{\"playerOverlayRenderer\":{"
+                        + "\"decoratedPlayerBarRenderer\":{\"decoratedPlayerBarRenderer\":{"
+                        + "\"playerBar\":{\"multiMarkersPlayerBarRenderer\":{\"markersMap\":["
+                        + "{\"value\":{\"heatmap\":{\"heatmapRenderer\":{\"heatMarkers\":["
+                        + markers + "]}}}}]}}}}}}}");
+        Heatmap heatmap = Heatmap.parse(response);
+        assertNotNull(heatmap);
+        assertEquals(10, heatmap.points().length);
+        assertEquals(10.0f, heatmap.secs(), 0.01f);
+        assertNotNull(heatmap.peak());
+    }
+
+    @Test
     public void videoWithoutGraphHasNone() throws Exception {
         assertNull(Heatmap.parse(new JSONObject("{\"contents\":{}}")));
         assertNull(Heatmap.parse(new JSONObject(
