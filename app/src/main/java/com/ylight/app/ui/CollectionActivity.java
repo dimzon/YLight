@@ -1139,18 +1139,22 @@ public final class CollectionActivity extends Activity {
         subtitleView.setText(getString(R.string.collection_count, tracks.size()));
     }
 
-    /** Album / YouTube playlist modes have a canonical Music link to share. */
+    /** Any collection with tracks can be shared (link when it has one, else export). */
     private boolean canShareCollection() {
-        return albumId != null
-                || (serverPlaylistId != null
-                && !serverPlaylistId.startsWith("VLLL"));
+        return !tracks.isEmpty()
+                && (albumId != null || playlistId != null || serverPlaylistId != null);
     }
 
-    /** Sends the album / YouTube playlist link via the system share sheet. */
+    /** Album / YouTube playlist modes share the link; a local playlist exports CSV. */
     private void shareCollection() {
+        if (playlistId != null && albumId == null && serverPlaylistId == null) {
+            exportLocalPlaylist();
+            return;
+        }
         String listId = albumId != null ? albumId
-                : serverPlaylistId.startsWith("VL")
-                ? serverPlaylistId.substring(2) : serverPlaylistId;
+                : serverPlaylistId != null && serverPlaylistId.startsWith("VL")
+                ? serverPlaylistId.substring(2)
+                : serverPlaylistId != null ? serverPlaylistId : playlistId;
         Intent send = new Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT,
@@ -1158,6 +1162,39 @@ public final class CollectionActivity extends Activity {
         try {
             startActivity(Intent.createChooser(send, getString(R.string.action_share)));
         } catch (RuntimeException e) {
+            android.widget.Toast.makeText(this,
+                    R.string.share_failed, android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Exports the local playlist's tracks as a CSV file and shares it. */
+    private void exportLocalPlaylist() {
+        if (tracks.isEmpty()) {
+            return;
+        }
+        try {
+            String csv = com.ylight.app.library.PlaylistExport.toCsv(
+                    new ArrayList<Track>(tracks));
+            File dir = new File(getCacheDir(), "share");
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            String safeName = title != null
+                    ? title.replaceAll("[^\\p{L}\\p{N} _-]", "").trim() : "playlist";
+            if (safeName.isEmpty()) {
+                safeName = "playlist";
+            }
+            File file = new File(dir, safeName + ".csv");
+            java.io.FileOutputStream out = new java.io.FileOutputStream(file);
+            out.write(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.close();
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                    this, getPackageName() + ".files", file);
+            Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("text/csv")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, getString(R.string.action_share)));
+        } catch (Exception e) {
             android.widget.Toast.makeText(this,
                     R.string.share_failed, android.widget.Toast.LENGTH_SHORT).show();
         }
