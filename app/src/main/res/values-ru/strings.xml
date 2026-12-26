@@ -659,4 +659,15 @@
     <string name="dsp_vinyl">Виниловая пластинка</string>
     <string name="dsp_vinyl_hint">Шум поверхности, треск, полоса пластинки и лёгкая детонация</string>
     <string name="dsp_vinyl_amount">Количество</string>
+    <string name="settings_listenbrainz_title">ListenBrainz</string>
+    <string name="settings_listenbrainz_summary">Отправлять прослушивания в ListenBrainz (сейчас играет + скробблы)</string>
+    <string name="listenbrainz_not_connected">Не подключено</string>
+    <string name="listenbrainz_connected_as">Подключено как %1$s</string>
+    <string name="listenbrainz_connect">Подключить</string>
+    <string name="listenbrainz_disconnect">Отключить</string>
+    <string name="listenbrainz_token_hint">Пользовательский токен (listenbrainz.org/settings)</string>
+    <string name="listenbrainz_server_hint">Сервер (необязательно, напр. koito.example.com/apis/listenbrainz/1)</string>
+    <string name="listenbrainz_connecting">Проверка токена…</string>
+    <string name="listenbrainz_failed">Не удалось подключиться</string>
+    <string name="listenbrainz_token_required">Сначала вставьте токен</string>
 </resources>

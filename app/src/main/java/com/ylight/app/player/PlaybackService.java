@@ -160,6 +160,7 @@ public final class PlaybackService extends MediaSessionService {
     private volatile boolean playWhenReady;
     private long playbackClockMs;
     private long lastHistoryReportMs;
+    private long lastScrobbleTickMs;
     private long lastQueueSaveMs;
     private boolean radioContinuing;
     private MediaItem currentMediaItem;
@@ -242,6 +243,7 @@ public final class PlaybackService extends MediaSessionService {
                 }
                 long decodedDurationMs = engine.durationMs();
                 if (decodedDurationMs > 0) {
+                    com.ylight.app.scrobble.Scrobbler.get().onDurationKnown(decodedDurationMs);
                     Track current = currentTrack();
                     if (current != null && (current.durationText == null
                             || current.durationText.isEmpty())
@@ -268,6 +270,12 @@ public final class PlaybackService extends MediaSessionService {
                 }
             }
             updateHeadTracking.run();
+            // ListenBrainz heard-time tick: every ~2 s is fine, the rule
+            // (half length or 4 min) doesn't need the 250 ms rate.
+            if (System.currentTimeMillis() - lastScrobbleTickMs >= 2_000) {
+                lastScrobbleTickMs = System.currentTimeMillis();
+                com.ylight.app.scrobble.Scrobbler.get().tick();
+            }
             main.postDelayed(this, 250);
         }
     };
@@ -1344,6 +1352,11 @@ public final class PlaybackService extends MediaSessionService {
                 }
             });
         }
+        // ListenBrainz: a new active track becomes the scrobble candidate.
+        // Length is known after the decoder reports it; pass what we have.
+        long lengthMs = decodedDurationMs > 0 ? decodedDurationMs : -1;
+        com.ylight.app.scrobble.Scrobbler.get().onTrackStarted(track,
+                lengthMs > 0 ? lengthMs : null);
         refreshNext();
         notifyChanged();
         syncSession();
@@ -1743,6 +1756,7 @@ public final class PlaybackService extends MediaSessionService {
         }
         output.play();
         acquireWakeLock();
+        com.ylight.app.scrobble.Scrobbler.get().onPlayingChanged(true);
         syncSession();
         notifyChanged();
         savePlaybackState(true);
@@ -1753,6 +1767,7 @@ public final class PlaybackService extends MediaSessionService {
             flushTracking(engine.positionMs());
         }
         playWhenReady = false;
+        com.ylight.app.scrobble.Scrobbler.get().onPlayingChanged(false);
         output.pause();
         releaseWakeLock();
         if (abandonFocus) {
@@ -1767,6 +1782,7 @@ public final class PlaybackService extends MediaSessionService {
         if (engine != null && engine.activeTrack() != null) {
             flushTracking(engine.positionMs());
         }
+        com.ylight.app.scrobble.Scrobbler.get().onTrackEnded();
         playWhenReady = false;
         loadingItem = false;
         output.pause();

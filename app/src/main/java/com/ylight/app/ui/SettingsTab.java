@@ -34,6 +34,7 @@ import com.ylight.app.Themes;
 import com.ylight.app.cache.CacheManager;
 import com.ylight.app.player.DspActivity;
 import com.ylight.app.player.PlaybackService;
+import com.ylight.app.scrobble.Scrobbler;
 import com.ylight.app.update.UpdateChecker;
 
 import androidx.core.content.FileProvider;
@@ -120,6 +121,9 @@ public final class SettingsTab implements LoginController.Listener,
     private ValueRow dspRow;
     private ValueRow normalizeRow;
     private ValueRow filesRow;
+
+    private ValueRow listenbrainzRow;
+    private View listenbrainzAction;
 
     private StaticRow versionRow;
     private ActionRow updateRow;
@@ -489,6 +493,17 @@ public final class SettingsTab implements LoginController.Listener,
                     }
                 }).root;
         addRow(sec, clearSearchHistoryRow);
+
+        addSubhead(sec, R.string.settings_listenbrainz_title);
+        listenbrainzRow = newValueRow(sec.body,
+                R.string.settings_listenbrainz_title, R.string.settings_listenbrainz_summary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showListenbrainzDialog();
+                    }
+                });
+        addRow(sec, listenbrainzRow.root);
     }
 
     private void buildPlaybackSection(Section sec) {
@@ -841,6 +856,7 @@ public final class SettingsTab implements LoginController.Listener,
         updateFileAccessLabel();
         updateDspSummary();
         updateCacheLabels();
+        updateListenbrainzLabel();
         refreshSummaries();
     }
 
@@ -946,6 +962,91 @@ public final class SettingsTab implements LoginController.Listener,
         int format = AppWiring.downloadFormat();
         downloadFormatRow.value.setText(format == 1
                 ? R.string.format_mka : R.string.format_m4a);
+    }
+
+    private void updateListenbrainzLabel() {
+        String user = Scrobbler.get().user();
+        listenbrainzRow.value.setText(user != null && !user.isEmpty()
+                ? activity.getString(R.string.listenbrainz_connected_as, user)
+                : activity.getString(R.string.listenbrainz_not_connected));
+    }
+
+    private void showListenbrainzDialog() {
+        final LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        final android.widget.EditText token = new android.widget.EditText(activity);
+        token.setSingleLine(true);
+        token.setHint(R.string.listenbrainz_token_hint);
+        String existing = Scrobbler.get().token();
+        if (existing != null) {
+            token.setText(existing);
+        }
+        TokenDialogs.styleInput(token);
+        final android.widget.EditText server = new android.widget.EditText(activity);
+        server.setSingleLine(true);
+        server.setHint(R.string.listenbrainz_server_hint);
+        String existingServer = Scrobbler.get().server();
+        if (existingServer != null) {
+            server.setText(existingServer);
+        }
+        TokenDialogs.styleInput(server);
+        box.addView(token);
+        box.addView(server);
+        boolean connected = Scrobbler.get().isEnabled();
+        TokenDialogs.buttons(activity,
+                activity.getString(R.string.settings_listenbrainz_title),
+                null, box,
+                activity.getString(connected
+                        ? R.string.listenbrainz_disconnect : R.string.listenbrainz_connect),
+                connected, new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        if (Scrobbler.get().isEnabled()) {
+                            Scrobbler.get().signOut();
+                            updateListenbrainzLabel();
+                            refreshSummaries();
+                            dialog.dismiss();
+                        } else {
+                            String t = token.getText().toString().trim();
+                            if (t.isEmpty()) {
+                                Toast.makeText(activity, R.string.listenbrainz_token_required,
+                                        Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            connectListenbrainz(t, server.getText().toString().trim(), dialog);
+                        }
+                    }
+                },
+                activity.getString(R.string.appearance_cancel), null, null, null, true);
+    }
+
+    private void connectListenbrainz(String token, String server,
+                                     final TokenDialogs.DialogHandle dialog) {
+        Toast.makeText(activity, R.string.listenbrainz_connecting, Toast.LENGTH_SHORT).show();
+        Scrobbler.get().connect(token, server, new Scrobbler.Callback() {
+            @Override
+            public void onResult(String user, Exception error) {
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (error != null || user == null) {
+                            Toast.makeText(activity,
+                                    activity.getString(R.string.listenbrainz_failed)
+                                            + (error != null && error.getMessage() != null
+                                            ? ": " + error.getMessage() : ""),
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        dialog.dismiss();
+                        updateListenbrainzLabel();
+                        refreshSummaries();
+                        Toast.makeText(activity,
+                                activity.getString(R.string.listenbrainz_connected_as, user),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
     }
 
     private void updateNormalizeLabel() {

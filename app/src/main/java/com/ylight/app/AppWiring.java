@@ -192,6 +192,9 @@ public final class AppWiring {
         searchHistory = store;
         com.ylight.app.core.UserSettingsStore.set(CORE_SETTINGS);
         CacheManager.init(appContext);
+        com.ylight.app.scrobble.Scrobbler.init(appContext);
+        // Any scrobbles queued while offline go out on startup.
+        com.ylight.app.scrobble.Scrobbler.get().flushQueue();
         downloadedLibrary = new com.ylight.app.player.DownloadedLibrary(appContext);
         downloadedLibrary.init();
         if (ENABLE_PO_TOKEN) {
@@ -855,6 +858,8 @@ public final class AppWiring {
                             @Override
                             public void onAvailable(android.net.Network network) {
                                 com.ylight.app.innertube.InnerTube.get().resetStealth();
+                                // A queued scrobble goes out once the network is back.
+                                com.ylight.app.scrobble.Scrobbler.get().flushQueue();
                             }
                         });
             }

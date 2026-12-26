@@ -688,4 +688,15 @@
     <string name="dsp_vinyl">Vinyl record</string>
     <string name="dsp_vinyl_hint">Surface noise, crackle, the band of a record and a little wow/flutter</string>
     <string name="dsp_vinyl_amount">Amount</string>
+    <string name="settings_listenbrainz_title">ListenBrainz</string>
+    <string name="settings_listenbrainz_summary">Scrobble plays to ListenBrainz (now playing + listens)</string>
+    <string name="listenbrainz_not_connected">Not connected</string>
+    <string name="listenbrainz_connected_as">Connected as %1$s</string>
+    <string name="listenbrainz_connect">Connect</string>
+    <string name="listenbrainz_disconnect">Disconnect</string>
+    <string name="listenbrainz_token_hint">User token (listenbrainz.org/settings)</string>
+    <string name="listenbrainz_server_hint">Server (optional, e.g. koito.example.com/apis/listenbrainz/1)</string>
+    <string name="listenbrainz_connecting">Checking token…</string>
+    <string name="listenbrainz_failed">Connection failed</string>
+    <string name="listenbrainz_token_required">Paste the user token first</string>
 </resources>

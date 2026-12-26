@@ -368,4 +368,15 @@
     <string name="dsp_vinyl">Вінілова платівка</string>
     <string name="dsp_vinyl_hint">Шум поверхні, тріск, смуга платівки і легка детонація</string>
     <string name="dsp_vinyl_amount">Кількість</string>
+    <string name="settings_listenbrainz_title">ListenBrainz</string>
+    <string name="settings_listenbrainz_summary">Надсилати прослуховування в ListenBrainz (зараз грає + скробли)</string>
+    <string name="listenbrainz_not_connected">Не підключено</string>
+    <string name="listenbrainz_connected_as">Підключено як %1$s</string>
+    <string name="listenbrainz_connect">Підключити</string>
+    <string name="listenbrainz_disconnect">Відключити</string>
+    <string name="listenbrainz_token_hint">Токен користувача (listenbrainz.org/settings)</string>
+    <string name="listenbrainz_server_hint">Сервер (необов’язково, напр. koito.example.com/apis/listenbrainz/1)</string>
+    <string name="listenbrainz_connecting">Перевірка токена…</string>
+    <string name="listenbrainz_failed">Не вдалося підключитися</string>
+    <string name="listenbrainz_token_required">Спочатку вставте токен</string>
 </resources>
