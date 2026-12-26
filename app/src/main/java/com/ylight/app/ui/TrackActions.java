@@ -166,23 +166,34 @@ public final class TrackActions {
                                 }
                             }
                         }
-                        if (error != null || selectable.isEmpty()) {
+                        if (error != null || playlists == null) {
                             Toast.makeText(activity, R.string.playlist_add_failed,
                                     Toast.LENGTH_SHORT).show();
                             return;
                         }
                         final List<YtMusic.MixCard> choices = selectable;
-                        final String[] names = new String[choices.size()];
+                        final String[] names = new String[choices.size() + 1];
                         for (int i = 0; i < choices.size(); i++) {
                             YtMusic.MixCard card = choices.get(i);
                             names[i] = card.title != null && !card.title.isEmpty()
                                     ? card.title : card.browseId;
                         }
+                        names[choices.size()] = activity.getString(R.string.playlist_new);
                         TokenDialogs.options(activity,
                                 activity.getString(R.string.action_add_to_yt_playlist),
                                 names, -1, false, new TokenDialogs.OnPick() {
                                     @Override
                                     public void onPick(int which) {
+                                        if (which == choices.size()) {
+                                            PlaylistActions.askName(activity,
+                                                    new PlaylistActions.NameCallback() {
+                                                        @Override
+                                                        public void onName(String name) {
+                                                            createYtPlaylist(activity, name, track);
+                                                        }
+                                                    });
+                                            return;
+                                        }
                                         final YtMusic.MixCard card = choices.get(which);
                                         final String title = names[which];
                                         IO.execute(new Runnable() {
@@ -218,6 +229,36 @@ public final class TrackActions {
                                         });
                                     }
                                 });
+                    }
+                });
+            }
+        });
+    }
+
+    /** Creates a private YouTube playlist seeded with the track. */
+    private static void createYtPlaylist(final Activity activity, final String name,
+                                         final Track track) {
+        IO.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                try {
+                    com.ylight.app.innertube.AccountActions.createPlaylist(name,
+                            java.util.Collections.singletonList(track.videoId));
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean success = ok;
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (activity.isFinishing() || activity.isDestroyed()) {
+                            return;
+                        }
+                        Toast.makeText(activity, success
+                                ? activity.getString(R.string.playlist_created)
+                                : activity.getString(R.string.playlist_create_failed),
+                                Toast.LENGTH_SHORT).show();
                     }
                 });
             }

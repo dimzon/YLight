@@ -115,6 +115,7 @@ public final class CollectionActivity extends Activity {
     private TextView cacheStatus;
     private android.widget.Button cacheAll;
     private android.widget.Button renameButton;
+    private android.widget.Button deleteButton;
     private android.widget.ImageView shareButton;
     private android.widget.Button playButton;
     private android.widget.Button shuffleButton;
@@ -171,6 +172,7 @@ public final class CollectionActivity extends Activity {
             }
         });
         renameButton = findViewById(R.id.collection_rename);
+        deleteButton = findViewById(R.id.collection_delete);
         playButton = findViewById(R.id.collection_play);
         shuffleButton = findViewById(R.id.collection_shuffle);
         addButton = findViewById(R.id.collection_add);
@@ -211,6 +213,12 @@ public final class CollectionActivity extends Activity {
             public boolean onLongClick(View v) {
                 showDescriptionServerPlaylistDialog();
                 return true;
+            }
+        });
+        deleteButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showDeleteServerPlaylistDialog();
             }
         });
         shareButton = findViewById(R.id.collection_share);
@@ -711,6 +719,61 @@ public final class CollectionActivity extends Activity {
                 }, true);
     }
 
+    private void showDeleteServerPlaylistDialog() {
+        if (serverPlaylistId == null || serverPlaylistId.startsWith("VLLL")
+                || serverPlaylistId.startsWith("VLWL")) {
+            return;
+        }
+        TokenDialogs.confirm(this,
+                getString(R.string.playlist_delete_title),
+                getString(R.string.playlist_delete_confirm,
+                        title != null ? title : ""),
+                getString(android.R.string.ok), true,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        deleteServerPlaylist();
+                    }
+                });
+    }
+
+    private void deleteServerPlaylist() {
+        if (serverPlaylistId == null) {
+            return;
+        }
+        subtitleView.setText(R.string.collection_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                try {
+                    String playlistId = serverPlaylistId.startsWith("VL")
+                            ? serverPlaylistId.substring(2) : serverPlaylistId;
+                    AccountActions.deletePlaylist(playlistId);
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean success = ok;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (!success) {
+                            subtitleView.setText(R.string.playlist_delete_failed);
+                            return;
+                        }
+                        android.widget.Toast.makeText(CollectionActivity.this,
+                                R.string.playlist_deleted,
+                                android.widget.Toast.LENGTH_SHORT).show();
+                        finish();
+                    }
+                });
+            }
+        });
+    }
+
     /** Long-press on Rename: edit the server playlist's description. */
     private void showDescriptionServerPlaylistDialog() {
         if (serverPlaylistId == null) {
@@ -1184,6 +1247,9 @@ public final class CollectionActivity extends Activity {
                 ? View.VISIBLE : View.GONE);
         renameButton.setVisibility(serverPlaylistId != null
                 && !serverPlaylistId.startsWith("VLLL") ? View.VISIBLE : View.GONE);
+        deleteButton.setVisibility(serverPlaylistId != null
+                && !serverPlaylistId.startsWith("VLLL")
+                && !serverPlaylistId.startsWith("VLWL") ? View.VISIBLE : View.GONE);
         shareButton.setVisibility(canShareCollection() ? View.VISIBLE : View.GONE);
         if (tracks.isEmpty()) {
             subtitleView.setText(R.string.collection_empty);

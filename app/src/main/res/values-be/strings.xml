@@ -406,4 +406,6 @@
     <string name="action_subscribe">Падпісацца</string>
     <string name="action_subscribed">Вы падпісаны</string>
     <string name="subscribe_failed">Не ўдалося змяніць падпіску</string>
+    <string name="playlist_create_failed">Не ўдалося стварыць плэйліст</string>
+    <string name="playlist_delete_failed">Не ўдалося выдаліць плэйліст</string>
 </resources>

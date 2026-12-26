@@ -226,7 +226,7 @@ public final class InnerTube {
         // including /player (observed on the reference: the same token gives
         // 200 OK there, while an unsigned TV /player answers LOGIN_REQUIRED).
         String token = null;
-        if ("TVHTML5".equals(client.clientName) && LoginManager.isLoggedIn()) {
+        if (isTvAuthClient(client) && LoginManager.isLoggedIn()) {
             try {
                 token = LoginManager.getAccessToken();
             } catch (IOException e) {
@@ -283,6 +283,8 @@ public final class InnerTube {
             rb.header("Referer", "https://www.youtube.com/tv");
             // No manual Accept-Encoding: OkHttp adds gzip and decompresses
             // transparently; setting it by hand disables that.
+        } else if ("TVHTML5_SIMPLY_EMBEDDED_PLAYER".equals(client.clientName)) {
+            rb.header("Origin", "https://www.youtube.com");
         }
         if (requestVisitor != null) {
             rb.header("X-Goog-Visitor-Id", requestVisitor);
@@ -359,6 +361,12 @@ public final class InnerTube {
             return "null";
         }
         return value.length() <= max ? value : value.substring(0, max) + "...";
+    }
+
+    /** TV clients that accept the device-code OAuth bearer token. */
+    private static boolean isTvAuthClient(InnerTubeClients.Client client) {
+        return "TVHTML5".equals(client.clientName)
+                || "TVHTML5_SIMPLY_EMBEDDED_PLAYER".equals(client.clientName);
     }
 
     private JSONObject buildContext(InnerTubeClients.Client c, String visitor,

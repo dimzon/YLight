@@ -52,4 +52,27 @@ public class AccountActionsParseTest {
         assertNull(AccountActions.parseChannelSubscription(
                 new JSONObject("{\"contents\":{}}"), "UCfallback"));
     }
+
+    @Test
+    public void buildsCreatePlaylistBody() throws Exception {
+        JSONObject body = AccountActions.createPlaylistBody(
+                "My list", java.util.Arrays.asList("dQw4w9WgXcQ", ""));
+        assertEquals("My list", body.getString("title"));
+        assertEquals("PRIVATE", body.getString("privacyStatus"));
+        org.json.JSONArray ids = body.getJSONArray("videoIds");
+        assertEquals(1, ids.length());
+        assertEquals("dQw4w9WgXcQ", ids.getString(0));
+
+        JSONObject empty = AccountActions.createPlaylistBody("Empty", null);
+        assertFalse(empty.has("videoIds"));
+    }
+
+    @Test
+    public void buildsDeletePlaylistBodyAndParsesId() throws Exception {
+        JSONObject body = AccountActions.deletePlaylistBody("PL123");
+        assertEquals("PL123", body.getString("playlistId"));
+        assertEquals("PLabc", AccountActions.parsePlaylistId(
+                new JSONObject("{\"playlistId\":\"PLabc\"}")));
+        assertNull(AccountActions.parsePlaylistId(new JSONObject("{}")));
+    }
 }

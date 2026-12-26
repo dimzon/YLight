@@ -165,6 +165,69 @@ public final class AccountActions {
         return null;
     }
 
+    /** Creates a private YouTube playlist; optional video ids seed it. */
+    public static String createPlaylist(String title, java.util.List<String> videoIds)
+            throws IOException {
+        if (title == null || title.trim().isEmpty()) {
+            throw new IOException("empty playlist title");
+        }
+        try {
+            JSONObject response = InnerTube.get().call(InnerTubeClients.TVHTML5_EMBEDDED,
+                    "playlist/create", createPlaylistBody(title.trim(), videoIds));
+            String id = parsePlaylistId(response);
+            if (id == null || id.isEmpty()) {
+                throw new IOException("playlist/create returned no playlistId");
+            }
+            YLog.i(TAG, "created playlist " + id);
+            return id;
+        } catch (JSONException e) {
+            throw new IOException("create playlist body", e);
+        }
+    }
+
+    static JSONObject createPlaylistBody(String title, java.util.List<String> videoIds)
+            throws JSONException {
+        JSONObject body = new JSONObject();
+        body.put("title", title);
+        body.put("privacyStatus", "PRIVATE");
+        if (videoIds != null && !videoIds.isEmpty()) {
+            JSONArray array = new JSONArray();
+            for (String videoId : videoIds) {
+                if (videoId != null && !videoId.isEmpty()) {
+                    array.put(videoId);
+                }
+            }
+            if (array.length() > 0) {
+                body.put("videoIds", array);
+            }
+        }
+        return body;
+    }
+
+    static String parsePlaylistId(JSONObject response) {
+        return response != null ? response.optString("playlistId", null) : null;
+    }
+
+    /** Deletes a YouTube playlist (embedded TV client, TV bearer). */
+    public static void deletePlaylist(String playlistId) throws IOException {
+        if (playlistId == null || playlistId.isEmpty()) {
+            throw new IOException("empty playlist id");
+        }
+        try {
+            InnerTube.get().call(InnerTubeClients.TVHTML5_EMBEDDED,
+                    "playlist/delete", deletePlaylistBody(playlistId));
+            YLog.i(TAG, "deleted playlist " + playlistId);
+        } catch (JSONException e) {
+            throw new IOException("delete playlist body", e);
+        }
+    }
+
+    static JSONObject deletePlaylistBody(String playlistId) throws JSONException {
+        JSONObject body = new JSONObject();
+        body.put("playlistId", playlistId);
+        return body;
+    }
+
     /** Subscribes or unsubscribes a channel: TV HTML5, same as SmartTube. */
     public static void setChannelSubscribed(String channelId, boolean subscribed,
                                             String params) throws IOException {

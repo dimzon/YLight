@@ -726,4 +726,6 @@
     <string name="action_subscribe">Subscribe</string>
     <string name="action_subscribed">Subscribed</string>
     <string name="subscribe_failed">Couldn\'t change subscription</string>
+    <string name="playlist_create_failed">Could not create the playlist</string>
+    <string name="playlist_delete_failed">Could not delete the playlist</string>
 </resources>
