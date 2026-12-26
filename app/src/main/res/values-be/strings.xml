@@ -394,4 +394,13 @@
     <string name="playlist_description_title">Апісанне плэйліста</string>
     <string name="playlist_description_hint">Апісанне</string>
     <string name="playlist_description_saved">Апісанне захавана</string>
+    <string name="action_comments">Каментары</string>
+    <string name="comments_top">Топ</string>
+    <string name="comments_newest">Новыя</string>
+    <string name="comments_more">Паказаць яшчэ</string>
+    <string name="comments_more_replies">Паказаць яшчэ адказы</string>
+    <string name="comments_replies_count">Адказаў: %1$s</string>
+    <string name="comments_off">Каментары адключаны</string>
+    <string name="comments_empty">Каментароў няма</string>
+    <string name="comments_likes">♥ %1$s</string>
 </resources>

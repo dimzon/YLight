@@ -71,6 +71,7 @@ public final class TrackActions {
         labels.add(activity.getString(R.string.action_related));
         labels.add(activity.getString(R.string.action_lyrics));
         labels.add(activity.getString(R.string.action_share));
+        labels.add(activity.getString(R.string.action_comments));
         if (downloadPath != null) {
             labels.add(activity.getString(R.string.action_delete_download));
         }
@@ -124,7 +125,9 @@ public final class TrackActions {
                             activity.startActivity(LyricsActivity.intent(activity, track));
                         } else if (which == 9) {
                             share(activity, track);
-                        } else if (which == 10 && downloadPath != null) {
+                        } else if (which == 10) {
+                            activity.startActivity(CommentsActivity.intent(activity, track));
+                        } else if (which == 11 && downloadPath != null) {
                             TrackBatch.removeDownloadFiles(activity,
                                     java.util.Collections.singletonList(downloadPath),
                                     onDeleted);

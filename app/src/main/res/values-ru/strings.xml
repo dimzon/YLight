@@ -685,4 +685,13 @@
     <string name="playlist_description_title">Описание плейлиста</string>
     <string name="playlist_description_hint">Описание</string>
     <string name="playlist_description_saved">Описание сохранено</string>
+    <string name="action_comments">Комментарии</string>
+    <string name="comments_top">Топ</string>
+    <string name="comments_newest">Новые</string>
+    <string name="comments_more">Показать ещё</string>
+    <string name="comments_more_replies">Показать ещё ответы</string>
+    <string name="comments_replies_count">Ответов: %1$s</string>
+    <string name="comments_off">Комментарии отключены</string>
+    <string name="comments_empty">Комментариев нет</string>
+    <string name="comments_likes">♥ %1$s</string>
 </resources>

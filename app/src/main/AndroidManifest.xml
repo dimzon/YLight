@@ -146,6 +146,12 @@
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:label="@string/action_lyrics" />
 
+        <activity
+            android:name=".ui.CommentsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:label="@string/action_comments" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

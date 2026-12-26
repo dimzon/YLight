@@ -59,6 +59,7 @@ v0.5.0, as combined in https://github.com/rzkydrk/Kinada, GPL-3.0-only):
 - `dsp/LoudnessNormalization.java` - port of `audio.rs` Normalize levels/gain rule.
 - `dsp/Reverb.java` - port of `audio/reverb.rs` (Freeverb).
 - `player/Heatmap.java` - port of Kinada `heatmap.rs` ("Most replayed" graph shaping).
+- `innertube/Comments.java` - port of Kinada `comments.rs` (read-only comments parsing).
 
 ## Better Lyrics / @braccato (MIT)
 `lyrics/WordLyrics.java` parses Apple-style TTML word-synced lyrics in the

@@ -714,4 +714,13 @@
     <string name="playlist_description_title">Playlist description</string>
     <string name="playlist_description_hint">Description</string>
     <string name="playlist_description_saved">Description saved</string>
+    <string name="action_comments">Comments</string>
+    <string name="comments_top">Top</string>
+    <string name="comments_newest">Newest</string>
+    <string name="comments_more">Show more</string>
+    <string name="comments_more_replies">Show more replies</string>
+    <string name="comments_replies_count">%1$s replies</string>
+    <string name="comments_off">Comments are turned off</string>
+    <string name="comments_empty">No comments</string>
+    <string name="comments_likes">♥ %1$s</string>
 </resources>

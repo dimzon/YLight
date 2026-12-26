@@ -394,4 +394,13 @@
     <string name="playlist_description_title">Опис плейлиста</string>
     <string name="playlist_description_hint">Опис</string>
     <string name="playlist_description_saved">Опис збережено</string>
+    <string name="action_comments">Коментарі</string>
+    <string name="comments_top">Топ</string>
+    <string name="comments_newest">Нові</string>
+    <string name="comments_more">Показати ще</string>
+    <string name="comments_more_replies">Показати ще відповіді</string>
+    <string name="comments_replies_count">Відповідей: %1$s</string>
+    <string name="comments_off">Коментарі вимкнено</string>
+    <string name="comments_empty">Коментарів немає</string>
+    <string name="comments_likes">♥ %1$s</string>
 </resources>
