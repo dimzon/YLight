@@ -678,4 +678,11 @@
     <string name="normalize_loud">Loud (−11 LUFS)</string>
     <string name="normalize_normal">Normal (−14 LUFS)</string>
     <string name="normalize_quiet">Quiet (−19 LUFS)</string>
+    <string name="dsp_reverb">Reverb</string>
+    <string name="dsp_reverb_hint">A room around the music, after the equalizer</string>
+    <string name="dsp_reverb_amount">Amount</string>
+    <string name="dsp_reverb_room_label">Room: %1$s</string>
+    <string name="dsp_reverb_room_small">Room</string>
+    <string name="dsp_reverb_room_hall">Hall</string>
+    <string name="dsp_reverb_room_big">Big hall</string>
 </resources>

@@ -43,6 +43,9 @@ public final class DspController {
     private static final String KEY_HEAD_TRACKING = "head_tracking";
     private static final String KEY_CONVOLVER = "convolver";
     private static final String KEY_CONVOLVER_PATH = "convolver_path";
+    private static final String KEY_REVERB = "reverb";
+    private static final String KEY_REVERB_AMOUNT = "reverb_amount";
+    private static final String KEY_REVERB_ROOM = "reverb_room";
     private static final String KEY_REPLAY_GAIN = "replay_gain";
     private static final String KEY_RG_DB = "replay_gain_db";
     private static final String KEY_RG_PEAK = "replay_gain_peak";
@@ -312,6 +315,9 @@ public final class DspController {
         editor.putBoolean(KEY_HEAD_TRACKING, settings.headTrackingEnabled);
         editor.putBoolean(KEY_CONVOLVER, settings.convolverEnabled);
         editor.putString(KEY_CONVOLVER_PATH, settings.convolverPath);
+        editor.putBoolean(KEY_REVERB, settings.reverbEnabled);
+        editor.putInt(KEY_REVERB_AMOUNT, settings.reverbAmount);
+        editor.putInt(KEY_REVERB_ROOM, settings.reverbRoom);
         editor.putBoolean(KEY_REPLAY_GAIN, settings.replayGainEnabled);
         editor.putFloat(KEY_RG_DB, settings.replayGainDb);
         editor.putFloat(KEY_RG_PEAK, settings.replayGainPeak);
@@ -382,6 +388,9 @@ public final class DspController {
                     .headTrackingEnabled(prefs.getBoolean(KEY_HEAD_TRACKING, false))
                     .convolverEnabled(prefs.getBoolean(KEY_CONVOLVER, false))
                     .convolverPath(prefs.getString(KEY_CONVOLVER_PATH, null))
+                    .reverbEnabled(prefs.getBoolean(KEY_REVERB, false))
+                    .reverbAmount(prefs.getInt(KEY_REVERB_AMOUNT, 30))
+                    .reverbRoom(prefs.getInt(KEY_REVERB_ROOM, 0))
                     .replayGainEnabled(prefs.getBoolean(KEY_REPLAY_GAIN, false))
                     .replayGainDb(prefs.getFloat(KEY_RG_DB, 0f))
                     .replayGainPeak(prefs.getFloat(KEY_RG_PEAK, 1f))

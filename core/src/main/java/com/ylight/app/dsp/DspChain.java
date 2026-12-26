@@ -26,6 +26,7 @@ public final class DspChain {
     private final StereoWidth stereo = new StereoWidth();
     private final Compressor compressor = new Compressor();
     private final BinauralRenderer binaural = new BinauralRenderer();
+    private final Reverb reverb = new Reverb();
     private final Dither dither = new Dither(0xC0FFEE);
 
     private PartitionedConvolver[] convolvers;
@@ -44,6 +45,7 @@ public final class DspChain {
     private boolean crossfeedActive;
     private boolean compressorActive;
     private boolean binauralActive;
+    private boolean reverbActive;
     private boolean ditherActive;
     private boolean gainActive;
     private float currentGain = 1f;
@@ -63,6 +65,7 @@ public final class DspChain {
         stereo.configure(channelCount);
         compressor.configure(sampleRateHz, channelCount);
         binaural.configure(sampleRateHz, channelCount);
+        reverb.configure(sampleRateHz);
         if (convolvers != null && convolvers.length != channelCount) {
             // The prepared bank belongs to the old channel layout; the
             // adapter re-commits one for the new format.
@@ -192,6 +195,8 @@ public final class DspChain {
             crossfeedActive = false;
             compressorActive = false;
             binauralActive = false;
+            reverbActive = false;
+            reverb.reset();
             ditherActive = false;
             convolverActive = false;
             gainActive = false;
@@ -255,6 +260,8 @@ public final class DspChain {
         if (prev == null || prev.binauralHrirEnabled != s.binauralHrirEnabled) {
             binaural.setHrirMode(s.binauralHrirEnabled);
         }
+        reverbActive = s.reverbEnabled && s.reverbAmount > 0;
+        reverb.set(s.reverbEnabled, s.reverbAmount, s.reverbRoom);
 
         convolverActive = s.convolverEnabled && convolvers != null;
         ditherActive = s.ditherEnabled;
@@ -293,6 +300,9 @@ public final class DspChain {
         }
         if (eqActive) {
             eq.process(buf, offset, frames);
+        }
+        if (reverbActive || reverb.isEngaged()) {
+            reverb.process(buf, offset, frames, channels);
         }
         if (crossfeedActive) {
             crossfeed.process(buf, offset, frames);
@@ -369,6 +379,7 @@ public final class DspChain {
         stereo.reset();
         compressor.reset();
         binaural.reset();
+        reverb.reset();
         if (convolvers != null) {
             for (PartitionedConvolver convolver : convolvers) {
                 convolver.reset();

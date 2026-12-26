@@ -358,4 +358,11 @@
     <string name="normalize_loud">Гучна (−11 LUFS)</string>
     <string name="normalize_normal">Звычайна (−14 LUFS)</string>
     <string name="normalize_quiet">Ціха (−19 LUFS)</string>
+    <string name="dsp_reverb">Рэверберацыя</string>
+    <string name="dsp_reverb_hint">Пакой вакол музыкі, пасля эквалайзера</string>
+    <string name="dsp_reverb_amount">Колькасць</string>
+    <string name="dsp_reverb_room_label">Пакой: %1$s</string>
+    <string name="dsp_reverb_room_small">Пакой</string>
+    <string name="dsp_reverb_room_hall">Зала</string>
+    <string name="dsp_reverb_room_big">Вялікая зала</string>
 </resources>

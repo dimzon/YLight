@@ -45,6 +45,11 @@ public final class DspSettings {
     public final boolean convolverEnabled;
     public final String convolverPath;
 
+    /** Freeverb room: on/off, amount 0..100 and room size (Reverb.ROOM..BIG_HALL). */
+    public final boolean reverbEnabled;
+    public final int reverbAmount;
+    public final int reverbRoom;
+
     public final boolean replayGainEnabled;
     public final float replayGainDb;
     public final float replayGainPeak;
@@ -89,6 +94,9 @@ public final class DspSettings {
         this.ditherEnabled = b.ditherEnabled;
         this.convolverEnabled = b.convolverEnabled;
         this.convolverPath = b.convolverPath;
+        this.reverbEnabled = b.reverbEnabled;
+        this.reverbAmount = b.reverbAmount;
+        this.reverbRoom = b.reverbRoom;
         this.replayGainEnabled = b.replayGainEnabled;
         this.replayGainDb = b.replayGainDb;
         this.replayGainPeak = b.replayGainPeak;
@@ -106,6 +114,7 @@ public final class DspSettings {
                 || binauralEnabled || ditherEnabled || convolverEnabled
                 || (replayGainEnabled && replayGainDb != 0f)
                 || normalizationDb != 0f
+                || (reverbEnabled && reverbAmount > 0)
                 || crossfadeMs > 0) {
             return false;
         }
@@ -184,6 +193,9 @@ public final class DspSettings {
                 .ditherEnabled(ditherEnabled)
                 .convolverEnabled(convolverEnabled)
                 .convolverPath(convolverPath)
+                .reverbEnabled(reverbEnabled)
+                .reverbAmount(reverbAmount)
+                .reverbRoom(reverbRoom)
                 .replayGainEnabled(replayGainEnabled)
                 .replayGainDb(replayGainDb)
                 .replayGainPeak(replayGainPeak)
@@ -225,6 +237,9 @@ public final class DspSettings {
         private boolean ditherEnabled;
         private boolean convolverEnabled;
         private String convolverPath;
+        private boolean reverbEnabled;
+        private int reverbAmount = 30;
+        private int reverbRoom = Reverb.ROOM;
 
         private boolean replayGainEnabled;
         private float replayGainDb;
@@ -369,6 +384,21 @@ public final class DspSettings {
 
         public Builder convolverPath(String value) {
             this.convolverPath = value;
+            return this;
+        }
+
+        public Builder reverbEnabled(boolean value) {
+            this.reverbEnabled = value;
+            return this;
+        }
+
+        public Builder reverbAmount(int value) {
+            this.reverbAmount = Reverb.clampAmount(value);
+            return this;
+        }
+
+        public Builder reverbRoom(int value) {
+            this.reverbRoom = Reverb.clampRoom(value);
             return this;
         }
 

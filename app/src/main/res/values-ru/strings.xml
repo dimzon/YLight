@@ -649,4 +649,11 @@
     <string name="normalize_loud">Громко (−11 LUFS)</string>
     <string name="normalize_normal">Обычно (−14 LUFS)</string>
     <string name="normalize_quiet">Тихо (−19 LUFS)</string>
+    <string name="dsp_reverb">Реверберация</string>
+    <string name="dsp_reverb_hint">Комната вокруг музыки, после эквалайзера</string>
+    <string name="dsp_reverb_amount">Количество</string>
+    <string name="dsp_reverb_room_label">Комната: %1$s</string>
+    <string name="dsp_reverb_room_small">Комната</string>
+    <string name="dsp_reverb_room_hall">Зал</string>
+    <string name="dsp_reverb_room_big">Большой зал</string>
 </resources>

@@ -143,5 +143,91 @@
                 android:textSize="@dimen/yl_text_value" />
         </LinearLayout>
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="9dp"
+            android:layout_marginBottom="9dp"
+            android:background="?attr/ylDivider" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dsp_reverb"
+                    android:textColor="?attr/ylTextPrimary"
+                    android:textSize="@dimen/yl_text_body"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/yl_space_2"
+                    android:text="@string/dsp_reverb_hint"
+                    android:textColor="?attr/ylTextSecondary"
+                    android:textSize="@dimen/yl_text_caption" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/dsp_reverb"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/dsp_reverb"
+                android:showText="false" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/dsp_reverb_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/dsp_reverb_amount"
+                    android:textColor="?attr/ylTextPrimary"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:id="@+id/dsp_reverb_amount_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    style="@style/YLight.Text.SectionSummary" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/dsp_reverb_amount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/dsp_reverb_room"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:textAllCaps="false"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+
     </LinearLayout>
 </LinearLayout>
