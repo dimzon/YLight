@@ -132,10 +132,29 @@ public final class YouTubeHttp {
                     public Response intercept(okhttp3.Interceptor.Chain chain)
                             throws IOException {
                         Request request = chain.request();
+                        String path = request.url().encodedPath();
                         boolean tvPage = "GET".equals(request.method())
-                                && "/tv".equals(request.url().encodedPath());
+                                && "/tv".equals(path);
                         if (!tvPage && request.header("Cookie") != null) {
                             request = request.newBuilder().removeHeader("Cookie").build();
+                        }
+                        // Browser API clients (WEB_REMIX=67, WEB=1) carry the
+                        // consent cookie a real browser has. Cookieless JSON
+                        // next/browse calls are what Google's anti-bot answers
+                        // 403 to: measured on the wire with the same body and
+                        // headers, alternating with/without `Cookie:
+                        // SOCS=CAISAiAD` gave 200 vs 403 (both music.youtube.com
+                        // and www.youtube.com; any Cookie header flips it, SOCS
+                        // is the genuine one). The player endpoints stay
+                        // cookie-less like the reference.
+                        String clientIndex = request.header("X-YouTube-Client-Name");
+                        boolean webApi = "POST".equals(request.method())
+                                && path.startsWith("/youtubei/v1/")
+                                && !"/youtubei/v1/player".equals(path)
+                                && ("67".equals(clientIndex) || "1".equals(clientIndex));
+                        if (webApi) {
+                            request = request.newBuilder()
+                                    .header("Cookie", "SOCS=CAISAiAD").build();
                         }
                         // Cobalt by default: the reference sends its TV user
                         // agent on every request class (captured). Only a
