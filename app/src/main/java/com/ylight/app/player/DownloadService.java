@@ -566,7 +566,7 @@ public final class DownloadService extends Service {
         if (format.remux) {
             metadata = new RemuxMetadata(
                     job.title, job.author, job.album, CoverArt.fetch(job.videoId),
-                    false, job.videoId);
+                    false, job.videoId, fetchLyrics(job));
         }
         File tagged = TaggedCopy.remux(part,
                 new File(dir, job.videoId + "." + extension + ".tagged"),
@@ -718,6 +718,70 @@ public final class DownloadService extends Service {
         } catch (RuntimeException e) {
             Log.w(TAG, "notify failed: " + e);
         }
+    }
+
+    /**
+     * The track's lyrics for the download tag (KB-16): the app's lyrics
+     * resolver (LRCLIB / YouTube Music), best-effort. Synced lines are stored
+     * as LRC, plain as plain text; null when there is none or the lookup fails
+     * (the download must never wait on lyrics).
+     */
+    private static String fetchLyrics(DownloadJob job) {
+        if (job == null || job.videoId == null) {
+            return null;
+        }
+        try {
+            String text = null;
+            if (AppWiring.lyricsYtmFirst()) {
+                text = com.ylight.app.innertube.YtMusic.ytMusicLyrics(job.videoId);
+                if (text == null) {
+                    com.ylight.app.lyrics.LyricsClient.Document doc =
+                            new com.ylight.app.lyrics.LyricsClient()
+                                    .fetch(job.title != null ? job.title : "",
+                                            job.author != null ? job.author : "");
+                    text = documentText(doc);
+                }
+            } else {
+                com.ylight.app.lyrics.LyricsClient.Document doc =
+                        new com.ylight.app.lyrics.LyricsClient()
+                                .fetch(job.title != null ? job.title : "",
+                                        job.author != null ? job.author : "");
+                if (doc == null || !doc.isSynced()) {
+                    text = com.ylight.app.innertube.YtMusic.ytMusicLyrics(job.videoId);
+                }
+                if (text == null) {
+                    text = documentText(doc);
+                }
+            }
+            return text != null && !text.trim().isEmpty() ? text : null;
+        } catch (Exception e) {
+            Log.w(TAG, "lyrics for download failed: " + e);
+            return null;
+        }
+    }
+
+    /** A document as tag text: synced lines as LRC, plain lines as plain text. */
+    private static String documentText(com.ylight.app.lyrics.LyricsClient.Document doc) {
+        if (doc == null || doc.isEmpty()) {
+            return null;
+        }
+        StringBuilder out = new StringBuilder();
+        if (doc.isSynced()) {
+            for (com.ylight.app.lyrics.Lyrics line : doc.synced) {
+                long ms = line.timeMs;
+                long minutes = ms / 60_000L;
+                long seconds = (ms % 60_000L) / 1000L;
+                long centis = (ms % 1000L) / 10L;
+                out.append(String.format(java.util.Locale.US, "[%02d:%02d.%02d]",
+                        minutes, seconds, centis)).append(line.text).append('\n');
+            }
+        } else if (doc.plain != null) {
+            for (String line : doc.plain) {
+                out.append(line).append('\n');
+            }
+        }
+        String text = out.toString();
+        return text.trim().isEmpty() ? null : text;
     }
 
     private Notification progressNotification() {

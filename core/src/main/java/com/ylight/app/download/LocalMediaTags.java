@@ -46,9 +46,17 @@ public final class LocalMediaTags {
         public final byte[] cover;
         public final String coverMime;
         public final String mimeType;
+        public final String lyrics;
 
         Info(String videoId, String title, String artist, String album,
              long durationMs, byte[] cover, String coverMime, String mimeType) {
+            this(videoId, title, artist, album, durationMs, cover, coverMime,
+                    mimeType, null);
+        }
+
+        Info(String videoId, String title, String artist, String album,
+             long durationMs, byte[] cover, String coverMime, String mimeType,
+             String lyrics) {
             this.videoId = blankToNull(videoId);
             this.title = blankToNull(title);
             this.artist = blankToNull(artist);
@@ -57,6 +65,7 @@ public final class LocalMediaTags {
             this.cover = cover != null && cover.length > 0 ? cover : null;
             this.coverMime = coverMime;
             this.mimeType = mimeType;
+            this.lyrics = blankToNull(lyrics);
         }
 
         public String durationText() {
@@ -158,6 +167,7 @@ public final class LocalMediaTags {
         String title = null;
         String artist = null;
         String album = null;
+        String lyrics = null;
         byte[] cover = null;
         String coverMime = null;
         long durationMs = 0L;
@@ -224,7 +234,7 @@ public final class LocalMediaTags {
             }
         }
         return new Info(videoId, title, artist, album, durationMs, cover,
-                coverMime, "audio/mp4");
+                coverMime, "audio/mp4", lyrics);
     }
 
     private static String readDataString(byte[] data, Box box) {
@@ -325,6 +335,7 @@ public final class LocalMediaTags {
         String title = null;
         String artist = null;
         String album = null;
+        String lyrics = null;
         long durationMs = 0L;
         long timecodeScale = 1_000_000L;
         byte[] cover = null;
@@ -359,6 +370,7 @@ public final class LocalMediaTags {
                     title = values.title;
                     artist = values.artist;
                     album = values.album;
+                    lyrics = values.lyrics;
                 }
             } else if (elem.id == ATTACHMENTS && includeCover) {
                 byte[] data = readBlock(raf, elem);
@@ -374,7 +386,7 @@ public final class LocalMediaTags {
             pos = elem.fileEnd;
         }
         return new Info(videoId, title, artist, album, durationMs, cover,
-                coverMime, "audio/x-matroska");
+                coverMime, "audio/x-matroska", lyrics);
     }
 
     private static final class TagValues {
@@ -382,6 +394,7 @@ public final class LocalMediaTags {
         String title;
         String artist;
         String album;
+        String lyrics;
     }
 
     private static TagValues parseTagsBytes(byte[] data) {
@@ -416,6 +429,8 @@ public final class LocalMediaTags {
                     out.artist = value;
                 } else if ("ALBUM".equalsIgnoreCase(name)) {
                     out.album = value;
+                } else if ("LYRICS".equalsIgnoreCase(name)) {
+                    out.lyrics = value;
                 }
             }
         }

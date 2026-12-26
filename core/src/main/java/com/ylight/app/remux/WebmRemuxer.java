@@ -190,6 +190,9 @@ public final class WebmRemuxer {
         if (!RemuxMetadata.blank(metadata.album)) {
             simpleTags.add(simpleTag("ALBUM", metadata.album));
         }
+        if (!RemuxMetadata.blank(metadata.lyrics)) {
+            simpleTags.add(simpleTag("LYRICS", metadata.lyrics));
+        }
         if (!RemuxMetadata.blank(metadata.videoId)) {
             simpleTags.add(simpleTag("VIDEO_ID", metadata.videoId));
         }

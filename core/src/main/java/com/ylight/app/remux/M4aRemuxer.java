@@ -25,6 +25,7 @@ public final class M4aRemuxer {
     private static final byte[] KEY_TITLE = {(byte) 0xA9, 'n', 'a', 'm'};
     private static final byte[] KEY_ARTIST = {(byte) 0xA9, 'A', 'R', 'T'};
     private static final byte[] KEY_ALBUM = {(byte) 0xA9, 'a', 'l', 'b'};
+    private static final byte[] KEY_LYRICS = {(byte) 0xA9, 'l', 'y', 'r'};
     private static final byte[] KEY_COVER = {'c', 'o', 'v', 'r'};
     private static final byte[] KEY_ENCODER = {(byte) 0xA9, 't', 'o', 'o'};
     private static final byte[] KEY_FREEFORM = {'-', '-', '-', '-'};
@@ -254,6 +255,9 @@ public final class M4aRemuxer {
             ilstChildren.add(textAtom(KEY_ALBUM, metadata.album));
         }
         ilstChildren.add(textAtom(KEY_ENCODER, ENCODER_NAME));
+        if (!RemuxMetadata.blank(metadata.lyrics)) {
+            ilstChildren.add(textAtom(KEY_LYRICS, metadata.lyrics));
+        }
         if (!RemuxMetadata.blank(metadata.videoId)) {
             ilstChildren.add(freeformAtom("VIDEO_ID", metadata.videoId));
         }
@@ -272,6 +276,7 @@ public final class M4aRemuxer {
         return java.util.Arrays.equals(key, KEY_TITLE)
                 || java.util.Arrays.equals(key, KEY_ARTIST)
                 || java.util.Arrays.equals(key, KEY_ALBUM)
+                || java.util.Arrays.equals(key, KEY_LYRICS)
                 || java.util.Arrays.equals(key, KEY_COVER)
                 || java.util.Arrays.equals(key, KEY_ENCODER)
                 || java.util.Arrays.equals(key, KEY_FREEFORM);

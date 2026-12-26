@@ -281,6 +281,41 @@ public class RemuxerTest {
     }
 
     @Test
+    public void m4aRemuxAddsLyrics() throws Exception {
+        byte[] input = resource(M4A);
+        File in = temp(input);
+        File out = new File(in.getAbsolutePath() + ".out");
+
+        String lyrics = "[00:01.00]first line\n[00:05.00]second line\n";
+        M4aRemuxer.remux(in, out, new RemuxMetadata(
+                "Test Title", "Test Artist", "Test Album", null, false,
+                "dQw4w9WgXcQ", lyrics));
+
+        byte[] output = readFile(out);
+        BoxRef ilst = findPath(output, "moov", "udta", "meta", "ilst");
+        assertNotNull("ilst", ilst);
+        assertArrayEquals("lyrics", lyrics.getBytes(StandardCharsets.UTF_8),
+                itemPayload(output, ilst, "\u00A9lyr"));
+    }
+
+    @Test
+    public void webmRemuxAddsLyrics() throws Exception {
+        byte[] input = resource(WEBM);
+        File in = temp(input);
+        File out = new File(in.getAbsolutePath() + ".out");
+
+        String lyrics = "plain lyrics line one\nline two\n";
+        WebmRemuxer.remux(in, out, new RemuxMetadata(
+                "T", "A", "Al", null, false, "dQw4w9WgXcQ", lyrics));
+
+        byte[] output = readFile(out);
+        assertTrue("LYRICS tag name",
+                indexOf(output, "LYRICS".getBytes(StandardCharsets.US_ASCII)) >= 0);
+        assertTrue("lyrics value",
+                indexOf(output, "plain lyrics line one".getBytes(StandardCharsets.UTF_8)) >= 0);
+    }
+
+    @Test
     public void webmRemuxAppendsTagsAndKeepsOriginalBytes() throws Exception {
         byte[] input = resource(WEBM);
         File in = temp(input);
