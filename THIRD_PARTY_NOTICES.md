@@ -57,3 +57,9 @@ Parts of YLight are Java ports of ytm-rs / Aeri (https://github.com/grapedjuice/
 v0.5.0, as combined in https://github.com/rzkydrk/Kinada, GPL-3.0-only):
 - `library/DitheredShuffle.java` - port of `ui/shuffle.rs`.
 - `dsp/LoudnessNormalization.java` - port of `audio.rs` Normalize levels/gain rule.
+- `dsp/Reverb.java` - port of `audio/reverb.rs` (Freeverb).
+
+## Better Lyrics / @braccato (MIT)
+`lyrics/WordLyrics.java` parses Apple-style TTML word-synced lyrics in the
+shape served by Unison / the Better Lyrics API (https://github.com/better-lyrics/braccato,
+MIT License), reimplemented in Java (no code copied).
