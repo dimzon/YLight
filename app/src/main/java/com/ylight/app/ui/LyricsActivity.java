@@ -66,7 +66,10 @@ public final class LyricsActivity extends Activity {
     private String videoId;
     private List<Lyrics> synced;
     private List<String> plain;
+    /** Word-synced lyrics (Unison TTML), when found: lights the active word. */
+    private com.ylight.app.lyrics.WordLyrics wordLyrics;
     private int activeIndex = -2;
+    private int activeWordIndex = -2;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -103,16 +106,23 @@ public final class LyricsActivity extends Activity {
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                if (synced == null || position < 0 || position >= synced.size()) {
-                    return;
-                }
                 // Seeking while another track plays would jump that track;
                 // only the track these lyrics belong to may be seeked.
                 Track playing = PlaybackService.currentTrack();
-                if (playing != null && videoId != null
-                        && videoId.equals(playing.videoId)) {
-                    PlaybackService.seekToMs(synced.get(position).timeMs);
+                if (playing == null || videoId == null
+                        || !videoId.equals(playing.videoId)) {
+                    return;
                 }
+                if (wordLyrics != null) {
+                    if (position >= 0 && position < wordLyrics.lines.size()) {
+                        PlaybackService.seekToMs(wordLyrics.lines.get(position).startMs);
+                    }
+                    return;
+                }
+                if (synced == null || position < 0 || position >= synced.size()) {
+                    return;
+                }
+                PlaybackService.seekToMs(synced.get(position).timeMs);
             }
         });
 
@@ -158,6 +168,19 @@ public final class LyricsActivity extends Activity {
         io.execute(new Runnable() {
             @Override
             public void run() {
+                // Word-synced lyrics first (Unison TTML): lighting the exact
+                // word beats lighting the whole line.
+                com.ylight.app.lyrics.WordLyrics words = fetchUnison(title, author);
+                if (words != null && !words.isEmpty()) {
+                    final com.ylight.app.lyrics.WordLyrics loadedWords = words;
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            showWords(loadedWords);
+                        }
+                    });
+                    return;
+                }
                 final LyricsCache cache = cache();
                 LyricsClient.Document doc = cache != null ? cache.load(videoId) : null;
                 if (doc == null) {
@@ -206,6 +229,22 @@ public final class LyricsActivity extends Activity {
         });
     }
 
+    /** Unison word-synced lyrics (TTML), by video id then by song+artist. */
+    private com.ylight.app.lyrics.WordLyrics fetchUnison(String title, String author) {
+        try {
+            com.ylight.app.lyrics.UnisonClient client =
+                    new com.ylight.app.lyrics.UnisonClient();
+            com.ylight.app.lyrics.WordLyrics byId = client.byVideoId(videoId);
+            if (byId != null && !byId.isEmpty()) {
+                return byId;
+            }
+            TitleSplit split = TitleSplit.from(title, author);
+            return client.bySongArtist(split.track, split.artist);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** YouTube Music's own Lyrics tab text, or null when it has none/fails. */
     private String fetchYtMusicLyrics() {
         try {
@@ -224,11 +263,25 @@ public final class LyricsActivity extends Activity {
         return LyricsClient.Document.plain("YouTube Music", lines);
     }
 
+    /** Shows word-synced lyrics: the active word lights inside the line. */
+    private void showWords(com.ylight.app.lyrics.WordLyrics words) {
+        wordLyrics = words;
+        synced = null;
+        plain = null;
+        statusView.setVisibility(View.GONE);
+        sourceView.setText(getString(R.string.lyrics_source, "Unison"));
+        sourceView.setVisibility(View.VISIBLE);
+        list.setVisibility(View.VISIBLE);
+        adapter.notifyDataSetChanged();
+        tick();
+    }
+
     private void show(LyricsClient.Document doc) {
         if (doc == null || doc.isEmpty()) {
             showStatus(R.string.lyrics_none);
             return;
         }
+        wordLyrics = null;
         statusView.setVisibility(View.GONE);
         sourceView.setText(doc.source != null
                 ? getString(R.string.lyrics_source, doc.source) : "");
@@ -252,7 +305,7 @@ public final class LyricsActivity extends Activity {
     }
 
     private void tick() {
-        if (synced == null || synced.isEmpty()) {
+        if (wordLyrics == null && (synced == null || synced.isEmpty())) {
             return;
         }
         // Only follow playback while the invoking track is the playing one.
@@ -261,9 +314,25 @@ public final class LyricsActivity extends Activity {
                 || !videoId.equals(playing.videoId)) {
             return;
         }
-        int index = Lyrics.indexAt(synced, PlaybackService.currentPositionMs());
+        long position = PlaybackService.currentPositionMs();
+        if (wordLyrics != null) {
+            int index = wordLyrics.lineIndexAt(position);
+            int wordIndex = index >= 0
+                    ? wordLyrics.lines.get(index).wordIndexAt(position) : -1;
+            if (index != activeIndex || wordIndex != activeWordIndex) {
+                activeIndex = index;
+                activeWordIndex = wordIndex;
+                adapter.notifyDataSetChanged();
+                if (index >= 0) {
+                    list.smoothScrollToPositionFromTop(index, list.getHeight() / 3, 250);
+                }
+            }
+            return;
+        }
+        int index = Lyrics.indexAt(synced, position);
         if (index != activeIndex) {
             activeIndex = index;
+            activeWordIndex = -2;
             adapter.notifyDataSetChanged();
             if (index >= 0) {
                 list.smoothScrollToPositionFromTop(index, list.getHeight() / 3, 250);
@@ -282,6 +351,9 @@ public final class LyricsActivity extends Activity {
     private final class LinesAdapter extends BaseAdapter {
         @Override
         public int getCount() {
+            if (wordLyrics != null) {
+                return wordLyrics.lines.size();
+            }
             if (synced != null) {
                 return synced.size();
             }
@@ -308,6 +380,10 @@ public final class LyricsActivity extends Activity {
                 row.setPadding(4, 10, 4, 10);
                 row.setTextSize(17);
             }
+            if (wordLyrics != null) {
+                bindWordLine(row, position);
+                return row;
+            }
             boolean active = synced != null && position == activeIndex;
             row.setText(synced != null ? synced.get(position).text : plain.get(position));
             row.setTypeface(active ? com.ylight.app.Fonts.bold(LyricsActivity.this)
@@ -315,6 +391,40 @@ public final class LyricsActivity extends Activity {
             row.setTextColor(active ? Themes.accentColor(LyricsActivity.this)
                     : Themes.textPrimary(LyricsActivity.this));
             return row;
+        }
+
+        /** A word-synced line: the sung word is lit, the rest of the line dim. */
+        private void bindWordLine(TextView row, int position) {
+            com.ylight.app.lyrics.WordLyrics.Line line = wordLyrics.lines.get(position);
+            boolean activeLine = position == activeIndex;
+            android.text.SpannableStringBuilder text =
+                    new android.text.SpannableStringBuilder();
+            int accent = Themes.accentColor(LyricsActivity.this);
+            int dim = Themes.textSecondary(LyricsActivity.this);
+            int normal = Themes.textPrimary(LyricsActivity.this);
+            for (int i = 0; i < line.words.size(); i++) {
+                if (i > 0) {
+                    text.append(' ');
+                }
+                com.ylight.app.lyrics.WordLyrics.Word word = line.words.get(i);
+                int start = text.length();
+                text.append(word.text);
+                int end = text.length();
+                int color;
+                if (activeLine && i == activeWordIndex) {
+                    color = accent; // the word being sung right now
+                } else if (activeLine) {
+                    color = normal;  // the rest of the active line
+                } else {
+                    color = dim;     // other lines
+                }
+                text.setSpan(new android.text.style.ForegroundColorSpan(color),
+                        start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            row.setText(text);
+            row.setTypeface(activeLine
+                    ? com.ylight.app.Fonts.bold(LyricsActivity.this)
+                    : com.ylight.app.Fonts.regular(LyricsActivity.this));
         }
     }
 }
