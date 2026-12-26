@@ -2475,6 +2475,274 @@ public final class YtMusic {
         return artist;
     }
 
+    // ---------------------------------------------------------------- explore
+
+    /** One mood/genre button: its label, stripe color and the category params. */
+    public static final class MoodButton {
+        public final String title;
+        public final long stripeColor;
+        /** browseEndpoint params for FEmusic_moods_and_genres_category. */
+        public final String params;
+
+        MoodButton(String title, long stripeColor, String params) {
+            this.title = title;
+            this.stripeColor = stripeColor;
+            this.params = params;
+        }
+    }
+
+    /** One group of mood/genre buttons (a grid section of the Explore page). */
+    public static final class MoodGroup {
+        public final List<MoodButton> buttons = new ArrayList<MoodButton>();
+    }
+
+    /**
+     * Moods and genres: the Explore page's navigation buttons, grouped by its
+     * grid sections. Guest WEB_REMIX; a geo-blocked answer (the "isn't
+     * available in your country" message) yields an empty list.
+     */
+    public static List<MoodGroup> moods() throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("browseId", "FEmusic_moods_and_genres");
+            JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
+            List<MoodGroup> groups = parseMoods(response);
+            YLog.i(TAG, "moods -> " + groups.size() + " groups");
+            return groups;
+        } catch (JSONException e) {
+            throw new IOException("Moods parse failed", e);
+        }
+    }
+
+    /**
+     * Pure moods parser: singleColumnBrowseResultsRenderer -> tabs[0] ->
+     * sectionListRenderer -> contents[*].gridRenderer.items[*]
+     * .musicNavigationButtonRenderer. One grid = one group.
+     */
+    static List<MoodGroup> parseMoods(JSONObject page) {
+        List<MoodGroup> groups = new ArrayList<MoodGroup>();
+        JSONArray sections = sectionListContents(page);
+        if (sections == null) {
+            return groups;
+        }
+        for (int s = 0; s < sections.length(); s++) {
+            JSONObject section = sections.optJSONObject(s);
+            JSONObject grid = section != null ? section.optJSONObject("gridRenderer") : null;
+            JSONArray items = grid != null ? grid.optJSONArray("items") : null;
+            if (items == null) {
+                continue;
+            }
+            MoodGroup group = new MoodGroup();
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                JSONObject button = item != null
+                        ? item.optJSONObject("musicNavigationButtonRenderer") : null;
+                MoodButton parsed = parseMoodButton(button);
+                if (parsed != null) {
+                    group.buttons.add(parsed);
+                }
+            }
+            if (!group.buttons.isEmpty()) {
+                groups.add(group);
+            }
+        }
+        return groups;
+    }
+
+    private static MoodButton parseMoodButton(JSONObject button) {
+        if (button == null) {
+            return null;
+        }
+        String title = textOf(button.optJSONObject("buttonText"));
+        if (title == null || title.isEmpty()) {
+            return null;
+        }
+        long color = button.optJSONObject("solid") != null
+                ? button.getJSONObject("solid").optLong("leftStripeColor", 0) : 0;
+        JSONObject click = button.optJSONObject("clickCommand");
+        JSONObject browse = click != null ? click.optJSONObject("browseEndpoint") : null;
+        String params = browse != null ? browse.optString("params", null) : null;
+        if (params == null || params.isEmpty()) {
+            return null;
+        }
+        return new MoodButton(title, color, params);
+    }
+
+    /** One mood/genre page: its title and content shelves (playlists/albums). */
+    public static final class MoodPage {
+        public String title;
+        public final List<RelatedShelf> shelves = new ArrayList<RelatedShelf>();
+    }
+
+    /**
+     * One mood/genre category (FEmusic_moods_and_genres_category with the
+     * button's params): its title and content shelves.
+     */
+    public static MoodPage mood(String params) throws IOException {
+        if (params == null || params.isEmpty()) {
+            throw new IOException("mood: empty params");
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("browseId", "FEmusic_moods_and_genres_category");
+            body.put("params", params);
+            JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
+            MoodPage page = new MoodPage();
+            JSONObject header = findObjectByKey(response, "musicHeaderRenderer", 0);
+            if (header == null) {
+                header = findObjectByKey(response, "musicImmersiveHeaderRenderer", 0);
+            }
+            page.title = header != null ? textOf(header.optJSONObject("title")) : null;
+            page.shelves.addAll(parseRelated(response));
+            YLog.i(TAG, "mood -> " + page.shelves.size() + " shelves");
+            return page;
+        } catch (JSONException e) {
+            throw new IOException("Mood page parse failed", e);
+        }
+    }
+
+    /** Charts for a country: top songs, chart playlists and top artists. */
+    public static final class Charts {
+        public final List<Track> top = new ArrayList<Track>();
+        public final List<MixCard> playlists = new ArrayList<MixCard>();
+        public final List<MixCard> artists = new ArrayList<MixCard>();
+    }
+
+    /**
+     * Charts for the country code (gl, e.g. "US"), or the global charts where
+     * YouTube Music has none for it. Guest WEB_REMIX.
+     */
+    public static Charts charts(String countryCode) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("browseId", "FEmusic_charts");
+            body.put("params", "sgYPRkVtdXNpY19leHBsb3Jl");
+            JSONObject formData = new JSONObject();
+            JSONArray selected = new JSONArray();
+            selected.put(countryCode != null && !countryCode.isEmpty() ? countryCode : "US");
+            formData.put("selectedValues", selected);
+            body.put("formData", formData);
+            JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
+            Charts charts = parseCharts(response);
+            YLog.i(TAG, "charts -> top " + charts.top.size() + ", playlists "
+                    + charts.playlists.size() + ", artists " + charts.artists.size());
+            return charts;
+        } catch (JSONException e) {
+            throw new IOException("Charts parse failed", e);
+        }
+    }
+
+    /**
+     * Pure charts parser: the carousels. Track rows (responsive) become top
+     * songs or artists, card rows (twoRow) become chart playlists/genres.
+     */
+    static Charts parseCharts(JSONObject page) {
+        Charts charts = new Charts();
+        JSONArray sections = sectionListContents(page);
+        if (sections == null) {
+            return charts;
+        }
+        for (int s = 0; s < sections.length(); s++) {
+            JSONObject section = sections.optJSONObject(s);
+            JSONObject carousel = section != null
+                    ? section.optJSONObject("musicCarouselShelfRenderer") : null;
+            if (carousel == null) {
+                continue;
+            }
+            JSONArray items = carousel.optJSONArray("contents");
+            if (items == null) {
+                continue;
+            }
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject wrapper = items.optJSONObject(i);
+                if (wrapper == null) {
+                    continue;
+                }
+                JSONObject twoRow = wrapper.optJSONObject("musicTwoRowItemRenderer");
+                if (twoRow != null) {
+                    MixCard card = parseMixCard(twoRow);
+                    if (card != null) {
+                        // Video/genre/playlist cards on the charts page.
+                        charts.playlists.add(card);
+                    }
+                    continue;
+                }
+                JSONObject row = wrapper.optJSONObject("musicResponsiveListItemRenderer");
+                if (row != null) {
+                    Track track = parseResponsiveListItem(row);
+                    if (track != null && charts.top.size() < 100) {
+                        charts.top.add(track);
+                    }
+                }
+            }
+        }
+        return charts;
+    }
+
+    /** New albums and singles (personalised when signed in). */
+    public static List<MixCard> newReleases() throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("browseId", "FEmusic_new_releases_albums");
+            JSONObject response = InnerTube.get().call(InnerTubeClients.MUSIC, "browse", body);
+            List<MixCard> cards = parseNewReleases(response);
+            YLog.i(TAG, "new releases -> " + cards.size() + " cards");
+            return cards;
+        } catch (JSONException e) {
+            throw new IOException("New releases parse failed", e);
+        }
+    }
+
+    /** Pure new-releases parser: gridRenderer items as twoRow cards. */
+    static List<MixCard> parseNewReleases(JSONObject page) {
+        List<MixCard> cards = new ArrayList<MixCard>();
+        JSONArray sections = sectionListContents(page);
+        if (sections == null) {
+            return cards;
+        }
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (int s = 0; s < sections.length(); s++) {
+            JSONObject section = sections.optJSONObject(s);
+            JSONObject grid = section != null ? section.optJSONObject("gridRenderer") : null;
+            JSONArray items = grid != null ? grid.optJSONArray("items") : null;
+            if (items == null) {
+                continue;
+            }
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject wrapper = items.optJSONObject(i);
+                JSONObject twoRow = wrapper != null
+                        ? wrapper.optJSONObject("musicTwoRowItemRenderer") : null;
+                MixCard card = twoRow != null ? parseMixCard(twoRow) : null;
+                if (card != null && card.browseId != null && seen.add(card.browseId)) {
+                    cards.add(card);
+                }
+            }
+        }
+        return cards;
+    }
+
+    /** contents -> sectionListRenderer -> contents, single- or two-column tabs. */
+    private static JSONArray sectionListContents(JSONObject page) {
+        JSONObject contents = page.optJSONObject("contents");
+        if (contents == null) {
+            return null;
+        }
+        JSONObject sectionList = contents.optJSONObject("sectionListRenderer");
+        if (sectionList != null) {
+            return sectionList.optJSONArray("contents");
+        }
+        JSONObject single = contents.optJSONObject("singleColumnBrowseResultsRenderer");
+        JSONArray tabs = single != null ? single.optJSONArray("tabs") : null;
+        if (tabs == null || tabs.length() == 0) {
+            return null;
+        }
+        JSONObject tab = tabs.optJSONObject(0);
+        JSONObject renderer = tab != null ? tab.optJSONObject("tabRenderer") : null;
+        JSONObject content = renderer != null ? renderer.optJSONObject("content") : null;
+        sectionList = content != null ? content.optJSONObject("sectionListRenderer") : null;
+        return sectionList != null ? sectionList.optJSONArray("contents") : null;
+    }
+
     // ------------------------------------------------------------ music home
 
     /** One Home carousel: title plus mix/playlist cards (or songs). */

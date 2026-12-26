@@ -379,4 +379,9 @@
     <string name="listenbrainz_connecting">Перевірка токена…</string>
     <string name="listenbrainz_failed">Не вдалося підключитися</string>
     <string name="listenbrainz_token_required">Спочатку вставте токен</string>
+    <string name="tab_explore">Огляд</string>
+    <string name="explore_moods">Настрої та жанри</string>
+    <string name="explore_top_songs">Топ-треки</string>
+    <string name="explore_charts">Чарти</string>
+    <string name="explore_new_releases">Новинки</string>
 </resources>

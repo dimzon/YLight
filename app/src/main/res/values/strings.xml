@@ -699,4 +699,9 @@
     <string name="listenbrainz_connecting">Checking token…</string>
     <string name="listenbrainz_failed">Connection failed</string>
     <string name="listenbrainz_token_required">Paste the user token first</string>
+    <string name="tab_explore">Explore</string>
+    <string name="explore_moods">Moods &amp; genres</string>
+    <string name="explore_top_songs">Top songs</string>
+    <string name="explore_charts">Charts</string>
+    <string name="explore_new_releases">New releases</string>
 </resources>

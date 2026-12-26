@@ -279,13 +279,22 @@ public final class HomeTab implements PlaybackService.Listener {
                 });
         quickPlaylistsMeta = playlists.meta;
         grid.addView(playlists.root, tileParams(2));
+
+        QuickTile explore = makeQuickTile(R.drawable.ic_nav_search,
+                R.string.tab_explore, 3, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        activity.startActivity(ExploreActivity.intent(activity));
+                    }
+                });
+        grid.addView(explore.root, tileParams(3));
     }
 
     private LinearLayout.LayoutParams tileParams(int index) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         int gap = dp(4);
-        lp.setMargins(index == 0 ? 0 : gap, 0, index == 2 ? 0 : gap, 0);
+        lp.setMargins(index == 0 ? 0 : gap, 0, index == 3 ? 0 : gap, 0);
         return lp;
     }
 
