@@ -35,6 +35,7 @@ import com.ylight.app.AppWiring;
 import com.ylight.app.StreamResolver;
 import com.ylight.app.core.UserSettingsStore;
 import com.ylight.app.dsp.DspSettings;
+import com.ylight.app.dsp.LoudnessNormalization;
 import com.ylight.app.dsp.PartitionedConvolver;
 import com.ylight.app.innertube.PlaybackTracking;
 import com.ylight.app.innertube.StreamInfo;
@@ -2736,6 +2737,35 @@ public final class PlaybackService extends MediaSessionService {
         });
     }
 
+    /**
+     * Re-applies stream loudness normalization to the playing track right
+     * away (called when the user changes the normalization level mid-track).
+     */
+    public static void reapplyLoudnessNormalization() {
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (svc.dspController == null || svc.sourceFactory == null) {
+                    return;
+                }
+                Track track = currentTrack();
+                if (track == null || track.videoId == null) {
+                    return;
+                }
+                StreamInfo info = svc.sourceFactory.resolvedInfo(track.videoId);
+                float gainDb = LoudnessNormalization.gainDb(
+                        info != null ? info.loudnessDb : Float.NaN,
+                        AppWiring.normalizationMode());
+                svc.dspController.updateNormalizationGain(
+                        Float.isNaN(gainDb) ? 0f : gainDb);
+            }
+        });
+    }
+
     public static float playbackSpeed() {
         PlaybackService svc = instance;
         return svc != null ? svc.playbackSpeed : 1f;
@@ -2828,6 +2858,19 @@ public final class PlaybackService extends MediaSessionService {
         engine.resetLoudnessMeter();
         if (dspController != null) {
             dspController.resetLoudnessMeter();
+            // Stream loudness normalization (KB-04): from the measured
+            // loudness YouTube put in the /player response; 0 when off,
+            // unknown (local files) or not applicable.
+            float gainDb = LoudnessNormalization.gainDb(
+                    info != null ? info.loudnessDb : Float.NaN,
+                    AppWiring.normalizationMode());
+            dspController.updateNormalizationGain(
+                    Float.isNaN(gainDb) ? 0f : gainDb);
+            if (info != null && !Float.isNaN(info.loudnessDb)) {
+                Log.i(TAG, "normalization: loudness " + info.loudnessDb
+                        + " dB -> gain " + (Float.isNaN(gainDb) ? 0f : gainDb)
+                        + " dB (mode " + AppWiring.normalizationMode() + ")");
+            }
         }
         String path = info != null ? info.localPath : null;
         if (path == null) {

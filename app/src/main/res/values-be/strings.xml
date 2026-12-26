@@ -352,4 +352,10 @@
     <string name="downloads_status_done">Спампавана · %1$s</string>
     <string name="downloads_action_retry">Паўтарыць</string>
     <string name="downloads_action_cancel">Скасаваць</string>
+    <string name="settings_normalize_title">Нармалізацыя гучнасці</string>
+    <string name="settings_normalize_summary">Выраўноўвае гучнасць трэкаў па вымеранаму YouTube узроўню</string>
+    <string name="normalize_off">Выкл.</string>
+    <string name="normalize_loud">Гучна (−11 LUFS)</string>
+    <string name="normalize_normal">Звычайна (−14 LUFS)</string>
+    <string name="normalize_quiet">Ціха (−19 LUFS)</string>
 </resources>

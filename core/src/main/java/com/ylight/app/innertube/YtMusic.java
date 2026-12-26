@@ -1321,7 +1321,41 @@ public final class YtMusic {
             throws JSONException {
         long cap = applyQuality ? qualityBitrateCap() : Long.MAX_VALUE;
         JSONObject best = pickAudioFormat(response, preferMp4, cap);
-        return toStreamInfo(videoId, client, best);
+        return toStreamInfo(response, videoId, client, best);
+    }
+
+    /**
+     * The track's measured loudness relative to YouTube's -14 LUFS target,
+     * in dB (positive = louder than target). From the selected format's
+     * loudnessDb when present, else playerConfig.audioConfig
+     * (trackAbsoluteLoudnessLkfs or perceptualLoudnessDb minus
+     * loudnessTargetLkfs, default -14). NaN when the response carries neither.
+     */
+    static float loudnessDb(JSONObject response, JSONObject format) {
+        if (format != null && format.has("loudnessDb")) {
+            double v = format.optDouble("loudnessDb", Double.NaN);
+            if (!Double.isNaN(v)) {
+                return (float) v;
+            }
+        }
+        JSONObject playerConfig = response != null
+                ? response.optJSONObject("playerConfig") : null;
+        JSONObject audioConfig = playerConfig != null
+                ? playerConfig.optJSONObject("audioConfig") : null;
+        if (audioConfig != null) {
+            double track = audioConfig.optDouble("trackAbsoluteLoudnessLkfs", Double.NaN);
+            if (Double.isNaN(track)) {
+                track = audioConfig.optDouble("perceptualLoudnessDb", Double.NaN);
+            }
+            if (!Double.isNaN(track)) {
+                double target = audioConfig.optDouble("loudnessTargetLkfs", -14.0);
+                if (Double.isNaN(target)) {
+                    target = -14.0;
+                }
+                return (float) (track - target);
+            }
+        }
+        return Float.NaN;
     }
 
     /** Direct audio restricted to one MIME prefix (the cache format setting). */
@@ -1332,11 +1366,11 @@ public final class YtMusic {
                                                       boolean applyQuality)
             throws JSONException {
         long cap = applyQuality ? qualityBitrateCap() : Long.MAX_VALUE;
-        return toStreamInfo(videoId, client,
+        return toStreamInfo(response, videoId, client,
                 pickAudioFormatForMimePrefix(response, mimePrefix, cap));
     }
 
-    private static StreamInfo toStreamInfo(String videoId,
+    private static StreamInfo toStreamInfo(JSONObject response, String videoId,
                                            InnerTubeClients.Client client,
                                            JSONObject best) throws JSONException {
         if (best == null) {
@@ -1351,7 +1385,8 @@ public final class YtMusic {
                 best.optString("mimeType", ""),
                 best.optLong("bitrate", 0),
                 best.optLong("contentLength", 0),
-                client.key);
+                client.key,
+                loudnessDb(response, best));
     }
 
     /**
@@ -1612,7 +1647,8 @@ public final class YtMusic {
 
         return new StreamInfo(videoId, null, null, bootstrap,
                 audioFormat.itag, mime, audio.optLong("bitrate", 0),
-                audio.optLong("contentLength", 0), client.key + "+sabr");
+                audio.optLong("contentLength", 0), client.key + "+sabr",
+                loudnessDb(response, audio));
     }
 
     /**

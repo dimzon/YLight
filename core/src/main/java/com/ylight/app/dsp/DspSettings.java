@@ -49,6 +49,12 @@ public final class DspSettings {
     public final float replayGainDb;
     public final float replayGainPeak;
 
+    /**
+     * Per-track stream loudness normalization gain, in dB; 0 = none. Not a
+     * user setting: set from the track's measured loudness on track start.
+     */
+    public final float normalizationDb;
+
     /** Crossfade between tracks, in milliseconds; 0 = off (gapless). */
     public final int crossfadeMs;
 
@@ -86,6 +92,7 @@ public final class DspSettings {
         this.replayGainEnabled = b.replayGainEnabled;
         this.replayGainDb = b.replayGainDb;
         this.replayGainPeak = b.replayGainPeak;
+        this.normalizationDb = b.normalizationDb;
         this.crossfadeMs = b.crossfadeMs;
     }
 
@@ -98,6 +105,7 @@ public final class DspSettings {
                 || stereoWidth != 1f || balance != 0f || compressorEnabled
                 || binauralEnabled || ditherEnabled || convolverEnabled
                 || (replayGainEnabled && replayGainDb != 0f)
+                || normalizationDb != 0f
                 || crossfadeMs > 0) {
             return false;
         }
@@ -135,9 +143,9 @@ public final class DspSettings {
         return autoHeadroom ? -Math.max(0f, eqMaxGainDb()) : 0f;
     }
 
-    /** Static gain before the EQ, including ReplayGain with peak protection. */
+    /** Static gain before the EQ, including ReplayGain and stream normalization. */
     public float effectivePreampDb() {
-        float gain = preampDb + headroomDb();
+        float gain = preampDb + headroomDb() + normalizationDb;
         if (replayGainEnabled) {
             gain += ReplayGain.protectGain(replayGainDb, replayGainPeak,
                     limiterCeilingDb);
@@ -179,6 +187,7 @@ public final class DspSettings {
                 .replayGainEnabled(replayGainEnabled)
                 .replayGainDb(replayGainDb)
                 .replayGainPeak(replayGainPeak)
+                .normalizationDb(normalizationDb)
                 .crossfadeMs(crossfadeMs);
     }
 
@@ -220,6 +229,7 @@ public final class DspSettings {
         private boolean replayGainEnabled;
         private float replayGainDb;
         private float replayGainPeak = 1f;
+        private float normalizationDb;
         private int crossfadeMs;
 
         public Builder direct(boolean value) {
@@ -374,6 +384,11 @@ public final class DspSettings {
 
         public Builder replayGainPeak(float value) {
             this.replayGainPeak = value;
+            return this;
+        }
+
+        public Builder normalizationDb(float value) {
+            this.normalizationDb = value;
             return this;
         }
 

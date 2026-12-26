@@ -19,10 +19,24 @@ public final class StreamInfo {
     public final long contentLength;
     /** Which InnerTube client produced this source (diagnostics). */
     public final String viaClient;
+    /**
+     * The track's measured loudness relative to YouTube's -14 LUFS target,
+     * in dB (positive = louder than target); NaN when the response did not
+     * carry it (local files, older responses).
+     */
+    public final float loudnessDb;
 
     public StreamInfo(String videoId, String url, String localPath,
                       com.ylight.app.sabr.SabrBootstrap sabr, int itag, String mimeType,
                       long bitrate, long contentLength, String viaClient) {
+        this(videoId, url, localPath, sabr, itag, mimeType, bitrate, contentLength,
+                viaClient, Float.NaN);
+    }
+
+    public StreamInfo(String videoId, String url, String localPath,
+                      com.ylight.app.sabr.SabrBootstrap sabr, int itag, String mimeType,
+                      long bitrate, long contentLength, String viaClient,
+                      float loudnessDb) {
         this.videoId = videoId;
         this.url = url;
         this.localPath = localPath;
@@ -32,5 +46,6 @@ public final class StreamInfo {
         this.bitrate = bitrate;
         this.contentLength = contentLength;
         this.viaClient = viaClient;
+        this.loudnessDb = loudnessDb;
     }
 }

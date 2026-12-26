@@ -52,6 +52,12 @@ Classic Views, minSdk 26, device-code логин, fake-SNI DPI-bypass, офла�
 - **Миксы аккаунта «Музыка»** (22cad34): секция из TV `FEtopics_music`
   (`tileRenderer.watchEndpoint`), точный RD id (`RDGMEM…`/`RDEM…`). Watch-next:
   TV и WEB_REMIX дают 403, обычный WEB next отдаёт ~24 трека; очередь играет с сида.
+- **Нормализация громкости (2026-12-26)**: `LoudnessNormalization` — уровни
+  Выкл. (по умолчанию) / Громко (−11 LUFS) / Обычно (−14 LUFS) / Тихо (−19 LUFS),
+  подъём не более +6 дБ. Значение берётся из `/player` (`format.loudnessDb` или
+  `playerConfig.audioConfig`), кладётся в `StreamInfo.loudnessDb`; gain применяется
+  в DSP-цепи (`DspSettings.normalizationDb`, не сохраняется между треками);
+  настройка — «Настройки → Звук → Нормализация громкости», смена применяется сразу.
 
 ### Плейлисты и библиотека
 - **Локальные плейлисты**: создать/переименовать/удалить, добавить трек из меню,

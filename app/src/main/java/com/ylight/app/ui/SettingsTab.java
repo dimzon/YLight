@@ -118,6 +118,7 @@ public final class SettingsTab implements LoginController.Listener,
     private View proxyDivider;
 
     private ValueRow dspRow;
+    private ValueRow normalizeRow;
     private ValueRow filesRow;
 
     private StaticRow versionRow;
@@ -712,6 +713,16 @@ public final class SettingsTab implements LoginController.Listener,
                     }
                 });
         addRow(sec, dspRow.root);
+
+        normalizeRow = newValueRow(sec.body, R.string.settings_normalize_title,
+                R.string.settings_normalize_summary,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showNormalizeDialog();
+                    }
+                });
+        addRow(sec, normalizeRow.root);
     }
 
     private void buildFilesSection(Section sec) {
@@ -818,6 +829,7 @@ public final class SettingsTab implements LoginController.Listener,
         updateAccountAvailability();
         updateQualityLabels();
         updateDownloadFormatLabel();
+        updateNormalizeLabel();
         updateTrackFormatLabel();
         updateTrackTitleLinesLabel();
         updateOrientationLabel();
@@ -934,6 +946,36 @@ public final class SettingsTab implements LoginController.Listener,
         int format = AppWiring.downloadFormat();
         downloadFormatRow.value.setText(format == 1
                 ? R.string.format_mka : R.string.format_m4a);
+    }
+
+    private void updateNormalizeLabel() {
+        int mode = AppWiring.normalizationMode();
+        int label = mode == 1 ? R.string.normalize_loud
+                : mode == 2 ? R.string.normalize_normal
+                : mode == 3 ? R.string.normalize_quiet
+                : R.string.normalize_off;
+        normalizeRow.value.setText(label);
+    }
+
+    private void showNormalizeDialog() {
+        final String[] labels = {
+                activity.getString(R.string.normalize_off),
+                activity.getString(R.string.normalize_loud),
+                activity.getString(R.string.normalize_normal),
+                activity.getString(R.string.normalize_quiet)
+        };
+        int current = AppWiring.normalizationMode();
+        TokenDialogs.options(activity,
+                activity.getString(R.string.settings_normalize_title),
+                labels, current, false, new TokenDialogs.OnPick() {
+                    @Override
+                    public void onPick(int which) {
+                        AppWiring.setNormalizationMode(which);
+                        PlaybackService.reapplyLoudnessNormalization();
+                        updateNormalizeLabel();
+                        refreshSummaries();
+                    }
+                });
     }
 
     private void updateTrackFormatLabel() {

@@ -212,6 +212,27 @@ public final class DspController {
     }
 
     /**
+     * Sets the current track's stream loudness normalization gain in dB
+     * (0 = none). Not persisted: applied per track from its measured loudness.
+     */
+    public void updateNormalizationGain(float gainDb) {
+        DspSettings current = settings();
+        if (current.normalizationDb == gainDb) {
+            return;
+        }
+        DspSettings next = current.toBuilder()
+                .normalizationDb(gainDb)
+                .build();
+        if (current.direct) {
+            // Direct mode bypasses the chain; keep the snapshot so turning
+            // processing on mid-track picks the gain up.
+            cachedSettings = next;
+        } else {
+            publish(next, cachedGains);
+        }
+    }
+
+    /**
      * Resets every DSP setting: modules off, direct mode on, parametric bands
      * cleared and loaded impulse responses dropped.
      */

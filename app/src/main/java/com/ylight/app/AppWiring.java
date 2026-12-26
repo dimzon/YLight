@@ -45,6 +45,7 @@ public final class AppWiring {
     private static final String KEY_PLAYER_INFO = "player_info_overlay";
     private static final String KEY_CONFIRM_PLAY = "confirm_play";
     private static final String KEY_LYRICS_YTM_FIRST = "lyrics_ytm_first";
+    private static final String KEY_NORMALIZE_MODE = "normalize_mode";
 
     private static final long DEFAULT_CACHE_LIMIT = 4L * 1024 * 1024 * 1024;
 
@@ -571,6 +572,25 @@ public final class AppWiring {
     public static void setLyricsYtmFirst(boolean value) {
         if (settings != null) {
             settings.edit().putBoolean(KEY_LYRICS_YTM_FIRST, value).apply();
+        }
+    }
+
+    /**
+     * Stream volume normalization level: Off (default), Loud (-11 LUFS),
+     * Normal (-14 LUFS, YouTube's target) or Quiet (-19 LUFS). Applied per
+     * track from the loudness YouTube measured in the /player response.
+     */
+    public static int normalizationMode() {
+        return settings != null
+                ? com.ylight.app.dsp.LoudnessNormalization.clampMode(
+                        settings.getInt(KEY_NORMALIZE_MODE, 0))
+                : 0;
+    }
+
+    public static void setNormalizationMode(int mode) {
+        if (settings != null) {
+            settings.edit().putInt(KEY_NORMALIZE_MODE,
+                    com.ylight.app.dsp.LoudnessNormalization.clampMode(mode)).apply();
         }
     }
 

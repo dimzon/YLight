@@ -56,3 +56,4 @@ are taken from the sibling Rutorushka project. Full license texts ship in
 Parts of YLight are Java ports of ytm-rs / Aeri (https://github.com/grapedjuice/ytm-rs,
 v0.5.0, as combined in https://github.com/rzkydrk/Kinada, GPL-3.0-only):
 - `library/DitheredShuffle.java` - port of `ui/shuffle.rs`.
+- `dsp/LoudnessNormalization.java` - port of `audio.rs` Normalize levels/gain rule.

@@ -417,7 +417,8 @@ public final class DspActivity extends Activity implements DspPageHost {
     private void publish() {
         DspSettings current = dsp.settings();
         DspSettings.Builder builder = new DspSettings.Builder()
-                .direct(!processingSwitch.isChecked());
+                .direct(!processingSwitch.isChecked())
+                .normalizationDb(current.normalizationDb);
         float[] gains = eqSection.gains();
         eqSection.writeTo(builder, current, gains);
         spatialSection.writeTo(builder, current);

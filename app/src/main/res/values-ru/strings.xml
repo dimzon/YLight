@@ -643,4 +643,10 @@
     <string name="downloads_status_done">Скачано · %1$s</string>
     <string name="downloads_action_retry">Повторить</string>
     <string name="downloads_action_cancel">Отменить</string>
+    <string name="settings_normalize_title">Нормализация громкости</string>
+    <string name="settings_normalize_summary">Выравнивает громкость треков по измеренному YouTube уровню</string>
+    <string name="normalize_off">Выкл.</string>
+    <string name="normalize_loud">Громко (−11 LUFS)</string>
+    <string name="normalize_normal">Обычно (−14 LUFS)</string>
+    <string name="normalize_quiet">Тихо (−19 LUFS)</string>
 </resources>
