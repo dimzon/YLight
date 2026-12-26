@@ -51,6 +51,8 @@ public final class SearchTab {
     private static final int FILTER_CHANNELS = 2;
     private static final int FILTER_PLAYLISTS = 3;
     private static final int FILTER_ALBUMS = 4;
+    private static final int FILTER_VIDEOS = 5;
+    private static final int FILTER_ARTISTS = 6;
 
     public SearchTab(Activity activity) {
         this.activity = activity;
@@ -79,6 +81,8 @@ public final class SearchTab {
         setFilterButton(R.id.search_filter_channels, FILTER_CHANNELS);
         setFilterButton(R.id.search_filter_playlists, FILTER_PLAYLISTS);
         setFilterButton(R.id.search_filter_albums, FILTER_ALBUMS);
+        setFilterButton(R.id.search_filter_videos, FILTER_VIDEOS);
+        setFilterButton(R.id.search_filter_artists, FILTER_ARTISTS);
 
         go.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -334,7 +338,12 @@ public final class SearchTab {
             @Override
             public void onClick(View v) {
                 filterMode = mode;
-                applyFilter();
+                if (mode == FILTER_VIDEOS || mode == FILTER_ARTISTS) {
+                    // These tabs have no rows in the unfiltered result: fetch.
+                    searchFiltered(mode);
+                } else {
+                    applyFilter();
+                }
             }
         });
     }
@@ -376,6 +385,62 @@ public final class SearchTab {
             rows.addAll(result.tracks);
         }
         adapter.setTracks(rows);
+    }
+
+    /**
+     * Filtered tabs that need their own request (Videos, Artists): the
+     * unfiltered result has no such rows, so the tab fetches its filter.
+     */
+    private void searchFiltered(final int mode) {
+        final String q = String.valueOf(queryField.getText()).trim();
+        if (q.isEmpty()) {
+            return;
+        }
+        goBusy(true);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Track> rows = null;
+                Exception failure = null;
+                try {
+                    if (mode == FILTER_ARTISTS) {
+                        // Artist rows are collection cards (browse endpoints).
+                        List<YtMusic.MixCard> cards = YtMusic.searchFilteredCards(
+                                q, YtMusic.SearchFilter.ARTISTS);
+                        rows = new ArrayList<Track>();
+                        for (YtMusic.MixCard card : cards) {
+                            if (card.browseId != null && (card.browseId.startsWith("UC")
+                                    || card.browseId.startsWith("MPLA"))) {
+                                rows.add(new Track("channel:" + card.browseId,
+                                        card.title, card.subtitle, card.duration,
+                                        card.thumbnailUrl));
+                            }
+                        }
+                    } else {
+                        rows = YtMusic.searchFiltered(q, YtMusic.SearchFilter.VIDEOS);
+                    }
+                } catch (Exception e) {
+                    failure = e;
+                }
+                final List<Track> loaded = rows;
+                final Exception error = failure;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        goBusy(false);
+                        if (error != null || loaded == null) {
+                            Toast.makeText(activity,
+                                    activity.getString(R.string.search_failed)
+                                            + (error != null && error.getMessage() != null
+                                            ? ": " + error.getMessage() : ""),
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        adapter.setTracks(loaded);
+                    }
+                });
+            }
+        });
     }
 
     /** A top result as a card row, prefixed by its browse target. */

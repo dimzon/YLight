@@ -188,6 +188,61 @@ public final class YtMusic {
         return searchResult(query).tracks;
     }
 
+    /** YTM search filters (the search page's tab params). */
+    public static final class SearchFilter {
+        public static final String SONGS = "EgWKAQIIAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D";
+        public static final String VIDEOS = "EgWKAQIQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D";
+        public static final String ALBUMS = "EgWKAQIYAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D";
+        public static final String ARTISTS = "EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D";
+        public static final String PLAYLISTS = "EgeKAQQoADgBahIQAxAEEAkQDhAKEAUQERAQEBU%3D";
+
+        private SearchFilter() {
+        }
+    }
+
+    /**
+     * A filtered YTM search (one of {@link SearchFilter}'s params): the page's
+     * song/video rows as tracks. Empty when YTM is geo-blocked or has no rows.
+     */
+    public static List<Track> searchFiltered(String query, String params) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("query", query);
+            if (params != null && !params.isEmpty()) {
+                body.put("params", params);
+            }
+            body.put("suggestStats", new JSONObject());
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.MUSIC, "search", body);
+            return parseSearchShelves(response);
+        } catch (JSONException e) {
+            throw new IOException("Search parse failed", e);
+        }
+    }
+
+    /**
+     * A filtered YTM search that lists collection cards (Artists, Albums,
+     * Playlists): the rows carry browse endpoints, not playable ids.
+     */
+    public static List<MixCard> searchFilteredCards(String query, String params)
+            throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("query", query);
+            if (params != null && !params.isEmpty()) {
+                body.put("params", params);
+            }
+            body.put("suggestStats", new JSONObject());
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.MUSIC, "search", body);
+            List<MixCard> cards = new ArrayList<MixCard>();
+            collectSearchCards(response, cards, new java.util.HashSet<String>(), 0);
+            return cards;
+        } catch (JSONException e) {
+            throw new IOException("Search parse failed", e);
+        }
+    }
+
     public static SearchResult searchResult(String query) throws IOException {
         try {
             JSONObject body = new JSONObject();

@@ -385,4 +385,6 @@
     <string name="explore_charts">Чарты</string>
     <string name="explore_new_releases">Навінкі</string>
     <string name="search_did_you_mean">Магчыма, вы мелі на ўвазе: %1$s</string>
+    <string name="search_filter_videos">Відэа</string>
+    <string name="search_filter_artists">Артысты</string>
 </resources>

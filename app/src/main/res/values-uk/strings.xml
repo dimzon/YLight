@@ -385,4 +385,6 @@
     <string name="explore_charts">Чарти</string>
     <string name="explore_new_releases">Новинки</string>
     <string name="search_did_you_mean">Можливо, ви мали на увазі: %1$s</string>
+    <string name="search_filter_videos">Відео</string>
+    <string name="search_filter_artists">Артисти</string>
 </resources>
