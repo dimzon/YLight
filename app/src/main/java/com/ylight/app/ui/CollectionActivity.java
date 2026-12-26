@@ -206,6 +206,13 @@ public final class CollectionActivity extends Activity {
                 showRenameServerPlaylistDialog();
             }
         });
+        renameButton.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                showDescriptionServerPlaylistDialog();
+                return true;
+            }
+        });
         shareButton = findViewById(R.id.collection_share);
         shareButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -702,6 +709,52 @@ public final class CollectionActivity extends Activity {
                         renameServerPlaylist(input.getText().toString().trim());
                     }
                 }, true);
+    }
+
+    /** Long-press on Rename: edit the server playlist's description. */
+    private void showDescriptionServerPlaylistDialog() {
+        if (serverPlaylistId == null) {
+            return;
+        }
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setSingleLine(false);
+        input.setMinLines(2);
+        input.setHint(R.string.playlist_description_hint);
+        TokenDialogs.styleInput(input);
+        TokenDialogs.custom(this, getString(R.string.playlist_description_title),
+                input, getString(android.R.string.ok), false,
+                new TokenDialogs.OnAction() {
+                    @Override
+                    public void onClick(TokenDialogs.DialogHandle dialog) {
+                        setServerPlaylistDescription(input.getText().toString());
+                    }
+                }, true);
+    }
+
+    private void setServerPlaylistDescription(final String description) {
+        subtitleView.setText(R.string.collection_loading);
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                try {
+                    String playlistId = serverPlaylistId.startsWith("VL")
+                            ? serverPlaylistId.substring(2) : serverPlaylistId;
+                    YtMusic.setTvPlaylistDescription(playlistId, description);
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean success = ok;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        subtitleView.setText(success
+                                ? R.string.playlist_description_saved
+                                : R.string.playlist_rename_failed);
+                    }
+                });
+            }
+        });
     }
 
     private void renameServerPlaylist(final String name) {

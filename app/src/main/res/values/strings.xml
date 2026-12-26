@@ -711,4 +711,7 @@
     <string name="player_ab_a">A %1$s</string>
     <string name="player_ab_ab">A-B %1$s–%2$s</string>
     <string name="player_ab_hint">A-B repeat: tap to set A, again for B; long-press to clear</string>
+    <string name="playlist_description_title">Playlist description</string>
+    <string name="playlist_description_hint">Description</string>
+    <string name="playlist_description_saved">Description saved</string>
 </resources>

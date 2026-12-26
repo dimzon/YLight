@@ -682,4 +682,7 @@
     <string name="player_ab_a">A %1$s</string>
     <string name="player_ab_ab">A-B %1$s–%2$s</string>
     <string name="player_ab_hint">Повтор A-B: тап — точка A, ещё раз — B; долгий тап — сброс</string>
+    <string name="playlist_description_title">Описание плейлиста</string>
+    <string name="playlist_description_hint">Описание</string>
+    <string name="playlist_description_saved">Описание сохранено</string>
 </resources>

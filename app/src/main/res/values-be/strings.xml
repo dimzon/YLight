@@ -391,4 +391,7 @@
     <string name="player_ab_a">A %1$s</string>
     <string name="player_ab_ab">A-B %1$s–%2$s</string>
     <string name="player_ab_hint">Паўтор A-B: дакранне — кропка A, яшчэ раз — B; доўгае — скінуць</string>
+    <string name="playlist_description_title">Апісанне плэйліста</string>
+    <string name="playlist_description_hint">Апісанне</string>
+    <string name="playlist_description_saved">Апісанне захавана</string>
 </resources>
