@@ -2,6 +2,7 @@ package com.ylight.app.innertube;
 
 import com.ylight.app.core.YLog;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -9,12 +10,29 @@ import java.io.IOException;
 
 /**
  * Authenticated account actions, same endpoints as MediaServiceCore:
- * watch-history pause/resume/clear and like/removelike. All of them use the
- * TV client, the only client that accepts the OAuth bearer token.
+ * watch-history pause/resume/clear, like/removelike and channel
+ * subscribe/unsubscribe. All of them use the TV client, the only client that
+ * accepts the OAuth bearer token.
  */
 public final class AccountActions {
 
     private static final String TAG = "AccountActions";
+
+    /** Channel subscription state and endpoint params from the TV channel page. */
+    public static final class ChannelSubscription {
+        public final boolean subscribed;
+        public final String channelId;
+        public final String subscribeParams;
+        public final String unsubscribeParams;
+
+        ChannelSubscription(boolean subscribed, String channelId,
+                            String subscribeParams, String unsubscribeParams) {
+            this.subscribed = subscribed;
+            this.channelId = channelId;
+            this.subscribeParams = subscribeParams;
+            this.unsubscribeParams = unsubscribeParams;
+        }
+    }
 
     private AccountActions() {
     }
@@ -44,6 +62,128 @@ public final class AccountActions {
         // Clearing a rating is removelike; like/removedislike 404s on TV.
         call(dislike ? "like/dislike" : "like/removelike", videoTarget(videoId));
         YLog.i(TAG, (dislike ? "disliked " : "undisliked ") + videoId);
+    }
+
+    /**
+     * Reads a channel's subscription state with the signed-in TV client: the
+     * channel header's subscribeButtonRenderer carries subscribed and the
+     * subscribe/unsubscribe endpoint params. Null when the page has no
+     * subscribe button.
+     */
+    public static ChannelSubscription channelSubscription(String channelId)
+            throws IOException {
+        if (channelId == null || channelId.isEmpty()) {
+            return null;
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("browseId", channelId);
+            body.put("racyCheckOk", true);
+            body.put("contentCheckOk", true);
+            JSONObject tvAppInfo = new JSONObject();
+            tvAppInfo.put("appQuality", "TV_APP_QUALITY_LIMITED_ANIMATION");
+            tvAppInfo.put("zylonLeftNav", true);
+            body.put("tvAppInfo", tvAppInfo);
+            body.put("webpSupport", false);
+            body.put("animatedWebpSupport", true);
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.TVHTML5, "browse", body);
+            return parseChannelSubscription(response, channelId);
+        } catch (JSONException e) {
+            throw new IOException("channel subscription parse", e);
+        }
+    }
+
+    /** Parse the TV channel page's subscribeButtonRenderer. */
+    static ChannelSubscription parseChannelSubscription(JSONObject response,
+                                                        String fallbackChannelId) {
+        JSONObject button = findSubscribeButton(response, 0);
+        if (button == null) {
+            return null;
+        }
+        String subscribeParams = "";
+        String unsubscribeParams = "";
+        JSONArray endpoints = button.optJSONArray("serviceEndpoints");
+        if (endpoints != null) {
+            for (int i = 0; i < endpoints.length(); i++) {
+                JSONObject endpoint = endpoints.optJSONObject(i);
+                if (endpoint == null) {
+                    continue;
+                }
+                JSONObject sub = endpoint.optJSONObject("subscribeEndpoint");
+                if (sub != null) {
+                    subscribeParams = sub.optString("params", subscribeParams);
+                }
+                JSONObject auth = endpoint.optJSONObject("authDeterminedCommand");
+                JSONObject authed = auth != null
+                        ? auth.optJSONObject("authenticatedCommand") : null;
+                JSONObject authedSub = authed != null
+                        ? authed.optJSONObject("subscribeEndpoint") : null;
+                if (authedSub != null) {
+                    subscribeParams = authedSub.optString("params", subscribeParams);
+                }
+                JSONObject unsub = endpoint.optJSONObject("unsubscribeEndpoint");
+                if (unsub != null) {
+                    unsubscribeParams = unsub.optString("params", unsubscribeParams);
+                }
+            }
+        }
+        String id = button.optString("channelId", fallbackChannelId);
+        return new ChannelSubscription(button.optBoolean("subscribed", false), id,
+                subscribeParams, unsubscribeParams);
+    }
+
+    private static JSONObject findSubscribeButton(Object node, int depth) {
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject button = object.optJSONObject("subscribeButtonRenderer");
+            if (button != null) {
+                return button;
+            }
+            if (depth > 12) {
+                return null;
+            }
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                JSONObject found = findSubscribeButton(object.opt(keys.next()), depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            if (depth > 12) {
+                return null;
+            }
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject found = findSubscribeButton(array.opt(i), depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Subscribes or unsubscribes a channel: TV HTML5, same as SmartTube. */
+    public static void setChannelSubscribed(String channelId, boolean subscribed,
+                                            String params) throws IOException {
+        if (channelId == null || channelId.isEmpty()) {
+            throw new IOException("empty channel id");
+        }
+        try {
+            JSONObject body = new JSONObject();
+            JSONArray ids = new JSONArray();
+            ids.put(channelId);
+            body.put("channelIds", ids);
+            body.put("params", params != null ? params : "");
+            InnerTube.get().call(InnerTubeClients.TVHTML5,
+                    subscribed ? "subscription/subscribe" : "subscription/unsubscribe",
+                    body);
+            YLog.i(TAG, (subscribed ? "subscribed " : "unsubscribed ") + channelId);
+        } catch (JSONException e) {
+            throw new IOException("subscribe body", e);
+        }
     }
 
     private static JSONObject videoTarget(String videoId) throws IOException {

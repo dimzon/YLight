@@ -15,9 +15,12 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.ylight.app.R;
 import com.ylight.app.Themes;
+import com.ylight.app.innertube.AccountActions;
+import com.ylight.app.innertube.LoginManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 
@@ -54,11 +57,17 @@ public final class ArtistActivity extends Activity {
     private TextView subtitleView;
     private TextView statusView;
     private Button radioButton;
+    private Button subscribeButton;
     private ListView list;
     private ShelfAdapter adapter;
     private MiniPlayerBar miniPlayer;
     private String browseId;
     private String radioPlaylistId;
+    private String channelId;
+    private String subscribeParams;
+    private String unsubscribeParams;
+    private boolean subscribed;
+    private boolean subscribeBusy;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +82,7 @@ public final class ArtistActivity extends Activity {
         subtitleView = findViewById(R.id.artist_subtitle);
         statusView = findViewById(R.id.artist_status);
         radioButton = findViewById(R.id.artist_radio);
+        subscribeButton = findViewById(R.id.artist_subscribe);
         list = findViewById(R.id.artist_list);
 
         browseId = getIntent().getStringExtra(EXTRA_BROWSE_ID);
@@ -87,6 +97,12 @@ public final class ArtistActivity extends Activity {
             @Override
             public void onClick(View v) {
                 startRadio();
+            }
+        });
+        subscribeButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleSubscribe();
             }
         });
 
@@ -115,6 +131,16 @@ public final class ArtistActivity extends Activity {
                 }
                 final YtMusic.ArtistPage page = loaded;
                 final Exception error = failure;
+                AccountActions.ChannelSubscription subscription = null;
+                if (page != null && page.channelId != null && !page.channelId.isEmpty()
+                        && LoginManager.isLoggedIn()) {
+                    try {
+                        subscription = AccountActions.channelSubscription(page.channelId);
+                    } catch (Exception ignored) {
+                        // The artist page still opens; the subscribe button stays hidden.
+                    }
+                }
+                final AccountActions.ChannelSubscription state = subscription;
                 main.post(new Runnable() {
                     @Override
                     public void run() {
@@ -126,14 +152,27 @@ public final class ArtistActivity extends Activity {
                             statusView.setVisibility(View.VISIBLE);
                             return;
                         }
-                        bind(page);
+                        bind(page, state);
                     }
                 });
             }
         });
     }
 
-    private void bind(YtMusic.ArtistPage page) {
+    private void bind(YtMusic.ArtistPage page,
+                      AccountActions.ChannelSubscription subscription) {
+        channelId = subscription != null && subscription.channelId != null
+                && !subscription.channelId.isEmpty()
+                ? subscription.channelId : page.channelId;
+        if (subscription != null) {
+            subscribed = subscription.subscribed;
+            subscribeParams = subscription.subscribeParams;
+            unsubscribeParams = subscription.unsubscribeParams;
+            subscribeButton.setVisibility(View.VISIBLE);
+        } else {
+            subscribeButton.setVisibility(View.GONE);
+        }
+        updateSubscribeButton();
         if (page.title != null && !page.title.isEmpty()) {
             titleView.setText(page.title);
             setTitle(page.title);
@@ -163,6 +202,51 @@ public final class ArtistActivity extends Activity {
         Track seed = new Track(null, titleView.getText().toString(),
                 subtitleView.getText().toString(), null, null);
         com.ylight.app.player.PlaybackService.requestMusicMix(this, seed, radioPlaylistId);
+    }
+
+    private void updateSubscribeButton() {
+        subscribeButton.setText(subscribed
+                ? R.string.action_subscribed : R.string.action_subscribe);
+        subscribeButton.setEnabled(!subscribeBusy);
+    }
+
+    private void toggleSubscribe() {
+        if (channelId == null || channelId.isEmpty() || subscribeBusy) {
+            return;
+        }
+        final boolean target = !subscribed;
+        final String params = target ? subscribeParams : unsubscribeParams;
+        subscribeBusy = true;
+        updateSubscribeButton();
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                try {
+                    AccountActions.setChannelSubscribed(channelId, target, params);
+                    ok = true;
+                } catch (Exception ignored) {
+                    // Reported below.
+                }
+                final boolean success = ok;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        subscribeBusy = false;
+                        if (success) {
+                            subscribed = target;
+                        } else {
+                            Toast.makeText(ArtistActivity.this,
+                                    R.string.subscribe_failed, Toast.LENGTH_SHORT).show();
+                        }
+                        updateSubscribeButton();
+                    }
+                });
+            }
+        });
     }
 
     // ------------------------------------------------------------ navigation

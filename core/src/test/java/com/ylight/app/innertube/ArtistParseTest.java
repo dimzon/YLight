@@ -40,6 +40,7 @@ public class ArtistParseTest {
         assertEquals("title", "Culture Club", artist.title);
         assertNotNull("radio seed", artist.radioPlaylistId);
         assertTrue("radio is a mix", artist.radioPlaylistId.startsWith("RD"));
+        assertEquals("channel id", "UCdfnMLE8x991WuXK-3SRgNQ", artist.channelId);
     }
 
     @Test

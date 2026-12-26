@@ -2544,6 +2544,8 @@ public final class YtMusic {
         public String subtitle;
         /** Radio seed playlist id ("RDEM..." / "RDAMVM..."), when offered. */
         public String radioPlaylistId;
+        /** Channel id of the artist's subscribe button, when offered. */
+        public String channelId;
         public String description;
         public final List<RelatedShelf> shelves = new ArrayList<RelatedShelf>();
     }
@@ -2593,6 +2595,10 @@ public final class YtMusic {
             JSONObject watch = nav != null ? nav.optJSONObject("watchEndpoint") : null;
             artist.radioPlaylistId = watch != null ? watch.optString("playlistId", null) : null;
             artist.description = textOf(header.optJSONObject("description"));
+        }
+        JSONObject subscribe = findObjectByKey(page, "subscribeButtonRenderer", 0);
+        if (subscribe != null) {
+            artist.channelId = subscribe.optString("channelId", null);
         }
         artist.shelves.addAll(parseRelated(page));
         return artist;

@@ -403,4 +403,7 @@
     <string name="comments_off">Коментарі вимкнено</string>
     <string name="comments_empty">Коментарів немає</string>
     <string name="comments_likes">♥ %1$s</string>
+    <string name="action_subscribe">Підписатися</string>
+    <string name="action_subscribed">Ви підписані</string>
+    <string name="subscribe_failed">Не вдалося змінити підписку</string>
 </resources>

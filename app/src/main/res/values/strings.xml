@@ -723,4 +723,7 @@
     <string name="comments_off">Comments are turned off</string>
     <string name="comments_empty">No comments</string>
     <string name="comments_likes">♥ %1$s</string>
+    <string name="action_subscribe">Subscribe</string>
+    <string name="action_subscribed">Subscribed</string>
+    <string name="subscribe_failed">Couldn\'t change subscription</string>
 </resources>
