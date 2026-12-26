@@ -4976,6 +4976,69 @@ public final class YtMusic {
         }
     }
 
+    /** YTM's own suggestions: text terms plus instant-hit cards. */
+    public static final class SearchSuggestions {
+        public final List<String> terms = new ArrayList<String>();
+        public final List<MixCard> hits = new ArrayList<MixCard>();
+    }
+
+    /**
+     * YTM search suggestions (music/get_search_suggestions): the text terms
+     * (searchSuggestionRenderer) and the instant-hit cards the input already
+     * matches. Guest WEB_REMIX.
+     */
+    public static SearchSuggestions searchSuggestions(String input) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("input", input);
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.MUSIC, "music/get_search_suggestions", body);
+            return parseSearchSuggestions(response);
+        } catch (JSONException e) {
+            throw new IOException("Search suggestions parse failed", e);
+        }
+    }
+
+    /** Pure suggestions parser: text terms + hit cards. */
+    static SearchSuggestions parseSearchSuggestions(JSONObject response) {
+        SearchSuggestions out = new SearchSuggestions();
+        collectSearchSuggestions(response, out, 0);
+        return out;
+    }
+
+    private static void collectSearchSuggestions(JSONObject node,
+                                                 SearchSuggestions out, int depth) {
+        if (node == null || depth > 16) {
+            return;
+        }
+        JSONObject suggestion = node.optJSONObject("searchSuggestionRenderer");
+        if (suggestion != null) {
+            String text = textOf(suggestion.optJSONObject("suggestion"));
+            if (text != null && !text.isEmpty() && !out.terms.contains(text)) {
+                out.terms.add(text);
+            }
+        }
+        JSONObject responsiveItem = node.optJSONObject("musicResponsiveListItemRenderer");
+        if (responsiveItem != null) {
+            MixCard card = parseResponsiveCard(responsiveItem);
+            if (card != null) {
+                out.hits.add(card);
+            }
+        }
+        java.util.Iterator<String> keys = node.keys();
+        while (keys.hasNext()) {
+            Object child = node.opt(keys.next());
+            if (child instanceof JSONObject) {
+                collectSearchSuggestions((JSONObject) child, out, depth + 1);
+            } else if (child instanceof JSONArray) {
+                JSONArray array = (JSONArray) child;
+                for (int i = 0; i < array.length(); i++) {
+                    collectSearchSuggestions(array.optJSONObject(i), out, depth + 1);
+                }
+            }
+        }
+    }
+
     /** Pure parser: [query, [suggestion, ...], ...]. */
     static List<String> parseSuggestions(String payload) throws JSONException {
         List<String> out = new ArrayList<String>();
