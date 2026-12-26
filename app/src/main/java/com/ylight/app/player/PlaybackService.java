@@ -40,6 +40,7 @@ import com.ylight.app.innertube.PlaybackTracking;
 import com.ylight.app.innertube.StreamInfo;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.TrackQueue;
+import com.ylight.app.library.DitheredShuffle;
 import com.ylight.app.pcm.PcmSourceFactory;
 import com.ylight.app.pcm.PlaybackEngine;
 
@@ -144,6 +145,12 @@ public final class PlaybackService extends MediaSessionService {
     private int queueVersion;
     private int userRepeatMode = Player.REPEAT_MODE_OFF;
     private boolean shuffleEnabled;
+    /**
+     * Dithered shuffle order: a permutation of queue indices, starting from
+     * the track that was playing when it was built. Rebuilt whenever the
+     * queue changes. Null when shuffle is off or the order is stale.
+     */
+    private int[] shuffleOrder;
     private final java.util.Random random = new java.util.Random();
     private final AtomicInteger queueGeneration = new AtomicInteger();
 
@@ -739,11 +746,19 @@ public final class PlaybackService extends MediaSessionService {
                 return fromIndex;
             }
             if (shuffleEnabled && queue.size() > 1) {
-                int pick = random.nextInt(queue.size() - 1);
-                if (pick >= fromIndex) {
-                    pick++;
+                ensureShuffleOrderLocked(fromIndex);
+                int pos = shufflePositionLocked(fromIndex);
+                if (pos + 1 < shuffleOrder.length) {
+                    return shuffleOrder[pos + 1];
                 }
-                return pick;
+                if (userRepeatMode == Player.REPEAT_MODE_ALL) {
+                    // A fresh dithered pass from the track that just played
+                    // (so the first of the new pass isn't its artist).
+                    shuffleOrder = DitheredShuffle.order(queue, fromIndex,
+                            nextShuffleSeed());
+                    return shuffleOrder.length > 1 ? shuffleOrder[1] : fromIndex;
+                }
+                return -1;
             }
             int next = fromIndex + 1;
             if (next < queue.size()) {
@@ -754,6 +769,31 @@ public final class PlaybackService extends MediaSessionService {
             }
             return -1;
         }
+    }
+
+    /** Rebuilds the shuffle order when missing or stale; caller holds the queue lock. */
+    private void ensureShuffleOrderLocked(int fromIndex) {
+        if (shuffleOrder != null && shuffleOrder.length == queue.size()
+                && shufflePositionLocked(fromIndex) >= 0) {
+            return;
+        }
+        shuffleOrder = DitheredShuffle.order(queue, fromIndex, nextShuffleSeed());
+    }
+
+    private int shufflePositionLocked(int index) {
+        if (shuffleOrder == null) {
+            return -1;
+        }
+        for (int i = 0; i < shuffleOrder.length; i++) {
+            if (shuffleOrder[i] == index) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private long nextShuffleSeed() {
+        return System.nanoTime() ^ random.nextLong();
     }
 
     private void refreshNext() {
@@ -1013,6 +1053,7 @@ public final class PlaybackService extends MediaSessionService {
             queue.clear();
             queue.addAll(clean);
             queueIndex = 0;
+            shuffleOrder = null;
             queueVersion++;
         }
         radioContinuing = false;
@@ -1117,6 +1158,7 @@ public final class PlaybackService extends MediaSessionService {
             queue.clear();
             queue.addAll(clean);
             queueIndex = index;
+            shuffleOrder = null;
             queueVersion++;
         }
         Track first;
@@ -1140,6 +1182,7 @@ public final class PlaybackService extends MediaSessionService {
         synchronized (queue) {
             queue.clear();
             queue.addAll(clean);
+            shuffleOrder = null;
             queueVersion++;
             queueIndex = queue.isEmpty() ? -1
                     : Math.min(mapped, queue.size() - 1);
@@ -1242,6 +1285,7 @@ public final class PlaybackService extends MediaSessionService {
                                     }
                                 }
                                 if (changed) {
+                                    shuffleOrder = null;
                                     queueVersion++;
                                 }
                             }
@@ -1570,6 +1614,7 @@ public final class PlaybackService extends MediaSessionService {
                                         }
                                     }
                                     if (firstNew >= 0) {
+                                        shuffleOrder = null;
                                         queueVersion++;
                                     }
                                 }
@@ -2055,7 +2100,15 @@ public final class PlaybackService extends MediaSessionService {
         int prev = -1;
         synchronized (queue) {
             if (!queue.isEmpty()) {
-                if (queueIndex > 0) {
+                if (shuffleEnabled && queue.size() > 1) {
+                    ensureShuffleOrderLocked(queueIndex);
+                    int pos = shufflePositionLocked(queueIndex);
+                    if (pos > 0) {
+                        prev = shuffleOrder[pos - 1];
+                    } else if (userRepeatMode == Player.REPEAT_MODE_ALL) {
+                        prev = shuffleOrder[shuffleOrder.length - 1];
+                    }
+                } else if (queueIndex > 0) {
                     prev = queueIndex - 1;
                 } else if (userRepeatMode == Player.REPEAT_MODE_ALL) {
                     prev = queue.size() - 1;
@@ -2312,6 +2365,9 @@ public final class PlaybackService extends MediaSessionService {
         svc.main.post(new Runnable() {
             @Override
             public void run() {
+                synchronized (svc.queue) {
+                    svc.shuffleOrder = null;
+                }
                 svc.playQueueFrom(index, true);
             }
         });
@@ -2372,6 +2428,7 @@ public final class PlaybackService extends MediaSessionService {
                 }
                 empty = false;
             }
+            shuffleOrder = null;
             queueVersion++;
         }
         if (wasCurrent) {
@@ -2420,6 +2477,7 @@ public final class PlaybackService extends MediaSessionService {
             int target = Math.min(queue.size(), current + 1);
             queue.add(target, track);
             queueIndex = current;
+            shuffleOrder = null;
             queueVersion++;
             changed = true;
         }
@@ -2456,6 +2514,7 @@ public final class PlaybackService extends MediaSessionService {
                             int target = Math.min(svc.queue.size(), svc.queueIndex + 1);
                             svc.queue.add(target, track);
                         }
+                        svc.shuffleOrder = null;
                         svc.queueVersion++;
                     }
                     if (empty) {
@@ -2500,6 +2559,7 @@ public final class PlaybackService extends MediaSessionService {
             } else if (from > current && to <= current) {
                 queueIndex = current + 1;
             }
+            shuffleOrder = null;
             queueVersion++;
         }
         refreshNext();
@@ -2533,6 +2593,7 @@ public final class PlaybackService extends MediaSessionService {
                 changed = true;
             }
             if (changed) {
+                shuffleOrder = null;
                 queueVersion++;
             }
         }
@@ -2594,6 +2655,7 @@ public final class PlaybackService extends MediaSessionService {
             }
             int target = Math.min(queue.size(), queueIndex + 1);
             queue.addAll(target, toInsert);
+            shuffleOrder = null;
             queueVersion++;
             changed = true;
         }
@@ -2663,6 +2725,9 @@ public final class PlaybackService extends MediaSessionService {
             @Override
             public void run() {
                 svc.shuffleEnabled = enabled;
+                synchronized (svc.queue) {
+                    svc.shuffleOrder = null;
+                }
                 svc.refreshNext();
                 svc.syncSession();
                 notifyChanged();
@@ -2934,6 +2999,7 @@ public final class PlaybackService extends MediaSessionService {
                                             snapshot.currentIndex),
                                     clean.size() - 1));
                             queueIndex = current;
+                            shuffleOrder = null;
                             queueVersion++;
                         }
                         Track track;

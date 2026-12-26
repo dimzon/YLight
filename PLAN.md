@@ -39,6 +39,10 @@ Classic Views, minSdk 26, device-code логин, fake-SNI DPI-bypass, офла�
 
 ### Плеер и очередь
 - Экран очереди (список, текущий трек), shuffle/repeat (один/все), next-prev — есть.
+- **Dithered shuffle (2026-12-26)**: `DitheredShuffle` (порт ytm-rs/Aeri): треки
+  одного артиста разносятся по очереди, альбомы чередуются, следующий не от
+  играющего артиста (где это возможно). Режим shuffle в `PlaybackService` идёт
+  по этому порядку (next/prev), кнопка Shuffle в `CollectionActivity` — тоже.
 - «Играть следующим», удаление из очереди, перестановка вверх/вниз — есть.
 - Радио по треку (`requestRadio`) — есть.
 - Аудио-фокус и `ACTION_AUDIO_BECOMING_NOISY` — включены; очередь восстанавливается

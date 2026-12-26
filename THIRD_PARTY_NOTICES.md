@@ -51,3 +51,8 @@ The optional Play and PT Sans Narrow UI fonts in `app/src/main/res/font/`
 are taken from the sibling Rutorushka project. Full license texts ship in
 `app/src/main/assets/fonts/OFL-Play.txt` and
 `app/src/main/assets/fonts/OFL-PT-Sans-Narrow.txt`.
+
+## ytm-rs / Aeri (GPL-3.0)
+Parts of YLight are Java ports of ytm-rs / Aeri (https://github.com/grapedjuice/ytm-rs,
+v0.5.0, as combined in https://github.com/rzkydrk/Kinada, GPL-3.0-only):
+- `library/DitheredShuffle.java` - port of `ui/shuffle.rs`.

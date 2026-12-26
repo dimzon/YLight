@@ -20,13 +20,13 @@ import com.ylight.app.innertube.AccountActions;
 import com.ylight.app.innertube.LoginManager;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
+import com.ylight.app.library.DitheredShuffle;
 import com.ylight.app.library.LibraryActions;
 import com.ylight.app.library.LibraryRepository;
 import com.ylight.app.player.PlaybackService;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -186,8 +186,10 @@ public final class CollectionActivity extends Activity {
             @Override
             public void onClick(View v) {
                 if (!tracks.isEmpty()) {
-                    List<Track> shuffled = new ArrayList<Track>(tracks);
-                    Collections.shuffle(shuffled);
+                    // Dithered shuffle: artists and albums spread out, and
+                    // the first one isn't by whatever is playing right now.
+                    List<Track> shuffled = DitheredShuffle.shuffle(tracks,
+                            PlaybackService.currentTrack());
                     PlayPrompt.playList(CollectionActivity.this, title, shuffled);
                 }
             }
