@@ -128,6 +128,17 @@
             android:textSize="@dimen/yl_text_body_small" />
 
         <TextView
+            android:id="@+id/player_ab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/yl_space_8"
+            android:paddingEnd="@dimen/yl_space_8"
+            android:text="@string/player_ab"
+            android:textColor="?attr/ylTextSecondary"
+            android:textSize="@dimen/yl_text_body_small"
+            android:background="?android:attr/selectableItemBackground" />
+
+        <TextView
             android:id="@+id/player_duration"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

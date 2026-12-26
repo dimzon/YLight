@@ -65,6 +65,7 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
     private TextView speedView;
     private TextView sleepView;
     private TextView radioView;
+    private TextView abView;
     private TextView infoOverlay;
     private ImageView infoToggle;
     private ImageView visualizerToggle;
@@ -157,6 +158,21 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
             }
         });
         seekBar = findViewById(R.id.player_seek);
+        abView = findViewById(R.id.player_ab);
+        abView.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onAbClicked();
+            }
+        });
+        abView.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                PlaybackService.clearAbLoop();
+                refresh();
+                return true;
+            }
+        });
         queueList = findViewById(R.id.player_queue);
         queueAdapter = new TrackAdapter(this);
         queueAdapter.setDragHandleEnabled(true);
@@ -688,6 +704,43 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         });
     }
 
+    private void onAbClicked() {
+        com.ylight.app.player.AbLoop loop = PlaybackService.abLoop();
+        if (loop == null || loop.startMs() == null
+                || (loop.startMs() != null && loop.endMs() != null)) {
+            // No loop yet, or a complete one: (re)start at the current position.
+            PlaybackService.setAbLoopStart();
+        } else {
+            // A is set: close the loop at the current position.
+            PlaybackService.setAbLoopEnd();
+        }
+        // The service posts the change; refresh shortly after to read it back.
+        abView.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                refresh();
+            }
+        }, 120);
+    }
+
+    private void updateAbLabel() {
+        com.ylight.app.player.AbLoop loop = PlaybackService.abLoop();
+        int accent = Themes.accentColor(PlayerActivity.this);
+        int icon = Themes.playerIcon(PlayerActivity.this);
+        if (loop == null || loop.startMs() == null) {
+            abView.setText(R.string.player_ab);
+            abView.setTextColor(icon);
+        } else if (loop.endMs() == null) {
+            abView.setText(getString(R.string.player_ab_a,
+                    formatTime(loop.startMs())));
+            abView.setTextColor(accent);
+        } else {
+            abView.setText(getString(R.string.player_ab_ab,
+                    formatTime(loop.startMs()), formatTime(loop.endMs())));
+            abView.setTextColor(accent);
+        }
+    }
+
     private void refresh() {
         int accent = Themes.accentColor(this);
         if (vizRenderer != null) {
@@ -752,6 +805,8 @@ public final class PlayerActivity extends Activity implements PlaybackService.Li
         if (vizOverlayOn) {
             vizSource.ensure();
         }
+
+        updateAbLabel();
 
         long duration = PlaybackService.durationMs();
         long position = PlaybackService.currentPositionMs();

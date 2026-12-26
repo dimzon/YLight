@@ -678,4 +678,8 @@
     <string name="search_did_you_mean">Возможно, вы имели в виду: %1$s</string>
     <string name="search_filter_videos">Видео</string>
     <string name="search_filter_artists">Артисты</string>
+    <string name="player_ab">A-B</string>
+    <string name="player_ab_a">A %1$s</string>
+    <string name="player_ab_ab">A-B %1$s–%2$s</string>
+    <string name="player_ab_hint">Повтор A-B: тап — точка A, ещё раз — B; долгий тап — сброс</string>
 </resources>

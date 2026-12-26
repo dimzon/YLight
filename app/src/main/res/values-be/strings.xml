@@ -387,4 +387,8 @@
     <string name="search_did_you_mean">Магчыма, вы мелі на ўвазе: %1$s</string>
     <string name="search_filter_videos">Відэа</string>
     <string name="search_filter_artists">Артысты</string>
+    <string name="player_ab">A-B</string>
+    <string name="player_ab_a">A %1$s</string>
+    <string name="player_ab_ab">A-B %1$s–%2$s</string>
+    <string name="player_ab_hint">Паўтор A-B: дакранне — кропка A, яшчэ раз — B; доўгае — скінуць</string>
 </resources>

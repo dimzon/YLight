@@ -161,6 +161,8 @@ public final class PlaybackService extends MediaSessionService {
     private long playbackClockMs;
     private long lastHistoryReportMs;
     private long lastScrobbleTickMs;
+    /** The A-B loop of the playing track; null when there is none. */
+    private com.ylight.app.player.AbLoop abLoop;
     private long lastQueueSaveMs;
     private boolean radioContinuing;
     private MediaItem currentMediaItem;
@@ -267,6 +269,19 @@ public final class PlaybackService extends MediaSessionService {
                             }
                         });
                     }
+                }
+            }
+            // A-B repeat: past the end of a complete loop, seek back to its start.
+            if (abLoop != null && abLoop.isComplete() && engine != null) {
+                long seekTarget = abLoop.seekTargetMs(engine.positionMs());
+                if (seekTarget >= 0) {
+                    final long target = seekTarget;
+                    output.flushAndRun(new Runnable() {
+                        @Override
+                        public void run() {
+                            engine.seek(target);
+                        }
+                    }, playWhenReady);
                 }
             }
             updateHeadTracking.run();
@@ -1351,6 +1366,11 @@ public final class PlaybackService extends MediaSessionService {
                     PlaybackTracking.start(videoId, 0f);
                 }
             });
+        }
+        // The A-B loop belongs to its track: a new track drops it.
+        if (abLoop != null && track.videoId != null
+                && !track.videoId.equals(abLoop.videoId())) {
+            abLoop = null;
         }
         // ListenBrainz: a new active track becomes the scrobble candidate.
         // Length is known after the decoder reports it; pass what we have.
@@ -2749,6 +2769,63 @@ public final class PlaybackService extends MediaSessionService {
                 svc.syncSession();
                 notifyChanged();
                 svc.savePlaybackState(true);
+            }
+        });
+    }
+
+    /** The A-B loop of the playing track, or null when there is none. */
+    public static com.ylight.app.player.AbLoop abLoop() {
+        PlaybackService svc = instance;
+        return svc != null ? svc.abLoop : null;
+    }
+
+    /** Sets the A point of the playing track's loop at the current position. */
+    public static void setAbLoopStart() {
+        setAbLoopPoint(true);
+    }
+
+    /** Sets the B point of the playing track's loop at the current position. */
+    public static void setAbLoopEnd() {
+        setAbLoopPoint(false);
+    }
+
+    /** Clears the A-B loop of the playing track. */
+    public static void clearAbLoop() {
+        final PlaybackService svc = instance;
+        if (svc == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                svc.abLoop = null;
+                svc.notifyChanged();
+            }
+        });
+    }
+
+    private static void setAbLoopPoint(final boolean start) {
+        final PlaybackService svc = instance;
+        if (svc == null || svc.engine == null) {
+            return;
+        }
+        svc.main.post(new Runnable() {
+            @Override
+            public void run() {
+                Track track = currentTrack();
+                if (track == null || track.videoId == null) {
+                    return;
+                }
+                if (svc.abLoop == null || !track.videoId.equals(svc.abLoop.videoId())) {
+                    svc.abLoop = new com.ylight.app.player.AbLoop(track.videoId);
+                }
+                long position = svc.engine.positionMs();
+                if (start) {
+                    svc.abLoop.setStart(position);
+                } else {
+                    svc.abLoop.setEnd(position);
+                }
+                svc.notifyChanged();
             }
         });
     }
