@@ -75,6 +75,8 @@ public final class LyricsService {
         LyricsClient.Document lrclib(String track, String artist) throws IOException;
 
         LyricsClient.Document netease(String track, String artist) throws IOException;
+
+        LyricsClient.Document lyricsOvh(String track, String artist) throws IOException;
     }
 
     private static final class TaskResult<T> {
@@ -99,6 +101,7 @@ public final class LyricsService {
     private static final String P_YTM = "ytm";
     private static final String P_LRCLIB = "lrclib";
     private static final String P_NETEASE = "netease";
+    private static final String P_LYRICSOVH = "lyricsovh";
 
     private static final long DEFAULT_BUDGET_MS = 5000L;
 
@@ -182,10 +185,12 @@ public final class LyricsService {
             textOrder.add(P_YTM);
             textOrder.add(P_NETEASE);
             textOrder.add(P_LRCLIB);
+            textOrder.add(P_LYRICSOVH);
         } else {
             textOrder.add(P_LRCLIB);
             textOrder.add(P_NETEASE);
             textOrder.add(P_YTM);
+            textOrder.add(P_LYRICSOVH);
         }
         final Map<String, Future<TaskResult<LyricsClient.Document>>> textFutures =
                 new LinkedHashMap<String, Future<TaskResult<LyricsClient.Document>>>();
@@ -282,6 +287,9 @@ public final class LyricsService {
                 if (P_NETEASE.equals(name)) {
                     return backend.netease(track, artist);
                 }
+                if (P_LYRICSOVH.equals(name)) {
+                    return backend.lyricsOvh(track, artist);
+                }
                 return backend.lrclib(track, artist);
             }
         });
@@ -361,6 +369,11 @@ public final class LyricsService {
         @Override
         public LyricsClient.Document netease(String track, String artist) throws IOException {
             return new NetEaseClient().fetch(track, artist);
+        }
+
+        @Override
+        public LyricsClient.Document lyricsOvh(String track, String artist) throws IOException {
+            return new LyricsOvhClient().fetch(track, artist);
         }
     }
 }

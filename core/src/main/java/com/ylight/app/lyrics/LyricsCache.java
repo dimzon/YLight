@@ -25,10 +25,12 @@ public final class LyricsCache {
     private static final String MISS_PREFIX = "[miss]\n";
     private static final String NETEASE_SYNCED_PREFIX = "[netease-synced]\n";
     private static final String NETEASE_PLAIN_PREFIX = "[netease-plain]\n";
+    private static final String LYRICSOVH_PREFIX = "[lyricsovh]\n";
     private static final String WORD_PREFIX = "[word]\n";
     private static final String SOURCE_LRCLIB = "LRCLIB";
     private static final String SOURCE_YTM = "YouTube Music";
     private static final String SOURCE_NETEASE = "NetEase";
+    private static final String SOURCE_LYRICSOVH = "lyrics.ovh";
 
     private final File dir;
 
@@ -142,6 +144,14 @@ public final class LyricsCache {
                 }
                 return new LyricsClient.Document(null, lines, SOURCE_NETEASE);
             }
+            if (text.startsWith(LYRICSOVH_PREFIX)) {
+                List<String> lines = new ArrayList<String>();
+                for (String line : text.substring(LYRICSOVH_PREFIX.length())
+                        .split("\\r?\\n", -1)) {
+                    lines.add(line);
+                }
+                return new LyricsClient.Document(null, lines, SOURCE_LYRICSOVH);
+            }
             if (text.startsWith(SYNCED_PREFIX)) {
                 List<Lyrics> lines = Lyrics.parse(
                         text.substring(SYNCED_PREFIX.length()));
@@ -196,6 +206,8 @@ public final class LyricsCache {
                     out.append(YTM_PREFIX);
                 } else if (SOURCE_NETEASE.equals(doc.source)) {
                     out.append(NETEASE_PLAIN_PREFIX);
+                } else if (SOURCE_LYRICSOVH.equals(doc.source)) {
+                    out.append(LYRICSOVH_PREFIX);
                 } else {
                     out.append(PLAIN_PREFIX);
                 }

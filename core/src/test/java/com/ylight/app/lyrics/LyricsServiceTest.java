@@ -32,6 +32,7 @@ public class LyricsServiceTest {
         final AtomicInteger ytmCalls = new AtomicInteger();
         final AtomicInteger lrclibCalls = new AtomicInteger();
         final AtomicInteger neteaseCalls = new AtomicInteger();
+        final AtomicInteger lyricsOvhCalls = new AtomicInteger();
 
         WordLyrics unisonWords;
         IOException unisonError;
@@ -48,6 +49,10 @@ public class LyricsServiceTest {
         LyricsClient.Document neteaseDoc;
         IOException neteaseError;
         long neteaseDelayMs;
+
+        LyricsClient.Document lyricsOvhDoc;
+        IOException lyricsOvhError;
+        long lyricsOvhDelayMs;
 
         @Override
         public WordLyrics unisonById(String videoId) throws IOException {
@@ -95,6 +100,16 @@ public class LyricsServiceTest {
             return neteaseDoc;
         }
 
+        @Override
+        public LyricsClient.Document lyricsOvh(String track, String artist) throws IOException {
+            lyricsOvhCalls.incrementAndGet();
+            sleep(lyricsOvhDelayMs);
+            if (lyricsOvhError != null) {
+                throw lyricsOvhError;
+            }
+            return lyricsOvhDoc;
+        }
+
         private static void sleep(long ms) {
             if (ms <= 0) {
                 return;
@@ -126,7 +141,8 @@ public class LyricsServiceTest {
         assertEquals(LyricsService.Status.FOUND, result.status);
         assertNotNull(result.document);
         assertEquals(0, backend.unisonCalls.get() + backend.ytmCalls.get()
-                + backend.lrclibCalls.get() + backend.neteaseCalls.get());
+                + backend.lrclibCalls.get() + backend.neteaseCalls.get()
+                + backend.lyricsOvhCalls.get());
     }
 
     @Test
@@ -171,6 +187,7 @@ public class LyricsServiceTest {
         backend.ytmError = new IOException("ytm down");
         backend.lrclibError = new IOException("lrclib down");
         backend.neteaseError = new IOException("netease down");
+        backend.lyricsOvhError = new IOException("lyrics.ovh down");
         LyricsService service = new LyricsService(
                 new LyricsHealth(), backend, new FakeClock(), 1000L);
 
@@ -257,6 +274,7 @@ public class LyricsServiceTest {
         backend.ytmDelayMs = 2000L;
         backend.lrclibDelayMs = 2000L;
         backend.neteaseDelayMs = 2000L;
+        backend.lyricsOvhDelayMs = 2000L;
         LyricsService service = new LyricsService(
                 new LyricsHealth(), backend, new LyricsService.Clock() {
                     @Override
@@ -314,6 +332,22 @@ public class LyricsServiceTest {
         assertEquals(LyricsService.Status.FOUND, result.status);
         assertNotNull(result.wordLyrics);
         assertNull(result.document);
+    }
+
+    @Test
+    public void lyricsOvhIsLastPlainFallback() {
+        FakeBackend backend = new FakeBackend();
+        List<String> lines = new ArrayList<String>();
+        lines.add("plain line");
+        backend.lyricsOvhDoc = LyricsClient.Document.plain("lyrics.ovh", lines);
+        LyricsService service = new LyricsService(
+                new LyricsHealth(), backend, new FakeClock(), 1000L);
+
+        LyricsService.Result result = service.lookup("vid", "Title", "Artist", null, true);
+        assertEquals(LyricsService.Status.FOUND, result.status);
+        assertNotNull(result.document);
+        assertEquals("lyrics.ovh", result.document.source);
+        assertEquals(1, backend.lyricsOvhCalls.get());
     }
 
     @Test
