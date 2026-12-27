@@ -58,6 +58,7 @@ public final class ArtistActivity extends Activity {
     private TextView statusView;
     private Button radioButton;
     private Button subscribeButton;
+    private Button bellButton;
     private ListView list;
     private ShelfAdapter adapter;
     private MiniPlayerBar miniPlayer;
@@ -68,6 +69,9 @@ public final class ArtistActivity extends Activity {
     private String unsubscribeParams;
     private boolean subscribed;
     private boolean subscribeBusy;
+    private boolean bellBusy;
+    private List<AccountActions.NotificationOption> notifications =
+            new ArrayList<AccountActions.NotificationOption>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,6 +87,7 @@ public final class ArtistActivity extends Activity {
         statusView = findViewById(R.id.artist_status);
         radioButton = findViewById(R.id.artist_radio);
         subscribeButton = findViewById(R.id.artist_subscribe);
+        bellButton = findViewById(R.id.artist_bell);
         list = findViewById(R.id.artist_list);
 
         browseId = getIntent().getStringExtra(EXTRA_BROWSE_ID);
@@ -103,6 +108,12 @@ public final class ArtistActivity extends Activity {
             @Override
             public void onClick(View v) {
                 toggleSubscribe();
+            }
+        });
+        bellButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                chooseNotification();
             }
         });
 
@@ -168,11 +179,16 @@ public final class ArtistActivity extends Activity {
             subscribed = subscription.subscribed;
             subscribeParams = subscription.subscribeParams;
             unsubscribeParams = subscription.unsubscribeParams;
+            notifications = subscription.notifications != null
+                    ? subscription.notifications
+                    : new ArrayList<AccountActions.NotificationOption>();
             subscribeButton.setVisibility(View.VISIBLE);
         } else {
             subscribeButton.setVisibility(View.GONE);
+            notifications = new ArrayList<AccountActions.NotificationOption>();
         }
         updateSubscribeButton();
+        updateBellButton();
         if (page.title != null && !page.title.isEmpty()) {
             titleView.setText(page.title);
             setTitle(page.title);
@@ -210,6 +226,105 @@ public final class ArtistActivity extends Activity {
         subscribeButton.setEnabled(!subscribeBusy);
     }
 
+    private void updateBellButton() {
+        if (!subscribed || notifications.isEmpty()) {
+            bellButton.setVisibility(View.GONE);
+            return;
+        }
+        AccountActions.NotificationOption selected = null;
+        for (AccountActions.NotificationOption option : notifications) {
+            if (option.selected) {
+                selected = option;
+                break;
+            }
+        }
+        if (selected == null) {
+            selected = notifications.get(0);
+        }
+        bellButton.setText(getString(R.string.artist_bell,
+                notificationLabel(selected)));
+        bellButton.setEnabled(!bellBusy);
+        bellButton.setVisibility(View.VISIBLE);
+    }
+
+    private String notificationLabel(AccountActions.NotificationOption option) {
+        String state = option.state != null ? option.state : "";
+        if (state.endsWith("_ALL")) {
+            return getString(R.string.notification_all);
+        }
+        if (state.endsWith("_OCCASIONAL")) {
+            return getString(R.string.notification_personalized);
+        }
+        if (state.endsWith("_OFF")) {
+            return getString(R.string.notification_none);
+        }
+        return option.label != null ? option.label : state;
+    }
+
+    private void chooseNotification() {
+        if (notifications.isEmpty() || bellBusy) {
+            return;
+        }
+        final List<AccountActions.NotificationOption> options = notifications;
+        final String[] names = new String[options.size()];
+        int selectedIndex = 0;
+        for (int i = 0; i < options.size(); i++) {
+            names[i] = notificationLabel(options.get(i));
+            if (options.get(i).selected) {
+                selectedIndex = i;
+            }
+        }
+        TokenDialogs.options(this, getString(R.string.artist_bell, "").trim(),
+                names, selectedIndex, false, new TokenDialogs.OnPick() {
+                    @Override
+                    public void onPick(int which) {
+                        if (which < 0 || which >= options.size()) {
+                            return;
+                        }
+                        setNotification(options.get(which));
+                    }
+                });
+    }
+
+    private void setNotification(final AccountActions.NotificationOption option) {
+        if (option == null || bellBusy) {
+            return;
+        }
+        bellBusy = true;
+        updateBellButton();
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                try {
+                    AccountActions.setChannelNotification(option.params);
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean success = ok;
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        bellBusy = false;
+                        if (success) {
+                            for (AccountActions.NotificationOption current : notifications) {
+                                current.selected = current == option;
+                            }
+                        } else {
+                            Toast.makeText(ArtistActivity.this,
+                                    R.string.notification_failed,
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                        updateBellButton();
+                    }
+                });
+            }
+        });
+    }
+
     private void toggleSubscribe() {
         if (channelId == null || channelId.isEmpty() || subscribeBusy) {
             return;
@@ -222,13 +337,18 @@ public final class ArtistActivity extends Activity {
             @Override
             public void run() {
                 boolean ok = false;
+                AccountActions.ChannelSubscription refreshed = null;
                 try {
                     AccountActions.setChannelSubscribed(channelId, target, params);
                     ok = true;
+                    if (target) {
+                        refreshed = AccountActions.channelSubscription(channelId);
+                    }
                 } catch (Exception ignored) {
                     // Reported below.
                 }
                 final boolean success = ok;
+                final AccountActions.ChannelSubscription state = refreshed;
                 main.post(new Runnable() {
                     @Override
                     public void run() {
@@ -238,11 +358,22 @@ public final class ArtistActivity extends Activity {
                         subscribeBusy = false;
                         if (success) {
                             subscribed = target;
+                            if (target && state != null) {
+                                subscribed = state.subscribed;
+                                subscribeParams = state.subscribeParams;
+                                unsubscribeParams = state.unsubscribeParams;
+                                notifications = state.notifications != null
+                                        ? state.notifications
+                                        : new ArrayList<AccountActions.NotificationOption>();
+                            } else if (!target) {
+                                notifications = new ArrayList<AccountActions.NotificationOption>();
+                            }
                         } else {
                             Toast.makeText(ArtistActivity.this,
                                     R.string.subscribe_failed, Toast.LENGTH_SHORT).show();
                         }
                         updateSubscribeButton();
+                        updateBellButton();
                     }
                 });
             }

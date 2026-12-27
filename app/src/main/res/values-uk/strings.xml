@@ -408,4 +408,13 @@
     <string name="subscribe_failed">Не вдалося змінити підписку</string>
     <string name="playlist_create_failed">Не вдалося створити плейліст</string>
     <string name="playlist_delete_failed">Не вдалося видалити плейліст</string>
+    <string name="action_live_chat">Чат трансляції</string>
+    <string name="live_chat_unavailable">Немає активного чату</string>
+    <string name="live_chat_empty">Повідомлень ще немає</string>
+    <string name="live_chat_failed">Не вдалося завантажити чат</string>
+    <string name="notification_all">Усі</string>
+    <string name="notification_personalized">Персоналізовані</string>
+    <string name="notification_none">Вимк</string>
+    <string name="notification_failed">Не вдалося змінити сповіщення</string>
+    <string name="artist_bell">Сповіщення: %1$s</string>
 </resources>

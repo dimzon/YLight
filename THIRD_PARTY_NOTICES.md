@@ -60,6 +60,9 @@ v0.5.0, as combined in https://github.com/rzkydrk/Kinada, GPL-3.0-only):
 - `dsp/Reverb.java` - port of `audio/reverb.rs` (Freeverb).
 - `player/Heatmap.java` - port of Kinada `heatmap.rs` ("Most replayed" graph shaping); legacy `decoratedPlayerBarRenderer.markersMap` shape as found in Foxtended (foxi69/youtube-webos).
 - `innertube/Comments.java` - port of Kinada `comments.rs` (read-only comments parsing).
+- `innertube/LiveChat.java` and the feedback/notification parsing in
+  `innertube/AccountActions.java` - modeled on ytnative (https://github.com/danzig666/ytnative,
+  GPL-3.0) `live_chat.rs` and `actions.rs`, reimplemented in Java.
 
 ## Better Lyrics / @braccato (MIT)
 `lyrics/WordLyrics.java` parses Apple-style TTML word-synced lyrics in the

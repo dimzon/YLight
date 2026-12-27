@@ -18,19 +18,49 @@ public final class AccountActions {
 
     private static final String TAG = "AccountActions";
 
+    /** One bell option from a subscribed channel's notification toggle. */
+    public static final class NotificationOption {
+        public final String label;
+        public final String state;
+        public final String params;
+        public boolean selected;
+
+        NotificationOption(String label, String state, String params,
+                           boolean selected) {
+            this.label = label;
+            this.state = state;
+            this.params = params;
+            this.selected = selected;
+        }
+    }
+
     /** Channel subscription state and endpoint params from the TV channel page. */
     public static final class ChannelSubscription {
         public final boolean subscribed;
         public final String channelId;
         public final String subscribeParams;
         public final String unsubscribeParams;
+        public final java.util.List<NotificationOption> notifications;
 
         ChannelSubscription(boolean subscribed, String channelId,
-                            String subscribeParams, String unsubscribeParams) {
+                            String subscribeParams, String unsubscribeParams,
+                            java.util.List<NotificationOption> notifications) {
             this.subscribed = subscribed;
             this.channelId = channelId;
             this.subscribeParams = subscribeParams;
             this.unsubscribeParams = unsubscribeParams;
+            this.notifications = notifications;
+        }
+    }
+
+    /** Tokens of a TV home tile's feedback panel. */
+    public static final class FeedbackTokens {
+        public final String notInterested;
+        public final String dontRecommendChannel;
+
+        FeedbackTokens(String notInterested, String dontRecommendChannel) {
+            this.notInterested = notInterested;
+            this.dontRecommendChannel = dontRecommendChannel;
         }
     }
 
@@ -130,7 +160,244 @@ public final class AccountActions {
         }
         String id = button.optString("channelId", fallbackChannelId);
         return new ChannelSubscription(button.optBoolean("subscribed", false), id,
-                subscribeParams, unsubscribeParams);
+                subscribeParams, unsubscribeParams, parseNotificationOptions(button));
+    }
+
+    private static java.util.List<NotificationOption> parseNotificationOptions(
+            JSONObject button) {
+        java.util.List<NotificationOption> options =
+                new java.util.ArrayList<NotificationOption>();
+        JSONObject preference = button.optJSONObject("notificationPreferenceButton");
+        JSONObject toggle = preference != null
+                ? preference.optJSONObject("subscriptionNotificationToggleButtonRenderer")
+                : null;
+        JSONArray states = toggle != null ? toggle.optJSONArray("states") : null;
+        if (states == null) {
+            return options;
+        }
+        long current = toggle.optLong("currentStateId", Long.MIN_VALUE);
+        for (int i = 0; i < states.length(); i++) {
+            JSONObject entry = states.optJSONObject(i);
+            if (entry == null) {
+                continue;
+            }
+            JSONObject inline = entry.optJSONObject("inlineMenuButton");
+            JSONObject btn = inline != null
+                    ? inline.optJSONObject("buttonRenderer") : null;
+            if (btn == null) {
+                continue;
+            }
+            JSONObject endpoint = btn.optJSONObject("serviceEndpoint");
+            JSONObject modify = endpoint != null
+                    ? endpoint.optJSONObject("modifyChannelNotificationPreferenceEndpoint")
+                    : null;
+            String params = modify != null ? modify.optString("params", null) : null;
+            if (params == null || params.isEmpty()) {
+                continue;
+            }
+            options.add(new NotificationOption(
+                    textOf(btn.opt("text")),
+                    entry.optString("notificationState", ""),
+                    params,
+                    entry.optLong("stateId", Long.MIN_VALUE) == current));
+        }
+        return options;
+    }
+
+    /** Changes the subscription notification bell (params from a NotificationOption). */
+    public static void setChannelNotification(String params) throws IOException {
+        if (params == null || params.isEmpty()) {
+            throw new IOException("empty notification params");
+        }
+        try {
+            InnerTube.get().call(InnerTubeClients.TVHTML5,
+                    "notification/modify_channel_preference",
+                    notificationBody(params));
+            YLog.i(TAG, "notification preference updated");
+        } catch (JSONException e) {
+            throw new IOException("notification body", e);
+        }
+    }
+
+    static JSONObject notificationBody(String params) throws JSONException {
+        JSONObject body = new JSONObject();
+        // YouTube sends the params URL-encoded; the endpoint wants them decoded.
+        body.put("params", percentDecode(params));
+        return body;
+    }
+
+    static String percentDecode(String value) {
+        if (value == null || value.indexOf('%') < 0) {
+            return value != null ? value : "";
+        }
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '%' && i + 2 < value.length()) {
+                int hi = Character.digit(value.charAt(i + 1), 16);
+                int lo = Character.digit(value.charAt(i + 2), 16);
+                if (hi >= 0 && lo >= 0) {
+                    out.append((char) (hi * 16 + lo));
+                    i += 2;
+                    continue;
+                }
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    /** Loads a TV home tile's feedback panel and parses its action tokens. */
+    public static FeedbackTokens fetchFeedbackPanel(String panelId, String params)
+            throws IOException {
+        if (panelId == null || panelId.isEmpty() || params == null) {
+            return null;
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("panelId", panelId);
+            body.put("params", params);
+            JSONObject response = InnerTube.get()
+                    .call(InnerTubeClients.TVHTML5, "get_panel", body);
+            return parseFeedbackPanel(response);
+        } catch (JSONException e) {
+            throw new IOException("feedback panel body", e);
+        }
+    }
+
+    /** Parses Not interested / Don't recommend channel tokens from get_panel. */
+    static FeedbackTokens parseFeedbackPanel(JSONObject response) {
+        if (response == null) {
+            return null;
+        }
+        JSONObject content = response.optJSONObject("content");
+        JSONObject panel = content != null
+                ? content.optJSONObject("engagementPanelSectionListRenderer") : null;
+        JSONObject panelContent = panel != null
+                ? panel.optJSONObject("content") : null;
+        JSONObject list = panelContent != null
+                ? panelContent.optJSONObject("listViewModel") : null;
+        JSONArray items = list != null ? list.optJSONArray("listItems") : null;
+        if (items == null) {
+            return null;
+        }
+        String notInterested = null;
+        String dontRecommend = null;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            JSONObject viewModel = item != null
+                    ? item.optJSONObject("listItemViewModel") : null;
+            JSONObject context = viewModel != null
+                    ? viewModel.optJSONObject("rendererContext") : null;
+            JSONObject commandContext = context != null
+                    ? context.optJSONObject("commandContext") : null;
+            JSONObject onTap = commandContext != null
+                    ? commandContext.optJSONObject("onTap") : null;
+            JSONObject command = onTap != null
+                    ? onTap.optJSONObject("innertubeCommand") : null;
+            if (command == null) {
+                continue;
+            }
+            JSONObject feedback = command.optJSONObject("feedbackEndpoint");
+            if (feedback != null) {
+                String token = feedback.optString("feedbackToken", null);
+                if (token != null && !token.isEmpty() && notInterested == null) {
+                    notInterested = token;
+                }
+                continue;
+            }
+            JSONObject popup = command.optJSONObject("openPopupAction");
+            if (popup != null && dontRecommend == null) {
+                String token = findFeedbackToken(popup, 0);
+                if (token != null) {
+                    dontRecommend = token;
+                }
+            }
+        }
+        if (notInterested == null && dontRecommend == null) {
+            return null;
+        }
+        return new FeedbackTokens(notInterested, dontRecommend);
+    }
+
+    private static String findFeedbackToken(Object node, int depth) {
+        if (node == null || depth > 16) {
+            return null;
+        }
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject feedback = object.optJSONObject("feedbackEndpoint");
+            if (feedback != null) {
+                String token = feedback.optString("feedbackToken", null);
+                if (token != null && !token.isEmpty()) {
+                    return token;
+                }
+            }
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                String token = findFeedbackToken(object.opt(keys.next()), depth + 1);
+                if (token != null) {
+                    return token;
+                }
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                String token = findFeedbackToken(array.opt(i), depth + 1);
+                if (token != null) {
+                    return token;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Sends a feedback token (Not interested / Don't recommend channel). */
+    public static void sendFeedback(String feedbackToken) throws IOException {
+        if (feedbackToken == null || feedbackToken.isEmpty()) {
+            throw new IOException("empty feedback token");
+        }
+        try {
+            InnerTube.get().call(InnerTubeClients.TVHTML5, "feedback",
+                    feedbackBody(feedbackToken));
+            YLog.i(TAG, "feedback sent");
+        } catch (JSONException e) {
+            throw new IOException("feedback body", e);
+        }
+    }
+
+    static JSONObject feedbackBody(String feedbackToken) throws JSONException {
+        JSONObject body = new JSONObject();
+        JSONArray tokens = new JSONArray();
+        tokens.put(feedbackToken);
+        body.put("feedbackTokens", tokens);
+        body.put("isFeedbackTokenUnencrypted", false);
+        body.put("shouldMerge", false);
+        return body;
+    }
+
+    private static String textOf(Object value) {
+        if (value instanceof JSONObject) {
+            JSONObject object = (JSONObject) value;
+            if (object.has("simpleText")) {
+                return object.optString("simpleText", "");
+            }
+            JSONArray runs = object.optJSONArray("runs");
+            if (runs != null) {
+                StringBuilder out = new StringBuilder();
+                for (int i = 0; i < runs.length(); i++) {
+                    JSONObject run = runs.optJSONObject(i);
+                    if (run != null) {
+                        out.append(run.optString("text", ""));
+                    }
+                }
+                return out.toString();
+            }
+            if (object.has("content")) {
+                return object.optString("content", "");
+            }
+        }
+        return value instanceof String ? (String) value : "";
     }
 
     private static JSONObject findSubscribeButton(Object node, int depth) {

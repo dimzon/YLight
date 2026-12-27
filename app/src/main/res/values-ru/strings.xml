@@ -699,4 +699,13 @@
     <string name="subscribe_failed">Не удалось изменить подписку</string>
     <string name="playlist_create_failed">Не удалось создать плейлист</string>
     <string name="playlist_delete_failed">Не удалось удалить плейлист</string>
+    <string name="action_live_chat">Чат трансляции</string>
+    <string name="live_chat_unavailable">Нет активного чата</string>
+    <string name="live_chat_empty">Сообщений пока нет</string>
+    <string name="live_chat_failed">Не удалось загрузить чат</string>
+    <string name="notification_all">Все</string>
+    <string name="notification_personalized">Персональные</string>
+    <string name="notification_none">Выкл</string>
+    <string name="notification_failed">Не удалось изменить уведомления</string>
+    <string name="artist_bell">Уведомления: %1$s</string>
 </resources>

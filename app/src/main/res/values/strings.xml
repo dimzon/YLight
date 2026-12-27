@@ -728,4 +728,13 @@
     <string name="subscribe_failed">Couldn\'t change subscription</string>
     <string name="playlist_create_failed">Could not create the playlist</string>
     <string name="playlist_delete_failed">Could not delete the playlist</string>
+    <string name="action_live_chat">Live chat</string>
+    <string name="live_chat_unavailable">No active live chat</string>
+    <string name="live_chat_empty">No messages yet</string>
+    <string name="live_chat_failed">Couldn\'t load the chat</string>
+    <string name="notification_all">All</string>
+    <string name="notification_personalized">Personalized</string>
+    <string name="notification_none">None</string>
+    <string name="notification_failed">Couldn\'t change notifications</string>
+    <string name="artist_bell">Notifications: %1$s</string>
 </resources>
