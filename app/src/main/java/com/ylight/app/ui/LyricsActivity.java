@@ -19,10 +19,8 @@ import com.ylight.app.innertube.Track;
 import com.ylight.app.lyrics.Lyrics;
 import com.ylight.app.lyrics.LyricsCache;
 import com.ylight.app.lyrics.LyricsClient;
-import com.ylight.app.lyrics.TitleSplit;
+import com.ylight.app.lyrics.LyricsService;
 import com.ylight.app.player.PlaybackService;
-
-import java.io.IOException;
 
 import java.io.File;
 import java.util.List;
@@ -63,6 +61,7 @@ public final class LyricsActivity extends Activity {
     private ListView list;
     private LinesAdapter adapter;
     private MiniPlayerBar miniPlayer;
+    private volatile boolean destroyed;
     private String videoId;
     private List<Lyrics> synced;
     private List<String> plain;
@@ -159,6 +158,7 @@ public final class LyricsActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
         super.onDestroy();
         io.shutdownNow();
     }
@@ -168,99 +168,38 @@ public final class LyricsActivity extends Activity {
         io.execute(new Runnable() {
             @Override
             public void run() {
-                // Word-synced lyrics first (Unison TTML): lighting the exact
-                // word beats lighting the whole line.
-                com.ylight.app.lyrics.WordLyrics words = fetchUnison(title, author);
-                if (words != null && !words.isEmpty()) {
-                    final com.ylight.app.lyrics.WordLyrics loadedWords = words;
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            showWords(loadedWords);
-                        }
-                    });
-                    return;
-                }
                 final LyricsCache cache = cache();
-                LyricsClient.Document doc = cache != null ? cache.load(videoId) : null;
-                if (doc == null) {
-                    TitleSplit split = TitleSplit.from(title, author);
-                    boolean fetched = false;
-                    try {
-                        if (AppWiring.lyricsYtmFirst()) {
-                            // YouTube Music first: the Lyrics tab is this
-                            // videoId's own text, so it is always the right
-                            // song (LRCLIB matches by title and can return
-                            // another song's words). LRCLIB is the fallback;
-                            // its synced document beats its plain one.
-                            String ytm = fetchYtMusicLyrics();
-                            doc = ytm != null ? plainDocument(ytm)
-                                    : new LyricsClient().fetch(split.track, split.artist);
-                        } else {
-                            // LRCLIB first: the synced (timed) document wins
-                            // for the line highlight; YTM is the plain fallback.
-                            doc = new LyricsClient().fetch(split.track, split.artist);
-                            if (doc == null || !doc.isSynced()) {
-                                String ytm = fetchYtMusicLyrics();
-                                if (ytm != null) {
-                                    doc = plainDocument(ytm);
-                                }
-                            }
-                        }
-                        fetched = true;
-                    } catch (Exception e) {
-                        doc = null;
-                    }
-                    // Only a completed lookup may be cached as a miss: a
-                    // network failure must retry next time, not stick as
-                    // "no lyrics" forever (the whole point of the cache).
-                    if (cache != null && fetched) {
-                        cache.save(videoId, doc);
-                    }
-                }
-                final LyricsClient.Document loaded = doc;
+                final LyricsService.Result result = LyricsService.shared().lookup(
+                        videoId, title, author, cache, AppWiring.lyricsYtmFirst());
                 main.post(new Runnable() {
                     @Override
                     public void run() {
-                        show(loaded);
+                        if (destroyed) {
+                            return;
+                        }
+                        showResult(result);
                     }
                 });
             }
         });
     }
 
-    /** Unison word-synced lyrics (TTML), by video id then by song+artist. */
-    private com.ylight.app.lyrics.WordLyrics fetchUnison(String title, String author) {
-        try {
-            com.ylight.app.lyrics.UnisonClient client =
-                    new com.ylight.app.lyrics.UnisonClient();
-            com.ylight.app.lyrics.WordLyrics byId = client.byVideoId(videoId);
-            if (byId != null && !byId.isEmpty()) {
-                return byId;
+    private void showResult(LyricsService.Result result) {
+        if (result.status == LyricsService.Status.FOUND) {
+            if (result.wordLyrics != null) {
+                showWords(result.wordLyrics);
+            } else if (result.document != null) {
+                show(result.document);
+            } else {
+                showStatus(R.string.lyrics_none);
             }
-            TitleSplit split = TitleSplit.from(title, author);
-            return client.bySongArtist(split.track, split.artist);
-        } catch (Exception e) {
-            return null;
+            return;
         }
-    }
-
-    /** YouTube Music's own Lyrics tab text, or null when it has none/fails. */
-    private String fetchYtMusicLyrics() {
-        try {
-            return com.ylight.app.innertube.YtMusic.ytMusicLyrics(videoId);
-        } catch (Exception e) {
-            return null;
+        if (result.status == LyricsService.Status.NOT_FOUND) {
+            showStatus(R.string.lyrics_none);
+        } else {
+            showStatus(R.string.lyrics_unavailable);
         }
-    }
-
-    /** A plain-text document: one line per row, no timings. */
-    private static LyricsClient.Document plainDocument(String text) {
-        java.util.List<String> lines = new java.util.ArrayList<String>();
-        for (String line : text.split("\\r?\\n")) {
-            lines.add(line);
-        }
-        return LyricsClient.Document.plain("YouTube Music", lines);
     }
 
     /** Shows word-synced lyrics: the active word lights inside the line. */

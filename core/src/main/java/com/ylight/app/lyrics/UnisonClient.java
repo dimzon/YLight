@@ -51,12 +51,11 @@ public final class UnisonClient {
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "application/json")
                 .build();
-        try (Response response = YouTubeHttp.get().execute(request)) {
+        try (Response response = YouTubeHttp.get().lyrics().newCall(request).execute()) {
+            if (response.code() == 404) {
+                return null;
+            }
             if (!response.isSuccessful() || response.body() == null) {
-                // 404 = no lyrics for this; anything else is a real failure.
-                if (response.code() == 404) {
-                    return null;
-                }
                 throw new IOException("Unison HTTP " + response.code());
             }
             try {
@@ -68,7 +67,7 @@ public final class UnisonClient {
                 String ttml = data != null ? data.optString("lyrics", null) : null;
                 return ttml != null ? WordLyrics.parseTtml(ttml) : null;
             } catch (JSONException e) {
-                return null;
+                throw new IOException("Unison bad JSON", e);
             }
         }
     }

@@ -165,6 +165,7 @@
     <string name="action_lyrics">Текст пісні</string>
     <string name="lyrics_loading">Завантаження тексту…</string>
     <string name="lyrics_none">Текст не знайдено</string>
+    <string name="lyrics_unavailable">Сервіс текстів недоступний</string>
     <string name="lyrics_source">Текст: %1$s</string>
     <string name="share_link">Посилання</string>
     <string name="share_file">Файл (%1$s)</string>

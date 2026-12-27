@@ -508,6 +508,7 @@ public final class DownloadService extends Service {
         }
         com.ylight.app.remux.DownloadFormat format =
                 com.ylight.app.remux.DownloadFormat.of(info.mimeType);
+        LyricsPrefetch lyricsPrefetch = format.remux ? startLyricsPrefetch(job) : null;
         String extension = format.extension;
         String storageMime = format.storageMime;
         File dir = new File(getFilesDir(), "downloads");
@@ -564,9 +565,11 @@ public final class DownloadService extends Service {
         File source = part;
         RemuxMetadata metadata = null;
         if (format.remux) {
+            String lyrics = lyricsPrefetch != null && lyricsPrefetch.done
+                    ? lyricsPrefetch.text : null;
             metadata = new RemuxMetadata(
                     job.title, job.author, job.album, CoverArt.fetch(job.videoId),
-                    false, job.videoId, fetchLyrics(job));
+                    false, job.videoId, lyrics);
         }
         File tagged = TaggedCopy.remux(part,
                 new File(dir, job.videoId + "." + extension + ".tagged"),
@@ -721,43 +724,65 @@ public final class DownloadService extends Service {
     }
 
     /**
-     * The track's lyrics for the download tag (KB-16): the app's lyrics
-     * resolver (LRCLIB / YouTube Music), best-effort. Synced lines are stored
-     * as LRC, plain as plain text; null when there is none or the lookup fails
-     * (the download must never wait on lyrics).
+     * Lyrics for the download tag (KB-16): prefetched in parallel with the
+     * audio download through the shared best-effort resolver. The remux step
+     * only uses the text if it is already ready; the download never waits on
+     * lyrics (unavailable services are normal).
      */
-    private static String fetchLyrics(DownloadJob job) {
-        if (job == null || job.videoId == null) {
-            return null;
+    private static final class LyricsPrefetch implements Runnable {
+        final DownloadJob job;
+        final File cacheDir;
+        volatile String text;
+        volatile boolean done;
+
+        LyricsPrefetch(DownloadJob job, File cacheDir) {
+            this.job = job;
+            this.cacheDir = cacheDir;
         }
-        try {
-            String text = null;
-            if (AppWiring.lyricsYtmFirst()) {
-                text = com.ylight.app.innertube.YtMusic.ytMusicLyrics(job.videoId);
-                if (text == null) {
-                    com.ylight.app.lyrics.LyricsClient.Document doc =
-                            new com.ylight.app.lyrics.LyricsClient()
-                                    .fetch(job.title != null ? job.title : "",
-                                            job.author != null ? job.author : "");
-                    text = documentText(doc);
-                }
-            } else {
-                com.ylight.app.lyrics.LyricsClient.Document doc =
-                        new com.ylight.app.lyrics.LyricsClient()
-                                .fetch(job.title != null ? job.title : "",
-                                        job.author != null ? job.author : "");
-                if (doc == null || !doc.isSynced()) {
-                    text = com.ylight.app.innertube.YtMusic.ytMusicLyrics(job.videoId);
-                }
-                if (text == null) {
-                    text = documentText(doc);
-                }
+
+        @Override
+        public void run() {
+            try {
+                com.ylight.app.lyrics.LyricsCache cache =
+                        new com.ylight.app.lyrics.LyricsCache(cacheDir);
+                com.ylight.app.lyrics.LyricsService.Result result =
+                        com.ylight.app.lyrics.LyricsService.shared().lookup(
+                                job.videoId, job.title, job.author, cache,
+                                AppWiring.lyricsYtmFirst());
+                text = resultText(result);
+            } catch (Exception e) {
+                Log.w(TAG, "lyrics prefetch failed: " + e);
+            } finally {
+                done = true;
             }
-            return text != null && !text.trim().isEmpty() ? text : null;
-        } catch (Exception e) {
-            Log.w(TAG, "lyrics for download failed: " + e);
+        }
+    }
+
+    private LyricsPrefetch startLyricsPrefetch(DownloadJob job) {
+        LyricsPrefetch prefetch = new LyricsPrefetch(
+                job, new File(getFilesDir(), "lyrics"));
+        Thread thread = new Thread(prefetch, "ylight-lyrics-download");
+        thread.setDaemon(true);
+        thread.start();
+        return prefetch;
+    }
+
+    private static String resultText(com.ylight.app.lyrics.LyricsService.Result result) {
+        if (result.status != com.ylight.app.lyrics.LyricsService.Status.FOUND) {
             return null;
         }
+        if (result.document != null && !result.document.isEmpty()) {
+            return documentText(result.document);
+        }
+        if (result.wordLyrics != null && !result.wordLyrics.isEmpty()) {
+            StringBuilder out = new StringBuilder();
+            for (com.ylight.app.lyrics.WordLyrics.Line line : result.wordLyrics.lines) {
+                out.append(line.text()).append('\n');
+            }
+            String text = out.toString().trim();
+            return text.isEmpty() ? null : text;
+        }
+        return null;
     }
 
     /** A document as tag text: synced lines as LRC, plain lines as plain text. */

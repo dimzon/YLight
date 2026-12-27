@@ -70,12 +70,17 @@ public final class LyricsClient {
                 .addQueryParameter("artist_name", artist)
                 .build();
         try (Response response = execute(url)) {
-            if (!response.isSuccessful() || response.body() == null) {
+            if (response.code() == 404) {
                 return null;
             }
-            return document(new JSONObject(response.body().string()));
-        } catch (JSONException e) {
-            return null;
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException("LRCLIB HTTP " + response.code());
+            }
+            try {
+                return document(new JSONObject(response.body().string()));
+            } catch (JSONException e) {
+                throw new IOException("LRCLIB bad JSON", e);
+            }
         }
     }
 
@@ -86,10 +91,18 @@ public final class LyricsClient {
                 .addQueryParameter("artist_name", artist)
                 .build();
         try (Response response = execute(url)) {
-            if (!response.isSuccessful() || response.body() == null) {
+            if (response.code() == 404) {
                 return null;
             }
-            JSONArray rows = new JSONArray(response.body().string());
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException("LRCLIB HTTP " + response.code());
+            }
+            JSONArray rows;
+            try {
+                rows = new JSONArray(response.body().string());
+            } catch (JSONException e) {
+                throw new IOException("LRCLIB bad JSON", e);
+            }
             Document plainFallback = null;
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.optJSONObject(i);
@@ -105,8 +118,6 @@ public final class LyricsClient {
                 }
             }
             return plainFallback;
-        } catch (JSONException e) {
-            return new Document(null, null, null);
         }
     }
 
@@ -131,6 +142,6 @@ public final class LyricsClient {
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "application/json")
                 .build();
-        return YouTubeHttp.get().execute(request);
+        return YouTubeHttp.get().lyrics().newCall(request).execute();
     }
 }

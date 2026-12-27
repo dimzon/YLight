@@ -41,6 +41,7 @@
     <string name="action_lyrics">Lyrics</string>
     <string name="lyrics_loading">Loading lyrics…</string>
     <string name="lyrics_none">No lyrics found</string>
+    <string name="lyrics_unavailable">Lyrics service unavailable</string>
     <string name="lyrics_source">Lyrics: %1$s</string>
     <string name="share_link">Link</string>
     <string name="share_file">File (%1$s)</string>

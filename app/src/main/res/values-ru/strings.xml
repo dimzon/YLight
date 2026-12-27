@@ -41,6 +41,7 @@
     <string name="action_lyrics">Текст песни</string>
     <string name="lyrics_loading">Загрузка текста…</string>
     <string name="lyrics_none">Текст не найден</string>
+    <string name="lyrics_unavailable">Сервис текстов недоступен</string>
     <string name="lyrics_source">Текст: %1$s</string>
     <string name="share_link">Ссылка</string>
     <string name="share_file">Файл (%1$s)</string>
