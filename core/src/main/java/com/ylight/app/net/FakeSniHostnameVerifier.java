@@ -7,12 +7,18 @@ import okhttp3.internal.tls.OkHostnameVerifier;
 
 /**
  * Hostname verifier for the decoy-SNI client. Everything is checked normally
- * against the URL host; two Google host families get an extra allowance
- * because their frontends return a related certificate under a decoy SNI:
- * googlevideo.com is served with the *.google.com certificate, and
- * yt3.ggpht.com is served with *.googleusercontent.com. Both are still
- * validated against a real Google name and the chain must be trusted by the
- * platform trust manager, so a random CA cannot impersonate them.
+ * against the URL host first. Google/YouTube hosts get one extra allowance:
+ * under the accounts.google.com SNI their frontends present the
+ * accounts.google.com certificate (SAN accounts.google.com,
+ * *.partner.android.com, mtls.accounts.google.com), which does not cover the
+ * URL host. Accepting that certificate is deliberate domain fronting: the
+ * TLS endpoint is still authenticated as Google by the platform trust
+ * manager, while HTTP routes by Host. The legacy wildcard Google names are
+ * kept for compatibility with the old decoy certificates.
+ *
+ * <p>GitHub hostnames verify normally (the GitHub certificate covers
+ * github.com, *.github.com and *.githubusercontent.com under the same decoy
+ * SNI) and DoH hostnames verify against their own certificates.
  */
 public final class FakeSniHostnameVerifier implements HostnameVerifier {
 
@@ -22,7 +28,8 @@ public final class FakeSniHostnameVerifier implements HostnameVerifier {
             return true;
         }
         if (FakeSni.isRelaxedHost(hostname)) {
-            return OkHostnameVerifier.INSTANCE.verify("www.google.com", session)
+            return OkHostnameVerifier.INSTANCE.verify(FakeSni.DECOY, session)
+                    || OkHostnameVerifier.INSTANCE.verify("www.google.com", session)
                     || OkHostnameVerifier.INSTANCE.verify(
                     "lh3.googleusercontent.com", session);
         }

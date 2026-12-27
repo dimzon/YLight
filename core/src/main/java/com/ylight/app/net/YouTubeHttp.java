@@ -37,10 +37,12 @@ public final class YouTubeHttp {
             platformTrustManager();
 
     private static volatile YouTubeHttp instance;
+    private static volatile OkHttpClient dohHttp;
 
     private final OkHttpClient api;
     private final OkHttpClient stealth;
     private final OkHttpClient stream;
+    private final OkHttpClient lyrics;
     private final int networkMode;
     private final boolean proxyConfigured;
 
@@ -59,6 +61,7 @@ public final class YouTubeHttp {
     public static void reset() {
         synchronized (YouTubeHttp.class) {
             instance = null;
+            dohHttp = null;
         }
     }
 
@@ -77,6 +80,46 @@ public final class YouTubeHttp {
         // The decoy-SNI client is the primary (and only) client in tricks
         // mode; there is no separate "stealth" variant any more.
         stealth = api;
+        // Optional lyrics providers are best-effort: fail fast even when a
+        // connection/body stalls, so a lookup never lingers on one request.
+        lyrics = api.newBuilder()
+                .connectTimeout(2500, TimeUnit.MILLISECONDS)
+                .readTimeout(3000, TimeUnit.MILLISECONDS)
+                .writeTimeout(3000, TimeUnit.MILLISECONDS)
+                .callTimeout(3500, TimeUnit.MILLISECONDS)
+                .build();
+    }
+
+    /**
+     * HTTP/2 DoH transport: hardcoded bootstrap DNS, decoy SNI and real
+     * resolver-hostname certificate verification. Built here so no other
+     * class constructs an OkHttp client.
+     */
+    static OkHttpClient dohClient() {
+        OkHttpClient client = dohHttp;
+        if (client == null) {
+            synchronized (YouTubeHttp.class) {
+                client = dohHttp;
+                if (client == null) {
+                    client = new OkHttpClient.Builder()
+                            .connectTimeout(4, TimeUnit.SECONDS)
+                            .readTimeout(5, TimeUnit.SECONDS)
+                            .writeTimeout(5, TimeUnit.SECONDS)
+                            // OkHttp requires HTTP/1.1 to be listed alongside
+                            // h2 for ALPN; HTTP/2 is first and DohClient rejects
+                            // any non-HTTP/2 response, so DoH stays H2-only.
+                            .protocols(java.util.Arrays.asList(
+                                    okhttp3.Protocol.HTTP_2, okhttp3.Protocol.HTTP_1_1))
+                            .dns(new DohBootstrapDns())
+                            .sslSocketFactory(new DohSocketFactory(), TRICKS_TRUST)
+                            .hostnameVerifier(okhttp3.internal.tls.OkHostnameVerifier.INSTANCE)
+                            .retryOnConnectionFailure(true)
+                            .build();
+                    dohHttp = client;
+                }
+            }
+        }
+        return client;
     }
 
     /**
@@ -263,6 +306,11 @@ public final class YouTubeHttp {
     /** Media sessions: no read timeout. */
     public OkHttpClient stream() {
         return stream;
+    }
+
+    /** Best-effort auxiliary calls (lyrics): short connect/read/call timeouts. */
+    public OkHttpClient lyrics() {
+        return lyrics;
     }
 
     /**

@@ -37,46 +37,47 @@ public class FakeSniTest {
         assertTrue(FakeSni.needsSpoof("api.github.com"));
         assertTrue(FakeSni.needsSpoof("github.com"));
         assertTrue(FakeSni.needsSpoof("release-assets.githubusercontent.com"));
-        assertTrue(FakeSni.forHost("api.github.com").endsWith(".google.com"));
-        assertTrue(FakeSni.forHost("github.com").endsWith(".google.com"));
-        assertTrue(FakeSni.forHost("release-assets.githubusercontent.com")
-                .endsWith(".google.com"));
+        assertEquals("accounts.google.com", FakeSni.forHost("api.github.com"));
+        assertEquals("accounts.google.com", FakeSni.forHost("github.com"));
+        assertEquals("accounts.google.com",
+                FakeSni.forHost("release-assets.githubusercontent.com"));
         assertFalse(FakeSni.isBypassHost("notgithub.com"));
         assertFalse(FakeSni.isBypassHost("github.com.evil.example"));
         assertEquals("example.com", FakeSni.forHost("example.com"));
     }
 
     @Test
-    public void decoyChoiceFollowsCertificateFamily() {
-        assertTrue(FakeSni.forHost("music.youtube.com").endsWith(".google.com"));
-        assertTrue(FakeSni.forHost("i.ytimg.com").endsWith(".google.com"));
-        assertTrue(FakeSni.forHost("rr5---sn-25glenes.googlevideo.com")
-                .endsWith(".google.com"));
-        assertTrue(FakeSni.forHost("yt3.ggpht.com").endsWith(".google.com"));
-        // googleapis/googleusercontent frontends need a non-Google name to
-        // fall back to their own wildcard certificate.
-        assertTrue(FakeSni.forHost("youtubei.googleapis.com").endsWith(".io"));
-        assertTrue(FakeSni.forHost("lh3.googleusercontent.com").endsWith(".io"));
+    public void allGoogleHostsUseAccountsDecoy() {
+        assertEquals("accounts.google.com", FakeSni.forHost("music.youtube.com"));
+        assertEquals("accounts.google.com", FakeSni.forHost("i.ytimg.com"));
+        assertEquals("accounts.google.com",
+                FakeSni.forHost("rr5---sn-25glenes.googlevideo.com"));
+        assertEquals("accounts.google.com", FakeSni.forHost("yt3.ggpht.com"));
+        assertEquals("accounts.google.com", FakeSni.forHost("youtubei.googleapis.com"));
+        assertEquals("accounts.google.com", FakeSni.forHost("lh3.googleusercontent.com"));
+        assertEquals("accounts.google.com", FakeSni.forHost("www.gstatic.com"));
+        assertEquals("accounts.google.com", FakeSni.forHost("suggestqueries.google.com"));
         // Non-Google hosts keep their real SNI.
         assertEquals("lrclib.net", FakeSni.forHost("lrclib.net"));
+        // DoH uses HTTP/2 with whitelisted decoy SNIs.
+        assertEquals("accounts.google.com", DohSocketFactory.sniFor("cloudflare-dns.com"));
+        assertEquals("accounts.google.com", DohSocketFactory.sniFor("dns.google"));
+        assertEquals("yandex.ru", DohSocketFactory.sniFor("common.dot.dns.yandex.net"));
+        assertEquals(6, DohBootstrapDns.addressesFor("cloudflare-dns.com").length);
+        assertEquals(2, DohBootstrapDns.addressesFor("dns.google").length);
+        assertEquals(2, DohBootstrapDns.addressesFor("common.dot.dns.yandex.net").length);
     }
 
     @Test
-    public void decoyLabelsAreRandomLowercase() {
-        String first = FakeSni.forHost("music.youtube.com");
-        String second = FakeSni.forHost("music.youtube.com");
-        assertFalse(first.equals(second));
-        String label = first.substring(0, first.indexOf('.'));
-        assertEquals(20, label.length());
-        assertTrue(label.matches("[a-z]{20}"));
-    }
-
-    @Test
-    public void relaxedHostsAreOnlyMediaAndAvatars() {
+    public void relaxedHostsAreGoogleFamiliesOnly() {
         assertTrue(FakeSni.isRelaxedHost("rr5---sn-25glenes.googlevideo.com"));
         assertTrue(FakeSni.isRelaxedHost("yt3.ggpht.com"));
-        assertFalse(FakeSni.isRelaxedHost("music.youtube.com"));
-        assertFalse(FakeSni.isRelaxedHost("youtubei.googleapis.com"));
+        assertTrue(FakeSni.isRelaxedHost("music.youtube.com"));
+        assertTrue(FakeSni.isRelaxedHost("youtubei.googleapis.com"));
+        assertTrue(FakeSni.isRelaxedHost("www.gstatic.com"));
+        assertTrue(FakeSni.isRelaxedHost("suggestqueries.google.com"));
+        assertFalse(FakeSni.isRelaxedHost("github.com"));
+        assertFalse(FakeSni.isRelaxedHost("lrclib.net"));
     }
 
     @Test

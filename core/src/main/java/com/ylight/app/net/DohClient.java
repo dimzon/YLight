@@ -2,51 +2,35 @@ package com.ylight.app.net;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import javax.net.ssl.SNIHostName;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLParameters;
-import javax.net.ssl.SSLSocket;
-
-import okhttp3.internal.tls.OkHostnameVerifier;
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 
 /**
  * Small DNS-over-HTTPS client used to resolve Google hosts without trusting
- * the system resolver. Like the rest of the bypass path, the DoH request
- * itself goes out with a decoy SNI (the real resolver name stays inside TLS
- * as Host/:authority), so a network that resets DoH by SNI cannot see it.
+ * the system resolver.
  *
- * <p>Bootstrap addresses are hardcoded: Cloudflare's DoH anycast set first,
- * Google's 8.8.8.8/8.8.4.4 second. The certificate chain is validated by the
- * default trust manager during the handshake and the hostname is checked
- * against the resolver name, not the decoy.
+ * <p>All DoH traffic uses one HTTP/2 POST transport (ALPN h2); HTTP/1.1 is not
+ * used because Yandex DoH rejects it and one transport keeps the code single.
+ * Resolver hostnames are mapped to hardcoded bootstrap IPs by
+ * {@link DohBootstrapDns}; the TLS SNI is replaced with a whitelisted decoy
+ * ({@code accounts.google.com} for Cloudflare/Google, {@code yandex.ru} for
+ * Yandex) while the certificate and hostname are verified against the real
+ * resolver host. The client itself is built by {@link YouTubeHttp} so all
+ * network configuration stays in one place.
  */
 public final class DohClient {
 
-    private static final String CLOUDFLARE_HOST = "cloudflare-dns.com";
-    private static final String GOOGLE_HOST = "dns.google";
-    private static final String[] CLOUDFLARE_IPS = {
-            "1.1.1.1", "1.0.0.1", "104.16.248.249", "104.16.249.249",
-            "162.159.36.1", "162.159.46.1"
-    };
-    private static final String[] GOOGLE_IPS = {"8.8.8.8", "8.8.4.4"};
-
-    private static final int CONNECT_TIMEOUT_MS = 4000;
-    private static final int READ_TIMEOUT_MS = 5000;
-    private static final long CACHE_TTL_MS = 120_000L;
+    private static final int CACHE_TTL_MS = 120_000;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -62,29 +46,16 @@ public final class DohClient {
 
     private final Map<String, Entry> cache = new ConcurrentHashMap<String, Entry>();
 
-    /** Resolves A records through DoH; throws when every resolver failed. */
+    /** Resolves A records through DoH; throws when every provider failed. */
     public List<InetAddress> resolve(String host) throws IOException {
         Entry cached = cache.get(host);
         if (cached != null && cached.expiresAt > System.currentTimeMillis()) {
             return cached.addresses;
         }
         IOException last = null;
-        for (String ip : CLOUDFLARE_IPS) {
+        for (String dohHost : DohBootstrapDns.PROVIDER_HOSTS) {
             try {
-                List<InetAddress> found = query(ip, CLOUDFLARE_HOST,
-                        FakeSni.randomLabel() + ".io", host);
-                if (!found.isEmpty()) {
-                    cache.put(host, new Entry(System.currentTimeMillis() + CACHE_TTL_MS, found));
-                    return found;
-                }
-            } catch (IOException e) {
-                last = e;
-            }
-        }
-        for (String ip : GOOGLE_IPS) {
-            try {
-                List<InetAddress> found = query(ip, GOOGLE_HOST,
-                        FakeSni.randomLabel() + ".google.com", host);
+                List<InetAddress> found = query(dohHost, host);
                 if (!found.isEmpty()) {
                     cache.put(host, new Entry(System.currentTimeMillis() + CACHE_TTL_MS, found));
                     return found;
@@ -96,135 +67,32 @@ public final class DohClient {
         throw last != null ? last : new IOException("DoH returned no A records for " + host);
     }
 
-    private List<InetAddress> query(String ip, String dohHost, String sni,
-                                    String target) throws IOException {
+    private static List<InetAddress> query(String dohHost, String target) throws IOException {
         int id = RANDOM.nextInt(0xFFFF);
-        byte[] request = buildQuery(target, id);
-        Socket raw = new Socket();
-        try {
-            raw.connect(new InetSocketAddress(ip, 443), CONNECT_TIMEOUT_MS);
-            raw.setSoTimeout(READ_TIMEOUT_MS);
-            SSLContext context = SSLContext.getInstance("TLS");
-            context.init(null, null, null);
-            SSLSocket ssl = (SSLSocket) context.getSocketFactory()
-                    .createSocket(raw, dohHost, 443, true);
-            SSLParameters parameters = ssl.getSSLParameters();
-            parameters.setServerNames(Collections.singletonList(new SNIHostName(sni)));
-            ssl.setSSLParameters(parameters);
-            ssl.startHandshake();
-            if (!OkHostnameVerifier.INSTANCE.verify(dohHost, ssl.getSession())) {
-                throw new IOException("DoH certificate does not cover " + dohHost);
+        byte[] wire = buildQuery(target, id);
+        Request request = new Request.Builder()
+                .url("https://" + dohHost + "/dns-query")
+                .header("Accept", "application/dns-message")
+                .header("Content-Type", "application/dns-message")
+                .header("Accept-Encoding", "identity")
+                .post(RequestBody.create(MediaType.parse("application/dns-message"), wire))
+                .build();
+        try (Response response = YouTubeHttp.dohClient().newCall(request).execute()) {
+            if (response.protocol() != okhttp3.Protocol.HTTP_2) {
+                throw new IOException("DoH requires HTTP/2, got " + response.protocol());
             }
-            StringBuilder head = new StringBuilder();
-            head.append("POST /dns-query HTTP/1.1\r\n")
-                    .append("Host: ").append(dohHost).append("\r\n")
-                    .append("Accept: application/dns-message\r\n")
-                    .append("Content-Type: application/dns-message\r\n")
-                    .append("Content-Length: ").append(request.length).append("\r\n")
-                    .append("Connection: close\r\n\r\n");
-            OutputStream out = ssl.getOutputStream();
-            out.write(head.toString().getBytes(StandardCharsets.UTF_8));
-            out.write(request);
-            out.flush();
-            byte[] response = readResponse(ssl.getInputStream());
-            if (response == null) {
-                throw new IOException("DoH response too short");
+            if (!response.isSuccessful()) {
+                throw new IOException("DoH HTTP " + response.code() + " from " + dohHost);
             }
-            return parseA(response, target, id);
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("DoH request failed", e);
-        } finally {
-            try {
-                raw.close();
-            } catch (IOException ignored) {
+            if (response.body() == null) {
+                throw new IOException("DoH response has no body from " + dohHost);
             }
+            List<InetAddress> found = parseA(response.body().bytes(), target, id);
+            if (found.isEmpty()) {
+                throw new IOException("DoH returned no A records for " + target);
+            }
+            return found;
         }
-    }
-
-    /** Reads the headers, then the body (Content-Length or chunked). */
-    private static byte[] readResponse(InputStream in) throws IOException {
-        ByteArrayOutputStream head = new ByteArrayOutputStream();
-        int matching = 0;
-        while (matching < 4) {
-            int b = in.read();
-            if (b < 0) {
-                return null;
-            }
-            head.write(b);
-            matching = (b == '\r' || b == '\n')
-                    ? matching + 1 : 0;
-            if (head.size() > 64 * 1024) {
-                throw new IOException("DoH headers too large");
-            }
-        }
-        String headers = new String(head.toByteArray(), StandardCharsets.ISO_8859_1);
-        int length = -1;
-        boolean chunked = false;
-        for (String line : headers.split("\r\n")) {
-            String lower = line.toLowerCase(Locale.US);
-            if (lower.startsWith("content-length:")) {
-                length = Integer.parseInt(line.substring(15).trim());
-            } else if (lower.startsWith("transfer-encoding:")) {
-                chunked = lower.contains("chunked");
-            }
-        }
-        if (chunked) {
-            return readChunked(in);
-        }
-        if (length < 0) {
-            length = 0;
-        }
-        byte[] body = new byte[length];
-        int read = 0;
-        while (read < length) {
-            int n = in.read(body, read, length - read);
-            if (n < 0) {
-                break;
-            }
-            read += n;
-        }
-        return body;
-    }
-
-    private static byte[] readChunked(InputStream in) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        while (true) {
-            StringBuilder sizeLine = new StringBuilder();
-            int b;
-            while ((b = in.read()) >= 0 && b != '\n') {
-                if (b != '\r') {
-                    sizeLine.append((char) b);
-                }
-            }
-            if (b < 0) {
-                break;
-            }
-            String hex = sizeLine.toString().trim();
-            int semicolon = hex.indexOf(';');
-            if (semicolon >= 0) {
-                hex = hex.substring(0, semicolon);
-            }
-            int size = Integer.parseInt(hex, 16);
-            if (size == 0) {
-                break;
-            }
-            byte[] chunk = new byte[size];
-            int read = 0;
-            while (read < size) {
-                int n = in.read(chunk, read, size - read);
-                if (n < 0) {
-                    break;
-                }
-                read += n;
-            }
-            out.write(chunk, 0, read);
-            // trailing CRLF
-            in.read();
-            in.read();
-        }
-        return out.toByteArray();
     }
 
     // ------------------------------------------------------------ DNS wire
