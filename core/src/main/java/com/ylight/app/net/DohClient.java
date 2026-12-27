@@ -104,13 +104,14 @@ public final class DohClient {
         out.write(id & 0xFF);
         out.write(0x01); // RD
         out.write(0x00);
-        out.write(0x00); // QDCOUNT = 1
-        out.write(0x01);
-        out.write(0x00); // ANCOUNT
-        out.write(0x00);
-        out.write(0x00); // NSCOUNT
-        out.write(0x00);
-        out.write(0x00); // ARCOUNT
+        out.write(0x00); // QDCOUNT high
+        out.write(0x01); // QDCOUNT low
+        out.write(0x00); // ANCOUNT high
+        out.write(0x00); // ANCOUNT low
+        out.write(0x00); // NSCOUNT high
+        out.write(0x00); // NSCOUNT low
+        out.write(0x00); // ARCOUNT high
+        out.write(0x00); // ARCOUNT low
         for (String label : host.split("\\.")) {
             byte[] bytes = label.getBytes(StandardCharsets.US_ASCII);
             out.write(bytes.length);

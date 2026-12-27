@@ -87,7 +87,8 @@ public class FakeSniTest {
         assertEquals(0x34, query[1]);
         assertEquals(0, query[4]); // QDCOUNT high
         assertEquals(1, query[5]); // QDCOUNT low
-        // the name is split into labels and the type/class follow
+        // the name starts at byte 12, split into labels, type/class follow
+        assertEquals(5, query[12]); // "music" label length
         assertTrue(contains(query, "music"));
         assertTrue(contains(query, "youtube"));
         assertEquals(0, query[query.length - 4]); // A high
