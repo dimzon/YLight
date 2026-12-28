@@ -10,13 +10,26 @@
     android:paddingEnd="@dimen/yl_space_12"
     android:paddingBottom="11dp">
 
-    <TextView
+    <FrameLayout
         android:id="@+id/settings_account_avatar"
         android:layout_width="34dp"
-        android:layout_height="34dp"
-        android:gravity="center"
-        android:textSize="@dimen/yl_text_section"
-        android:textStyle="bold" />
+        android:layout_height="34dp">
+
+        <TextView
+            android:id="@+id/settings_account_avatar_letter"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textSize="@dimen/yl_text_section"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/settings_account_avatar_photo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:contentDescription="@null" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"

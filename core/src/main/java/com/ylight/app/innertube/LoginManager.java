@@ -275,11 +275,23 @@ public final class LoginManager {
         }
     }
 
+    /** Signed-in account summary from youtubei accounts_list. */
+    public static final class AccountInfo {
+        public final String name;
+        public final String avatarUrl;
+
+        AccountInfo(String name, String avatarUrl) {
+            this.name = name;
+            this.avatarUrl = avatarUrl;
+        }
+    }
+
     /**
-     * Account/channel name for the signed-in user via youtubei accounts_list
-     * (the token has no Data API scopes; this is the TV-client way).
+     * Account name and profile picture URL for the signed-in user via
+     * youtubei accounts_list (the token has no Data API scopes; this is the
+     * TV-client way).
      */
-    public static String fetchChannelTitle() throws IOException {
+    public static AccountInfo fetchAccountInfo() throws IOException {
         String token = getAccessToken();
         if (token == null) {
             return null;
@@ -315,30 +327,40 @@ public final class LoginManager {
                     return null;
                 }
                 JSONObject json = new JSONObject(response.body().string());
-                return parseAccountName(json);
+                return parseAccountInfo(json);
             }
         } catch (JSONException e) {
             return null;
         }
     }
 
-    /** First account name found under accounts[].accountName/accountProfile. */    private static String parseAccountName(Object node) {
+    /** Account/channel name for the signed-in user via youtubei accounts_list. */
+    public static String fetchChannelTitle() throws IOException {
+        AccountInfo info = fetchAccountInfo();
+        return info != null ? info.name : null;
+    }
+
+    /** First account found under accounts[].accountName/accountProfile. */
+    static AccountInfo parseAccountInfo(Object node) {
         if (node instanceof JSONObject) {
             JSONObject object = (JSONObject) node;
             String name = textValue(object.opt("accountName"));
-            if (name != null && !name.isEmpty()) {
-                return name;
-            }
             JSONObject profile = object.optJSONObject("accountProfile");
+            String avatar = photoUrl(object.opt("accountPhoto"));
             if (profile != null) {
-                String profileName = textValue(profile.opt("accountName"));
-                if (profileName != null && !profileName.isEmpty()) {
-                    return profileName;
+                if (name == null || name.isEmpty()) {
+                    name = textValue(profile.opt("accountName"));
                 }
+                if (avatar == null) {
+                    avatar = photoUrl(profile.opt("accountPhoto"));
+                }
+            }
+            if (name != null && !name.isEmpty()) {
+                return new AccountInfo(name, avatar);
             }
             java.util.Iterator<String> keys = object.keys();
             while (keys.hasNext()) {
-                String found = parseAccountName(object.opt(keys.next()));
+                AccountInfo found = parseAccountInfo(object.opt(keys.next()));
                 if (found != null) {
                     return found;
                 }
@@ -348,13 +370,52 @@ public final class LoginManager {
         if (node instanceof org.json.JSONArray) {
             org.json.JSONArray array = (org.json.JSONArray) node;
             for (int i = 0; i < array.length(); i++) {
-                String found = parseAccountName(array.opt(i));
+                AccountInfo found = parseAccountInfo(array.opt(i));
                 if (found != null) {
                     return found;
                 }
             }
         }
         return null;
+    }
+
+    /** accountPhoto is {thumbnails:[{url,width,height}]} or a plain URL. */
+    private static String photoUrl(Object value) {
+        if (value instanceof String) {
+            return fixUrl((String) value);
+        }
+        if (!(value instanceof JSONObject)) {
+            return null;
+        }
+        org.json.JSONArray thumbnails = ((JSONObject) value).optJSONArray("thumbnails");
+        if (thumbnails == null || thumbnails.length() == 0) {
+            return null;
+        }
+        String best = null;
+        int bestArea = -1;
+        for (int i = 0; i < thumbnails.length(); i++) {
+            JSONObject thumb = thumbnails.optJSONObject(i);
+            if (thumb == null) {
+                continue;
+            }
+            String url = thumb.optString("url", "");
+            if (url.isEmpty()) {
+                continue;
+            }
+            int area = thumb.optInt("width", 0) * thumb.optInt("height", 0);
+            if (area >= bestArea) {
+                best = url;
+                bestArea = area;
+            }
+        }
+        return fixUrl(best);
+    }
+
+    private static String fixUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return null;
+        }
+        return url.startsWith("//") ? "https:" + url : url;
     }
 
     /** accountName is either a plain string or a {simpleText}/{text} object. */

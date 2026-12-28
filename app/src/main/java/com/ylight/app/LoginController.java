@@ -19,10 +19,10 @@ public final class LoginController {
 
         void onCodeReady(String userCode, String verificationUrl);
 
-        void onSignInSucceeded(String channelTitle);
+        void onSignInSucceeded(String channelTitle, String avatarUrl);
 
-        /** Result of a silent status refresh (title may be null). */
-        void onSignedIn(String channelTitle);
+        /** Result of a silent status refresh (title/avatar may be null). */
+        void onSignedIn(String channelTitle, String avatarUrl);
 
         void onSignedOut();
 
@@ -47,24 +47,25 @@ public final class LoginController {
             listener.onSignedOut();
             return;
         }
-        listener.onSignedIn(null);
+        listener.onSignedIn(null, null);
         io.execute(new Runnable() {
             @Override
             public void run() {
-                String title = null;
+                LoginManager.AccountInfo info = null;
                 try {
-                    title = LoginManager.fetchChannelTitle();
+                    info = LoginManager.fetchAccountInfo();
                 } catch (Exception ignored) {
                     // Status line keeps the generic "Signed in".
                 }
-                if (title == null) {
+                if (info == null) {
                     return;
                 }
-                final String finalTitle = title;
+                final String title = info.name;
+                final String avatarUrl = info.avatarUrl;
                 main.post(new Runnable() {
                     @Override
                     public void run() {
-                        listener.onSignedIn(finalTitle);
+                        listener.onSignedIn(title, avatarUrl);
                     }
                 });
             }
@@ -89,12 +90,14 @@ public final class LoginController {
                         }
                     });
                     LoginManager.pollForToken(code);
-                    final String title = LoginManager.fetchChannelTitle();
+                    LoginManager.AccountInfo info = LoginManager.fetchAccountInfo();
+                    final String title = info != null ? info.name : null;
+                    final String avatarUrl = info != null ? info.avatarUrl : null;
                     main.post(new Runnable() {
                         @Override
                         public void run() {
                             busy = false;
-                            listener.onSignInSucceeded(title);
+                            listener.onSignInSucceeded(title, avatarUrl);
                         }
                     });
                 } catch (final Exception e) {

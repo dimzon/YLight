@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -18,8 +19,10 @@ import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -28,6 +31,7 @@ import android.widget.Toast;
 
 import com.ylight.app.AppWiring;
 import com.ylight.app.HistoryController;
+import com.ylight.app.ImageLoader;
 import com.ylight.app.LoginController;
 import com.ylight.app.R;
 import com.ylight.app.Themes;
@@ -73,6 +77,7 @@ public final class SettingsTab implements LoginController.Listener,
 
     // ---------------------------------------------------------- account / login
     private TextView accountAvatar;
+    private ImageView accountAvatarPhoto;
     private TextView accountTitle;
     private TextView accountSub;
     private TextView accountAction;
@@ -88,6 +93,7 @@ public final class SettingsTab implements LoginController.Listener,
     private String signInUrl;
     private String userCode;
     private String accountName;
+    private String accountAvatarUrl;
     private boolean signedInUi;
     private boolean loginActionEnabled = true;
     private boolean bindingSwitch;
@@ -238,7 +244,7 @@ public final class SettingsTab implements LoginController.Listener,
         boolean signed = login.isSignedIn();
         if (signed != signedInUi) {
             if (signed) {
-                applySignedIn(accountName);
+                applySignedIn(accountName, accountAvatarUrl);
             } else {
                 renderSignedOutUi();
             }
@@ -405,7 +411,15 @@ public final class SettingsTab implements LoginController.Listener,
     private void buildAccountSection(final Section sec) {
         View account = LayoutInflater.from(activity).inflate(
                 R.layout.settings_row_account, sec.body, false);
-        accountAvatar = account.findViewById(R.id.settings_account_avatar);
+        accountAvatar = account.findViewById(R.id.settings_account_avatar_letter);
+        accountAvatarPhoto = account.findViewById(R.id.settings_account_avatar_photo);
+        accountAvatarPhoto.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+            }
+        });
+        accountAvatarPhoto.setClipToOutline(true);
         accountTitle = account.findViewById(R.id.settings_account_title);
         accountSub = account.findViewById(R.id.settings_account_sub);
         accountAction = account.findViewById(R.id.settings_account_action);
@@ -1580,16 +1594,16 @@ public final class SettingsTab implements LoginController.Listener,
     }
 
     @Override
-    public void onSignInSucceeded(String channelTitle) {
+    public void onSignInSucceeded(String channelTitle, String avatarUrl) {
         loginActionEnabled = true;
-        applySignedIn(channelTitle);
+        applySignedIn(channelTitle, avatarUrl);
         Toast.makeText(activity, R.string.auth_success, Toast.LENGTH_SHORT).show();
     }
 
     @Override
-    public void onSignedIn(String channelTitle) {
+    public void onSignedIn(String channelTitle, String avatarUrl) {
         loginActionEnabled = true;
-        applySignedIn(channelTitle);
+        applySignedIn(channelTitle, avatarUrl);
     }
 
     @Override
@@ -1612,9 +1626,12 @@ public final class SettingsTab implements LoginController.Listener,
                 Toast.LENGTH_LONG).show();
     }
 
-    private void applySignedIn(String channelTitle) {
+    private void applySignedIn(String channelTitle, String avatarUrl) {
         if (channelTitle != null && !channelTitle.isEmpty()) {
             accountName = channelTitle;
+        }
+        if (avatarUrl != null && !avatarUrl.isEmpty()) {
+            accountAvatarUrl = avatarUrl;
         }
         signedInUi = true;
         loginActionEnabled = true;
@@ -1625,6 +1642,7 @@ public final class SettingsTab implements LoginController.Listener,
         String avatar = accountName != null && !accountName.isEmpty()
                 ? accountName.substring(0, 1).toUpperCase(Locale.getDefault()) : "✓";
         styleAvatar(accountAvatar, avatar, false);
+        ImageLoader.load(accountAvatarUrl, accountAvatarPhoto);
         accountTitle.setText(title);
         accountSub.setText(R.string.settings_account_youtube);
         accountSub.setVisibility(View.VISIBLE);
@@ -1637,10 +1655,12 @@ public final class SettingsTab implements LoginController.Listener,
     private void renderSignedOutUi() {
         signedInUi = false;
         accountName = null;
+        accountAvatarUrl = null;
         loginActionEnabled = true;
         setAccountActionEnabled(true);
         hideLoginPanel();
         styleAvatar(accountAvatar, "?", true);
+        ImageLoader.load(null, accountAvatarPhoto);
         accountTitle.setText(R.string.auth_not_signed_in);
         accountSub.setText(R.string.settings_account_signed_out_hint);
         accountSub.setVisibility(View.VISIBLE);

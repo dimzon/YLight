@@ -45,6 +45,12 @@ public final class ImageLoader {
 
     /** On-disk thumbnail store cap (original JPEG bytes, LRU by mtime). */
     private static final long DISK_LIMIT_BYTES = 32L * 1024 * 1024;
+    /**
+     * Versioned directory: derived cache, recreated from scratch on a schema
+     * change so stale/corrupt entries from older builds are never reused.
+     */
+    private static final String DISK_DIR_NAME = "thumbs_v2";
+    private static final String LEGACY_DISK_DIR_NAME = "thumbs";
     private static volatile File diskDir;
     private static final Set<String> LOADING =
             Collections.synchronizedSet(new HashSet<String>());
@@ -139,7 +145,8 @@ public final class ImageLoader {
                 File base = context != null
                         ? context.getApplicationContext().getCacheDir() : null;
                 if (base != null) {
-                    dir = new File(base, "thumbs");
+                    deleteRecursively(new File(base, LEGACY_DISK_DIR_NAME));
+                    dir = new File(base, DISK_DIR_NAME);
                     if (!dir.exists()) {
                         dir.mkdirs();
                     }
@@ -148,6 +155,19 @@ public final class ImageLoader {
             }
             return diskDir;
         }
+    }
+
+    private static void deleteRecursively(File file) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteRecursively(child);
+            }
+        }
+        file.delete();
     }
 
     private static File diskFile(String url) {
