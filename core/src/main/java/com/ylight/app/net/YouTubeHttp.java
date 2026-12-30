@@ -45,6 +45,7 @@ public final class YouTubeHttp {
     private final OkHttpClient lyrics;
     private final int networkMode;
     private final boolean proxyConfigured;
+    private final LocalClientHelloProxy localProxy;
 
     public static YouTubeHttp get() {
         if (instance == null) {
@@ -60,6 +61,9 @@ public final class YouTubeHttp {
     /** Drops the clients; the next call rebuilds them (e.g. a proxy change). */
     public static void reset() {
         synchronized (YouTubeHttp.class) {
+            if (instance != null && instance.localProxy != null) {
+                instance.localProxy.close();
+            }
             instance = null;
             dohHttp = null;
         }
@@ -72,10 +76,17 @@ public final class YouTubeHttp {
         boolean tricks = networkMode == com.ylight.app.core.UserSettings.NETWORK_TRICKS
                 && !proxyConfigured;
 
-        api = tricks(baseBuilder(proxy), tricks).build();
+        LocalClientHelloProxy local = null;
+        if (tricks) {
+            local = new LocalClientHelloProxy(TRICKS_DNS);
+            local.start();
+        }
+        localProxy = local;
+
+        api = tricks(baseBuilder(proxy), tricks, local).build();
         stream = tricks(baseBuilder(proxy)
                 .readTimeout(0, TimeUnit.MILLISECONDS)
-                .writeTimeout(0, TimeUnit.MILLISECONDS), tricks)
+                .writeTimeout(0, TimeUnit.MILLISECONDS), tricks, local)
                 .build();
         // The decoy-SNI client is the primary (and only) client in tricks
         // mode; there is no separate "stealth" variant any more.
@@ -101,7 +112,7 @@ public final class YouTubeHttp {
             synchronized (YouTubeHttp.class) {
                 client = dohHttp;
                 if (client == null) {
-                    client = new OkHttpClient.Builder()
+                    OkHttpClient.Builder builder = new OkHttpClient.Builder()
                             .connectTimeout(4, TimeUnit.SECONDS)
                             .readTimeout(5, TimeUnit.SECONDS)
                             .writeTimeout(5, TimeUnit.SECONDS)
@@ -113,8 +124,12 @@ public final class YouTubeHttp {
                             .dns(new DohBootstrapDns())
                             .sslSocketFactory(new DohSocketFactory(), TRICKS_TRUST)
                             .hostnameVerifier(okhttp3.internal.tls.OkHostnameVerifier.INSTANCE)
-                            .retryOnConnectionFailure(true)
-                            .build();
+                            .retryOnConnectionFailure(true);
+                    LocalClientHelloProxy local = instance != null ? instance.localProxy : null;
+                    if (local != null) {
+                        builder.proxy(local.asProxy());
+                    }
+                    client = builder.build();
                     dohHttp = client;
                 }
             }
@@ -128,12 +143,16 @@ public final class YouTubeHttp {
      * the related Google certificates for media/avatar frontends.
      */
     private static OkHttpClient.Builder tricks(OkHttpClient.Builder builder,
-                                               boolean tricks) {
+                                               boolean tricks,
+                                               LocalClientHelloProxy localProxy) {
         if (!tricks) {
             return builder;
         }
         return builder
                 .dns(TRICKS_DNS)
+                // Every request carries the decoy SNI and is tunnelled through
+                // the loopback ClientHello rewriter (OOB + TLS record split).
+                .proxy(localProxy.asProxy())
                 // OkHttp 3 refuses an SSLSocketFactory through socketFactory();
                 // the pair variant keeps the platform trust manager for the
                 // chain check while our factory only rewrites the SNI.

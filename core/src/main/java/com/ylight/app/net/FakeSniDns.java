@@ -25,10 +25,20 @@ public final class FakeSniDns implements Dns {
                 if (!found.isEmpty()) {
                     return found;
                 }
-            } catch (IOException ignored) {
-                // fall through to the system resolver
+            } catch (IOException e) {
+                com.ylight.app.core.YLog.w("FakeSniDns",
+                        "DoH failed for " + hostname + ": " + e);
             }
         }
-        return Dns.SYSTEM.lookup(hostname);
+        // IPv4 only: YouTube's IPv6 path has its own signed-IP/bot-check
+        // problems; only a v6-only host would still get its v6 answer.
+        List<InetAddress> system = Dns.SYSTEM.lookup(hostname);
+        List<InetAddress> ipv4 = new java.util.ArrayList<InetAddress>();
+        for (InetAddress address : system) {
+            if (address.getAddress().length == 4) {
+                ipv4.add(address);
+            }
+        }
+        return ipv4.isEmpty() ? system : ipv4;
     }
 }
