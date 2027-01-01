@@ -9,6 +9,7 @@ import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.LibraryActions;
 import com.ylight.app.library.LibraryModel;
 import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.ml.MusicFilter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -217,7 +218,8 @@ public final class LibraryPresenter {
                         ? com.ylight.app.AppWiring.downloaded().items()
                         : new ArrayList<LibraryRepository.Item>();
         model = new LibraryModel(actions.repository(), downloaded, feed, accountTabs,
-                serverPlaylists, musicMixes, view.labels(videos, channels));
+                serverPlaylists, musicMixes, view.labels(videos, channels),
+                MusicFilter.libraryFilter());
         view.showModel(model);
         if (model.isEmpty()) {
             view.showStatusResource(com.ylight.app.R.string.library_empty);

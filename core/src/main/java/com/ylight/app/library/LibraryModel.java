@@ -17,6 +17,11 @@ import java.util.Map;
  */
 public final class LibraryModel {
 
+    /** Optional display filter for account-derived track groups. */
+    public interface TrackFilter {
+        boolean keep(Track track);
+    }
+
     public enum Kind { HEADER, TRACK, PLAYLIST, SERVER_PLAYLIST, NEW_PLAYLIST,
         CHANNEL, ACCOUNT_TAB, MUSIC_MIX }
 
@@ -117,20 +122,32 @@ public final class LibraryModel {
     private final Map<String, List<Track>> playlistTracks = new HashMap<String, List<Track>>();
     private final YtMusic.SubscriptionFeed feed;
     private final List<YtMusic.AccountTab> accountTabs;
+    private final TrackFilter trackFilter;
 
     public LibraryModel(LibraryRepository repository, List<LibraryRepository.Item> downloaded,
                         YtMusic.SubscriptionFeed feed,
                         List<YtMusic.AccountTab> accountTabs,
                         List<YtMusic.MixCard> serverPlaylists,
                         List<YtMusic.MusicMix> musicMixes, Labels labels) {
+        this(repository, downloaded, feed, accountTabs, serverPlaylists, musicMixes,
+                labels, null);
+    }
+
+    public LibraryModel(LibraryRepository repository, List<LibraryRepository.Item> downloaded,
+                        YtMusic.SubscriptionFeed feed,
+                        List<YtMusic.AccountTab> accountTabs,
+                        List<YtMusic.MixCard> serverPlaylists,
+                        List<YtMusic.MusicMix> musicMixes, Labels labels,
+                        TrackFilter trackFilter) {
         this.feed = feed;
         this.accountTabs = accountTabs;
+        this.trackFilter = trackFilter;
         if (downloaded != null && !downloaded.isEmpty()) {
             addGroup(labels.downloads, toTracks(downloaded));
         }
         if (repository != null) {
-            addGroup(labels.liked, toTracks(repository.liked()));
-            addGroup(labels.history, toTracks(repository.history()));
+            addGroup(labels.liked, filtered(toTracks(repository.liked())));
+            addGroup(labels.history, filtered(toTracks(repository.history())));
 
             rows.add(new Row(Kind.HEADER, null, labels.playlists, null, null, null, null));
             for (LibraryRepository.Playlist playlist : repository.playlists()) {
@@ -177,7 +194,7 @@ public final class LibraryModel {
                         channel.title != null ? channel.title : channel.channelId,
                         null, channel.thumbnailUrl, null, channel.params));
             }
-            addTracks(feed.videos);
+            addTracks(filtered(feed.videos));
         }
     }
 
@@ -346,6 +363,19 @@ public final class LibraryModel {
                 || row.kind == Kind.PLAYLIST || row.kind == Kind.NEW_PLAYLIST
                 || row.kind == Kind.SERVER_PLAYLIST || row.kind == Kind.MUSIC_MIX
                 || row.kind == Kind.ACCOUNT_TAB;
+    }
+
+    private List<Track> filtered(List<Track> tracks) {
+        if (trackFilter == null || tracks == null) {
+            return tracks;
+        }
+        List<Track> kept = new ArrayList<Track>();
+        for (Track track : tracks) {
+            if (track != null && trackFilter.keep(track)) {
+                kept.add(track);
+            }
+        }
+        return kept;
     }
 
     private void addGroup(String title, List<Track> tracks) {

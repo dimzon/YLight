@@ -80,6 +80,36 @@ public class LibraryModelTest {
     }
 
     @Test
+    public void trackFilterHidesAccountHistoryButNotDownloadsOrLocalPlaylists() {
+        JsonLibraryStore store = new JsonLibraryStore(new MapStorage());
+        store.addHistory(item("keep", "Keep"));
+        store.addHistory(item("drop", "Drop"));
+        LibraryRepository.Playlist playlist = store.createPlaylist("Mix");
+        store.addToPlaylist(playlist.id, item("local", "Local"));
+
+        LibraryModel model = new LibraryModel(store,
+                java.util.Arrays.asList(item("dl", "Downloaded")), null, null, null, null,
+                LABELS, track -> !"drop".equals(track.videoId));
+
+        boolean sawKeep = false;
+        boolean sawDrop = false;
+        boolean sawDownloaded = false;
+        boolean sawLocal = false;
+        for (LibraryModel.Row row : model.rows()) {
+            if (row.kind == LibraryModel.Kind.TRACK) {
+                sawKeep |= "keep".equals(row.id);
+                sawDrop |= "drop".equals(row.id);
+                sawDownloaded |= "dl".equals(row.id);
+                sawLocal |= "local".equals(row.id);
+            }
+        }
+        assertTrue(sawKeep);
+        assertFalse(sawDrop);
+        assertTrue(sawDownloaded);
+        assertTrue(sawLocal);
+    }
+
+    @Test
     public void playlistRowPlaysItsTracksAndBoundariesHold() {
         JsonLibraryStore store = new JsonLibraryStore(new MapStorage());
         store.addHistory(item("a", "A"));

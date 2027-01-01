@@ -291,6 +291,8 @@
     <string name="collection_empty">Пусто</string>
     <string name="settings_history_title">Сохранять историю в YouTube</string>
     <string name="settings_history_summary">Локальная история всегда хранится на устройстве. Если включено, прослушивания также отправляются в аккаунт YouTube и влияют на рекомендации.</string>
+    <string name="settings_music_only_title">Только музыка в поиске и библиотеке</string>
+    <string name="settings_music_only_summary">Скрывать вероятные не-музыкальные ролики в поиске, на главной и в разделах библиотеки аккаунта. Загрузки и ваши локальные плейлисты не фильтруются.</string>
     <string name="settings_clear_history">Очистить локальную историю</string>
     <string name="settings_history_cleared">Локальная история очищена</string>
     <string name="settings_clear_search">Очистить историю поиска</string>

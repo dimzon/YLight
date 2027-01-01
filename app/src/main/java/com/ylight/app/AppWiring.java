@@ -44,6 +44,7 @@ public final class AppWiring {
     private static final String KEY_RADIO_SEED = "radio_seed_enabled";
     private static final String KEY_PLAYER_INFO = "player_info_overlay";
     private static final String KEY_CONFIRM_PLAY = "confirm_play";
+    private static final String KEY_MUSIC_ONLY_FILTER = "music_only_filter";
     private static final String KEY_LYRICS_YTM_FIRST = "lyrics_ytm_first";
     private static final String KEY_NORMALIZE_MODE = "normalize_mode";
 
@@ -559,6 +560,20 @@ public final class AppWiring {
     public static void setConfirmPlayEnabled(boolean value) {
         if (settings != null) {
             settings.edit().putBoolean(KEY_CONFIRM_PLAY, value).apply();
+        }
+    }
+
+    /**
+     * Music-only display filter for search, home and account library
+     * sections. On by default; downloads and local playlists are exempt.
+     */
+    public static boolean musicOnlyEnabled() {
+        return settings == null || settings.getBoolean(KEY_MUSIC_ONLY_FILTER, true);
+    }
+
+    public static void setMusicOnlyEnabled(boolean value) {
+        if (settings != null) {
+            settings.edit().putBoolean(KEY_MUSIC_ONLY_FILTER, value).apply();
         }
     }
 

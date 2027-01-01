@@ -30,6 +30,7 @@ import com.ylight.app.Themes;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.ml.MusicFilter;
 import com.ylight.app.player.PlaybackService;
 
 import java.util.ArrayList;
@@ -949,12 +950,24 @@ public final class HomeTab implements PlaybackService.Listener {
         }
         showBanner(banner);
 
+        List<YtMusic.HomeShelf> filteredShelves = null;
+        if (shelves != null) {
+            filteredShelves = new ArrayList<>();
+            for (YtMusic.HomeShelf shelf : shelves) {
+                if (shelf != null) {
+                    filteredShelves.add(new YtMusic.HomeShelf(shelf.title,
+                            MusicFilter.filter(shelf.tracks)));
+                }
+            }
+        }
+        List<Track> filteredVideos = MusicFilter.filter(videos);
+
         final List<View> extraViews = new ArrayList<>();
         int hiddenGroups = 0;
-        boolean hasShelves = shelves != null && !shelves.isEmpty();
+        boolean hasShelves = filteredShelves != null && !filteredShelves.isEmpty();
         if (hasShelves) {
             int groupIndex = 0;
-            for (YtMusic.HomeShelf shelf : shelves) {
+            for (YtMusic.HomeShelf shelf : filteredShelves) {
                 if (shelf == null || shelf.tracks == null || shelf.tracks.isEmpty()) {
                     continue;
                 }
@@ -971,12 +984,12 @@ public final class HomeTab implements PlaybackService.Listener {
             addShowMore(extraViews, hiddenGroups);
             return;
         }
-        if (videos == null || videos.isEmpty()) {
+        if (filteredVideos == null || filteredVideos.isEmpty()) {
             showFeedError(notice != null && !notice.isEmpty()
                     ? notice : activity.getString(R.string.home_failed));
             return;
         }
-        addTrackShelfGroup(activity.getString(R.string.home_fallback), videos);
+        addTrackShelfGroup(activity.getString(R.string.home_fallback), filteredVideos);
     }
 
     /** Header with track count + Play all CTA, then the horizontal card row. */

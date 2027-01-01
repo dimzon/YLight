@@ -86,6 +86,7 @@ public final class SettingsTab implements LoginController.Listener,
     private TextView authOpenPage;
     private TextView authCopyCode;
     private SwitchRow historyRow;
+    private SwitchRow musicOnlyRow;
     private View clearYoutubeHistoryRow;
     private View clearLocalHistoryRow;
     private View clearSearchHistoryRow;
@@ -478,6 +479,18 @@ public final class SettingsTab implements LoginController.Listener,
                 });
         addRow(sec, historyRow.root);
 
+        musicOnlyRow = newSwitchRow(sec.body,
+                R.string.settings_music_only_title, R.string.settings_music_only_summary,
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton button, boolean checked) {
+                        if (!bindingSwitch) {
+                            AppWiring.setMusicOnlyEnabled(checked);
+                        }
+                    }
+                });
+        addRow(sec, musicOnlyRow.root);
+
         clearYoutubeHistoryRow = newActionRow(sec.body,
                 R.string.settings_clear_youtube_history, ROW_DANGER,
                 new View.OnClickListener() {
@@ -851,6 +864,7 @@ public final class SettingsTab implements LoginController.Listener,
         confirmPlayRow.toggle.setChecked(AppWiring.confirmPlayEnabled());
         lyricsYtmRow.toggle.setChecked(AppWiring.lyricsYtmFirst());
         historyRow.toggle.setChecked(AppWiring.isYoutubeHistoryEnabled());
+        musicOnlyRow.toggle.setChecked(AppWiring.musicOnlyEnabled());
         cacheAutoRow.toggle.setChecked(AppWiring.autoCacheEnabled());
         cacheMobileRow.toggle.setChecked(AppWiring.cacheOnMobile());
         bindingSwitch = false;

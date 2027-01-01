@@ -326,6 +326,8 @@
     <string name="collection_empty">Nothing here</string>
     <string name="settings_history_title">Save history to YouTube</string>
     <string name="settings_history_summary">Local play history is always kept on this device. When on, plays are also reported to your YouTube account and feed its recommendations.</string>
+    <string name="settings_music_only_title">Music only in search and library</string>
+    <string name="settings_music_only_summary">Hide likely non-music videos in search, on Home and in account library sections. Downloads and your local playlists are not filtered.</string>
     <string name="settings_clear_history">Clear local play history</string>
     <string name="settings_history_cleared">Local play history cleared</string>
     <string name="settings_clear_search">Clear search history</string>

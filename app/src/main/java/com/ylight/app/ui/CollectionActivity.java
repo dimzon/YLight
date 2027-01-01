@@ -23,6 +23,7 @@ import com.ylight.app.innertube.YtMusic;
 import com.ylight.app.library.DitheredShuffle;
 import com.ylight.app.library.LibraryActions;
 import com.ylight.app.library.LibraryRepository;
+import com.ylight.app.ml.MusicFilter;
 import com.ylight.app.player.PlaybackService;
 
 import java.io.File;
@@ -972,7 +973,7 @@ public final class CollectionActivity extends Activity {
                             subtitleView.setText(activityError(error));
                             return;
                         }
-                        tracks = result;
+                        tracks = MusicFilter.filter(result);
                         render();
                     }
                 });
@@ -1081,7 +1082,8 @@ public final class CollectionActivity extends Activity {
                             subtitleView.setText(activityError(error));
                             return;
                         }
-                        tracks = result;
+                        tracks = browseId.startsWith("VL")
+                                ? MusicFilter.filter(result) : result;
                         render();
                     }
                 });

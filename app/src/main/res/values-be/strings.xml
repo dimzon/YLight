@@ -115,6 +115,8 @@
     <string name="collection_empty">Пуста</string>
     <string name="settings_history_title">Захоўваць гісторыю ў YouTube</string>
     <string name="settings_history_summary">Лакальная гісторыя заўсёды захоўваецца на прыладзе. Калі ўключана, праслухоўванні таксама адпраўляюцца ў акаўнт YouTube і ўплываюць на рэкамендацыі.</string>
+    <string name="settings_music_only_title">Толькі музыка ў пошуку і бібліятэцы</string>
+    <string name="settings_music_only_summary">Скрываць імаверныя немузычныя відэа ў пошуку, на галоўнай і ў раздзелах бібліятэкі акаўнта. Спампаваныя файлы і вашы лакальныя плэйлісты не фільтруюцца.</string>
     <string name="settings_clear_history">Ачысціць лакальную гісторыю</string>
     <string name="settings_history_cleared">Лакальная гісторыя ачышчана</string>
     <string name="settings_clear_search">Ачысціць гісторыю пошуку</string>

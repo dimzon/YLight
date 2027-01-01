@@ -18,6 +18,7 @@ import com.ylight.app.R;
 import com.ylight.app.innertube.Track;
 import com.ylight.app.innertube.TrackQueue;
 import com.ylight.app.innertube.YtMusic;
+import com.ylight.app.ml.MusicFilter;
 import com.ylight.app.player.PlaybackService;
 import com.ylight.app.search.SuggestionRows;
 
@@ -382,7 +383,7 @@ public final class SearchTab {
             addCards(rows, result.albums, "album:");
         }
         if (filterMode == FILTER_ALL || filterMode == FILTER_TRACKS) {
-            rows.addAll(result.tracks);
+            rows.addAll(MusicFilter.filter(result.tracks));
         }
         adapter.setTracks(rows);
     }
@@ -436,7 +437,8 @@ public final class SearchTab {
                                     Toast.LENGTH_SHORT).show();
                             return;
                         }
-                        adapter.setTracks(loaded);
+                        adapter.setTracks(mode == FILTER_VIDEOS
+                                ? MusicFilter.filter(loaded) : loaded);
                     }
                 });
             }
